@@ -12,7 +12,7 @@ GWNoise reads one-sided PSD/ASD tables and samples finite stationary Gaussian no
   bins. Invalid active blocks (non-finite, non-Hermitian, or non-positive-definite)
   must throw `ArgumentError` during preparation.
 - Keep table units explicit (Hz, strain²/Hz or ASD strain/√Hz); square ASD before
-  interpolation and reject out-of-coverage evaluation unless zero fill is requested.
+  interpolation and reject out-of-coverage evaluation unless zero or infinite fill is requested.
 - Draw random numbers for every bin so streams stay aligned across bands; never
   reseed caller RNGs. PSD estimation and continuous streaming remain out of scope.
 

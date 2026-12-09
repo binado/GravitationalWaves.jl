@@ -3,6 +3,64 @@ using Distributions
 using Random
 
 """
+    AbstractSourceFrame
+
+Source-frame merger-rate model. A subtype implements
+[`source_frame_distribution`](@ref)`(sf, z)`, the rate density at one redshift.
+
+[`RedshiftInterpolatedDistribution`](@ref) tabulates that density against a
+caller-supplied volume element and does not keep the source-frame model.
+"""
+abstract type AbstractSourceFrame end
+
+# Scalar in broadcast: `source_frame_distribution.(sf, z)` must not iterate fields.
+Base.broadcastable(sf::AbstractSourceFrame) = Ref(sf)
+
+"""
+    RedshiftInterpolatedDistribution(sf, differential_comoving_volume, z_grid)
+
+Detector-frame redshift density on `z_grid`,
+
+    y(z) = (dV_c/dz) · ψ(z) / (1 + z),
+
+wrapped in an [`InterpolatedDistribution`](@ref). `differential_comoving_volume` is the
+all-sky element (the `4π` is already in the array) and is stored as given: this
+constructor does not call `distance_and_volume_grid` or read a cosmology. When `sf` is a
+[`MadauDickinsonSourceFrame`](@ref), `ψ` is already in events s⁻¹ Mpc⁻³, so
+[`normalizer`](@ref) is the merger rate in events/sec.
+
+[`RedshiftDistribution`](@ref) is the other constructor: it rebuilds the volume from a
+cosmology `params` `NamedTuple`, and its normalizer is the raw Gpc⁻³ yr⁻¹ integral.
+"""
+struct RedshiftInterpolatedDistribution{D <: InterpolatedDistribution} <: ContinuousUnivariateDistribution
+    dist::D
+end
+
+function RedshiftInterpolatedDistribution(
+        sf::AbstractSourceFrame,
+        differential_comoving_volume::AbstractVector{<:Real},
+        z_grid::AbstractVector{<:Real},
+    )
+    length(differential_comoving_volume) == length(z_grid) || throw(
+        DimensionMismatch(
+            "differential_comoving_volume and z_grid must have the same length"
+        )
+    )
+    y = differential_comoving_volume .* source_frame_distribution.(Ref(sf), z_grid) ./ (1 .+ z_grid)
+    return RedshiftInterpolatedDistribution(InterpolatedDistribution(z_grid, y))
+end
+
+normalizer(d::RedshiftInterpolatedDistribution) = normalizer(d.dist)
+Base.minimum(d::RedshiftInterpolatedDistribution) = minimum(d.dist)
+Base.maximum(d::RedshiftInterpolatedDistribution) = maximum(d.dist)
+Base.eltype(d::RedshiftInterpolatedDistribution) = eltype(d.dist)
+Distributions.insupport(d::RedshiftInterpolatedDistribution, v::Real) = insupport(d.dist, v)
+Distributions.logpdf(d::RedshiftInterpolatedDistribution, v::Real) = logpdf(d.dist, v)
+Distributions.cdf(d::RedshiftInterpolatedDistribution, v::Real) = cdf(d.dist, v)
+Distributions.quantile(d::RedshiftInterpolatedDistribution, q::Real) = quantile(d.dist, q)
+Random.rand(rng::AbstractRNG, d::RedshiftInterpolatedDistribution) = rand(rng, d.dist)
+
+"""
     RedshiftDistribution(; params, source_frame_distribution, minimum_redshift = 0.0,
                          maximum_redshift = 10.0, n_grid = 1000)
 

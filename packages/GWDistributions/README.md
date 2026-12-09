@@ -8,10 +8,17 @@ Python/NumPyro `astrogwb.distributions` and built on [Distributions.jl](https://
 - `RedshiftDistribution`: detector-frame redshift density `ψ(z)/(1+z) · dV_c/dz` for any source-frame
   rate `ψ`, with `madau_dickinson_redshift_distribution` and
   `madau_dickinson_time_delayed_redshift_distribution` (mergers delayed from a formation rate by a
-  delay-time distribution) as ready-made factories;
+  delay-time distribution) as ready-made factories. Its normalizer is the raw Gpc⁻³ yr⁻¹ integral;
+  `total_merger_rate` converts that to events/sec. The default grid stays 1000 nodes on `[0, 10]`;
+- `MadauDickinsonSourceFrame` (`zpeak`, `R₀`) and `RedshiftInterpolatedDistribution`: the same
+  detector-frame density built from a caller-supplied all-sky `dV_c/dz`. The source-frame method is
+  already events s⁻¹ Mpc⁻³, so the table's normalizer is events/sec;
 - `InterpolatedDistribution`: tabulated density with trapezoid normalizer, `cdf` and `quantile`;
-- `MaxOfTwoNormals`, `MaxOfTwoUniforms`, `PowerLawDelay` (smooth through `α = -1`) and
-  `UniformCosine`, each with closed-form `cdf`/`quantile`;
+- `MaxOfTwoNormals`, `MaxOfTwoUniforms`, `OrderedUniformSourceMassPair`, `OrderedGaussianMassPair`,
+  `PowerLawDelay` (smooth through `α = -1`) and `UniformCosine`, each with closed-form `cdf`/`quantile`
+  where the law has one;
+- `UniformAlignedSpin` (`Uniform(-a_max, a_max)`, COBA default `0.05`) and `UniformTidal`
+  (`Uniform(0, lambda_max)`, COBA default `2000`). `AlignedSpinChiSimple` is a different law;
 - the default BBH mass law (`DefaultBBHPrimaryMass` / `DefaultBBHMassPair` with `planck_taper`).
 
 Cosmology comes from [BackgroundCosmology.jl](https://github.com/binado/BackgroundCosmology.jl).

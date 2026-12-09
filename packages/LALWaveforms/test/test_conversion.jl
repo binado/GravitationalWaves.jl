@@ -87,3 +87,27 @@ end
         end
     end
 end
+
+@testitem "CBCParameters" setup = [Common, Setup_conversion] begin
+    LW = LALWaveforms
+    base = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+
+    for extra in ((;), (a_1 = 0.3, tilt_1 = 1.0, phi_12 = 0.2), (eccentricity = 0.1,))
+        nt = merge(base, extra)
+        @test LW.bilby_parameters(CBCParameters(nt)) == LW.bilby_parameters(nt)
+    end
+    # Aligned components widen to bilby's magnitude and tilt.
+    typed = CBCParameters(merge(base, (chi_1 = 0.3, chi_2 = -0.2)))
+    nt = merge(base, (a_1 = 0.3, a_2 = 0.2, tilt_2 = Float64(π)))
+    @test LW.bilby_parameters(typed) == LW.bilby_parameters(nt)
+    # Narrow spin types keep the exact anti-aligned tilt, so the aligned LAL branch is taken.
+    narrow = CBCParameters(36.0, 29.0, 500.0, 0.4, 1.3, AlignedSpins(0.3f0, -0.2f0))
+    p = LW.bilby_parameters(narrow)
+    @test p.tilt_2 === Float64(π)
+    @test is_aligned(p.a_2, p.tilt_2)
+
+    f = range(0, 64; step = 1.0)
+    g = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
+    @test validate_parameters(f, typed, g) === nothing
+    @test_throws ArgumentError validate_parameters(f, CBCParameters(merge(base, (lambda_1 = 1.0,))), g)
+end

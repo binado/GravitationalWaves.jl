@@ -75,6 +75,39 @@ dependency to GWParameterConversion. Unlike these coordinate changes,
 The transformations and log determinants preserve ForwardDiff duals and BigFloat precision,
 including derivatives and nested derivatives at equal masses.
 
+## Typed parameters
+
+`CBCParameters` holds bilby's quantities (detector-frame `mass_1`, `mass_2` in solar masses,
+`luminosity_distance` in Mpc, `theta_jn`, `phase`) plus three component fields that select the
+physics, so variants combine through type parameters instead of one struct per combination:
+
+| field | types |
+|-------|-------|
+| `spins` | `AlignedSpins(chi_1, chi_2)`, `PrecessingSpins(a_1, a_2, tilt_1, tilt_2, phi_12, phi_jl)` |
+| `tides` | `NoTides()`, `Tides(lambda_1, lambda_2)` (an NSBH is `Tides(0, lambda_2)`) |
+| `orbit` | `QuasiCircular()`, `Eccentric(eccentricity)` |
+
+```julia
+p = CBCParameters(; chirp_mass = 28.0, mass_ratio = 0.8, luminosity_distance = 500.0,
+                  theta_jn = 0.4, phase = 1.3, chi_1 = 0.5, chi_2 = -0.3)
+# CBCParameters{Float64, AlignedSpins{Float64}, NoTides, QuasiCircular}
+
+CBCParameters(36.0, 29.0, 500.0, 0.4, 1.3, AlignedSpins(0.5, -0.3))  # positional, no conversion
+CBCParameters(p; tides = Tides(0.0, 400.0))                           # replace a component
+NamedTuple(p)                                                         # flat bilby keys, round-trips
+```
+
+The keyword and `NamedTuple` forms go through `convert_parameters`, so any mass
+parameterization works, and pick the components from the keys present at compile time.
+Consumers dispatch on the component types, for example
+`CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}`, so unsupported physics is a
+`MethodError`. Narrowing constructors check what they drop: `AlignedSpins(::PrecessingSpins)`
+needs tilts of 0 or π (or zero magnitudes), `NoTides(::Tides)` zero deformabilities and
+`QuasiCircular(::Eccentric)` zero eccentricity; `PrecessingSpins(::AlignedSpins)` always widens.
+
+To adapt your own parameter storage (source-frame masses with a cosmology, say), define a method
+that builds `CBCParameters` from your type; no supertype is needed.
+
 ## Skipping the consistency check
 
 `check_consistency=true` is the host default, including `InconsistentParametersError`. With

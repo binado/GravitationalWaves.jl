@@ -4,7 +4,8 @@
 Pure-Julia frequency-domain compact-binary waveforms, generic over `Real` and so
 differentiable with ForwardDiff and Mooncake. Each model is a generator type
 (`TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3`) implementing the `AbstractWaveforms` interface (`hphc_fd`, bilby's
-parameter names) shared with `LALWaveforms`. The black-hole models are ports of LALSimulation's
+parameter names, or typed `CBCParameters` re-exported from `GWParameterConversion`) shared with
+`LALWaveforms`. The black-hole models are ports of LALSimulation's
 TaylorF2, IMRPhenomD and IMRPhenomXAS. `IMRPhenomXAS_NRTidalv3` adds the NRTidalv3 tidal
 phase, amplitude and spin-tidal corrections on the PhenomXAS baseline.
 """
@@ -15,6 +16,8 @@ using LinearAlgebra: lu
 
 using GWParameterConversion: MTSUN_SI, PC_SI, MASS_KEYS, convert_parameters,
     is_aligned, aligned_spins_to_lal_frame
+using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins,
+    AbstractTides, NoTides, Tides, AbstractOrbit, QuasiCircular, Eccentric
 
 using AbstractWaveforms: AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator,
     frequency_bounds
@@ -26,6 +29,8 @@ export hphc_fd, amplitude_phase_fd, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
+export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
+    AbstractOrbit, QuasiCircular, Eccentric
 
 # Building blocks for later interfaces: one-frequency evaluation of the models.
 public taylorf2_pn_phasing, taylorf2_phasing, phenomd_model, phenomd_amplitude, phenomd_phase

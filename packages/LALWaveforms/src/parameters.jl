@@ -32,3 +32,15 @@ function bilby_parameters(params::NamedTuple)
         eccentricity = g(:eccentricity),
     )
 end
+
+"""
+    bilby_parameters(params::CBCParameters) -> NamedTuple
+
+The same `Float64` form from typed parameters. `AlignedSpins` are widened to bilby's
+magnitudes and tilts (`a = |chi|`, `tilt = π` for negative `chi`); `Eccentric` gives
+`eccentricity`. LAL waveforms here take no tides, so `Tides` throw `ArgumentError`.
+"""
+function bilby_parameters(p::CBCParameters)
+    p.tides isa NoTides || throw(ArgumentError("LALWaveforms does not support tides; use NoTides()"))
+    return bilby_parameters(NamedTuple(CBCParameters(p; spins = PrecessingSpins(p.spins))))
+end

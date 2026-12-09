@@ -7,6 +7,10 @@ const ALLOWED_KEYS = Tuple(unique((REQUIRED_KEYS..., OPTIONAL_KEYS..., MASS_KEYS
 # Only the NRTidal generator accepts dimensionless tidal deformabilities.
 accepts_tides(::AlignedSpinQuadrupolarWaveformGenerator) = false
 
+# Typed parameters each model accepts: the dispatch makes unsupported physics a `MethodError`.
+const AlignedBBHParameters = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
+const AlignedTidalParameters = CBCParameters{<:Number, <:AlignedSpins, <:AbstractTides, QuasiCircular}
+
 function parameter_keys(tidal::Bool)
     return tidal ? (ALLOWED_KEYS..., TIDAL_KEYS...) : ALLOWED_KEYS
 end
@@ -31,6 +35,19 @@ function aligned_parameters(params::NamedTuple)
     return (;
         mass_1 = nt.mass_1, mass_2 = nt.mass_2, luminosity_distance = nt.luminosity_distance,
         inclination = spins.iota, phase = nt.phase, chi_1 = spins.s1z, chi_2 = spins.s2z,
+    )
+end
+
+"""
+    aligned_parameters(params::CBCParameters) -> NamedTuple
+
+The same normalized form from typed parameters with `AlignedSpins`; the spin components
+are taken as given and the inclination is `theta_jn`.
+"""
+function aligned_parameters(p::CBCParameters{<:Number, <:AlignedSpins})
+    return (;
+        p.mass_1, p.mass_2, p.luminosity_distance, inclination = p.theta_jn, p.phase,
+        p.spins.chi_1, p.spins.chi_2,
     )
 end
 
@@ -67,6 +84,35 @@ function check_parameters(params::NamedTuple, tidal::Bool)
     return nothing
 end
 
+# Typed parameters: the component types replace the key and model-assumption checks.
+function check_parameters(p::CBCParameters, tidal::Bool)
+    p.spins isa AlignedSpins || throw(
+        ArgumentError(
+            "only AlignedSpins are supported; narrow with " *
+                "`CBCParameters(p; spins = AlignedSpins(p.spins))`, which checks the tilts"
+        )
+    )
+    p.orbit isa QuasiCircular || throw(
+        ArgumentError(
+            "eccentric orbits are not supported; narrow with " *
+                "`CBCParameters(p; orbit = QuasiCircular(p.orbit))`, which checks the eccentricity"
+        )
+    )
+    check_tides(p.tides, tidal)
+    return nothing
+end
+
+check_tides(::NoTides, tidal::Bool) = nothing
+function check_tides(tides::Tides, tidal::Bool)
+    tidal || throw(ArgumentError("this generator does not accept Tides; use NoTides()"))
+    for (key, lambda) in pairs((; tides.lambda_1, tides.lambda_2))
+        (isfinite(lambda) && lambda >= 0) || throw(
+            ArgumentError("tidal deformability `$key` must be finite and nonnegative, got $lambda")
+        )
+    end
+    return nothing
+end
+
 """
     tidal_lambdas(params, aligned) -> NamedTuple
 
@@ -80,8 +126,15 @@ function tidal_lambdas(params::NamedTuple, aligned::NamedTuple)
     )
 end
 
+tidal_lambdas(p::CBCParameters, aligned::NamedTuple) = tidal_lambdas(p.tides, aligned)
+function tidal_lambdas(::NoTides, aligned::NamedTuple)
+    zero_lambda = zero(aligned.mass_1)
+    return (; lambda_1 = zero_lambda, lambda_2 = zero_lambda)
+end
+tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
+
 """
-    validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
+    validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
 
 Everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
 or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
@@ -90,10 +143,14 @@ redundant mass parameters that disagree) and returns `nothing` otherwise. All mo
 quasi-circular and aligned-spin. `IMRPhenomXAS_NRTidalv3` also accepts nonnegative `lambda_1` and
 `lambda_2`; the other generators reject those keys.
 
+For `CBCParameters`, the components must be `AlignedSpins` and `QuasiCircular`, and
+`Tides` are accepted only by `IMRPhenomXAS_NRTidalv3`; otherwise `ArgumentError` names the
+narrowing conversion to apply. These are the combinations [`hphc_fd`](@ref) dispatches on.
+
 Call it on the host with the parameters of one draw, before differentiating or sampling `hphc_fd`.
 """
 function validate_parameters(
-        f::AbstractRange{Float64}, params::NamedTuple,
+        f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters},
         g::Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3},
     )
     Base.require_one_based_indexing(f)

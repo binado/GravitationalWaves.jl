@@ -207,6 +207,28 @@ function nrtidalv3_merger_frequency(m1, m2, chi1, chi2, lambda1, lambda2)
     return nu * (0.22 * qm * qs * qt) / (total * MTSUN_SI)
 end
 
+# `1 / (exp(z) + 1)` with `exp` applied only to a nonpositive argument.
+# Just above the lower edge `z` is thousands, so `exp(z)` overflows and a dual
+# number turns the finite primal zero into a NaN tangent.
+function stable_logistic_neg(z)
+    if z >= 0
+        e = exp(-z)
+        return e / (1 + e)
+    end
+    e = exp(z)
+    return 1 / (1 + e)
+end
+
+# d/dz of `stable_logistic_neg`.
+function stable_logistic_neg_derivative(z)
+    if z >= 0
+        e = exp(-z)
+        return -e / (1 + e)^2
+    end
+    e = exp(z)
+    return -e / (1 + e)^2
+end
+
 # Planck taper: 0 at and below `y1`, 1 at and above `y2`.
 function planck_taper(x, y1, y2)
     if x <= y1
@@ -216,7 +238,7 @@ function planck_taper(x, y1, y2)
     end
     width = y2 - y1
     z = width / (x - y1) + width / (x - y2)
-    return inv(exp(z) + 1)
+    return stable_logistic_neg(z)
 end
 
 function planck_taper_derivative(x, y1, y2)
@@ -225,9 +247,8 @@ function planck_taper_derivative(x, y1, y2)
     end
     width = y2 - y1
     z = width / (x - y1) + width / (x - y2)
-    taper = inv(exp(z) + 1)
     dz = -width / (x - y1)^2 - width / (x - y2)^2
-    return -exp(z) * dz * taper * taper
+    return stable_logistic_neg_derivative(z) * dz
 end
 
 # Effective Love-number enhancement, Abac et al. Eq. (27). `Mf` is dimensionless.

@@ -37,7 +37,8 @@ end
 
     model = FrequencyDomainWaveforms.nrtidalv3_model(1.4, 1.2, 0.05, -0.02, 500.0, 400.0)
     Mf_merger = (1.4 + 1.2) * FrequencyDomainWaveforms.MTSUN_SI * f_low
-    for Mf in (1.0e-4, 1.0e-3, 0.01, 0.02, 1.2 * Mf_merger, 1.25 * Mf_merger)
+    # The last point sits just above the phase taper, where the Planck argument is huge.
+    for Mf in (1.0e-4, 1.0e-3, 0.01, 0.02, 1.15 * Mf_merger + 1.0e-4, 1.2 * Mf_merger, 1.25 * Mf_merger)
         correction(x) = FrequencyDomainWaveforms.nrtidalv3_phase_correction(x, model, Mf_merger)
         expected = ForwardDiff.derivative(correction, Mf)
         analytic = FrequencyDomainWaveforms.nrtidalv3_phase_derivative(Mf, model, Mf_merger)
@@ -63,6 +64,37 @@ end
     @test all(isfinite, automatic)
     @test all(!=(0), automatic[1:2])
     @test automatic ≈ finite rtol = 1.0e-6 atol = 1.0e-8
+
+    # A 1 Hz bin just above merger makes the Planck argument ~1e4. The taper must
+    # stay finite there, and a loss that crosses the merger window must too.
+    f_merger = FrequencyDomainWaveforms.nrtidalv3_merger_frequency(1.4, 1.4, 0.0, 0.0, 800.0, 800.0)
+    M = 2.8 * FrequencyDomainWaveforms.MTSUN_SI
+    bin = ceil(f_merger)
+    edge_taper(y) = FrequencyDomainWaveforms.planck_taper(M * bin, y[1], 1.2 * y[1])
+    edge = ForwardDiff.gradient(edge_taper, [M * f_merger])
+    edge_slope = FrequencyDomainWaveforms.planck_taper_derivative(M * bin, M * f_merger, 1.2 * M * f_merger)
+    @test all(isfinite, edge)
+    @test isfinite(edge_slope)
+    @test edge[1] ≈ 0 atol = 1.0e-30
+    @test edge_slope ≈ 0 atol = 1.0e-30
+
+    f_hi = ceil(1.3 * f_merger) + 1
+    taper_f = range(0, f_hi; step = 1.0)
+    taper_generator = IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0, maximum_frequency = f_hi)
+    function taper_loss(x)
+        params = (
+            mass_1 = 1.4, mass_2 = 1.4, luminosity_distance = 100.0, theta_jn = 0.3,
+            phase = 0.2, lambda_1 = x[1], lambda_2 = x[2],
+        )
+        h = hphc_fd(taper_f, params, taper_generator)
+        return 1.0e46 * sum(abs2, h[:, 1])
+    end
+    taper_x0 = [800.0, 800.0]
+    taper_automatic = ForwardDiff.gradient(taper_loss, taper_x0)
+    taper_finite = grad(central_fdm(5, 1), taper_loss, taper_x0)[1]
+    @test all(isfinite, taper_automatic)
+    @test all(!=(0), taper_automatic)
+    @test taper_automatic ≈ taper_finite rtol = 1.0e-6 atol = 1.0e-8
 end
 
 # Complex h+ and hx from ripplegw 0.5.1 (GW-JAX-Team/ripple 3a61e76),

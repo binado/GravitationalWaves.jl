@@ -117,3 +117,81 @@ end
     )
     @test all(isfinite, grad)
 end
+
+@testitem "MadauDickinsonSourceFrame is events per second per cubic megaparsec" setup = [Common, Setup_redshift] begin
+    γ, κ, zpeak, R₀ = 2.7, 3.0, 2.0, 17.0
+    @test madau_dickinson_source_frame_distribution(0.0; γ, κ, zpeak) == 1.0
+    for z in (0.0, 0.4, 1.7, 3.0)
+        shape = madau_dickinson_source_frame_distribution(z; γ, κ, zpeak)
+        @test shape == madau_dickinson_rate(z, γ, κ, zpeak, 1.0)
+        @test shape ≈ (1 + (1 + zpeak)^(-(γ + κ))) * (1 + z)^γ /
+            (1 + ((1 + z) / (1 + zpeak))^(γ + κ))
+    end
+
+    sf = MadauDickinsonSourceFrame(; γ, κ, zpeak, R₀)
+    @test sf isa AbstractSourceFrame
+    @test source_frame_distribution(sf, 0.0) ≈ 1.0e-9 * R₀ / JULIAN_YEAR_SEC
+    @test source_frame_distribution(sf, 1.2) ≈
+        (1.0e-9 * R₀ / JULIAN_YEAR_SEC) *
+        madau_dickinson_source_frame_distribution(1.2; γ, κ, zpeak)
+    sf2 = MadauDickinsonSourceFrame(; γ, κ, zpeak, R₀ = 2 * R₀)
+    @test source_frame_distribution(sf2, 1.2) ≈ 2 * source_frame_distribution(sf, 1.2)
+
+    g = ForwardDiff.derivative(
+        zp -> source_frame_distribution(
+            MadauDickinsonSourceFrame(; γ, κ, zpeak = zp, R₀), 1.0
+        ),
+        zpeak,
+    )
+    @test isfinite(g) && g != 0.0
+end
+
+@testitem "RedshiftInterpolatedDistribution uses the supplied volume" setup = [Common, Setup_redshift] begin
+    sf = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀ = 17.0)
+    z = [0.0, 0.5, 1.0, 2.0]
+    # Not a cosmological volume element. The constructor must use this array as given.
+    volume = [0.0, 4.0, 8.0, 3.0]
+    d = RedshiftInterpolatedDistribution(sf, volume, z)
+    y = volume .* source_frame_distribution.(Ref(sf), z) ./ (1 .+ z)
+    @test d.dist.x === z
+    @test d.dist.y ≈ y rtol = 0 atol = 0
+    @test normalizer(d) ≈ GWDistributions._trapz(y, z)
+    @test_throws DimensionMismatch RedshiftInterpolatedDistribution(sf, volume, z[1:3])
+
+    @test isfinite(logpdf(d, 0.5))
+    @test logpdf(d, -0.1) == -Inf
+    @test cdf(d, quantile(d, 0.3)) ≈ 0.3 atol = 1.0e-12
+    @test all(s -> insupport(d, s), rand(MersenneTwister(7), d, 20))
+
+    # Same grid and volume as RedshiftDistribution: the probability density matches, and
+    # the normalizer is that distribution's total merger rate in events/sec.
+    c = cosmology(_RS_PARAMS)
+    zgrid = collect(range(0.0, 2.0; length = 51))
+    dvc = @. 4π * comoving_volume_element(c, zgrid)
+    tabulated = RedshiftInterpolatedDistribution(sf, dvc, zgrid)
+    rebuilt = madau_dickinson_redshift_distribution(;
+        params = _RS_PARAMS, maximum_redshift = 2.0, n_grid = 51
+    )
+    scale = 1.0e-9 / JULIAN_YEAR_SEC
+    @test tabulated.dist.y ≈ rebuilt.dist.y .* scale rtol = 1.0e-12
+    @test normalizer(tabulated) ≈ total_merger_rate(rebuilt) rtol = 1.0e-12
+    @test logpdf(tabulated, 0.8) ≈ logpdf(rebuilt, 0.8) rtol = 1.0e-10
+
+    # R₀ stays a dual through the table. A Float64 truncation would zero this derivative.
+    rate(R₀) = normalizer(
+        RedshiftInterpolatedDistribution(
+            MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀),
+            [0.0, 1.0e8, 2.0e8],
+            [0.0, 1.0, 2.0],
+        )
+    )
+    @test ForwardDiff.derivative(rate, 17.0) ≈ rate(17.0) / 17.0 rtol = 1.0e-10
+
+    density(γ) = begin
+        frame = MadauDickinsonSourceFrame(; γ, κ = 3.0, zpeak = 2.0, R₀ = 17.0)
+        nodes = collect(range(0.0, 2.0; length = 11))
+        column = collect(range(0.0, 1.0e9; length = 11))
+        return logpdf(RedshiftInterpolatedDistribution(frame, column, nodes), 0.7)
+    end
+    @test isfinite(ForwardDiff.derivative(density, 2.7))
+end

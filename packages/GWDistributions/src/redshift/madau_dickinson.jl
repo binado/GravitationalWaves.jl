@@ -34,6 +34,52 @@ function total_merger_rate(
     return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
 end
 
+"""
+    madau_dickinson_source_frame_distribution(z; γ, κ, zpeak) -> Real
+
+Madau–Dickinson shape `ψ` with `ψ(0) = 1`. The denominator exponent is `γ + κ`.
+Equal to [`madau_dickinson_rate`](@ref)`(z, γ, κ, zpeak, 1)`. The keyword is `zpeak`;
+the Gpc⁻³ yr⁻¹ rate keeps the ASCII name `z_peak`.
+"""
+function madau_dickinson_source_frame_distribution(z::Real; γ::Real, κ::Real, zpeak::Real)
+    return madau_dickinson_rate(z, γ, κ, zpeak, 1.0)
+end
+
+"""
+    MadauDickinsonSourceFrame(; γ, κ, zpeak, R₀)
+
+Madau–Dickinson source frame, including the local merger rate `R₀` in Gpc⁻³ yr⁻¹.
+[`source_frame_distribution`](@ref) is `(1e-9 · R₀ / yr) · ψ(z)` in events s⁻¹ Mpc⁻³,
+so a detector-frame table built from it has an events/sec [`normalizer`](@ref).
+"""
+struct MadauDickinsonSourceFrame{
+        Tγ <: Real, Tκ <: Real, Tzpeak <: Real, TR₀ <: Real,
+    } <: AbstractSourceFrame
+    γ::Tγ
+    κ::Tκ
+    zpeak::Tzpeak
+    R₀::TR₀
+end
+
+function MadauDickinsonSourceFrame(; γ::Real, κ::Real, zpeak::Real, R₀::Real)
+    γp, κp, zpeakp, R₀p = promote(γ, κ, zpeak, R₀)
+    return MadauDickinsonSourceFrame(γp, κp, zpeakp, R₀p)
+end
+
+"""
+    source_frame_distribution(model::MadauDickinsonSourceFrame, z) -> Real
+
+Events s⁻¹ Mpc⁻³ at redshift `z`: `(1e-9 · R₀ / JULIAN_YEAR_SEC) · ψ(z)`, with
+`ψ(0) = 1`. This is not [`source_frame_distribution(::RedshiftDistribution, z, params)`](@ref),
+which stays in Gpc⁻³ yr⁻¹.
+"""
+function source_frame_distribution(model::MadauDickinsonSourceFrame, z::Real)
+    shape = madau_dickinson_source_frame_distribution(
+        z; γ = model.γ, κ = model.κ, zpeak = model.zpeak
+    )
+    return (1.0e-9 * model.R₀ / JULIAN_YEAR_SEC) * shape
+end
+
 # Adapts the `params` NamedTuple to `madau_dickinson_rate`.
 function _madau_dickinson_source_frame(z, params)
     return madau_dickinson_rate(

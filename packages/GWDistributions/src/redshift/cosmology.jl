@@ -1,8 +1,12 @@
 using BackgroundCosmology: AbstractCosmology, FlatLCDM, lookback_time, age, E, H0, Ωm
 
-# Hubble time 1/H₀ in Gyr. BackgroundCosmology's own version is internal, so it is restated
-# here; the constants match its conversions (Mpc = 3.085677581e22 m, Julian-year Gyr).
-const _METERS_PER_MPC = 3.085677581e22
+# Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
+# only the cosmic-time conversion does. The megaparsec is the LAL parsec,
+# `LAL_PC_SI * 1e6` (`LALConstants.h`): the same product as
+# `GWParameterConversion.PC_SI * 1e6` and `BackgroundCosmology.METERS_PER_MPC`.
+# The truncated `3.085677581e22` is that definition with the tail removed.
+const _LAL_PC_SI = 3.085677581491367278913937957796471611e16
+const _METERS_PER_MPC = _LAL_PC_SI * 1.0e6
 const _SECONDS_PER_GYR = JULIAN_YEAR_SEC * 1.0e9
 
 _hubble_time_gyr(H0_km_s_mpc::Real) = _METERS_PER_MPC / (1000 * H0_km_s_mpc) / _SECONDS_PER_GYR

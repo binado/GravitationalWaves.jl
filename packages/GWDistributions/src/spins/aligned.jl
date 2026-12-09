@@ -1,7 +1,7 @@
 using Distributions
 using Random
 
-export AlignedSpinChiSimple, BNS_SPIN_A_MAX
+export AlignedSpinChiSimple, BNS_SPIN_A_MAX, UniformAlignedSpin
 
 const BNS_SPIN_A_MAX = 0.99
 
@@ -38,4 +38,53 @@ function Random.rand(rng::AbstractRNG, d::AlignedSpinChiSimple)
     abs_cos_tilt = rand(rng, T)
     magnitude = a * abs_cos_tilt
     return rand(rng, Bool) ? magnitude : -magnitude
+end
+
+"""
+    UniformAlignedSpin(; a_max = 0.05)
+
+Aligned spin `Uniform(-a_max, a_max)`. The COBA default is `a_max = 0.05`. This is not
+[`AlignedSpinChiSimple`](@ref), which draws `a_max * U(0, 1) * U(0, 1)` with default
+`a_max = 0.99`.
+"""
+struct UniformAlignedSpin{T <: Real} <: ContinuousUnivariateDistribution
+    a_max::T
+    function UniformAlignedSpin{T}(a_max::T) where {T <: Real}
+        a_max > 0 || throw(ArgumentError("a_max must be positive"))
+        return new{T}(a_max)
+    end
+end
+
+function UniformAlignedSpin(; a_max::Real = 0.05)
+    a = float(a_max)
+    return UniformAlignedSpin{typeof(a)}(a)
+end
+
+Base.eltype(::Type{<:UniformAlignedSpin{T}}) where {T} = T
+Base.eltype(d::UniformAlignedSpin) = eltype(typeof(d))
+Base.minimum(d::UniformAlignedSpin) = -d.a_max
+Base.maximum(d::UniformAlignedSpin) = d.a_max
+
+function Distributions.insupport(d::UniformAlignedSpin, value::Real)
+    return abs(value) <= d.a_max
+end
+
+function Distributions.logpdf(d::UniformAlignedSpin, value::Real)
+    insupport(d, value) || return oftype(-log(d.a_max), -Inf)
+    return -log(2 * d.a_max)
+end
+
+function Distributions.cdf(d::UniformAlignedSpin, value::Real)
+    span = 2 * d.a_max
+    value <= -d.a_max && return zero(value / span)
+    value >= d.a_max && return one(value / span)
+    return (value + d.a_max) / span
+end
+
+function Distributions.quantile(d::UniformAlignedSpin, q::Real)
+    return -d.a_max + 2 * d.a_max * q
+end
+
+function Random.rand(rng::AbstractRNG, d::UniformAlignedSpin)
+    return -d.a_max + 2 * d.a_max * rand(rng, eltype(d))
 end

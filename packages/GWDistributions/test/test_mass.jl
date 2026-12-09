@@ -379,3 +379,77 @@ end
     @test mean(samples) ≈ 1.1 + 2 * 1.4 / 3 atol = 5.0e-3
     @test_throws ArgumentError MaxOfTwoUniforms(0.0, 0.0)
 end
+
+@testitem "OrderedUniformSourceMassPair" setup = [Common, Setup_mass] begin
+    @test BNS_MASS_LOW == 1.1 && BNS_MASS_HIGH == 2.5
+    d = OrderedUniformSourceMassPair()
+    @test d.low == BNS_MASS_LOW && d.high == BNS_MASS_HIGH
+    @test length(d) == 2
+    width = d.high - d.low
+    on_support = log(2) - 2 * log(width)
+    @test logpdf(d, (1.8, 1.4)) ≈ on_support
+    @test logpdf(d, [1.8, 1.4]) ≈ on_support
+    # The corner is on the closed triangle, so the density stays the constant.
+    @test logpdf(d, (d.low, d.low)) ≈ on_support
+    @test logpdf(d, (d.high, d.low)) ≈ on_support
+    @test logpdf(d, (1.2, 1.8)) == -Inf
+    @test logpdf(d, (1.0, 1.0)) == -Inf
+    @test logpdf(d, (2.6, 1.4)) == -Inf
+    @test !insupport(d, [1.8]) && insupport(d, (2.0, 1.5))
+    # Interior composition with the primary marginal and a uniform secondary.
+    m1, m2 = 2.0, 1.4
+    @test logpdf(d, (m1, m2)) ≈
+        logpdf(MaxOfTwoUniforms(d.low, width), m1) + logpdf(Uniform(d.low, m1), m2)
+    # Constant density on a triangle of area width²/2.
+    @test exp(on_support) * width^2 / 2 ≈ 1.0
+
+    draws = rand(MersenneTwister(11), d, 200)
+    @test size(draws) == (2, 200)
+    @test all(draws[1, :] .>= draws[2, :])
+    @test all(i -> insupport(d, (draws[1, i], draws[2, i])), axes(draws, 2))
+
+    grad = ForwardDiff.gradient(
+        v -> logpdf(OrderedUniformSourceMassPair(; low = v[1], high = v[2]), (1.8, 1.4)),
+        [1.1, 2.5],
+    )
+    @test grad[1] ≈ 2 / width
+    @test grad[2] ≈ -2 / width
+    @test_throws ArgumentError OrderedUniformSourceMassPair(; low = 2.0, high = 1.0)
+end
+
+@testitem "OrderedGaussianMassPair" setup = [Common, Setup_mass] begin
+    μ, σ = 1.4, 0.1
+    d = OrderedGaussianMassPair(; mass_mean = μ, mass_sigma = σ)
+    @test length(d) == 2
+    component = Normal(μ, σ)
+    for (m1, m2) in ((1.5, 1.2), (1.4, 1.4), (0.5, -2.0), (μ, μ - 5σ))
+        composed = logpdf(MaxOfTwoNormals(μ, σ), m1) +
+            logpdf(truncated(component, -Inf, m1), m2)
+        @test logpdf(d, (m1, m2)) ≈ composed
+        @test logpdf(d, [m1, m2]) ≈ composed
+    end
+    # No lower truncation: a secondary far below the mean is still on support.
+    @test isfinite(logpdf(d, (1.4, -10.0)))
+    # Far in the left tail `logcdf` underflows, so the truncated composition is NaN.
+    # The cancelled expression stays finite.
+    @test logpdf(d, (-100.0, -110.0)) ≈
+        log(2) + logpdf(component, -100.0) + logpdf(component, -110.0)
+    @test logpdf(d, (1.2, 1.5)) == -Inf
+    @test logpdf(d, (Inf, 1.0)) == -Inf
+    # The m₁ marginal of the joint is MaxOfTwoNormals.
+    m1 = 1.55
+    marginal, _ = quadgk(m2 -> exp(logpdf(d, (m1, m2))), -Inf, m1; rtol = 1.0e-10)
+    @test marginal ≈ exp(logpdf(MaxOfTwoNormals(μ, σ), m1)) rtol = 1.0e-8
+
+    draws = rand(MersenneTwister(12), d, 100)
+    @test all(draws[1, :] .>= draws[2, :])
+    @test all(i -> isfinite(logpdf(d, (draws[1, i], draws[2, i]))), axes(draws, 2))
+
+    grad = ForwardDiff.gradient(
+        v -> logpdf(OrderedGaussianMassPair(; mass_mean = v[1], mass_sigma = v[2]), (1.5, 1.2)),
+        [μ, σ],
+    )
+    @test all(isfinite, grad)
+    @test grad != zeros(2)
+    @test_throws ArgumentError OrderedGaussianMassPair(; mass_mean = 1.0, mass_sigma = 0.0)
+end

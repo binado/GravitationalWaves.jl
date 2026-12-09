@@ -49,7 +49,7 @@ Generators retain fixed configuration; parameter-dependent coefficients are eval
 abstract type AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator end
 
 """
-    amplitude_phase_fd(f::AbstractRange{Float64}, params::NamedTuple,
+    amplitude_phase_fd(f::AbstractRange{Float64}, params,
                     generator::AlignedSpinQuadrupolarWaveformGenerator) -> (; amplitude, phase)
 
 Inclination-independent frequency-domain strain represented as `amplitude .* exp.(im .* phase)`.
@@ -69,7 +69,7 @@ must support this method under the same conditions as their `hphc_fd` implementa
 function amplitude_phase_fd end
 
 """
-    hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, generator::AbstractWaveformGenerator) -> Matrix
+    hphc_fd(f::AbstractRange{Float64}, params, generator::AbstractWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
 
@@ -77,7 +77,9 @@ Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
 (detector-frame solar masses, or other mass parameters that convert to them),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`, `tilt_1`,
 `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. Tidal generators also accept dimensionless
-`lambda_1` and `lambda_2` (default 0); other generators reject those keys.
+`lambda_1` and `lambda_2` (default 0); other generators reject those keys. Backends may also
+accept `GWParameterConversion.CBCParameters`, dispatching on its spin, tide and orbit components
+so that unsupported physics is a `MethodError`.
 
 Whether `hphc_fd` checks the parameter values is up to the backend. Backends that avoid runtime
 checks trust them and leave the checks to [`validate_parameters`](@ref), which
@@ -102,7 +104,8 @@ function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerato
     return FrequencySeries(data; epoch = 0.0, frequency_spacing = frequency_spacing(prototype), channels = (:plus, :cross))
 end
 
-function hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::AlignedSpinQuadrupolarWaveformGenerator)
+# `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase_fd`.
+function hphc_fd(f::AbstractRange{Float64}, params, g::AlignedSpinQuadrupolarWaveformGenerator)
     a = amplitude_phase_fd(f, params, g)
     cfac = cos(params.theta_jn)
     pfac = 0.5 * (1.0 + cfac * cfac)
@@ -114,7 +117,7 @@ function hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::AlignedSpinQu
 end
 
 """
-    validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, generator::AbstractWaveformGenerator) -> nothing
+    validate_parameters(f::AbstractRange{Float64}, params, generator::AbstractWaveformGenerator) -> nothing
 
 Check that `hphc_fd(f, params, generator)` is well defined: the grid, the parameter names, and the
 parameter values (positive masses and distance, aligned spins, ...). Throws `ArgumentError` (or
@@ -123,7 +126,7 @@ a more specific error) on invalid input and returns `nothing` otherwise.
 Meant to run once on the host, before compiling `hphc_fd` or sampling with it, for the backends
 whose `hphc_fd` does not check parameter values. The fallback accepts everything.
 """
-validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::AbstractWaveformGenerator) = nothing
+validate_parameters(f::AbstractRange{Float64}, params, ::AbstractWaveformGenerator) = nothing
 
 """
     approximant(generator) -> String

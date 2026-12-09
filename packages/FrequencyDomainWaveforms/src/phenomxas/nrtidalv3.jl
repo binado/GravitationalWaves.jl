@@ -35,7 +35,8 @@ end
 # inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
 # Inputs are trusted; run `validate_parameters` on the host first.
 function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::NamedTuple, g::IMRPhenomXAS_NRTidalv3,
+        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
+        g::IMRPhenomXAS_NRTidalv3,
     )
     base = aligned_parameters(params)
     T, p = promote_parameters(merge(base, tidal_lambdas(params, base)))

@@ -5,7 +5,8 @@ Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz), foll
 bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names and
 units: required `mass_1`, `mass_2` (detector-frame solar masses),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`,
-`tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`.
+`tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. `CBCParameters` without tides are also
+accepted (see [`bilby_parameters`](@ref)).
 
 `f` must start at 0 and have a positive step, as bilby assumes. The output is zero
 outside `minimum_frequency ≤ f ≤ maximum_frequency`.
@@ -112,13 +113,15 @@ function time_shift!(h, f, f_min, f_max, dt)
 end
 
 """
-    validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, generator::LALWaveformGenerator) -> nothing
+    validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::LALWaveformGenerator) -> nothing
 
 Check the grid and the parameter names and redundant mass parameters, as [`hphc_fd`](@ref) does
 before calling LAL (which itself rejects unphysical values with a [`LALError`](@ref)). Provided
 so generic code can validate with any backend.
 """
-function validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::LALWaveformGenerator)
+function validate_parameters(
+        f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, ::LALWaveformGenerator,
+    )
     check_frequency_grid(f)
     bilby_parameters(params)
     return nothing

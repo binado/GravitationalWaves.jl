@@ -58,6 +58,19 @@ Parameter values are not checked by `hphc_fd` or `amplitude_phase_fd`. Call
 keys, spins that are not (anti-)aligned, a nonzero `eccentricity`, non-positive masses or distance,
 and frequency ranges the model cannot produce, and returns `nothing` otherwise.
 
+Typed `CBCParameters` (re-exported from [`GWParameterConversion`](../GWParameterConversion)) are
+accepted as well and give the same output. The black-hole models take
+`CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}` and `IMRPhenomXAS_NRTidalv3`
+also takes `Tides`; other combinations are a `MethodError` in `hphc_fd`, and `validate_parameters`
+names the narrowing conversion to apply:
+
+```julia
+p = CBCParameters(params)  # a_i and tilt_i give PrecessingSpins
+p = CBCParameters(p; spins = AlignedSpins(p.spins))  # checks the tilts are 0 or π
+validate_parameters(f, p, generator)
+h = hphc_fd(f, p, generator)
+```
+
 ## Automatic differentiation
 
 AD support is restricted to ForwardDiff and Mooncake. The frequency grid and generator

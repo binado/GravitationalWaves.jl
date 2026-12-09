@@ -299,7 +299,9 @@ end
 # unwrapped phase, zero outside `[f_start, f_max]`. Grids may start above zero; the loop never
 # evaluates the model at `f = 0`. The inclination factors are applied by `hphc_fd`. Inputs are
 # trusted; run `validate_parameters` on the host first.
-function amplitude_phase_fd(f::AbstractRange{Float64}, params::NamedTuple, g::TaylorF2)
+function amplitude_phase_fd(
+        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters}, g::TaylorF2,
+    )
     T, p = promote_parameters(aligned_parameters(params))
     f_min, f_max = frequency_bounds(g, f)
     f_start = start_frequency(g, f_min)

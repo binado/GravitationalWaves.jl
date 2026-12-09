@@ -24,6 +24,8 @@ export component_masses_to_chirp_mass_and_mass_ratio,
 export effective_spin, effective_precessing_spin, is_aligned, aligned_spins_to_lal_frame,
     transform_precessing_initial_conditions, spins_to_lal_frame
 export convert_parameters, InconsistentParametersError
+export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
+    AbstractOrbit, QuasiCircular, Eccentric
 
 include("constants.jl")
 include("masses.jl")
@@ -31,5 +33,6 @@ include("mass_coordinates.jl")
 include("spins.jl")
 include("frames.jl")
 include("convert.jl")
+include("parameters.jl")
 
 end

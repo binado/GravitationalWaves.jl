@@ -2,6 +2,8 @@
     TabulatedPSD(frequencies, values; kind=:psd, interpolation=:linear)
     TabulatedPSD(table::AbstractMatrix; kind=:psd, interpolation=:linear)
     TabulatedPSD(path_or_io, delim::AbstractChar; kind=:psd, interpolation=:linear)
+    TabulatedPSD(name::Symbol; kind=:psd, interpolation=:linear)
+    TabulatedPSD(name::AbstractString; kind=:psd, interpolation=:linear)
 
 A one-sided strain PSD table, with frequencies in Hz and densities in strain²/Hz.
 Use `kind=:asd` for strain/√Hz input; it is squared before interpolation.
@@ -12,6 +14,7 @@ to `Float64` vectors. The frequency table may be nonuniform.
 Matrices and files must have exactly two columns: frequency and density.
 File delimiters are passed directly to `DelimitedFiles.readdlm`; blank lines
 and `#` comments are supported. No delimiter, header or unit conversion is inferred.
+For a bundled curve name from `available_psds()`, the delimiter is supplied automatically.
 """
 struct TabulatedPSD
     frequencies::Vector{Float64}

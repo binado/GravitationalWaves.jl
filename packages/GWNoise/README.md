@@ -81,11 +81,12 @@ Frequency-domain draws and PSD preparation do not need an FFT backend.
 `available_psds()` lists twelve bundled designs: A+, Virgo O5 low/high, KAGRA
 128 Mpc, ET D and COBA 10/15/20 km, and CE reference, 20 km,
 20 km post-merger, and 40 km low-frequency curves. `psd_path(name)` accepts
-a symbol or string and returns a local table path.
+a symbol or string and returns a local table path. `TabulatedPSD(name)` loads a
+bundled curve directly by symbol or string.
 
 ```julia
 using GWNoise
-curve = TabulatedPSD(psd_path(:AplusDesign), ' ')
+curve = TabulatedPSD(:AplusDesign)
 value = psd(100.0, curve)
 ```
 
@@ -98,5 +99,5 @@ GWDetectors provides independent geometry and default sensitivity mappings:
 
 ```julia
 using GWDetectors
-curve = TabulatedPSD(psd_path(sensitivities.H1), ' ')
+curve = TabulatedPSD(sensitivities.H1)
 ```

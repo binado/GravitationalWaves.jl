@@ -73,8 +73,8 @@ h = hphc_fd(f, params, generator)  # ordinary matrix: plus/cross columns
 `mass_1`/`mass_2` you may pass any other mass parameters that
 [GWParameterConversion](packages/GWParameterConversion) can convert (for example `chirp_mass` and `mass_ratio`).
 
-Scope for now: frequency domain only, uniform `AbstractRange` grids starting at 0, detector-frame masses,
-no tidal parameters.
+Scope for now: frequency domain only, uniform `AbstractRange` grids starting at 0, detector-frame masses.
+`IMRPhenomXAS_NRTidalv3` in FrequencyDomainWaveforms accepts `lambda_1` and `lambda_2`; the other native generators do not.
 
 ## FrequencyDomainWaveforms: native, differentiable waveforms
 

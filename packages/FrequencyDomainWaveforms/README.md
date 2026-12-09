@@ -11,6 +11,7 @@ parameter names, units and mass conversions. The code is generic over `Real`, so
 | `TaylorF2()` | post-Newtonian stationary-phase inspiral, aligned spins, optional SPA amplitude corrections |
 | `IMRPhenomD()` | aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | default aligned-spin quadrupole inspiral-merger-ringdown (Pratten et al. 2020) |
+| `IMRPhenomXAS_NRTidalv3()` | PhenomXAS plus NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
 
 ```julia
 using FrequencyDomainWaveforms
@@ -69,7 +70,15 @@ the configured frequency interval.
 
 ## Scope
 
-- Frequency domain, uniform `AbstractRange` grids, detector-frame masses, no tidal parameters.
+- Frequency domain, uniform `AbstractRange` grids, detector-frame masses.
+  `TaylorF2`, `IMRPhenomD` and `IMRPhenomXAS` reject `lambda_1` and `lambda_2`.
+  `IMRPhenomXAS_NRTidalv3` accepts those dimensionless deformabilities (default 0) and adds
+  the NRTidalv3 phase, the NRTidalv2 amplitude correction, and the quadrupole/octupole
+  spin-tidal terms. Its Planck taper is 1–1.2 merger frequencies in amplitude and
+  1.15–1.35 in phase. The coalescence-time condition is imposed at
+  `min(f_merger, last(f) + Δf)`, and a post-merger floor is applied on the supplied
+  frequency array, so the same physical frequency can differ between two grids.
+  Generate on one uniform grid and interpolate elsewhere.
   All models evaluate the supplied frequencies directly and accept grids starting above zero,
   without a DC bin.
   Grid validation runs in `validate_parameters`, outside waveform evaluation.
@@ -109,6 +118,14 @@ The comparison covers equal and unequal masses, ordered component labels, high s
 high mass ratio, moving cutoffs and alternative frequency settings. LAL is the value oracle.
 Across these cases, the largest complex-polarization error relative to the largest sample
 is below `8e-12` (below `2e-13` for the tested ordinary stellar-mass binaries).
+
+`IMRPhenomXAS_NRTidalv3` keeps that PhenomXAS baseline and adds the NRTidalv3 layer from
+[Ripple revision 3a61e76](https://github.com/GW-JAX-Team/ripple/tree/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b)
+(`IMRPhenomXAS_NRTidalv3`, not an `IMRPhenomD_NRTidalv3` model). The tidal phase, the reused
+NRTidalv2 amplitude, the quadrupole/octupole spin-tidal terms, and the merger taper follow
+that implementation, including its grid-dependent alignment. Against ripplegw 0.5.1 at
+equal-mass, unequal-spin, high-tide and low-deformability points, the largest
+complex-polarization error relative to the largest sample is about `2e-11`.
 
 ## Tests
 

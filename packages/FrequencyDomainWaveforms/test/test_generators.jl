@@ -37,6 +37,12 @@ end
         s = IMRPhenomD()
         @test validate_parameters(f, base, s) === nothing
         @test_throws ArgumentError validate_parameters(f, merge(base, (; foo = 1.0)), s)
+        @test_throws ArgumentError validate_parameters(f, merge(base, (; lambda_1 = 400.0, lambda_2 = 400.0)), s)
+        tidal = IMRPhenomXAS_NRTidalv3()
+        @test approximant(tidal) == "IMRPhenomXAS_NRTidalv3"
+        @test validate_parameters(f, merge(base, (; lambda_1 = 400.0, lambda_2 = 50.0)), tidal) === nothing
+        @test validate_parameters(f, base, tidal) === nothing
+        @test_throws ArgumentError validate_parameters(f, merge(base, (; lambda_1 = -1.0)), tidal)
         @test_throws ArgumentError validate_parameters(f, Base.structdiff(base, (; phase = 0.0)), s)
         # Precessing spins and eccentricity are outside both models.
         @test_throws ArgumentError validate_parameters(f, merge(base, (; a_1 = 0.5, tilt_1 = 0.7)), s)

@@ -76,7 +76,8 @@ Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
 `params` is a `NamedTuple` with bilby's parameter names and units: required `mass_1`, `mass_2`
 (detector-frame solar masses, or other mass parameters that convert to them),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`, `tilt_1`,
-`tilt_2`, `phi_12`, `phi_jl`, `eccentricity`.
+`tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. Tidal generators also accept dimensionless
+`lambda_1` and `lambda_2` (default 0); other generators reject those keys.
 
 Whether `hphc_fd` checks the parameter values is up to the backend. Backends that avoid runtime
 checks trust them and leave the checks to [`validate_parameters`](@ref), which

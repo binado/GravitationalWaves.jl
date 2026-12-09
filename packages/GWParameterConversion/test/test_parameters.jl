@@ -93,6 +93,16 @@ end
         # A zero magnitude is aligned whatever its tilt.
         @test AlignedSpins(PrecessingSpins(0.0, 0.5, 1.0, 0.0, 0.0, 0.0)) === AlignedSpins(0.0, 0.5)
         @test_throws ArgumentError AlignedSpins(PrecessingSpins(0.3, 0.0, 1.0, 0.0, 0.0, 0.0))
+        # Narrow element types keep the exact anti-aligned angle and promote to it.
+        for aligned in (AlignedSpins(-0.3f0, 0.2f0), AlignedSpins(-1, 0))
+            wide = PrecessingSpins(aligned)
+            @test wide.tilt_1 === Float64(π)
+            @test AlignedSpins(wide) == AlignedSpins(Float64.((aligned.chi_1, aligned.chi_2))...)
+        end
+        big_wide = PrecessingSpins(AlignedSpins(big"-0.3", big"0.2"))
+        @test big_wide isa PrecessingSpins{BigFloat}
+        big_back = AlignedSpins(big_wide)
+        @test big_back.chi_1 == big"-0.3" && big_back.chi_2 == big"0.2"
     end
 
     @testset "tides and orbit" begin

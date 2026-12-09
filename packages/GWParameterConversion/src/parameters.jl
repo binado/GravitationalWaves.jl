@@ -238,8 +238,13 @@ function AlignedSpins(spins::PrecessingSpins)
             "spins are not aligned: tilt_1 and tilt_2 must be 0 or π, or the magnitude zero"
         )
     )
-    return AlignedSpins(spins.a_1 * cos(spins.tilt_1), spins.a_2 * cos(spins.tilt_2))
+    return AlignedSpins(
+        _aligned_component(spins.a_1, spins.tilt_1), _aligned_component(spins.a_2, spins.tilt_2)
+    )
 end
+# `a cos(tilt)`, with the anti-aligned tilt as an exact sign flip: `cos(Float64(π)) == -1` only
+# in `Float64`, and wider types such as `BigFloat` would otherwise lose the round trip.
+_aligned_component(a, tilt) = tilt == Float64(π) ? -a : a * cos(tilt)
 
 PrecessingSpins(spins::PrecessingSpins) = spins
 function PrecessingSpins(spins::AlignedSpins)
@@ -250,7 +255,10 @@ function PrecessingSpins(spins::AlignedSpins)
     )
 end
 # bilby's `arccos(sign(chi))`, except that zero spins get tilt 0 (the magnitude is zero anyway).
-_aligned_tilt(chi) = chi < 0 ? oftype(chi, Float64(π)) : zero(chi)
+# The angle stays the exact double `Float64(π)` that `is_aligned` compares with; the
+# `PrecessingSpins` constructor promotes the magnitudes to it, so narrower spin types
+# (`Float32`, integers) still round-trip as aligned.
+_aligned_tilt(chi) = chi < 0 ? Float64(π) : 0.0
 
 NoTides(::NoTides) = NoTides()
 function NoTides(tides::Tides)

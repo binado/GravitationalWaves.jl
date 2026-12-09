@@ -4,7 +4,9 @@ FrequencyDomainWaveforms implements native differentiable FD models with LALSimu
 
 - Prefer LAL over papers or Ripple when they disagree; preserve LAL operation order.
   Scope is uniform `AbstractRange` grids, detector-frame masses, aligned spins,
-  quasi-circular binaries, and no tides. Evaluate supplied frequencies directly,
+  and quasi-circular binaries. `IMRPhenomXAS_NRTidalv3` is the tidal exception:
+  its corrections follow ripple commit 3a61e76 (NRTidalv3 on PhenomXAS), including
+  that model's grid-dependent merger alignment. Evaluate supplied frequencies directly,
   including nonzero starts; TaylorF2 retains LAL's grid-step-dependent `-1/Δf` shift.
 - Run `validate_parameters` on the host; keep grids and generators fixed and
   `maximum_frequency` positive. Kernels remain generic over `Real`, type stable,

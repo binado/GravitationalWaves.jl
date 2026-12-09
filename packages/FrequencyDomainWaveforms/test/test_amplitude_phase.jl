@@ -10,7 +10,7 @@ end
         mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
         theta_jn = 0.4, phase = 0.2, a_1 = 0.5, a_2 = 0.3,
     )
-    for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
+    for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
             @test G <: AlignedSpinQuadrupolarWaveformGenerator
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)

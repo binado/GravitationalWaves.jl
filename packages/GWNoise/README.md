@@ -28,8 +28,9 @@ log frequency; this requires positive frequencies and densities. ASD is squared
 before interpolation. `asd(f, curve)` evaluates the square root of the resulting PSD.
 Use `psd.(frequencies, curve)` or `asd.(frequencies, curve)` for collections of
 frequencies; each curve broadcasts as a scalar.
-Evaluation outside file coverage throws; `psd(f, curve; outside=:zero)` explicitly
-requests zero fill. Frequencies must be strictly increasing; densities nonnegative.
+Evaluation outside file coverage throws by default. Use `outside=:zero` with `psd`
+or `asd` to mark inactive bins for whitening, or `outside=:inf` for zero
+inverse-variance weight. Frequencies must be strictly increasing; densities nonnegative.
 
 ## Plain-array conventions
 

@@ -58,13 +58,15 @@ end
 
 Evaluate a one-sided PSD at a frequency (Hz). Use `psd.(frequencies, curve)`
 for a collection of frequencies; the curve broadcasts as a scalar.
-Frequencies outside the table throw unless `outside=:zero` is explicit.
+Frequencies outside the table throw by default. Use `outside=:zero` to mark
+inactive bins for whitening, or `outside=:inf` for zero inverse-variance weight.
 """
 function psd(f::Real, curve::TabulatedPSD; outside = :error)
-    outside in (:error, :zero) || throw(ArgumentError("outside must be :error or :zero"))
+    outside in (:error, :zero, :inf) || throw(ArgumentError("outside must be :error, :zero or :inf"))
     x, y = curve.frequencies, curve.values
     if !(first(x) <= f <= last(x))
         outside === :zero && return 0.0
+        outside === :inf && return Inf
         throw(DomainError(f, "frequency outside PSD coverage"))
     end
     i = min(searchsortedlast(x, f), length(x) - 1)

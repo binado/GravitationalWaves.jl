@@ -7,7 +7,12 @@ using TestItems
     @test psd.(1, [curve, curve]) == [4, 4]
     @test asd(1, curve) == 2
     @test psd.([-1, 5], curve; outside = :zero) == [0, 0]
+    @test psd.([-1, 0, 1, 4, 5], curve; outside = :inf) == [Inf, 2, 4, 10, Inf]
+    @test asd.([-1, 0, 1, 4, 5], curve; outside = :inf) == [Inf, sqrt(2), 2, sqrt(10), Inf]
+    @test asd.([-1, 5], curve; outside = :zero) == [0, 0]
     @test_throws DomainError psd(5, curve)
+    @test_throws DomainError asd(-1, curve)
+    @test_throws ArgumentError psd(1, curve; outside = :invalid)
     @test_throws ArgumentError TabulatedPSD([1, 1], [2, 3])
     @test_throws ArgumentError TabulatedPSD([1, 2], [2, -3])
     asd_curve = TabulatedPSD(joinpath(@__DIR__, "data", "asd.csv"), ','; kind = :asd)

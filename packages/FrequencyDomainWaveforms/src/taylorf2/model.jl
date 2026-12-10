@@ -317,7 +317,7 @@ end
 # TaylorF2 (`XLALSimInspiralTaylorF2`) kernel preparation on the supplied frequencies.
 # Grids may start above zero; the kernel never evaluates the model at `f = 0`. Inputs are
 # trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::TaylorF2, f_start, f_max)
+function build_kernel(::Any, f::AbstractRange{Float64}, p, g::TaylorF2, f_start, f_max)
     delta_f = step(f)
     m1 = p.mass_1
     m2 = p.mass_2

@@ -246,7 +246,7 @@ end
 
 # IMRPhenomXAS kernel preparation: zero outside `[f_start, f_max]` and above the inclusive
 # cutoff `0.3 / M_sec`. Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS, f_start, f_max)
+function build_kernel(::Any, f::AbstractRange{Float64}, p, g::IMRPhenomXAS, f_start, f_max)
     f_ref = phenom_reference_frequency(g, f_start)
     model = phenomxas_model(p.mass_1, p.mass_2, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(p.mass_1, p.mass_2, p.luminosity_distance)

@@ -99,8 +99,8 @@ once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for plus and
 function hphc_fd end
 
 """Generate peak-relative polarizations on a prototype's frequency grid; its epoch and channels are ignored."""
-function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerator)
-    data = hphc_fd(frequencies(prototype), params, g)
+function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerator; kwargs...)
+    data = hphc_fd(frequencies(prototype), params, g; kwargs...)
     return FrequencySeries(data; epoch = 0.0, frequency_spacing = frequency_spacing(prototype), channels = (:plus, :cross))
 end
 

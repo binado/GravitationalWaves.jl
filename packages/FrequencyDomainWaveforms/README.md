@@ -41,8 +41,10 @@ Changing the inclination does not change amplitude or phase.
 
 Each model implements `build_kernel` once per call and shares a fused frequency-loop driver for
 `amplitude_phase_fd` and `hphc_fd`: coefficients are prepared once, then a plain loop evaluates one
-scalar kernel per active frequency bin and writes directly to the output arrays. The methods trust
-their inputs; run
+scalar kernel per active frequency bin and writes directly to the output arrays. Both
+`amplitude_phase_fd(f, params, generator; threaded = false)` and `hphc_fd(f, params, generator; threaded = false)`
+accept `threaded::Bool = false` to opt into chunked `Base.Threads` execution across active frequency
+bins (keep `threaded = false` when differentiating with Mooncake). The methods trust their inputs; run
 `validate_parameters` on the host first.
 
 The element type of the output follows the parameters, so dual numbers pass through:

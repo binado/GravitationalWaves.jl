@@ -4,6 +4,7 @@
 const XAS_G4 = (0.0, 0.25, 0.75, 1.0)
 const XAS_G5 = (0.0, 0.5 - 1 / (2sqrt(2.0)), 0.5, 0.5 + 1 / (2sqrt(2.0)), 1.0)
 const XAS_DPHASE0 = 5 / (128 * Float64(π)^(5 / 3))
+const XAS_PHASE_PREFAC = -(3 * Float64(π)^(-5 / 3) / 128)
 
 # The tiny collocation systems retain pivoting and differentiate both A and b.
 function xas_solve(rows::NTuple{N, Any}, b::NTuple{N, Any}) where {N}
@@ -42,12 +43,23 @@ function xas_amp_cv(i, r, S)
         xas_amp_unequal_spin_cv(ntuple(j -> c[j + 36], Val(6)), r.eta, S, r.chia, r.delta)
 end
 
-function xas_inspiral_phase(coefficients::NamedTuple, f)
+function xas_inspiral_phase(coefficients::NamedTuple, f, f13 = cbrt(f))
     pn, logs, sigma = coefficients.pn, coefficients.logs, coefficients.sigma
-    phi = sum(ntuple(i -> pn[i] * f^((i - 1) / 3), Val(9)))
-    phi += logs[1] * f^(5 / 3) * log(f) + logs[2] * f^2 * log(f) + logs[3] * f^(8 / 3) * log(f)
-    phi += sum(ntuple(i -> sigma[i] * f^((i + 7) / 3), Val(4)))
-    return -(3 * Float64(π)^(-5 / 3) / 128) * phi * f^(-5 / 3)
+    f23 = f13 * f13
+    f43 = f * f13
+    f53 = f * f23
+    f2 = f * f
+    f73 = f2 * f13
+    f83 = f2 * f23
+    f3 = f2 * f
+    f103 = f3 * f13
+    f113 = f3 * f23
+    logf = log(f)
+    phi = pn[1] + pn[2] * f13 + pn[3] * f23 + pn[4] * f + pn[5] * f43 +
+        pn[6] * f53 + pn[7] * f2 + pn[8] * f73 + pn[9] * f83
+    phi += (logs[1] * f53 + logs[2] * f2 + logs[3] * f83) * logf
+    phi += sigma[1] * f83 + sigma[2] * f3 + sigma[3] * f103 + sigma[4] * f113
+    return XAS_PHASE_PREFAC * phi / f53
 end
 
 function xas_dinspiral_phase(coefficients::NamedTuple, f)
@@ -58,9 +70,12 @@ function xas_dinspiral_phase(coefficients::NamedTuple, f)
     return -(3 * Float64(π)^(-5 / 3) / 128) * value
 end
 
-function xas_rd_phase(coefficients::NamedTuple, f)
+function xas_rd_phase(coefficients::NamedTuple, f, f13 = cbrt(f))
     c = coefficients.c
-    return c[1] * f + 1.5c[2] * f^(2 / 3) - c[3] / f - c[4] / (3f^3) +
+    f23 = f13 * f13
+    invf = inv(f)
+    invf3 = invf * invf * invf
+    return c[1] * f + 1.5c[2] * f23 - c[3] * invf - (c[4] / 3) * invf3 +
         coefficients.c_l / coefficients.fdamp * atan((f - coefficients.f_rd) / coefficients.fdamp)
 end
 
@@ -71,7 +86,10 @@ end
 
 function xas_int_phase(coefficients::NamedTuple, f)
     b = coefficients.b
-    return b[1] * f + b[2] * log(f) - b[3] / f - b[4] / (2f^2) - b[5] / (3f^3) +
+    invf = inv(f)
+    invf2 = invf * invf
+    invf3 = invf2 * invf
+    return b[1] * f + b[2] * log(f) - b[3] * invf - 0.5 * b[4] * invf2 - (b[5] / 3) * invf3 +
         2coefficients.c_l / coefficients.fdamp * atan((f - coefficients.f_rd) / (2coefficients.fdamp))
 end
 
@@ -120,11 +138,11 @@ function xas_phase_coefficients(r, chi1, chi2)
     return (; ins, int, rd, f1, f2, alpha0, alpha1, beta0, beta1, eta = r.eta)
 end
 
-function phenomxas_phase(coefficients::NamedTuple, f)
+function phenomxas_phase(coefficients::NamedTuple, f, f13 = cbrt(f))
     value = if f < coefficients.f1
-        xas_inspiral_phase(coefficients.ins, f)
+        xas_inspiral_phase(coefficients.ins, f, f13)
     elseif f > coefficients.f2
-        xas_rd_phase(coefficients.rd, f) + coefficients.beta0 + coefficients.beta1 * f
+        xas_rd_phase(coefficients.rd, f, f13) + coefficients.beta0 + coefficients.beta1 * f
     else
         xas_int_phase(coefficients.int, f) + coefficients.alpha0 + coefficients.alpha1 * f
     end
@@ -142,9 +160,17 @@ function xas_dphase(coefficients::NamedTuple, f)
     return value / coefficients.eta
 end
 
-function xas_inspiral_amp(coefficients::NamedTuple, f)
-    return sum(ntuple(i -> coefficients.pn[i] * f^((i - 1) / 3), Val(7))) +
-        sum(ntuple(i -> coefficients.rho[i] * f^((i + 6) / 3), Val(3)))
+function xas_inspiral_amp(coefficients::NamedTuple, f, f13 = cbrt(f))
+    pn, rho = coefficients.pn, coefficients.rho
+    f23 = f13 * f13
+    f43 = f * f13
+    f53 = f * f23
+    f2 = f * f
+    f73 = f2 * f13
+    f83 = f2 * f23
+    f3 = f2 * f
+    return pn[1] + pn[2] * f13 + pn[3] * f23 + pn[4] * f + pn[5] * f43 +
+        pn[6] * f53 + pn[7] * f2 + rho[1] * f73 + rho[2] * f83 + rho[3] * f3
 end
 
 function xas_dinspiral_amp(coefficients::NamedTuple, f)
@@ -185,16 +211,15 @@ function xas_amplitude_coefficients(r, chi1, chi2)
     return (; ins, rd, f1, f4, width, delta)
 end
 
-function phenomxas_amplitude(a, f)
-    value = if f < a.f1
-        xas_inspiral_amp(a.ins, f)
+function phenomxas_amplitude(a, f, f13 = cbrt(f))
+    if f < a.f1
+        return xas_inspiral_amp(a.ins, f, f13) / (f * sqrt(f13))
     elseif f > a.f4
-        xas_rd_amp(a.rd, f)
+        return xas_rd_amp(a.rd, f) / (f * sqrt(f13))
     else
         t = (f - a.f1) / a.width
-        f^(7 / 6) / evalpoly(t, a.delta)
+        return inv(evalpoly(t, a.delta))
     end
-    return value * f^(-7 / 6)
 end
 
 function phenomxas_model(m1in, m2in, chi1in, chi2in, fref, phase)
@@ -211,29 +236,23 @@ function phenomxas_model(m1in, m2in, chi1in, chi2in, fref, phase)
     return (; r, amplitude, phase = phase_coefficients, M_sec, linb, phiref)
 end
 
-# IMRPhenomXAS on the supplied frequencies: nonnegative amplitude and unwrapped phase, zero
-# outside `[f_start, f_max]` and above the inclusive cutoff `0.3 / M_sec`. The inclination
-# factors are applied by `hphc_fd`. Inputs are trusted; run `validate_parameters` on the host first.
-function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters}, g::IMRPhenomXAS,
-    )
-    T, p = promote_parameters(aligned_parameters(params))
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    amplitude = zeros(T, length(f))
-    phase = zeros(T, length(f))
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
-    lo > hi && return (; amplitude, phase)
+struct PhenomXASKernel{M, T, C}
+    model::M
+    norm::T
+    cutoff::C
+end
 
+(k::PhenomXASKernel)(f, i) = phenomxas_amplitude_phase(f[i], k.model, k.norm, k.cutoff)
+
+# IMRPhenomXAS kernel preparation: zero outside `[f_start, f_max]` and above the inclusive
+# cutoff `0.3 / M_sec`. Inputs are trusted; run `validate_parameters` on the host first.
+function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS, f_start, f_max)
     f_ref = phenom_reference_frequency(g, f_start)
     model = phenomxas_model(p.mass_1, p.mass_2, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(p.mass_1, p.mass_2, p.luminosity_distance)
     norm = amp0 * sqrt(2model.r.eta / 3) * Float64(π)^(-1 / 6)
     cutoff = 0.3 / model.M_sec
-    for i in lo:hi
-        amplitude[i], phase[i] = phenomxas_amplitude_phase(f[i], model, norm, cutoff)
-    end
-    return (; amplitude, phase)
+    return PhenomXASKernel(model, norm, cutoff)
 end
 
 # Scalar evaluation at a positive frequency in Hz, using coefficients prepared once per
@@ -241,8 +260,9 @@ end
 function phenomxas_amplitude_phase(frequency, model, norm, cutoff)
     frequency <= cutoff || return (zero(norm), zero(norm))
     Mf = model.M_sec * frequency
-    amp = norm * phenomxas_amplitude(model.amplitude, Mf)
-    phi = phenomxas_phase(model.phase, Mf) + model.linb * Mf + model.phiref
+    f13 = cbrt(Mf)
+    amp = norm * phenomxas_amplitude(model.amplitude, Mf, f13)
+    phi = phenomxas_phase(model.phase, Mf, f13) + model.linb * Mf + model.phiref
     return canonical_amplitude_phase(amp, phi)
 end
 

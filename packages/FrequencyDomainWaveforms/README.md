@@ -39,9 +39,10 @@ Both vectors are zero at DC and outside waveform support, with phase set to zero
 amplitude vanishes. TaylorF2's signed LAL amplitude is absorbed into the phase by a π shift.
 Changing the inclination does not change amplitude or phase.
 
-Each model implements `amplitude_phase_fd` directly. The Phenom models prepare their coefficients
-once, then a plain loop evaluates one scalar kernel per frequency and fills the amplitude and
-phase vectors, which are returned in a named tuple. The method trusts its inputs; run
+Each model implements `build_kernel` once per call and shares a fused frequency-loop driver for
+`amplitude_phase_fd` and `hphc_fd`: coefficients are prepared once, then a plain loop evaluates one
+scalar kernel per active frequency bin and writes directly to the output arrays. The methods trust
+their inputs; run
 `validate_parameters` on the host first.
 
 The element type of the output follows the parameters, so dual numbers pass through:

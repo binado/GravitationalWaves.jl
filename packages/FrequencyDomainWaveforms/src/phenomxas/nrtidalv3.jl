@@ -31,22 +31,54 @@ function nrtidalv3_xas_phase(bbh, linb, Mf, Mfref, bbh_ref, phi_ref, coalescence
         psi - Float64(π)
 end
 
+struct NRTidalv3Kernel{BA, BP, TM, V, T}
+    bbh_amplitude::BA
+    bbh_phase::BP
+    tidal::TM
+    nr_phase::V
+    cutoff::T
+    M_sec::T
+    norm::T
+    amp0::T
+    Mf_merger::T
+    amplitude_end::T
+    phase_start::T
+    phase_end::T
+    linb::T
+    Mfref::T
+    bbh_ref::T
+    phi_ref::T
+    coalescence_phase::T
+end
+
+function (k::NRTidalv3Kernel)(f, i)
+    frequency = f[i]
+    frequency <= k.cutoff || return (zero(k.amp0), zero(k.amp0))
+    Mf = k.M_sec * frequency
+    Mf < k.amplitude_end || return (zero(k.amp0), zero(k.amp0))
+    f13 = cbrt(Mf)
+    v = NRTIDAL_PI_CBRT * f13
+    x = v * v
+    bbh_amp = k.norm * phenomxas_amplitude(k.bbh_amplitude, Mf, f13)
+    tidal_amp = nrtidal_amplitude_correction_from_v(v, x, k.tidal.kappa, k.amp0)
+    window = 1 - planck_taper(Mf, k.Mf_merger, k.amplitude_end)
+    signed = window * (bbh_amp + tidal_amp)
+    psi = if Mf <= k.phase_start
+        k.nr_phase[i]
+    else
+        taper = planck_taper(Mf, k.phase_start, k.phase_end)
+        k.nr_phase[i] * (1 - taper) + nrtidalv3_pn_phase_from_v(v, k.tidal) * taper
+    end + nrtidalv3_spin_phase_from_v(v, x, k.tidal)
+    bbh = phenomxas_phase(k.bbh_phase, Mf, f13)
+    phi = nrtidalv3_xas_phase(bbh, k.linb, Mf, k.Mfref, k.bbh_ref, k.phi_ref, k.coalescence_phase, psi)
+    return canonical_amplitude_phase(signed, phi)
+end
+
 # Nonnegative amplitude and unwrapped phase. Zero outside `[f_start, f_max]`, above the
 # inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
 # Inputs are trusted; run `validate_parameters` on the host first.
-function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
-        g::IMRPhenomXAS_NRTidalv3,
-    )
-    base = aligned_parameters(params)
-    T, p = promote_parameters(merge(base, tidal_lambdas(params, base)))
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    amplitude = zeros(T, length(f))
-    phase = zeros(T, length(f))
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
-    lo > hi && return (; amplitude, phase)
-
+function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
+    T = typeof(p.mass_1)
     f_ref = phenom_reference_frequency(g, f_start)
     remnant = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
     bbh_amplitude = xas_amplitude_coefficients(remnant, p.chi_1, p.chi_2)
@@ -65,32 +97,19 @@ function amplitude_phase_fd(
     linb = nrtidalv3_phase_derivative(Mf_align, tidal, Mf_merger) - xas_dphase(bbh_phase, Mf_align)
     phi_ref = nrtidalv3_phase_correction(Mfref, tidal, Mf_merger)
 
+    phase_start = 1.15 * Mf_merger
+    phase_end = 1.35 * Mf_merger
+    amplitude_end = 1.2 * Mf_merger
     nr_phase = zeros(T, length(f))
-    for i in eachindex(f)
-        if f[i] > 0
-            nr_phase[i] = nrtidalv3_nr_phase(M_sec * f[i], tidal)
+    for (i, fi) in pairs(f)
+        if fi > 0 && fi <= cutoff && M_sec * fi < amplitude_end
+            nr_phase[i] = nrtidalv3_nr_phase(M_sec * fi, tidal)
         end
     end
     nrtidalv3_freeze_minimum!(nr_phase, f, 0.9 * f_merger)
 
-    phase_start = 1.15 * Mf_merger
-    phase_end = 1.35 * Mf_merger
-    amplitude_end = 1.2 * Mf_merger
-    for i in lo:hi
-        frequency = f[i]
-        frequency <= cutoff || continue
-        Mf = M_sec * frequency
-        bbh_amp = norm * phenomxas_amplitude(bbh_amplitude, Mf)
-        x = (Float64(π) * Mf)^(2 / 3)
-        tidal_amp = nrtidal_amplitude_correction(x, tidal.kappa, amp0)
-        window = 1 - planck_taper(Mf, Mf_merger, amplitude_end)
-        signed = window * (bbh_amp + tidal_amp)
-        taper = planck_taper(Mf, phase_start, phase_end)
-        psi = nr_phase[i] * (1 - taper) + nrtidalv3_pn_phase(Mf, tidal) * taper +
-            nrtidalv3_spin_phase(Mf, tidal)
-        bbh = phenomxas_phase(bbh_phase, Mf)
-        phi = nrtidalv3_xas_phase(bbh, linb, Mf, Mfref, bbh_ref, phi_ref, p.phase, psi)
-        amplitude[i], phase[i] = canonical_amplitude_phase(signed, phi)
-    end
-    return (; amplitude, phase)
+    return NRTidalv3Kernel(
+        bbh_amplitude, bbh_phase, tidal, nr_phase, cutoff, M_sec, norm, amp0,
+        Mf_merger, amplitude_end, phase_start, phase_end, linb, Mfref, bbh_ref, phi_ref, p.phase,
+    )
 end

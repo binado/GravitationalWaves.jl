@@ -579,21 +579,18 @@ phenomd_phase(model::PhenomDModel, Mf) = _phenomd_phase(model, Mf, useful_powers
 
 # --- driver -----------------------------------------------------------------------------
 
-# IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`) on the supplied frequencies: nonnegative amplitude
-# and unwrapped phase, zero outside `[f_start, f_max]` and above `min(f_max, 0.2 / M)`. The upper
-# edge is rounded down to a multiple of `step(f)` and excluded, as in LAL. The inclination factors
-# are applied by `hphc_fd`. Inputs are trusted; run `validate_parameters` on the host first.
-function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters}, g::IMRPhenomD,
-    )
-    T, p = promote_parameters(aligned_parameters(params))
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    amplitude = zeros(T, length(f))
-    phase = zeros(T, length(f))
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
-    lo > hi && return (; amplitude, phase)
+struct PhenomDKernel{M, T, C}
+    model::M
+    amp0::T
+    cutoff::C
+end
 
+(k::PhenomDKernel)(f, i) = phenomd_amplitude_phase(f[i], k.model, k.amp0, k.cutoff)
+
+# IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`) kernel preparation: zero outside `[f_start, f_max]`
+# and above `min(f_max, 0.2 / M)`. The upper edge is rounded down to a multiple of `step(f)` and
+# excluded, as in LAL. Inputs are trusted; run `validate_parameters` on the host first.
+function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomD, f_start, f_max)
     m1 = p.mass_1
     m2 = p.mass_2
     f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)
@@ -604,10 +601,7 @@ function amplitude_phase_fd(
     f_ref = phenom_reference_frequency(g, f_start)
     model = phenomd_model(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(m1, m2, p.luminosity_distance)
-    for i in lo:hi
-        amplitude[i], phase[i] = phenomd_amplitude_phase(f[i], model, amp0, cutoff)
-    end
-    return (; amplitude, phase)
+    return PhenomDKernel(model, amp0, cutoff)
 end
 
 # Scalar evaluation at a positive frequency in Hz. Coefficients and the LAL-rounded upper

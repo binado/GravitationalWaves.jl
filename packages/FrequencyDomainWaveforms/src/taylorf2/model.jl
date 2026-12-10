@@ -295,21 +295,30 @@ function check_waveform_inputs(g::TaylorF2, delta_f, params::NamedTuple, f_start
     return nothing
 end
 
-# TaylorF2 (`XLALSimInspiralTaylorF2`) on the supplied frequencies: nonnegative amplitude and
-# unwrapped phase, zero outside `[f_start, f_max]`. Grids may start above zero; the loop never
-# evaluates the model at `f = 0`. The inclination factors are applied by `hphc_fd`. Inputs are
+struct TaylorF2Kernel{P, A, T}
+    pi_m::T
+    pn::P
+    correction::A
+    amp0::T
+    shft::Float64
+    phase::T
+    ref_phasing::T
+end
+
+function (k::TaylorF2Kernel)(f, i)
+    frequency = f[i]
+    v = cbrt(k.pi_m * frequency)
+    phasing = taylorf2_phasing(k.pn, v)
+    amp = k.amp0 * taylorf2_amplitude_factor(k.correction, v) * v
+    x = (phasing + ((k.shft * frequency - 2.0 * k.phase) - k.ref_phasing)) - PI_4
+    return canonical_amplitude_phase(amp, -x)
+end
+
+# TaylorF2 (`XLALSimInspiralTaylorF2`) kernel preparation on the supplied frequencies.
+# Grids may start above zero; the kernel never evaluates the model at `f = 0`. Inputs are
 # trusted; run `validate_parameters` on the host first.
-function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters}, g::TaylorF2,
-    )
-    T, p = promote_parameters(aligned_parameters(params))
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
+function build_kernel(f::AbstractRange{Float64}, p, g::TaylorF2, f_start, f_max)
     delta_f = step(f)
-    amplitude = zeros(T, length(f))
-    phase = zeros(T, length(f))
-    lo > hi && return (; amplitude, phase)
     m1 = p.mass_1
     m2 = p.mass_2
     r = p.luminosity_distance * 1.0e6 * PC_SI
@@ -329,13 +338,5 @@ function amplitude_phase_fd(
     amp0 = -4.0 * m1 * m2 / r * MRSUN_SI * MTSUN_SI * sqrt(Float64(π) / 12.0)
     ref_phasing = f_ref != 0 ? taylorf2_phasing(pn, cbrt(pi_m * f_ref)) : zero(amp0)
 
-    for i in lo:hi
-        frequency = f[i]
-        v = cbrt(pi_m * frequency)
-        phasing = taylorf2_phasing(pn, v)
-        amp = amp0 * taylorf2_amplitude_factor(correction, v) * v
-        x = (phasing + ((shft * frequency - 2.0 * p.phase) - ref_phasing)) - PI_4
-        amplitude[i], phase[i] = canonical_amplitude_phase(amp, -x)
-    end
-    return (; amplitude, phase)
+    return TaylorF2Kernel(pi_m, pn, correction, amp0, shft, p.phase, ref_phasing)
 end

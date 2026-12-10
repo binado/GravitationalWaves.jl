@@ -25,6 +25,14 @@ using TestItems
         return (; t = [0.0, 1.0], mode_indices = ((2, 0), (3, -1)), modes = complex.(reshape(p.x[1:4], 2, 2), reshape(p.x[2:5], 2, 2)))
     end
 
+    struct ADQuadrupole <: AbstractWaveforms.AlignedSpinQuadrupolarWaveformGenerator end
+    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{Float64}, p, ::ADQuadrupole)
+        n = length(f)
+        amp = [p.x[1] * fi + p.x[2] for fi in f]
+        phase = [p.x[3] * fi + p.x[4] for fi in f]
+        return (; amplitude = amp, phase)
+    end
+
     # Compare the gradient of `f` at `x` from every backend with 5th-order finite differences.
     function check_gradients(f, x; backends = BACKENDS, rtol = 1.0e-6, atol = 1.0e-8)
         reference = grad(central_fdm(5, 1), f, x)[1]
@@ -65,6 +73,13 @@ end
                 sum(h[Chan = At(:plus)]) + 0.2 * sum(h[Chan = At(:cross)])
             end,
             [0.7, 0.2, 0.4, 0.3, theta],
+        )
+        check_gradients(
+            x -> begin
+                h = hphc_fd(0.0:1.0:4.0, (; x = x[1:4], theta_jn = x[5]), ADQuadrupole())
+                sum(real, h[:, 1]) + 0.2 * sum(imag, h[:, 2])
+            end,
+            [0.3, 0.5, 0.7, 0.2, theta],
         )
     end
 end

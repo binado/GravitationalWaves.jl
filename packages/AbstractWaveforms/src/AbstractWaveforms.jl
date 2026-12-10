@@ -105,15 +105,25 @@ function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerato
 end
 
 # `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase_fd`.
+function assemble_hphc(amplitude, phase, theta_jn)
+    cfac = cos(theta_jn)
+    pfac = oftype(cfac, 0.5) * (one(cfac) + cfac * cfac)
+    T = promote_type(eltype(amplitude), eltype(phase), typeof(cfac), typeof(pfac))
+    h = Matrix{Complex{T}}(undef, length(amplitude), 2)
+    for i in eachindex(amplitude, phase)
+        amp = amplitude[i]
+        s, c = sincos(phase[i])
+        re = amp * c
+        im_part = amp * s
+        h[i, 1] = complex(pfac * re, pfac * im_part)
+        h[i, 2] = complex(cfac * im_part, -(cfac * re))
+    end
+    return h
+end
+
 function hphc_fd(f::AbstractRange{Float64}, params, g::AlignedSpinQuadrupolarWaveformGenerator)
     a = amplitude_phase_fd(f, params, g)
-    cfac = cos(params.theta_jn)
-    pfac = 0.5 * (1.0 + cfac * cfac)
-    re = a.amplitude .* cos.(a.phase)
-    im = a.amplitude .* sin.(a.phase)
-    plus = complex.(pfac .* re, pfac .* im)
-    cross = complex.(cfac .* im, .-(cfac .* re))
-    return hcat(plus, cross)
+    return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
 end
 
 """

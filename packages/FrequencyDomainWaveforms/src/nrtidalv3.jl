@@ -268,11 +268,18 @@ function nrtidalv3_dynamical_love_derivative(model::NRTidalv3Model, Mf)
         2 * Float64(π) * (model.s1 - 1) * model.s2 * love / (1 + love)^2
 end
 
-function nrtidalv3_pn_powers(Mf)
-    x = (Float64(π) * Mf)^(2 / 3)
+const NRTIDAL_PI_CBRT = cbrt(Float64(π))
+const NRTIDAL_AMP_PREFAC = -18 * sqrt(Float64(π) / 5)
+
+function nrtidalv3_pn_powers_from_v(v)
+    x = v * v
     x2 = x * x
-    x32 = x * sqrt(x)
+    x32 = x * v
     return x, x2, x * x2, x32, x32 * x
+end
+
+function nrtidalv3_pn_powers(Mf)
+    return nrtidalv3_pn_powers_from_v(cbrt(Float64(π) * Mf))
 end
 
 function nrtidalv3_pade_ratio(x, x2, x3, x32, x52, n1, n32, n2, n52, n3, d1, d32)
@@ -298,8 +305,8 @@ function nrtidalv3_nr_phase(Mf, model::NRTidalv3Model)
 end
 
 # 7.5PN tidal phase used above the merger taper.
-function nrtidalv3_pn_phase(Mf, model::NRTidalv3Model)
-    x, x2, _, x32, x52 = nrtidalv3_pn_powers(Mf)
+function nrtidalv3_pn_phase_from_v(v, model::NRTidalv3Model)
+    x, x2, _, x32, x52 = nrtidalv3_pn_powers_from_v(v)
     phaseA = -model.c_NewtA * x52 * model.kappaA * (
         1 + model.c_1A * x + model.c_3over2A * x32 + model.c_2A * x2 + model.c_5over2A * x52
     )
@@ -309,11 +316,15 @@ function nrtidalv3_pn_phase(Mf, model::NRTidalv3Model)
     return phaseA + phaseB
 end
 
+nrtidalv3_pn_phase(Mf, model::NRTidalv3Model) = nrtidalv3_pn_phase_from_v(cbrt(Float64(π) * Mf), model)
+
+function nrtidalv3_spin_phase_from_v(v, x, model::NRTidalv3Model)
+    return model.pfaN * (model.c2pn / v + model.c3pn * v + model.c3p5pn * x)
+end
+
 function nrtidalv3_spin_phase(Mf, model::NRTidalv3Model)
-    pif = Float64(π) * Mf
-    return model.pfaN * (
-        model.c2pn / pif^(1 / 3) + model.c3pn * pif^(1 / 3) + model.c3p5pn * pif^(2 / 3)
-    )
+    v = cbrt(Float64(π) * Mf)
+    return nrtidalv3_spin_phase_from_v(v, v * v, model)
 end
 
 # Tidal plus spin-tidal phase, with the NR/PN blend and no post-merger floor.
@@ -401,11 +412,23 @@ function nrtidalv3_phase_derivative(Mf, model::NRTidalv3Model, Mf_merger)
     return nrtidalv3_spin_dphase(Mf, model) + dnr * (1 - taper) + dpn * taper - (nr - pn) * dtaper
 end
 
-# NRTidalv2 amplitude added to the black-hole baseline. `x = (π M f)^(2/3)`.
-function nrtidal_amplitude_correction(x, kappa, amp0)
+# NRTidalv2 amplitude added to the black-hole baseline. `x = (π M f)^(2/3)`, `v = sqrt(x)`.
+function nrtidal_amplitude_correction_from_v(v, x, kappa, amp0)
+    x2 = x * x
+    x4 = x2 * x2
+    x134 = x2 * x * sqrt(v)
     numerator = 1 + 4.157407407407407 * x + 2519.111111111111 * x^2.89
-    denominator = 1 + 13477.8073677 * x^4
-    return -9 * kappa * x^(13 / 4) * (numerator / denominator) * amp0 * 2 * sqrt(Float64(π) / 5)
+    denominator = 1 + 13477.8073677 * x4
+    return NRTIDAL_AMP_PREFAC * kappa * amp0 * x134 * (numerator / denominator)
+end
+
+function nrtidal_amplitude_correction(x, kappa, amp0)
+    x2 = x * x
+    x4 = x2 * x2
+    x134 = x2 * x * sqrt(sqrt(x))
+    numerator = 1 + 4.157407407407407 * x + 2519.111111111111 * x^2.89
+    denominator = 1 + 13477.8073677 * x4
+    return NRTIDAL_AMP_PREFAC * kappa * amp0 * x134 * (numerator / denominator)
 end
 
 # Floor the NR phase once it starts rising again after `0.9 f_merger` (Abac et al. Sec. IV G).

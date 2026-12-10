@@ -48,5 +48,6 @@ include("phenomxas/utils.jl")
 include("phenomxas/model.jl")
 include("nrtidalv3.jl")
 include("phenomxas/nrtidalv3.jl")
+include("execution.jl")
 
 end

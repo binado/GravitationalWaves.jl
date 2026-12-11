@@ -12,6 +12,23 @@ using TestItems
     @test probe.seen[] == times(td)
 end
 
+@testitem "FrequencySeries hphc_fd forwards kwargs" setup = [Common] begin
+    struct KwargsProbe <: AbstractWaveformGenerator
+        seen::Base.RefValue{Any}
+    end
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::KwargsProbe; threaded::Bool = false)
+        g.seen[] = threaded
+        return zeros(ComplexF64, length(f), 2)
+    end
+
+    probe = KwargsProbe(Ref{Any}(nothing))
+    fd = FrequencySeries(zeros(9, 1); epoch = 1126259460.0, frequency_spacing = 0.5, channels = (:H1,))
+    hphc_fd(fd, (;), probe; threaded = true)
+    @test probe.seen[] === true
+    hphc_fd(fd, (;), probe; threaded = false)
+    @test probe.seen[] === false
+end
+
 @testitem "Aqua" setup = [Common, Setup_modes] begin
     Aqua.test_all(AbstractWaveforms)
 end

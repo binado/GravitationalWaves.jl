@@ -30,7 +30,9 @@ end
                     IMRPhenomXAS_NRTidalv3(),
                 )
                 JET.@test_opt target_modules = (FrequencyDomainWaveforms, AbstractWaveforms) hphc_fd(f, params, generator)
+                JET.@test_opt target_modules = (FrequencyDomainWaveforms, AbstractWaveforms) hphc_fd(f, params, generator; threaded = false)
                 JET.@test_opt target_modules = (FrequencyDomainWaveforms,) amplitude_phase_fd(f, params, generator)
+                JET.@test_opt target_modules = (FrequencyDomainWaveforms,) amplitude_phase_fd(f, params, generator; threaded = false)
             end
         end
     end

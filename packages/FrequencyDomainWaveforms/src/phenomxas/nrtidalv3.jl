@@ -31,6 +31,25 @@ function nrtidalv3_xas_phase(bbh, linb, Mf, Mfref, bbh_ref, phi_ref, coalescence
         psi - Float64(π)
 end
 
+struct NRTidalv3NRPhaseFill{V, F, M, T}
+    nr_phase::V
+    f::F
+    tidal::M
+    M_sec::T
+    cutoff::T
+    amplitude_end::T
+end
+
+function (w::NRTidalv3NRPhaseFill)(lo::Int, hi::Int)
+    for i in lo:hi
+        fi = w.f[i]
+        if fi > 0 && fi <= w.cutoff && w.M_sec * fi < w.amplitude_end
+            w.nr_phase[i] = nrtidalv3_nr_phase(w.M_sec * fi, w.tidal)
+        end
+    end
+    return nothing
+end
+
 struct NRTidalv3Kernel{BA, BP, TM, V, T}
     bbh_amplitude::BA
     bbh_phase::BP
@@ -77,7 +96,7 @@ end
 # Nonnegative amplitude and unwrapped phase. Zero outside `[f_start, f_max]`, above the
 # inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
 # Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
+function build_kernel(exec, f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
     T = typeof(p.mass_1)
     f_ref = phenom_reference_frequency(g, f_start)
     remnant = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
@@ -101,11 +120,10 @@ function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f
     phase_end = 1.35 * Mf_merger
     amplitude_end = 1.2 * Mf_merger
     nr_phase = zeros(T, length(f))
-    for (i, fi) in pairs(f)
-        if fi > 0 && fi <= cutoff && M_sec * fi < amplitude_end
-            nr_phase[i] = nrtidalv3_nr_phase(M_sec * fi, tidal)
-        end
-    end
+    run_range!(
+        exec, NRTidalv3NRPhaseFill(nr_phase, f, tidal, M_sec, cutoff, amplitude_end),
+        firstindex(f), lastindex(f),
+    )
     nrtidalv3_freeze_minimum!(nr_phase, f, 0.9 * f_merger)
 
     return NRTidalv3Kernel(

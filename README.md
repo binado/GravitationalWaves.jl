@@ -165,7 +165,7 @@ LAL is not bundled. Provide the directory holding `liblal` and `liblalsimulation
   `LALWaveforms.set_libdir_from_python!()` to take it from the `lalsuite` wheel in the active Python environment.
 
 The `lalsuite` wheels carry the libraries in `lal/.dylibs/` (macOS) or `lalsuite.libs/` (Linux).
-Loading is lazy: the package loads without LAL and the first waveform call explains how to configure it.
+Loading is lazy. Creating an `LALWaveformGenerator` loads the libraries and reports how to configure them if they are missing.
 
 ## Development and tests
 

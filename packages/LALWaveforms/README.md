@@ -6,7 +6,7 @@ for installing the package and its sibling dependencies.
 
 Provide the directory containing `liblal` and `liblalsimulation` through
 `LALWAVEFORMS_LIBDIR` or `LALWaveforms.set_libdir!`. The package loads before
-the libraries are configured. It needs them when a waveform is first evaluated.
+the libraries are configured. Creating an `LALWaveformGenerator` loads them.
 
 ```julia
 using LALWaveforms

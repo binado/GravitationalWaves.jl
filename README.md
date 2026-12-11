@@ -20,8 +20,9 @@ Julia workspace; each package has its own dependencies, tests, version, and publ
 
 ## Installation
 
-Install individual packages by subdirectory. The packages are currently unregistered, so include
-unregistered dependencies explicitly in the active environment:
+Install individual packages by subdirectory. Until the packages are registered, add their
+unregistered runtime dependencies in the same Pkg operation. This example installs the native
+frequency-domain backend and detector projection:
 
 ```julia
 using Pkg
@@ -29,13 +30,15 @@ using Pkg
 repo = "https://github.com/binado/GravitationalWaves.jl"
 Pkg.add([
     PackageSpec(url = repo, subdir = "packages/GWParameterConversion"),
+    PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
     PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
     PackageSpec(url = repo, subdir = "packages/GWSeries"),
     PackageSpec(url = repo, subdir = "packages/GWDetectors"),
 ])
 ```
 
-For `LALWaveforms`, replace `packages/FrequencyDomainWaveforms` above with `packages/LALWaveforms`.
+For `LALWaveforms`, use `packages/LALWaveforms` in place of `packages/FrequencyDomainWaveforms`.
+To run the detector example below with both backends, include both specs.
 For population distributions:
 
 ```julia
@@ -46,7 +49,33 @@ Pkg.add([
 ])
 ```
 
-`BackgroundCosmology` remains an external dependency. There is no umbrella Julia module.
+## General registration order
+
+Register each package with Registrator's `subdir=packages/<Package>` option.
+Each stage can be submitted once the compatible versions in its prerequisite stages
+are available in General. The workspace root has no package to register.
+
+| Stage | Packages | Runtime prerequisites from this repository |
+|-------|----------|--------------------------------------------|
+| 1 | `GWSeries`, `GWParameterConversion`, `GWNoise`, `GWMatchedFiltering` | None |
+| 2 | `AbstractWaveforms`, `GWDetectors` | `GWSeries` |
+| 3 | `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWParameterConversion` |
+| 3 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWSeries` |
+| 3, when ready for public release | `SurrogateWaveforms` | `AbstractWaveforms` |
+
+`GWDistributions` can be registered independently of those stages once General
+has a compatible `BackgroundCosmology` 0.3.x release. Its Git URL lets the workspace
+use it today, but does not satisfy General's dependency requirement.
+`SurrogatePyCallWaveforms` is a local reference adapter outside the workspace and
+this registration plan.
+
+This order follows package installation dependencies. For example,
+`AbstractWaveforms` uses `AbstractWaveformsTests` only during testing, while
+`AbstractWaveformsTests` depends on `AbstractWaveforms` at runtime. Keep using
+the workspace for cross-package tests while registrations are pending.
+
+See [General's requirements](https://github.com/JuliaRegistries/General)
+and [Registrator's subdirectory instructions](https://github.com/JuliaRegistries/Registrator.jl#registering-a-package-in-a-subdirectory).
 
 ## LALWaveforms
 
@@ -136,7 +165,7 @@ LAL is not bundled. Provide the directory holding `liblal` and `liblalsimulation
   `LALWaveforms.set_libdir_from_python!()` to take it from the `lalsuite` wheel in the active Python environment.
 
 The `lalsuite` wheels carry the libraries in `lal/.dylibs/` (macOS) or `lalsuite.libs/` (Linux).
-Loading is lazy: the package loads without LAL and the first waveform call explains how to configure it.
+Loading is lazy. Creating an `LALWaveformGenerator` loads the libraries and reports how to configure them if they are missing.
 
 ## Development and tests
 

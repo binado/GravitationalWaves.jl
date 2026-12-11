@@ -3,6 +3,9 @@ uuid = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
 version = "0.3.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+
 [compat]
 TestItems = "1"
 TestItemRunner = "1"
@@ -32,7 +35,6 @@ GWDetectors = "925a6270-1375-4f25-9f91-47b2a6fb8ffd"
 GWNoise = "364a1f13-170e-48c9-a1df-e80dad50e028"
 FrequencyDomainWaveforms = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
-LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
@@ -41,7 +43,7 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "ForwardDiff", "JET", "JSON", "LinearAlgebra", "Random", "Test", "TestItems", "TestItemRunner", "GWSeries", "AbstractWaveforms", "DifferentiationInterface", "GWDetectors", "GWNoise", "FrequencyDomainWaveforms", "Mooncake"]
+test = ["Aqua", "ForwardDiff", "JET", "JSON", "Random", "Test", "TestItems", "TestItemRunner", "GWSeries", "AbstractWaveforms", "DifferentiationInterface", "GWDetectors", "GWNoise", "FrequencyDomainWaveforms", "Mooncake"]
 
 [sources]
 GWSeries = {path = "../GWSeries"}

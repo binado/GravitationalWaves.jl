@@ -30,7 +30,7 @@ using TestItems
 end
 
 @testitem "Single-channel vector kernels and fixed domains" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_vectors] begin
-    check_data(VECTOR_DOMAIN, VECTOR_DATA)
+    GWSeries.check_data(VECTOR_DOMAIN, VECTOR_DATA)
     check_template(VECTOR_DATA, VECTOR_W, VECTOR_DF)
     sample = [0.8, 0.2]
     expected = ForwardDiff.gradient(vector_loss, sample)

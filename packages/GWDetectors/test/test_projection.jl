@@ -26,6 +26,13 @@ end
         expected = (a.plus .* hp .+ a.cross .* hc) .* exp.(-2π * im .* f .* dt)
         h = project_fd(p, sky, d; frequencies = f, epoch = start_time)
         @test h ≈ expected atol = 1.0e-13
+        matrix = hcat(hp, hc)
+        @test project_fd(matrix, sky, d; frequencies = f, epoch = start_time) == h
+        for input in (p, matrix)
+            out = similar(h)
+            @test project_fd!(out, input, sky, d; frequencies = f, epoch = start_time) === out
+            @test out == h
+        end
         @test h !== hp
         @test eltype(h) <: Complex
         @test project_fd((; plus = 2hp, cross = 2hc), sky, d; frequencies = f, epoch = start_time) ≈ 2h
@@ -36,6 +43,8 @@ end
         expected_ref = (r.plus .* hp .+ r.cross .* hc) .* exp.(-2π * im .* f .* dt)
         @test project_fd(p, sky, d; frequencies = f, epoch = start_time, reference_time = ref) ≈ expected_ref atol = 1.0e-13
     end
+    @test_throws DimensionMismatch project_fd(zeros(2, 3), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd!(zeros(ComplexF64, 1), zeros(2, 2), sky, d; frequencies = 0:1, epoch = start_time)
     domain = frequency_prototype(; frequencies = 0:20:20, epoch = start_time, channels = (:H1,))
     @test_throws DimensionMismatch check_data(domain, ones(1))
     @test_throws ArgumentError check_data(domain, ShiftedVector(ones(2)))

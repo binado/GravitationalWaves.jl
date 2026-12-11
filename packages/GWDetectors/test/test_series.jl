@@ -23,5 +23,8 @@ end
     @test parent(actual)[:, 1] ≈ h
     # A source transform with a negative start must retain its phase reference.
     shifted = FrequencySeries(parent(series) .* exp.(2π * im .* f .* -0.125); grid_metadata(series)..., epoch = -0.125)
+    out = similar(h)
+    @test project_fd!(out, shifted, sky, detectors.H1; epoch = epoch(fd)) === out
+    @test out ≈ h
     @test parent(project_fd(shifted, sky, detectors.H1; epoch = epoch(fd))) ≈ parent(actual)
 end

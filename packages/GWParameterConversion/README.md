@@ -15,7 +15,7 @@ convert_parameters((chirp_mass = 28.1, mass_ratio = 0.8, theta_jn = 0.4), (:mass
 
 mc = chirp_mass(36.0, 29.0)
 q = mass_ratio(36.0, 29.0)
-m1, m2 = chirp_mass_and_mass_ratio_to_component_masses(mc, q)
+m1, m2 = GWParameterConversion.chirp_mass_and_mass_ratio_to_component_masses(mc, q)
 ```
 
 `convert_parameters(nt, targets)` resolves the route at compile time (pass `targets` as a literal),
@@ -33,16 +33,17 @@ returns `NaN` and this package throws `DomainError`.
 
 ## Inference coordinate changes
 
+The specialized mass-coordinate conversions are public and require qualification or an explicit import.
 NamedTuple overloads change between independent mass coordinate pairs:
 
 ```julia
 x = (; chirp_mass = 28.0, mass_ratio = 0.8)
-f = chirp_mass_and_mass_ratio_to_component_masses
+f = GWParameterConversion.chirp_mass_and_mass_ratio_to_component_masses
 masses = f(x) # (; mass_1, mass_2)
-component_masses_to_chirp_mass_and_mass_ratio(masses) # recovers x
+GWParameterConversion.component_masses_to_chirp_mass_and_mass_ratio(masses) # recovers x
 
-total = component_masses_to_total_mass_and_mass_ratio(masses)
-total_mass_and_mass_ratio_to_component_masses(total) # recovers masses
+total = GWParameterConversion.component_masses_to_total_mass_and_mass_ratio(masses)
+GWParameterConversion.total_mass_and_mass_ratio_to_component_masses(total) # recovers masses
 ```
 
 Each NamedTuple must contain exactly the two corresponding coordinate keys, in either

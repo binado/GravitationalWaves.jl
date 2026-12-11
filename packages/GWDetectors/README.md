@@ -80,7 +80,16 @@ The destination epoch is explicit. Output channels default to `(:strain,)`; supp
 in the projection phase, so FFT-converted TD waveforms retain their first-sample
 reference. Epoch subtraction precedes source-offset addition to retain GPS precision.
 
-For unchecked compiled numerical work, pass raw polarization vectors as
+For repeated projections, use the two-column matrix from a frequency-domain generator directly.
+The mutating method fills a caller-owned strain vector.
+
+```julia
+pol = hphc_fd(f, p, IMRPhenomD())
+h = project_fd(pol, sky, detectors.H1; frequencies = f, epoch = 1126259460.0)
+project_fd!(h, pol, sky, detectors.L1; frequencies = f, epoch = 1126259460.0)
+```
+
+For separate polarization vectors, use
 `project_fd((;plus=hp,cross=hc), sky, detector; frequencies=f, epoch=start_time,
 reference_time=sky.geocent_time)`. This returns an ordinary vector. The phase kernel
 broadcasts over integer frequency-bin indices and preserves the existing LAL/bilby

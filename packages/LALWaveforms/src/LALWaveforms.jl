@@ -18,7 +18,8 @@ using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, Precess
     AbstractTides, NoTides, Tides, AbstractOrbit, QuasiCircular, Eccentric
 using AbstractWaveforms: AbstractWaveformGenerator, check_frequency_grid, frequency_bounds
 import AbstractWaveforms: hphc_fd, validate_parameters, approximant, reference_frequency, minimum_frequency,
-    maximum_frequency, spin_support, supports_mode_array, is_differentiable
+    maximum_frequency, spin_support, supports_mode_array, is_differentiable, supports_frequency_domain,
+    supports_time_domain, supports_tides, supports_amplitude_phase
 using Libdl
 using Preferences
 
@@ -26,6 +27,7 @@ export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
 export AbstractWaveformGenerator, hphc_fd, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
+export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
 export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
     AbstractOrbit, QuasiCircular, Eccentric
 

@@ -71,4 +71,4 @@ minimum_frequency(g::IMRPhenomXAS_NRTidalv3) = g.minimum_frequency
 maximum_frequency(g::IMRPhenomXAS_NRTidalv3) = g.maximum_frequency
 spin_support(::IMRPhenomXAS_NRTidalv3) = :aligned
 is_differentiable(::IMRPhenomXAS_NRTidalv3) = true
-accepts_tides(::IMRPhenomXAS_NRTidalv3) = true
+supports_tides(::IMRPhenomXAS_NRTidalv3) = true

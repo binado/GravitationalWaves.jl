@@ -297,5 +297,6 @@ AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
+AbstractWaveforms.supports_time_domain(::PrecessingGenerator) = true
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true
 AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (params.inclination, oftype(float(params.phi_ref), π) / 2 - params.phi_ref)

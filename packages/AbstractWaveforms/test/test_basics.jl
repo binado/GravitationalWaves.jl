@@ -3,13 +3,17 @@ using TestItems
 @testitem "kernels receive plain ranges from series prototypes" setup = [Common] begin
     probe = GridProbe(Ref{Any}(nothing))
     fd = FrequencySeries(zeros(9, 1); epoch = 1126259460.0, frequency_spacing = 0.5, channels = (:H1,))
-    hphc_fd(fd, (;), probe)
+    evaluated_fd = probe(fd, (;))
     @test probe.seen[] isa StepRangeLen
     @test probe.seen[] == frequencies(fd)
+    @test epoch(evaluated_fd) == 0.0
+    @test channels(evaluated_fd) == (:plus, :cross)
     td = TimeSeries(zeros(8, 1); epoch = 1126259460.125, sampling_interval = 0.25, channels = (:H1,))
-    hphc_td(td, (;), probe)
+    evaluated_td = probe(td, (;))
     @test probe.seen[] isa StepRangeLen
     @test probe.seen[] == times(td)
+    @test epoch(evaluated_td) == epoch(td)
+    @test channels(evaluated_td) == (:plus, :cross)
 end
 
 @testitem "Aqua" setup = [Common, Setup_modes] begin
@@ -26,6 +30,10 @@ end
     g = Dummy(nothing)
     @test spin_support(g) === :aligned
     @test supports_mode_array(g) === false
+    @test supports_frequency_domain(g) === false
+    @test supports_time_domain(g) === false
+    @test supports_tides(g) === false
+    @test supports_amplitude_phase(g) === false
     @test is_differentiable(g) === false
 end
 
@@ -48,7 +56,12 @@ end
 end
 
 @testitem "quadrupole generator contract" setup = [Common] begin
-    test_generator_contract(DummyQuadrupole(); params = (; theta_jn = 0.4), f = 0:0.5:100)
+    g = DummyQuadrupole()
+    p = (; theta_jn = 0.4)
+    f = 0:0.5:100
+    test_generator_contract(g; params = p, f)
+    @test supports_frequency_domain(g) && supports_amplitude_phase(g)
+    @test g(f, p) == hphc_fd(f, p, g)
 end
 
 @testitem "unbounded generator contract" setup = [Common] begin

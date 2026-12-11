@@ -14,9 +14,19 @@ end
         @testset "$G" begin
             @test G <: AlignedSpinQuadrupolarWaveformGenerator
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
+            @test supports_frequency_domain(g) && supports_amplitude_phase(g)
+            @test !supports_time_domain(g)
+            @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
             test_amplitude_phase_fd_contract(g; params, f)
             a = @inferred amplitude_phase_fd(f, params, g)
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
+            amplitude = fill(NaN, length(f))
+            phase = fill(NaN, length(f))
+            @test (amplitude_phase_fd!(amplitude, phase, f, params, g)) === (; amplitude, phase)
+            @test (; amplitude, phase) == a
+            h = fill(ComplexF64(NaN), length(f), 2)
+            @test hphc_fd!(h, f, params, g) === h
+            @test h == g(f, params) == hphc_fd(f, params, g)
             active = a.amplitude .> 0
             @test any(abs.(a.phase[active]) .> 2π)
             shifted = amplitude_phase_fd(f, merge(params, (; phase = 0.4)), g)
@@ -25,8 +35,11 @@ end
             distant = amplitude_phase_fd(f, merge(params, (; luminosity_distance = 1000.0)), g)
             @test distant.amplitude == a.amplitude ./ 2
             @test distant.phase == a.phase
-            empty = amplitude_phase_fd(f, params, G(; minimum_frequency = 600.0, maximum_frequency = 700.0))
-            @test all(iszero, empty.amplitude) && all(iszero, empty.phase)
+            empty = G(; minimum_frequency = 600.0, maximum_frequency = 700.0)
+            @test all(iszero, amplitude_phase_fd(f, params, empty).amplitude)
+            amplitude_phase_fd!(amplitude, phase, f, params, empty)
+            @test all(iszero, amplitude) && all(iszero, phase)
+            @test all(iszero, hphc_fd!(h, f, params, empty))
             @test_throws ArgumentError validate_parameters(f, params, G(; maximum_frequency = 0.0))
         end
     end

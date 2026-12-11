@@ -20,6 +20,8 @@ using TestItems
     AbstractWaveforms.mode_angles(p, ::SyntheticModes) = (p.theta_jn, get(p, :azimuth, 0.0))
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
+    AbstractWaveforms.supports_frequency_domain(g::SyntheticModes) = g.fd !== nothing
+    AbstractWaveforms.supports_time_domain(g::SyntheticModes) = g.td !== nothing
 
     struct QuadrupoleModes <: HigherModesWaveformGenerator end
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
@@ -74,6 +76,7 @@ end
     evaluated = hphc_td(t, p, g)
     @test evaluated isa Matrix
     @test evaluated == parent(out)
+    @test g(t, p) == evaluated
     prototype = TimeSeries(zeros(n, 1); epoch = 0, sampling_interval = 1, channels = (:unused,))
     sampled = hphc_td(prototype, p, g)
     @test parent(sampled) == evaluated
@@ -92,6 +95,12 @@ end
     gfd = SyntheticModes(td, fd)
     outfd = hphc_fd(f, p, gfd)
     @test gfd.calls[] == 1
+    @test_throws ArgumentError gfd(f, p)
+    @test gfd(SpectralGrid(step(f), length(f), 100.0, nothing), p) == outfd
+    @test gfd(TimeGrid(times(prototype)), p) == evaluated
+    fd_prototype = FrequencySeries(zeros(length(f)); epoch = 100.0, frequency_spacing = step(f), channels = (:unused,))
+    @test parent(gfd(fd_prototype, p)) == outfd
+    @test parent(gfd(prototype, p)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
     reordered_out = hphc_fd(f, p, SyntheticModes(td, reordered))
     @test outfd[:, 1] ≈ reordered_out[:, 1]

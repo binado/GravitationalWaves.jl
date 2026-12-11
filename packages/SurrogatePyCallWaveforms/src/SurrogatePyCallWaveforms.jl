@@ -75,6 +75,7 @@ AbstractWaveforms.reference_frequency(g::PyCallGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PyCallGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PyCallGenerator) = nothing
 AbstractWaveforms.spin_support(::PyCallGenerator) = :precessing
+AbstractWaveforms.supports_time_domain(::PyCallGenerator) = true
 AbstractWaveforms.is_differentiable(::PyCallGenerator) = false
 mode_angles(params, ::PyCallGenerator) = (params.inclination, oftype(float(params.phi_ref), π) / 2 - params.phi_ref)
 

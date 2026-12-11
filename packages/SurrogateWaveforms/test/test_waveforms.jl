@@ -164,9 +164,9 @@ end
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = ref["mks_f_ref"])
                 out = SurrogateWaveforms.hphc_td(gen, params; dt = ref["mks_dt"])
                 grid = times(out)[2:(end - 1)]
-                explicit = SurrogateWaveforms.hphc_td(grid, params, gen)
+                explicit = gen(grid, params)
                 prototype = TimeSeries(zeros(length(grid)); epoch = first(grid), sampling_interval = step(grid), channels = (:unused,))
-                sampled = SurrogateWaveforms.hphc_td(prototype, params, gen)
+                sampled = gen(prototype, params)
                 @test explicit isa Matrix
                 @test explicit ≈ parent(out)[2:(end - 1), :]
                 @test parent(sampled) == explicit
@@ -184,6 +184,8 @@ end
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing
                 @test SurrogateWaveforms.AbstractWaveforms.is_differentiable(gen)
                 @test SurrogateWaveforms.AbstractWaveforms.supports_mode_array(gen)
+                @test supports_time_domain(gen) && !supports_frequency_domain(gen)
+                @test !supports_tides(gen) && !supports_amplitude_phase(gen)
                 @test reference_frequency(gen) == gen.f_ref
                 @test minimum_frequency(gen) == gen.f_low
                 @test maximum_frequency(gen) === nothing

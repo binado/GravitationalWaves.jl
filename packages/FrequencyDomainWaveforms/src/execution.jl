@@ -10,10 +10,24 @@ end
 
 function _amplitude_phase_fd(f::AbstractRange{Float64}, params, g)
     T, p = prepare_parameters(params, g)
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
     amplitude = zeros(T, length(f))
     phase = zeros(T, length(f))
+    return write_amplitude_phase!(amplitude, phase, f, p, g)
+end
+
+function _amplitude_phase_fd!(amplitude, phase, f, params, g)
+    Base.require_one_based_indexing(amplitude, phase)
+    length(amplitude) == length(phase) == length(f) || throw(DimensionMismatch("amplitude and phase must each have length(f) entries"))
+    _, p = prepare_parameters(params, g)
+    fill!(amplitude, zero(eltype(amplitude)))
+    fill!(phase, zero(eltype(phase)))
+    return write_amplitude_phase!(amplitude, phase, f, p, g)
+end
+
+# Output is zero on entry. Evaluate the model once per active frequency bin.
+function write_amplitude_phase!(amplitude, phase, f, p, g)
+    f_min, f_max = frequency_bounds(g, f)
+    f_start = start_frequency(g, f_min)
     lo, hi = frequency_slice(f, f_start, f_min, f_max)
     lo > hi && return (; amplitude, phase)
     kernel = build_kernel(f, p, g, f_start, f_max)
@@ -25,9 +39,21 @@ end
 
 function _hphc_fd(f::AbstractRange{Float64}, params, g)
     T, p = prepare_parameters(params, g)
+    h = zeros(Complex{T}, length(f), 2)
+    return write_polarizations!(h, f, p, g)
+end
+
+function _hphc_fd!(h, f, params, g)
+    Base.require_one_based_indexing(h)
+    size(h) == (length(f), 2) || throw(DimensionMismatch("polarization output must have size (length(f), 2)"))
+    _, p = prepare_parameters(params, g)
+    fill!(h, zero(eltype(h)))
+    return write_polarizations!(h, f, p, g)
+end
+
+function write_polarizations!(h, f, p, g)
     f_min, f_max = frequency_bounds(g, f)
     f_start = start_frequency(g, f_min)
-    h = zeros(Complex{T}, length(f), 2)
     lo, hi = frequency_slice(f, f_start, f_min, f_max)
     lo > hi && return h
     cfac = cos(p.inclination)
@@ -70,4 +96,32 @@ function hphc_fd(
         g::IMRPhenomXAS_NRTidalv3,
     )
     return _hphc_fd(f, params, g)
+end
+
+function amplitude_phase_fd!(
+        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{Float64},
+        params::Union{NamedTuple, AlignedBBHParameters}, g::AlignedBBHGenerator,
+    )
+    return _amplitude_phase_fd!(amplitude, phase, f, params, g)
+end
+
+function amplitude_phase_fd!(
+        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{Float64},
+        params::Union{NamedTuple, AlignedTidalParameters}, g::IMRPhenomXAS_NRTidalv3,
+    )
+    return _amplitude_phase_fd!(amplitude, phase, f, params, g)
+end
+
+function hphc_fd!(
+        h::AbstractMatrix, f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters},
+        g::AlignedBBHGenerator,
+    )
+    return _hphc_fd!(h, f, params, g)
+end
+
+function hphc_fd!(
+        h::AbstractMatrix, f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
+        g::IMRPhenomXAS_NRTidalv3,
+    )
+    return _hphc_fd!(h, f, params, g)
 end

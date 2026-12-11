@@ -24,14 +24,14 @@ params = (
     theta_jn = 0.4, phase = 1.3,
     a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),   # (anti-)aligned spins only
 )
-h = hphc_fd(f, params, generator)  # ordinary matrix: plus/cross columns
+h = generator(f, params)  # equivalent to hphc_fd(f, params, generator)
 (; amplitude, phase) = amplitude_phase_fd(f, params, generator)
 ```
 
 Each model is its own generator type with only the options it uses; the generators and `hphc_fd` are the
 ones `LALWaveforms` shares, so code can switch between the native and the LAL-backed implementation.
 
-All three generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
+All four generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
 `amplitude_phase_fd` methods return nonnegative amplitude (including distance normalization)
 and analytic, unwrapped phase in radians. The inclination-independent strain is
 `amplitude .* exp.(im .* phase)`; `hphc_fd` applies the shared inclination factors.
@@ -44,6 +44,10 @@ Each model implements `build_kernel` once per call and shares a fused frequency-
 scalar kernel per active frequency bin and writes directly to the output arrays. The methods trust
 their inputs; run
 `validate_parameters` on the host first.
+
+Reuse output buffers across draws with `hphc_fd!(h, f, params, generator)` and
+`amplitude_phase_fd!(amplitude, phase, f, params, generator)`. The output arrays have the
+same shapes as their allocating counterparts. Each call sets inactive bins to zero.
 
 The element type of the output follows the parameters, so dual numbers pass through:
 
@@ -74,8 +78,9 @@ h = hphc_fd(f, p, generator)
 
 ## Automatic differentiation
 
-AD support is restricted to ForwardDiff and Mooncake. The frequency grid and generator
-are fixed configuration; masses, spins, distance, inclination and phase may be differentiated.
+Allocating evaluation supports ForwardDiff and Mooncake. The frequency grid and generator
+are fixed configuration. Parameters including masses, spins, distance, inclination and phase
+may be differentiated.
 Kernels use ordinary Julia loops, branches and small matrix solves.
 IMRPhenomD uses component masses directly for mass differences and remnant fits,
 keeping component-mass derivatives finite at exact equal masses.

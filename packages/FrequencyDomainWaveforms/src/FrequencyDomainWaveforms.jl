@@ -21,13 +21,15 @@ using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, Precess
 
 using AbstractWaveforms: AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator,
     frequency_bounds
-import AbstractWaveforms: hphc_fd, amplitude_phase_fd, validate_parameters, approximant, reference_frequency, minimum_frequency,
-    maximum_frequency, spin_support, supports_mode_array, is_differentiable
+import AbstractWaveforms: hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters,
+    approximant, reference_frequency, minimum_frequency, maximum_frequency, spin_support, supports_mode_array,
+    is_differentiable, supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
-export hphc_fd, amplitude_phase_fd, validate_parameters
+export hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
+export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
 export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
     AbstractOrbit, QuasiCircular, Eccentric

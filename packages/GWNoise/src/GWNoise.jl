@@ -2,12 +2,13 @@
 module GWNoise
 
 using DelimitedFiles: readdlm
-using LinearAlgebra: Hermitian, I, PosDefException, cholesky, ishermitian
+using LinearAlgebra: Hermitian, LowerTriangular, PosDefException, cholesky, ishermitian
 using Random: AbstractRNG, default_rng, randn
+import Random: rand, rand!
 
 export available_psds, psd_path
 export TabulatedPSD, psd, asd
-export band_psd, whitening_factor, sample_noise, sample_noise!
+export band_psd, GaussianNoise, whitening_factor, sample_noise, sample_noise!
 
 include("psd.jl")
 include("bundled.jl")

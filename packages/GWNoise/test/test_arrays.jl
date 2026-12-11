@@ -63,6 +63,53 @@ end
         @test_throws ArgumentError sample_noise(Xoshiro(1), [1.0 2.0], 0.0)
     end
 
+    @testset "Prepared Gaussian noise" begin
+        df = 0.25
+        curve = TabulatedPSD([0, 1], [1, 2])
+        Sv = band_psd(curve, range(0.0; step = df, length = 5))
+        Sd = hcat(Sv, reverse(Sv) .* [1, 0, 2, 3, 1])
+        for S in (Sv, Sd)
+            noise = GaussianNoise(S, df)
+            rng = Xoshiro(5)
+            reference = [sqrt(s / df) / 2 * complex(randn(rng), randn(rng)) for s in S]
+            @test rand(Xoshiro(5), noise) == reference
+            @test sample_noise(Xoshiro(5), S, df) == reference
+            @test size(rand(noise)) == size(S)
+            @test whitening_factor(noise) == whitening_factor(S)
+            @test size(whitening_factor(noise)) == size(S)
+            out = similar(reference)
+            @test rand!(noise, out) === out
+            @test rand!(Xoshiro(5), noise, out) === out && out == reference
+            @test sample_noise!(Xoshiro(5), out, S, df) === out && out == reference
+            @test sample_noise!(out, S, df) === out
+        end
+        @test sample_noise(Xoshiro(5), Sv, df) == sample_noise(Xoshiro(5), reshape(Sv, :, 1), df)[:, 1]
+        @test_throws DimensionMismatch rand!(GaussianNoise(Sv, df), zeros(ComplexF64, length(Sv), 1))
+        @test_throws ArgumentError GaussianNoise([-1.0], df)
+        @test_throws ArgumentError GaussianNoise(Sv, 0.0)
+
+        S0 = ComplexF64[2 0.3 + 0.4im; 0.3 - 0.4im 1]
+        Sb = zeros(ComplexF64, 2, 2, 3)
+        Sb[:, :, 2] = S0
+        noise = GaussianNoise(Sb, df)
+        W = whitening_factor(Sb)
+        rng = Xoshiro(8)
+        reference_rng = Xoshiro(8)
+        n = rand(rng, noise)
+        z = [complex(randn(reference_rng), randn(reference_rng)) for _ in 1:2, _ in 1:3]
+        @test n[2, :] ≈ cholesky(Hermitian(S0)).L * z[:, 2] / (2sqrt(df))
+        @test iszero(n[[1, 3], :])
+        @test rand(rng) == rand(reference_rng)
+        @test sample_noise(Xoshiro(8), Sb, df) == n
+        narrow = similar(n, ComplexF32)
+        @test rand!(Xoshiro(8), noise, narrow) === narrow && narrow == ComplexF32.(n)
+        fill!(Sb, 0)
+        @test rand(Xoshiro(8), noise) == n
+        @test whitening_factor(noise) == W
+        bad = reshape(ComplexF64[1 1; 1 1], 2, 2, 1)
+        @test_throws ArgumentError GaussianNoise(bad, df)
+    end
+
     @testset "Sampler covariance is S/(2df)" begin
         rng = Xoshiro(2026)
         df = 0.25
@@ -70,8 +117,10 @@ end
         # Independent channels with different spectra.
         Sd = [0.0 0.0; 2.0 8.0; 4.5 0.5]
         acc = zeros(ComplexF64, size(Sd))
+        noise = GaussianNoise(Sd, df)
+        nd = similar(acc)
         for _ in 1:draws
-            acc .+= abs2.(sample_noise(rng, Sd, df))
+            acc .+= abs2.(rand!(rng, noise, nd))
         end
         @test acc[1, :] == [0, 0]
         @test (acc ./ draws)[2:3, :] ≈ Sd[2:3, :] ./ (2df) rtol = 0.03
@@ -82,8 +131,10 @@ end
         Sb[:, :, 3] = 2S0
         cov = zeros(ComplexF64, 2, 2, 3)
         pseudo = zeros(ComplexF64, 2, 2, 3)
+        noise = GaussianNoise(Sb, df)
+        nb = Matrix{ComplexF64}(undef, 3, 2)
         for _ in 1:draws
-            n = sample_noise(rng, Sb, df)
+            n = rand!(rng, noise, nb)
             for k in 1:3
                 cov[:, :, k] .+= n[k, :] * n[k, :]'
                 pseudo[:, :, k] .+= n[k, :] * transpose(n[k, :])

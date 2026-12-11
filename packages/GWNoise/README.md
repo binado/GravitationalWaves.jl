@@ -7,10 +7,13 @@ PSD estimation and continuous streaming are outside the current scope.
 using GWNoise, Random
 
 curve = TabulatedPSD("H1_psd.txt", ' ')  # use kind=:asd for ASD input
-f = range(0.0; step = 0.25, length = 4097)          # one-sided grid from DC
-S = reshape(band_psd(curve, f; fmin = 20.0, fmax = 1024.0), :, 1)  # (nf, nc)
-W = whitening_factor(S)                              # for GWMatchedFiltering
-n = sample_noise(Xoshiro(42), S, step(f))            # (nf, nc) ComplexF64 draw
+f = range(0.0; step = 0.25, length = 4097)
+S = band_psd(curve, f; fmin = 20.0, fmax = 1024.0)
+noise = GaussianNoise(S, step(f))
+W = whitening_factor(noise)
+rng = Xoshiro(42)
+n = rand(rng, noise)       # Vector{ComplexF64}
+rand!(rng, noise, n)       # draw again into the same buffer
 ```
 
 Files have two columns: frequency in Hz and PSD in strain²/Hz (or ASD in strain/√Hz).
@@ -36,23 +39,27 @@ inverse-variance weight. Frequencies must be strictly increasing; densities nonn
 
 Everything works on ordinary arrays; no series types are involved.
 
-- Data are `(nf, nc)` complex one-sided arrays from DC, in `rfft(x) * dt` units.
-- `S` is the one-sided PSD in strain²/Hz: `(nf, nc)` real for independent channels, or
-  `(nc, nc, nf)` Hermitian for correlated channels. Zeros mark inactive bins; arrays always
-  have the full length `nf` and bands are zeros, never slices.
+- Data are complex one-sided arrays from DC, in `rfft(x) * dt` units. Use a vector of
+  length `nf` for one channel or a matrix of shape `(nf, nc)` for `nc` channels.
+- `S` is the one-sided PSD in strain²/Hz. Use an `nf`-element real vector for one
+  channel, an `(nf, nc)` real matrix for independent channels, or an `(nc, nc, nf)`
+  Hermitian array for correlated channels. Zeros mark inactive bins on the full grid.
 - Coefficients of a draw satisfy `E[n n†] = S / (2Δf)`, so interior real and imaginary
   parts independently have variance `S/(4Δf)`.
 - `band_psd(curve, f; fmin, fmax)` evaluates a `TabulatedPSD` on a frequency range and
   zeroes everything outside `[fmin, fmax]`, plus DC and the last bin (it assumes an
   even-length transform, so for an odd-length one it also drops a real bin).
-- `whitening_factor(S)` returns `W = L⁻¹` with `L L† = S`: `1/√S` for `(nf, nc)` input
-  (zero where `S` is zero) or the inverse lower Cholesky factor per bin for `(nc, nc, nf)`
-  input. Blocks are validated once (finite, Hermitian, positive definite) and invalid
-  ones throw `ArgumentError`.
-- `sample_noise([rng], S, df)` and `sample_noise!([rng], out, S, df)` draw
-  coefficients with that covariance. Random numbers are drawn for every bin, active or not,
-  so a stream stays aligned across bands. DC and Nyquist are not checked; they should be
-  zero in `S` by convention.
+- `GaussianNoise(S, df)` validates the PSD and caches the diagonal draw scales or
+  correlated Cholesky factors. Use `rand([rng], noise)` for a fresh draw or
+  `rand!([rng], noise, out)` to fill a complex buffer of the draw's shape.
+  Use `sample_noise([rng], S, df)` and `sample_noise!([rng], out, S, df)` for one-off draws.
+- `whitening_factor(S)` or `whitening_factor(noise)` computes `W = L⁻¹` with `L L† = S`.
+  For a real vector or matrix PSD, `W` has the same shape and contains `1/√S` in
+  active bins. For a correlated PSD, `W` contains the inverse lower Cholesky factor per
+  active bin. Inactive bins get zero factors. Nonzero blocks must be finite, Hermitian and
+  positive definite. Invalid PSDs throw `ArgumentError`.
+- Draws consume random numbers for every bin, which keeps streams aligned across bands.
+  Use zeros in `S` at DC and Nyquist as appropriate for your transform length.
 
 Each draw is a finite periodic FFT segment; concatenating independent segments does not
 produce a continuous stream. RNGs are never reseeded by this package. Transforming to the
@@ -60,22 +67,6 @@ time domain is left to the caller (for instance with GWSeries and an FFT backend
 
 Run tests with `julia --project=packages/GWNoise -e 'using Pkg; Pkg.test()'` from
 the monorepo root. No Python or LAL installation is needed.
-
-## Series and metadata preparation
-
-`GaussianNoise(curve, prototype::TimeSeries; ...)` prepares a single-channel
-stationary segment. Alternatively supply `nsamples`, `epoch`, `channels`, and
-`sampling_frequency` or `sampling_interval` as keywords without allocating a prototype.
-Models store sampling metadata and the effective PSD, independently of sample buffers.
-
-Draws return one-channel FrequencySeries or TimeSeries. `noise_fd!` accepts either
-series or ordinary vector/matrix storage; series compatibility checks grid and channels
-while ignoring epoch. Raw-buffer methods check shape. The original time sample count
-is retained for correct odd/even inverse transforms.
-
-GWSeries implements physical transforms through AbstractFFTs. Load a backend such as
-FFTW when drawing time-domain noise; GWNoise does not load a backend implicitly.
-Frequency-domain draws and PSD preparation do not need an FFT backend.
 
 ## Bundled detector noise curves
 

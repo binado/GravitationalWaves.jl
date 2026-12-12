@@ -18,6 +18,7 @@ end
 function _amplitude_phase_fd!(amplitude, phase, f, params, g)
     Base.require_one_based_indexing(amplitude, phase)
     length(amplitude) == length(phase) == length(f) || throw(DimensionMismatch("amplitude and phase must each have length(f) entries"))
+    Base.mightalias(amplitude, phase) && throw(ArgumentError("amplitude and phase buffers must not alias"))
     _, p = prepare_parameters(params, g)
     fill!(amplitude, zero(eltype(amplitude)))
     fill!(phase, zero(eltype(phase)))

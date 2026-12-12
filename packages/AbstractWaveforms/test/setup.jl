@@ -18,6 +18,7 @@ using TestItems
     AbstractWaveforms.reference_frequency(::Dummy) = 50.0
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
+    AbstractWaveforms.supports_frequency_domain(::Dummy) = true
 
     function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Dummy)
         check_frequency_grid(f)
@@ -64,4 +65,6 @@ using TestItems
         g.seen[] = t
         return zeros(length(t), 2)
     end
+
+    struct FallbackGenerator <: AbstractWaveformGenerator end
 end

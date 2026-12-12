@@ -9,9 +9,11 @@ using TestItems
         calls::Base.RefValue{Int}
     end
     SyntheticModes(td, fd) = SyntheticModes(td, fd, Ref(0))
-    function AbstractWaveforms.waveform_modes_td(g::SyntheticModes, p; kwargs...)
+    function AbstractWaveforms.waveform_modes_td(g::SyntheticModes, p; times = nothing, kwargs...)
         g.calls[] += 1
-        return g.td
+        times === nothing && return g.td
+        idx = [findfirst(==(ti), g.td.t) for ti in times]
+        return (; t = g.td.t[idx], mode_indices = g.td.mode_indices, modes = g.td.modes[idx, :])
     end
     function AbstractWaveforms.waveform_modes_fd(f, p, g::SyntheticModes)
         g.calls[] += 1
@@ -26,6 +28,7 @@ using TestItems
     struct QuadrupoleModes <: HigherModesWaveformGenerator end
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
+    AbstractWaveforms.supports_frequency_domain(::QuadrupoleModes) = true
     function AbstractWaveforms.waveform_modes_fd(f, p, ::QuadrupoleModes)
         a = amplitude_phase_fd(f, p, DummyQuadrupole())
         h = a.amplitude .* cis.(a.phase)
@@ -96,6 +99,7 @@ end
     outfd = hphc_fd(f, p, gfd)
     @test gfd.calls[] == 1
     @test_throws ArgumentError gfd(f, p)
+    @test_throws "supports both domains" gfd(f, p)
     @test gfd(SpectralGrid(step(f), length(f), 100.0, nothing), p) == outfd
     @test gfd(TimeGrid(times(prototype)), p) == evaluated
     fd_prototype = FrequencySeries(zeros(length(f)); epoch = 100.0, frequency_spacing = step(f), channels = (:unused,))

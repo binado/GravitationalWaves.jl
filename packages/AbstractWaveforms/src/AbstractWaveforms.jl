@@ -44,7 +44,11 @@ abstract type AbstractWaveformGenerator end
 function (g::AbstractWaveformGenerator)(coords::AbstractVector{<:Real}, params; kwargs...)
     fd = supports_frequency_domain(g)
     td = supports_time_domain(g)
-    fd != td || throw(ArgumentError("generator calls on plain coordinates require a single supported domain; use a domain-specific grid, series prototype, hphc_fd, or hphc_td"))
+    if fd && td
+        throw(ArgumentError("generator supports both domains; use a domain-specific grid, series prototype, hphc_fd, or hphc_td"))
+    elseif !fd && !td
+        throw(ArgumentError("generator declares neither frequency-domain nor time-domain support"))
+    end
     if fd
         isempty(kwargs) || throw(ArgumentError("frequency-domain generator calls take no keyword arguments"))
         return hphc_fd(coords, params, g)

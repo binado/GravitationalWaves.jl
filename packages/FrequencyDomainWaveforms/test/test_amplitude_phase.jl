@@ -22,11 +22,20 @@ end
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
             amplitude = fill(NaN, length(f))
             phase = fill(NaN, length(f))
-            @test (amplitude_phase_fd!(amplitude, phase, f, params, g)) === (; amplitude, phase)
+            @test (@inferred amplitude_phase_fd!(amplitude, phase, f, params, g)) === (; amplitude, phase)
             @test (; amplitude, phase) == a
-            h = fill(ComplexF64(NaN), length(f), 2)
-            @test hphc_fd!(h, f, params, g) === h
-            @test h == g(f, params) == hphc_fd(f, params, g)
+            h = fill(ComplexF64(NaN, NaN), length(f), 2)
+            @test (@inferred hphc_fd!(h, f, params, g)) === h
+            @test h == (@inferred g(f, params)) == hphc_fd(f, params, g)
+            @test_throws DimensionMismatch amplitude_phase_fd!(zeros(length(f) - 1), phase, f, params, g)
+            @test_throws DimensionMismatch amplitude_phase_fd!(amplitude, zeros(length(f) - 1), f, params, g)
+            @test_throws DimensionMismatch hphc_fd!(zeros(ComplexF64, length(f) - 1, 2), f, params, g)
+            @test_throws DimensionMismatch hphc_fd!(zeros(ComplexF64, length(f), 1), f, params, g)
+            @test_throws ArgumentError amplitude_phase_fd!(amplitude, amplitude, f, params, g)
+            buf = fill(NaN, length(f) + 1)
+            @test_throws ArgumentError amplitude_phase_fd!(view(buf, 1:length(f)), view(buf, 2:(length(f) + 1)), f, params, g)
+            cols = fill(NaN, length(f), 2)
+            @test amplitude_phase_fd!(view(cols, :, 1), view(cols, :, 2), f, params, g) == a
             active = a.amplitude .> 0
             @test any(abs.(a.phase[active]) .> 2π)
             shifted = amplitude_phase_fd(f, merge(params, (; phase = 0.4)), g)

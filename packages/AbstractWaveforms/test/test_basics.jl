@@ -14,6 +14,14 @@ using TestItems
     @test probe.seen[] == times(td)
     @test epoch(evaluated_td) == epoch(td)
     @test channels(evaluated_td) == (:plus, :cross)
+    sgrid = SpectralGrid(0.5, 9, 1126259460.0, nothing)
+    probe(sgrid, (;))
+    @test probe.seen[] isa StepRangeLen
+    @test probe.seen[] == parent(sgrid)
+    tgrid = TimeGrid(1126259460.125, 0.25, 8)
+    probe(tgrid, (;))
+    @test probe.seen[] isa StepRangeLen
+    @test probe.seen[] == parent(tgrid)
 end
 
 @testitem "Aqua" setup = [Common, Setup_modes] begin
@@ -27,7 +35,7 @@ end
 end
 
 @testitem "capability fallbacks" setup = [Common] begin
-    g = Dummy(nothing)
+    g = FallbackGenerator()
     @test spin_support(g) === :aligned
     @test supports_mode_array(g) === false
     @test supports_frequency_domain(g) === false
@@ -35,6 +43,8 @@ end
     @test supports_tides(g) === false
     @test supports_amplitude_phase(g) === false
     @test is_differentiable(g) === false
+    @test_throws ArgumentError g(0:0.5:10, (;))
+    @test_throws "neither frequency-domain nor time-domain" g(0:0.5:10, (;))
 end
 
 @testitem "check_frequency_grid" setup = [Common] begin
@@ -62,6 +72,8 @@ end
     test_generator_contract(g; params = p, f)
     @test supports_frequency_domain(g) && supports_amplitude_phase(g)
     @test g(f, p) == hphc_fd(f, p, g)
+    @inferred g(f, p)
+    @test_throws ArgumentError g(f, p; dt = 0.1)
 end
 
 @testitem "unbounded generator contract" setup = [Common] begin

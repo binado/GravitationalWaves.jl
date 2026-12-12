@@ -2,8 +2,9 @@
 
 GWNoise reads one-sided PSD/ASD tables and samples finite stationary Gaussian noise segments.
 
-- Keep numerical APIs on plain arrays without a GWSeries dependency: data have
-  shape `(nf, nc)`, PSDs are `(nf, nc)` real or `(nc, nc, nf)` Hermitian.
+- Keep numerical APIs on plain arrays without a GWSeries dependency. Data and
+  diagonal PSDs use vectors of length `nf` or matrices of shape `(nf, nc)`.
+  Correlated PSDs use Hermitian `(nc, nc, nf)` blocks.
 - Use full-length PSD arrays with zeros marking inactive bins, never sliced bands.
   Physical Fourier coefficients satisfy `E[n n†] = S / (2Δf)`.
 - Preserve `band_psd` endpoint behavior: zero DC and the last bin, assuming an

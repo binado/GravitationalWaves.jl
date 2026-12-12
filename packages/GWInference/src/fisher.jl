@@ -5,7 +5,8 @@ struct WhitenedSignal{P, M, T, N}
 end
 
 function (s::WhitenedSignal{P})(x) where {P}
-    θ = merge(s.θ, NamedTuple{P}(Tuple(x)))
+    # A tuple whose length is known at compile time keeps reverse-mode Enzyme type-stable.
+    θ = merge(s.θ, NamedTuple{P}(ntuple(Base.Fix1(getindex, x), Val(length(P)))))
     h = vec(whiten(s.model(θ), s.metric))
     return vcat(real.(h), imag.(h))
 end
@@ -26,7 +27,7 @@ function fisher(model, θ::NamedTuple, metric::NoiseMetric; parameters = keys(θ
     allunique(parameters) || throw(ArgumentError("parameters must not repeat a field: $parameters"))
     missing_fields = filter(!in(keys(θ)), parameters)
     isempty(missing_fields) || throw(ArgumentError("parameters not in θ: $missing_fields"))
-    all(p -> getfield(θ, p) isa Real, parameters) ||
+    all(p -> getfield(θ, p) isa Number && !(getfield(θ, p) isa Complex), parameters) ||
         throw(ArgumentError("parameters must be real scalar fields of θ"))
     x = collect(promote(values(NamedTuple{parameters}(θ))...))
     s = WhitenedSignal{parameters, typeof(model), typeof(θ), typeof(metric)}(model, θ, metric)

@@ -2,6 +2,10 @@
 module GWSeries
 
 import AbstractFFTs
+import TimeseriesBase: Timeseries, times, duration, freqs
+using TimeseriesBase: AbstractToolsArray
+# Non-public in TimeseriesBase 0.3. Recheck dispatch on Freq and Chan when upgrading.
+using TimeseriesBase.ToolsArrays: FrequencyDim, VariableDim
 import DimensionalData as DD
 using DimensionalData: AbstractDimArray, DimArray, Dimension, TimeDim, @dim, dims, dimnum, lookup, rebuild
 using DimensionalData: Dimensions, NoName, NoMetadata, At, Near, var".."

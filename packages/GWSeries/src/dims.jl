@@ -1,9 +1,9 @@
 """Absolute GPS sample-time dimension of a [`TimeSeries`](@ref); select with `x[GPSTime = t0 .. t1]`."""
 @dim GPSTime TimeDim "GPS time"
 """Frequency dimension of a [`FrequencySeries`](@ref); select with `h[Freq = 20 .. 1024]`."""
-@dim Freq "Frequency"
+@dim Freq FrequencyDim "Frequency"
 """Channel dimension of a series; select with `x[Chan = At(:H1)]` or `x[Chan = At([:L1, :H1])]`."""
-@dim Chan "Channel"
+@dim Chan VariableDim "Channel"
 
 grid_lookup(g::Union{TimeGrid, SpectralGrid}) =
     Sampled(g; order = ForwardOrdered(), span = Regular(step(g)), sampling = Points(), metadata = NoMetadata())

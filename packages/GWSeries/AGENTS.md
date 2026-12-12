@@ -34,7 +34,8 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
 - Keep private DD 0.30 dependencies isolated in `src/dd_compat.jl`:
   `Dimensions._comparedims2` is required because tuple comparison bypasses public
   pairwise dispatch; epoch-shift, predicate, and singleton-broadcast regressions
-  guard its tolerance and behavior. `DD.StandardIndices` routes terminal assignment
+  guard its tolerance and behavior (including reference-time mismatches between
+  grids of unequal length). `DD.StandardIndices` routes terminal assignment
   after selector conversion; `DD._DimIndicesAmb` resolves overlapping selector and
   empty-index-array methods. Mixed labelled assignment and empty-index regressions,
   plus Aqua, cover these aliases. Keep specializations on GWSeries-owned types,

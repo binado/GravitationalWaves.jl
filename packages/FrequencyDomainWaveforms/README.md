@@ -94,7 +94,15 @@ All four generators support native Enzyme forward and reverse mode with the allo
 and in-place methods. Differentiate a real scalar objective with respect to the source
 parameters. Keep validation outside the differentiated function. Loading Enzyme activates
 a reverse rule for the PhenomXAS collocation solves. It differentiates both the matrix
-and the right-hand side while retaining the native pivoted StaticArrays solve.
+and the right-hand side while retaining the native pivoted StaticArrays solve. The rule
+covers reverse mode at batch width 1; forward mode and wider batches differentiate the
+StaticArrays LU directly. Under Reactant the traced elimination replaces the rule.
+
+| Backend | Allocating (`hphc_fd`, `amplitude_phase_fd`) | In place (`hphc_fd!`, `amplitude_phase_fd!`) |
+|---|---|---|
+| ForwardDiff, Mooncake | yes | not covered by the AD tests |
+| Enzyme (native, forward and reverse) | yes | yes |
+| Enzyme with Reactant (compiled, CPU) | yes | yes |
 
 ```julia
 using FrequencyDomainWaveforms, Enzyme
@@ -113,7 +121,9 @@ native = derivative(x)
 
 Loading [Reactant](https://github.com/EnzymeAD/Reactant.jl) activates the extension.
 Traced arrays select the broadcast implementation automatically. Ordinary Julia calls
-keep the fused loops and StaticArrays solves. To compile the example above on CPU:
+keep the fused loops and StaticArrays solves. The compiled paths are `hphc_fd`, `hphc_fd!`,
+`amplitude_phase_fd` and `amplitude_phase_fd!`; `TaylorF2` has no Reactant-specific methods
+and compiles through the generic kernel call. To compile the example above on CPU:
 
 ```julia
 using Reactant
@@ -123,10 +133,21 @@ compiled = @allowscalar @compile derivative(input)
 Array(compiled(input)) ≈ native
 ```
 
-Here `@allowscalar` permits indexing the short parameter vector during tracing. Apply it
-around compilation so native Enzyme does not differentiate task-local state. For a
-named tuple, use `Reactant.to_rarray(parameters(x); track_numbers = true)` to make its
-numbers dynamic. Reuse the compiled function with new inputs of the same type and shape.
+Here `@allowscalar` permits indexing the short parameter vector during tracing; wrap
+`@compile` in it, not the differentiated function. For a named tuple, use
+`Reactant.to_rarray(parameters(x); track_numbers = true)` to make its numbers dynamic.
+Reuse the compiled function with new inputs of the same type and shape.
+
+Compiled functions bake in everything that is not a traced input. The frequency grid, the
+generator (including `minimum_frequency` and `maximum_frequency`) and any untracked
+`Float64` field are fixed at `@compile` time, and the bins that are evaluated are chosen from
+that grid. Recompile when any of them changes; passing a different grid or generator to
+a compiled function does not update them.
+
+Compiled code cannot run `validate_parameters` or throw `DomainError` or `SingularException`.
+Out-of-range parameters (for example `|a| = 1`, a negative tidal deformability or a degenerate
+collocation system) return `NaN` or `Inf` instead of an error. Call `validate_parameters`
+on the host inputs before compiling and before each call.
 
 The compiled tests cover Float64 on CPU with default compiler optimizations.
 GPU execution has not been verified.

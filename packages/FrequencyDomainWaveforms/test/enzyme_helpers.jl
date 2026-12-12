@@ -6,9 +6,14 @@ function enzyme_cases(g)
         return (
             [1.5, 1.3, 0.03, 0.02, 400.0, 0.4, 1.3, 300.0, 500.0],
             [1.4, 1.4, 0.0, 0.0, 500.0, 0.6, 1.1, 0.0, 0.0],
+            [1.6, 1.2, -0.2, 0.05, 300.0, 1.0, 0.5, 0.5, 80.0],
         )
     end
-    return ([35.0, 26.0, 0.3, 0.2, 400.0, 0.4, 1.3], [30.0, 30.0, 0.0, 0.0, 500.0, 0.6, 1.1])
+    return (
+        [35.0, 26.0, 0.3, 0.2, 400.0, 0.4, 1.3],
+        [30.0, 30.0, 0.0, 0.0, 500.0, 0.6, 1.1],
+        [60.0, 12.0, -0.4, 0.1, 800.0, 1.2, 0.2],
+    )
 end
 
 function enzyme_parameters(x, g)
@@ -36,9 +41,25 @@ end
 
 function enzyme_loss(x, g, outputs)
     h, a, phi = outputs(x, g)
-    return 1.0e22 * (real(sum(h)) + sum(a)) + 1.0e-3 * sum(phi)
+    # The imaginary part of `sum(h)` exposes cross-polarization errors.
+    return 1.0e22 * (real(sum(h)) + 0.5 * imag(sum(h)) + sum(a)) + 1.0e-3 * sum(phi)
 end
 
 function reverse_gradient(x, g, outputs)
     return Enzyme.gradient(Enzyme.Reverse, enzyme_loss, x, Enzyme.Const(g), Enzyme.Const(outputs))[1]
+end
+
+# Direction with distinct entries, so per-component sign errors cannot cancel.
+enzyme_direction(x) = collect(range(0.5, 1.5; length = length(x)))
+
+# Solve A x = b with A given by `rows` (flat, row major) and weight the solution.
+function solve_loss(rows, b, ::Val{N}) where {N}
+    matrix = ntuple(i -> ntuple(j -> rows[(i - 1) * N + j], Val(N)), Val(N))
+    solution = FrequencyDomainWaveforms.xas_solve(matrix, ntuple(i -> b[i], Val(N)))
+    return sum(ntuple(i -> i * solution[i], Val(N)))
+end
+
+function solve_case(N)
+    A = [i == j ? 3.0 + i : 0.3 * sin(i + 2j) for i in 1:N, j in 1:N]
+    return vec(permutedims(A)), collect(range(1.0, 2.0; length = N))
 end

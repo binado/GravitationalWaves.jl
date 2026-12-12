@@ -1,3 +1,4 @@
+# Mirrors `tidal_quadrupole_octupole` in src/nrtidalv3.jl; negative lambda gives NaN.
 function F.tidal_quadrupole_octupole(lambda::TracedRNumber)
     low = lambda < 1
     # Bound both arguments before selection. A discarded log(0) can poison the adjoint.
@@ -6,6 +7,7 @@ function F.tidal_quadrupole_octupole(lambda::TracedRNumber)
     return ifelse(low, quad, exp(log_quad)), F.tidal_octupole(log_quad)
 end
 
+# Mirrors `planck_taper` and `planck_taper_derivative` in src/nrtidalv3.jl.
 # Substitute an interior point before evaluating the singular taper endpoints.
 function traced_taper(x, a, b)
     inside = (x > a) & (x < b)
@@ -22,6 +24,8 @@ F.planck_taper_derivative(x::TracedRNumber, a, b) = last(traced_taper(x, a, b))
 F.nrtidalv3_alignment_frequency(f::AbstractRange{Float64}, merger::TracedRNumber) = min(last(f) + step(f), merger)
 F.nrtidalv3_blend(k, Mf::TracedRNumber, v, nr) = F.nrtidalv3_blend_pn(k, Mf, v, nr)
 
+# Mirrors `nrtidalv3_grid_phase` and `nrtidalv3_freeze_minimum!`: the first rise
+# at or above 0.9 merger frequencies freezes all later bins at the previous sample.
 function F.nrtidalv3_grid_phase(f, M_sec::TracedRNumber, tidal, cutoff, amplitude_end, merger)
     fr = collect(f) .+ zero(M_sec)
     mf = M_sec .* fr

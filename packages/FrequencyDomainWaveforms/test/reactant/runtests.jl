@@ -24,6 +24,7 @@ function test_compiled(g)
             end
             ref = ForwardDiff.gradient(y -> enzyme_loss(y, g, enzyme_outputs), x)
             actual = Array(reverse(input, g, outputs))
+            @test all(isfinite, actual)
             @test all(isapprox.(actual, ref; rtol = 1.0e-6, atol = 1.0e-9))
         end
     end
@@ -48,4 +49,31 @@ end
     traced = Reactant.to_rarray(p; track_numbers = true)
     h = @jit hphc_fd(f, traced, g)
     @test Array(h) ≈ hphc_fd(f, p, g) rtol = 1.0e-9
+end
+
+# Compare each traced branch replacement with the native implementation on a sweep.
+host(x::Tuple) = map(host, x)
+host(x) = Float64(x)
+
+function test_scalar(fn, values)
+    compiled = @compile fn(Reactant.ConcreteRNumber(first(values)))
+    for v in values
+        @test all(host(compiled(Reactant.ConcreteRNumber(v))) .≈ host(fn(v)))
+    end
+    return
+end
+
+isco(a) = FrequencyDomainWaveforms.xas_isco(a)
+peak_shift(gamma2) = FrequencyDomainWaveforms.xas_peak_shift(gamma2)
+quadrupole_octupole(lambda) = FrequencyDomainWaveforms.tidal_quadrupole_octupole(lambda)
+taper(x) = (
+    FrequencyDomainWaveforms.planck_taper(x, 1.0, 2.0),
+    FrequencyDomainWaveforms.planck_taper_derivative(x, 1.0, 2.0),
+)
+
+@testset "Traced branch replacements" begin
+    @testset "xas_isco" test_scalar(isco, [-0.9, -0.3, -1.0e-3, -5.0e-5, 0.0, 5.0e-5, 1.0e-3, 0.3, 0.9])
+    @testset "xas_peak_shift" test_scalar(peak_shift, [-0.9, -0.2, 0.2, 0.9, 1.0, 1.5, 4.0])
+    @testset "tidal_quadrupole_octupole" test_scalar(quadrupole_octupole, [0.0, 0.5, 0.999, 1.0, 1.001, 50.0, 500.0])
+    @testset "planck_taper" test_scalar(taper, [0.5, 1.0, 1.001, 1.25, 1.5, 1.999, 2.0, 2.5])
 end

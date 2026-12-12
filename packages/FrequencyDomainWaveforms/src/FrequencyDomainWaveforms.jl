@@ -2,7 +2,8 @@
     FrequencyDomainWaveforms
 
 Pure-Julia frequency-domain compact-binary waveforms, generic over `Real` and so
-differentiable with ForwardDiff, Mooncake and Enzyme. Each model is a generator type
+differentiable with ForwardDiff, Mooncake and Enzyme, and compilable on CPU through the
+optional Reactant extension. Each model is a generator type
 (`TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3`) implementing the `AbstractWaveforms` interface (`hphc_fd`, bilby's
 parameter names, or typed `CBCParameters` re-exported from `GWParameterConversion`) shared with
 `LALWaveforms`. The black-hole models are ports of LALSimulation's

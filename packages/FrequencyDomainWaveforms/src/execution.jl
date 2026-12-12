@@ -40,6 +40,7 @@ end
 
 function _hphc_fd(f::AbstractRange{Float64}, params, g)
     T, p = prepare_parameters(params, g)
+    # `complex(zero(T))`, not `Complex{T}`: `T` may be a traced number type.
     h = zeros(typeof(complex(zero(T))), length(f), 2)
     return write_polarizations!(h, f, p, g)
 end

@@ -1,5 +1,8 @@
-# StaticArrays LU cannot be traced, and the XLA triangular solve has no reverse
-# rule. Eliminate the augmented rows with partial pivoting (N = 3, 4 or 5).
+# Mirrors `xas_solve` in src/phenomxas/model.jl; keep in sync.
+# StaticArrays LU cannot be traced, and the XLA triangular solve had no reverse
+# rule with Reactant 0.2.313. Eliminate the augmented rows with partial pivoting
+# (N = 3, 4 or 5). A zero pivot gives Inf/NaN instead of a `SingularException`.
+# `rows` and `b` must both be traced.
 function F.xas_solve(rows::NTuple{N, Any}, b::NTuple{N, T}) where {N, T <: TracedRNumber}
     a = ntuple(i -> (rows[i]..., b[i]), N)
     for k in 1:N
@@ -27,6 +30,7 @@ end
 
 # Both arms of a traced select execute. Keep the unused square roots and
 # their derivatives regular without changing the physical branch.
+# Mirrors `xas_isco` in src/phenomxas/model.jl.
 function F.xas_isco(a::TracedRNumber)
     small = abs(a) < 1.0e-4
     regular = F.xas_regular_isco_radius(ifelse(small, a, zero(a)))
@@ -35,6 +39,7 @@ function F.xas_isco(a::TracedRNumber)
     return inv((sqrt(r)^3 + a) * Float64(π))
 end
 
+# Mirrors `xas_peak_shift`; gamma2 outside the physical range gives NaN.
 function F.xas_peak_shift(gamma2::TracedRNumber)
     root = sqrt(ifelse(gamma2 <= 1, 1 - gamma2^2, one(gamma2)))
     return ifelse(gamma2 <= 1, (root - 1) / gamma2, -inv(gamma2))

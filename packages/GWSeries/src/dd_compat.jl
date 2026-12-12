@@ -14,6 +14,13 @@ for D in (:TimeGridDim, :SpectralGridDim)
                 check_grid(ga, gb)
             end
             val = false
+        elseif val && same_grid_kind(ga, gb)
+            # Unequal lengths still allow singleton broadcasting, but never across reference times.
+            if isnothing(msg)
+                ga.reference == gb.reference || return false
+            else
+                check_reference(ga.reference, gb.reference)
+            end
         end
         return invoke(Dimensions._comparedims2, Tuple{Dimension, Dimension}, a, b; val, msg, kw...)
     end

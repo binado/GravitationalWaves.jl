@@ -29,6 +29,10 @@ comparable_grids(a::TimeGrid, b::TimeGrid) = length(a) == length(b)
 comparable_grids(a::SpectralGrid, b::SpectralGrid) = length(a) == length(b)
 comparable_grids(a, b) = false
 
+same_grid_kind(a::TimeGrid, b::TimeGrid) = true
+same_grid_kind(a::SpectralGrid, b::SpectralGrid) = true
+same_grid_kind(a, b) = false
+
 function grids_agree(a, b)
     try
         check_grid(a, b)

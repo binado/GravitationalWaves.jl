@@ -305,8 +305,9 @@ struct TaylorF2Kernel{P, A, T}
     ref_phasing::T
 end
 
-function (k::TaylorF2Kernel)(f, i)
-    frequency = f[i]
+(k::TaylorF2Kernel)(f, i) = k(f[i])
+
+function (k::TaylorF2Kernel)(frequency)
     v = cbrt(k.pi_m * frequency)
     phasing = taylorf2_phasing(k.pn, v)
     amp = k.amp0 * taylorf2_amplitude_factor(k.correction, v) * v

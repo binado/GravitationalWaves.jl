@@ -12,20 +12,24 @@ function xas_solve(rows::NTuple{N, Any}, b::NTuple{N, Any}) where {N}
     return Tuple(lu(A) \ SVector(b))
 end
 
-function xas_isco(a)
-    r = if abs(a) < 1.0e-4
-        # Regular implicit ISCO equation removes sign(a)*sqrt(a^2) at a=0.
-        value = 6 - 4sqrt(2 / 3) * a - (7 / 18) * a * a
-        for _ in 1:3
-            value -= (value * value - 6value + 8a * sqrt(value) - 3a * a) / (2value - 6 + 4a / sqrt(value))
-        end
-        value
-    else
-        z1 = 1 + cbrt(1 - a * a) * (cbrt(1 + a) + cbrt(1 - a))
-        z1 = min(z1, oftype(z1, 3))
-        z2 = sqrt(3a * a + z1 * z1)
-        3 + z2 - sign(a) * sqrt((3 - z1) * (3 + z1 + 2z2))
+function xas_regular_isco_radius(a)
+    # Regular implicit ISCO equation removes sign(a)*sqrt(a^2) at a=0.
+    value = 6 - 4sqrt(2 / 3) * a - (7 / 18) * a * a
+    for _ in 1:3
+        value -= (value * value - 6value + 8a * sqrt(value) - 3a * a) / (2value - 6 + 4a / sqrt(value))
     end
+    return value
+end
+
+function xas_isco_radius(a)
+    z1 = 1 + cbrt(1 - a * a) * (cbrt(1 + a) + cbrt(1 - a))
+    z1 = min(z1, oftype(z1, 3))
+    z2 = sqrt(3a * a + z1 * z1)
+    return 3 + z2 - sign(a) * sqrt((3 - z1) * (3 + z1 + 2z2))
+end
+
+function xas_isco(a)
+    r = abs(a) < 1.0e-4 ? xas_regular_isco_radius(a) : xas_isco_radius(a)
     return inv((sqrt(r)^3 + a) * Float64(π))
 end
 
@@ -181,6 +185,8 @@ end
 xas_rd_amp(coefficients::NamedTuple, f) = exp(-(f - coefficients.f_rd) * coefficients.gamma_r) * coefficients.gamma_d13 / ((f - coefficients.f_rd)^2 + coefficients.gamma_d2)
 xas_drd_amp(coefficients::NamedTuple, f) = xas_rd_amp(coefficients, f) * (-coefficients.gamma_r - 2(f - coefficients.f_rd) / ((f - coefficients.f_rd)^2 + coefficients.gamma_d2))
 
+xas_peak_shift(gamma2) = gamma2 <= 1 ? (sqrt(1 - gamma2^2) - 1) / gamma2 : -inv(gamma2)
+
 function xas_amplitude_coefficients(r, chi1, chi2)
     f1 = r.f_meco + 0.25 * (r.f_isco - r.f_meco)
     cv = ntuple(i -> xas_amp_cv(i, r, r.S), Val(3))
@@ -189,7 +195,7 @@ function xas_amplitude_coefficients(r, chi1, chi2)
     ins = (; pn = xas_pn_amplitude(r.eta, r.delta, chi1, chi2), rho)
     gamma2 = xas_amp_cv(5, r, r.s_tot_r)
     gamma3 = xas_amp_cv(6, r, r.s_tot_r)
-    shift = gamma2 <= 1 ? (sqrt(1 - gamma2^2) - 1) / gamma2 : -inv(gamma2)
+    shift = xas_peak_shift(gamma2)
     f4 = abs(r.f_rd + r.fdamp * gamma3 * shift)
     vrd = xas_amp_cv(7, r, r.s_tot_r)
     gamma1 = vrd / (r.fdamp * gamma3) * ((f4 - r.f_rd)^2 + (r.fdamp * gamma3)^2) * exp((f4 - r.f_rd) * gamma2 / (r.fdamp * gamma3))
@@ -242,7 +248,8 @@ struct PhenomXASKernel{M, T, C}
     cutoff::C
 end
 
-(k::PhenomXASKernel)(f, i) = phenomxas_amplitude_phase(f[i], k.model, k.norm, k.cutoff)
+(k::PhenomXASKernel)(f, i) = k(f[i])
+(k::PhenomXASKernel)(frequency) = phenomxas_amplitude_phase(frequency, k.model, k.norm, k.cutoff)
 
 # IMRPhenomXAS kernel preparation: zero outside `[f_start, f_max]` and above the inclusive
 # cutoff `0.3 / M_sec`. Inputs are trusted; run `validate_parameters` on the host first.
@@ -259,6 +266,10 @@ end
 # waveform; the caller handles the lower bounds.
 function phenomxas_amplitude_phase(frequency, model, norm, cutoff)
     frequency <= cutoff || return (zero(norm), zero(norm))
+    return phenomxas_sample(frequency, model, norm)
+end
+
+function phenomxas_sample(frequency, model, norm)
     Mf = model.M_sec * frequency
     f13 = cbrt(Mf)
     amp = norm * phenomxas_amplitude(model.amplitude, Mf, f13)

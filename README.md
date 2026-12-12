@@ -155,6 +155,37 @@ matrices. Whitening-factor preparation (`GWNoise.whitening_factor`) is separate 
 inner products, SNRs, and fixed-PSD Gaussian likelihood ratios. Layout measurements have a standalone
 [benchmark harness](benchmarks/GWMatchedFiltering).
 
+## Single-detector injection
+
+With GWNoise and GWMatchedFiltering installed alongside the native backend and
+GWDetectors, the same frequency range can drive generation, projection and noise
+preparation. A single channel stays a vector throughout the analysis.
+
+```julia
+using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering
+using Random, LinearAlgebra
+
+f = 0.0:0.25:512.0
+g = IMRPhenomD(; minimum_frequency = 20.0)
+p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
+pol = g(f, p)
+h = project_fd(pol, sky, detectors.H1; frequencies = f, epoch = 1126259460.0)
+
+S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
+noise = GaussianNoise(S, step(f))
+metric = NoiseMetric(whitening_factor(noise), step(f))
+data = h + rand(Xoshiro(42), noise)
+dot(h, metric, data)  # complex noise-weighted inner product
+log_likelihood_ratio(h, data, metric)
+```
+
+For repeated evaluations, reuse `noise` and `metric` and fill existing buffers with
+`hphc_fd!`, `project_fd!`, `whiten!` (destination-first) and `rand!(rng, noise, buf)`.
+For migration, explicitly import the
+[GWSeries checks](packages/GWSeries/README.md) and [specialized mass conversions](packages/GWParameterConversion/README.md#inference-coordinate-changes)
+you use. These functions remain public and are now accessed by qualification or explicit import.
+
 ## Pointing the package at LAL
 
 LAL is not bundled. Provide the directory holding `liblal` and `liblalsimulation` in one of two ways

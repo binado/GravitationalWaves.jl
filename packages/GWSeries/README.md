@@ -36,6 +36,11 @@ sample storage. Noncanonical dimensions produce a `DimArray` with those exact lo
 properties; shape or axis mismatches throw. Series carry no DD name, reference
 dimensions, or array metadata.
 
+Grid and storage checks are public qualified functions. Use
+`GWSeries.check_same_grid(a, b)`, `GWSeries.check_same_frequency_grid(f, g)`,
+`GWSeries.check_data(series, data)`, `GWSeries.check_compatible` and
+`GWSeries.check_fourier_domain`, or import the names you use explicitly.
+
 ## Array operations and selection
 
 ### Plotting with Makie

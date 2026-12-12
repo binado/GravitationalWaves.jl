@@ -7,7 +7,7 @@ using TestItems
 end
 
 @testitem "ForwardDiff" tags = [:ad] setup = [Common, Setup_ad] begin
-    for loss in (geometry_loss, antenna_loss, timing_loss, projection_loss)
+    for loss in (geometry_loss, antenna_loss, timing_loss, projection_loss, projection_matrix_loss)
         actual = ForwardDiff.gradient(loss, AD_INPUT)
         expected = map(eachindex(AD_INPUT)) do i
             # Binary steps preserve the epoch difference exactly in Float64.

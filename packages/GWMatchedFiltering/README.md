@@ -8,7 +8,7 @@ normalization; the noise enters through a whitening factor `W` and the frequency
 using GWMatchedFiltering, GWNoise, LinearAlgebra
 f = 0:0.25:1024
 S = band_psd(TabulatedPSD(:AplusDesign), f; fmin = 20, fmax = 512)
-W = whitening_factor(reshape(S, :, 1))
+W = whitening_factor(S)
 h = ones(ComplexF64, length(f))
 data = copy(h)
 metric = NoiseMetric(W, step(f))

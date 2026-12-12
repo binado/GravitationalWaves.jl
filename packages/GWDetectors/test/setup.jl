@@ -4,6 +4,7 @@ using TestItems
 @testsnippet Common begin
     using Test
     using GWSeries
+    using GWSeries: check_data
     using GWDetectors
     using ForwardDiff
     using LinearAlgebra

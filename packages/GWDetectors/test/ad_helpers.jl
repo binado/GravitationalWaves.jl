@@ -8,6 +8,7 @@ const AD_POL = (;
     plus = [1.0 + 0.2im, -0.3 + 0.7im, 0.5 - 0.2im, -0.1 + 0.4im],
     cross = [0.3 - 0.8im, 0.9 + 0.1im, -0.4 + 0.6im, 0.7 + 0.2im],
 )
+const AD_POL_MATRIX = hcat(AD_POL.plus, AD_POL.cross)
 
 function ad_detector(x)
     return Detector(;
@@ -41,6 +42,15 @@ function projection_loss(x)
     sky = (; ra = x[1], dec = x[2], psi = x[3], geocent_time = 1126259462 + x[4])
     h = project_fd(
         AD_POL, sky, ad_detector(x); frequencies = AD_F, epoch = epoch(AD_DOMAIN),
+        reference_time = 1126259462 + x[5]
+    )
+    return sum(real.(h) .+ 0.3 .* imag.(h))
+end
+
+function projection_matrix_loss(x)
+    sky = (; ra = x[1], dec = x[2], psi = x[3], geocent_time = 1126259462 + x[4])
+    h = project_fd(
+        AD_POL_MATRIX, sky, ad_detector(x); frequencies = AD_F, epoch = epoch(AD_DOMAIN),
         reference_time = 1126259462 + x[5]
     )
     return sum(real.(h) .+ 0.3 .* imag.(h))

@@ -7,7 +7,7 @@ Differentiable Julia ports of the NRSur7dq4 family of numerical-relativity surro
 The coorbital waveform surrogate loads its model data (HDF5) lazily from a cache, downloading it
 from Zenodo on first use unless `GWSURROGATES_DATA_DIR` points at a local copy.
 
-The kernels (natural cubic splines, closed-form Wigner-D matrices, guarded norms) are written
+The kernels (natural cubic splines, quaternion Wigner-D rotations, guarded norms) are written
 for ForwardDiff and Mooncake: no `try`/`catch`, no `Dict`, and branches only through
 `ifelse` on values.
 """

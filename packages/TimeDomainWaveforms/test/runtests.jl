@@ -46,16 +46,33 @@ end
     @test parent(g(s, params)) ≈ parent(s)
 end
 
-function strain(x)
-    p = (; mass_1 = x[1], mass_2 = x[2], chi_1 = x[3], chi_2 = x[4], theta_jn = x[5], phase = x[6], luminosity_distance = x[7])
-    return vec(generator([-0.12, -0.04, -0.01, 0.003], p)) * 1.0e21
+const higher = IMRPhenomTHM(reference_frequency = 30.0)
+@testset "IMRPhenomTHM modes" begin
+    test_modes_td_contract(higher; params, times = grid)
+    r = @inferred waveform_modes_td(higher, params; times = grid)
+    @test r.modes[:, 1:2] == waveform_modes_td(generator, params; times = grid).modes
+    equal = waveform_modes_td(higher, fd_parameters(default_cases()["bbh_equal"]); times = grid)
+    for (j, (l, m)) in pairs(r.mode_indices)
+        m < 0 && continue
+        @test r.modes[:, j + 1] == (-1)^l * conj.(r.modes[:, j])
+        if isodd(m)
+            @test iszero(equal.modes[:, j])
+        end
+    end
 end
 
+function strain(x, g = generator)
+    p = (; mass_1 = x[1], mass_2 = x[2], chi_1 = x[3], chi_2 = x[4], theta_jn = x[5], phase = x[6], luminosity_distance = x[7])
+    return vec(g([-0.12, -0.04, -0.01, 0.003], p)) * 1.0e21
+end
+
+higher_sum(x) = sum(strain(x, higher))
 strain_sum(x) = sum(strain(x))
 
 if "integration" in ARGS
     @testset "fixed-time derivatives" begin
         x = collect(values(params))
+        test_gradients(higher_sum, x; backends = (AutoForwardDiff(),), rtol = 1.0e-6, fd_rtol = 3.0e-5)
         test_gradients(strain_sum, x; backends = (AutoForwardDiff(),), rtol = 1.0e-6, fd_rtol = 3.0e-5)
         @test all(isfinite, ForwardDiff.jacobian(strain, [30.0, 30.0, 0.0, 0.0, 0.7, 0.4, 500.0]))
     end

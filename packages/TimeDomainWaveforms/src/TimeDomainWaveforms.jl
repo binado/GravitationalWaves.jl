@@ -8,12 +8,14 @@ using AbstractWaveforms: HigherModesWaveformGenerator
 import AbstractWaveforms: waveform_modes_td, hphc_td, mode_angles, approximant, minimum_frequency,
     maximum_frequency, reference_frequency, supports_time_domain, is_differentiable, validate_parameters
 
-export IMRPhenomT, waveform_modes_td, hphc_td, validate_parameters
+export IMRPhenomT, IMRPhenomTHM, waveform_modes_td, hphc_td, validate_parameters
 
 include("fits.jl")
 include("remnant.jl")
 include("phase.jl")
 include("amplitude.jl")
+include("higher_fits.jl")
+include("higher_modes.jl")
 
 """
     IMRPhenomT(; minimum_frequency=20.0, reference_frequency=minimum_frequency)
@@ -32,13 +34,31 @@ function IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = minimum_fr
     0 < minimum_frequency <= reference_frequency || throw(ArgumentError("expected 0 < minimum_frequency ≤ reference_frequency"))
     return IMRPhenomT(minimum_frequency, reference_frequency)
 end
+"""
+    IMRPhenomTHM(; minimum_frequency=20.0, reference_frequency=minimum_frequency)
+
+IMRPhenomT with the additional (2, ±1), (3, ±3), (4, ±4) and (5, ±5)
+harmonics. The frequency settings and time origin refer to the (2,2) mode.
+"""
+struct IMRPhenomTHM <: HigherModesWaveformGenerator
+    minimum_frequency::Float64
+    reference_frequency::Float64
+end
+
+function IMRPhenomTHM(; kwargs...)
+    g = IMRPhenomT(; kwargs...)
+    return IMRPhenomTHM(g.minimum_frequency, g.reference_frequency)
+end
+
+const PhenomTGenerator = Union{IMRPhenomT, IMRPhenomTHM}
+approximant(::IMRPhenomTHM) = "IMRPhenomTHM"
 approximant(::IMRPhenomT) = "IMRPhenomT"
-minimum_frequency(g::IMRPhenomT) = g.minimum_frequency
-maximum_frequency(::IMRPhenomT) = nothing
-reference_frequency(g::IMRPhenomT) = g.reference_frequency
-supports_time_domain(::IMRPhenomT) = true
-is_differentiable(::IMRPhenomT) = true
-mode_angles(p, ::IMRPhenomT) = (p.theta_jn, pi / 2 - p.phase)
+minimum_frequency(g::PhenomTGenerator) = g.minimum_frequency
+maximum_frequency(::PhenomTGenerator) = nothing
+reference_frequency(g::PhenomTGenerator) = g.reference_frequency
+supports_time_domain(::PhenomTGenerator) = true
+is_differentiable(::PhenomTGenerator) = true
+mode_angles(p, ::PhenomTGenerator) = (p.theta_jn, pi / 2 - p.phase)
 
 const BBH = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
 function binary(params::NamedTuple)
@@ -48,7 +68,7 @@ function binary(params::NamedTuple)
 end
 binary(p::BBH) = p
 
-function validate_parameters(t::AbstractRange{Float64}, params::Union{NamedTuple, BBH}, g::IMRPhenomT)
+function validate_parameters(t::AbstractRange{Float64}, params::Union{NamedTuple, BBH}, g::PhenomTGenerator)
     !isempty(t) && step(t) > 0 || throw(ArgumentError("expected increasing times"))
     p = binary(params)
     p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 || throw(ArgumentError("expected ordered positive masses and positive distance"))
@@ -72,10 +92,13 @@ function model(p, g)
     amp = amplitude_model(args, chi1, chi2, qnm, ph)
     start = time_at_frequency(2pi * seconds * g.minimum_frequency, ph)
     ref = g.reference_frequency == g.minimum_frequency ? start : time_at_frequency(2pi * seconds * g.reference_frequency, ph)
-    return (; seconds, scale, ph, amp, start, offset = phase(ref, ph))
+    return (; args, chi1, chi2, qnm, seconds, scale, ph, amp, start, offset = phase(ref, ph))
 end
 
-function waveform_modes_td(g::IMRPhenomT, params::Union{NamedTuple, BBH}; times = nothing, dt = nothing)
+mode_labels(::IMRPhenomT) = ((2, 2), (2, -2))
+mode_labels(::IMRPhenomTHM) = ((2, 2), (2, -2), (2, 1), (2, -1), (3, 3), (3, -3), (4, 4), (4, -4), (5, 5), (5, -5))
+
+function waveform_modes_td(g::PhenomTGenerator, params::Union{NamedTuple, BBH}; times = nothing, dt = nothing)
     m = model(binary(params), g)
     (times === nothing) != (dt === nothing) || throw(ArgumentError("supply either times or dt"))
     if times === nothing
@@ -83,7 +106,8 @@ function waveform_modes_td(g::IMRPhenomT, params::Union{NamedTuple, BBH}; times 
         n = floor(Int, (500 - m.start) * m.seconds / dt)
         times = range(m.start * m.seconds; step = dt, length = n)
     end
-    modes = zeros(Complex{promote_type(typeof(m.scale), typeof(m.offset))}, length(times), 2)
+    labels = mode_labels(g)
+    modes = zeros(Complex{promote_type(typeof(m.scale), typeof(m.offset))}, length(times), length(labels))
     for i in eachindex(times)
         t = times[i] / m.seconds
         if m.start * m.seconds <= times[i] && t <= 500
@@ -92,10 +116,16 @@ function waveform_modes_td(g::IMRPhenomT, params::Union{NamedTuple, BBH}; times 
             modes[i, 2] = conj(h)
         end
     end
-    return (; t = times, mode_indices = ((2, 2), (2, -2)), modes)
+    if g isa IMRPhenomTHM
+        for j in 3:2:length(labels)
+            l, k = labels[j]
+            fill_harmonic!(modes, j, times, m, l, Val(k))
+        end
+    end
+    return (; t = times, mode_indices = labels, modes)
 end
 
-hphc_td(t::AbstractVector{<:Real}, p::BBH, g::IMRPhenomT) = hphc_td(t, NamedTuple(p), g)
-hphc_td(g::IMRPhenomT, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
-hphc_td(t::TimeSeries, p::BBH, g::IMRPhenomT) = hphc_td(t, NamedTuple(p), g)
+hphc_td(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc_td(t, NamedTuple(p), g)
+hphc_td(g::PhenomTGenerator, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
+hphc_td(t::TimeSeries, p::BBH, g::PhenomTGenerator) = hphc_td(t, NamedTuple(p), g)
 end

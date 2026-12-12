@@ -223,5 +223,5 @@ function amplitude_pn(eta, delta, chi1, chi2)
     c3i = ((428.0 / 105) * pi)
     c35 = ((-2173 * pi) / 756.0 - (2495 * eta * pi) / 378.0 + (40 * eta^2 * pi) / 27.0)
     c35i = ((14333 * eta) / 162.0 - (4066 * eta^2) / 945.0)
-    return (; c1, c15, c2, c25, c25i, c3, c3i, c35, c35i)
+    return (; c0 = 1.0, c05r = 0.0, c1r = c1, c15r = c15, c2r = c2, c25r = c25, c3r = c3, c2i = 0.0, c25i, c3i, c35r = c35, c35i, logterm = -428 / 105)
 end

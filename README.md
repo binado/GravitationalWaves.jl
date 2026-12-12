@@ -7,7 +7,7 @@ Julia workspace; each package has its own dependencies, tests, version, and publ
 |---------|---------|---------|
 | [AbstractWaveforms](packages/AbstractWaveforms) | Waveform-generator interface using GWSeries shared by the waveform packages | MIT |
 | [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms) | Native, differentiable TaylorF2, IMRPhenomD and IMRPhenomXAS waveforms | GPL-2.0-or-later |
-| [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native, differentiable time-domain IMRPhenomT waveforms | GPL-2.0-or-later |
+| [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native, differentiable time-domain IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct calls to LALSimulation frequency-domain waveforms | GPL-2.0-or-later |
 | [GWParameterConversion](packages/GWParameterConversion) | Differentiable mass, spin, and frame conversions | GPL-2.0-or-later |
 | [GWDetectors](packages/GWDetectors) | Native, differentiable detector geometry, antenna patterns, timing, and FD projection | GPL-2.0-or-later |

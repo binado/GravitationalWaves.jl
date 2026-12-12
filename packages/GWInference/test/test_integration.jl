@@ -32,8 +32,10 @@ end
     )
     data = model(θ)
     @test size(data) == (length(grid), 2)
-    prototype = FrequencySeries(data; frequency_spacing = step(grid), channels = (:H1, :L1), epoch = grid.epoch)
+    prototype = FrequencySeries(data; frequencies = parent(grid), channels = (:H1, :L1), epoch = grid.epoch)
     @test DetectorSignal(g, network, prototype)(θ) ≈ data
+    band = prototype[21:101, :]
+    @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
     @test DetectorSignal(g, (detectors.H1,), parent(grid); epoch = grid.epoch)(θ) ≈ data[:, 1:1]
     pol = g(grid, θ)
     for (i, d) in pairs(network)

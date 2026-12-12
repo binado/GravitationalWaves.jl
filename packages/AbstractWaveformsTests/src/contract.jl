@@ -35,7 +35,7 @@ function test_generator_contract(g; params, f)
         @testset "output" begin
             h = hphc_fd(f, params, g)
             @test h isa Matrix
-            prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequency_spacing = step(f), channels = (:H1,))
+            prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequencies = f, channels = (:H1,))
             wrapped = hphc_fd(prototype, params, g)
             @test wrapped isa FrequencySeries
             @test channels(wrapped) == (:plus, :cross)
@@ -44,7 +44,7 @@ function test_generator_contract(g; params, f)
             @test parent(wrapped) == h
             later = FrequencySeries(parent(prototype); grid_metadata(prototype)..., epoch = 1126259461.0)
             @test parent(hphc_fd(later, params, g)) == h
-            grid = SpectralGrid(step(f), length(f), 1126259460.0, nothing)
+            grid = SpectralGrid(step(f), length(f), 1126259460.0, nothing; minimum_frequency = first(f))
             @test g(grid, params) == h
             if !supports_time_domain(g)
                 @test g(f, params) == h
@@ -85,7 +85,7 @@ function test_amplitude_phase_fd_contract(g; params, f)
         @test length(a.amplitude) == length(a.phase) == length(f)
         @test all(isfinite, a.amplitude) && all(isfinite, a.phase)
         @test all(>=(0), a.amplitude)
-        @test iszero(a.amplitude[1]) && iszero(a.phase[1])
+        iszero(first(f)) && @test iszero(a.amplitude[1]) && iszero(a.phase[1])
         @test all(iszero, a.phase[iszero.(a.amplitude)])
         f_min = minimum_frequency(g)
         f_max = something(maximum_frequency(g), Float64(last(f)))
@@ -164,7 +164,7 @@ function test_modes_fd_contract(g; params, f, viewing_params = merge(params, (; 
         @test supports_tides(g) isa Bool
         @test supports_amplitude_phase(g) isa Bool
         @test supports_mode_array(g) === true
-        check_frequency_grid(f)
+        check_frequency_grid(f; require_dc = false)
         r = AbstractWaveforms.waveform_modes_fd(f, params, g)
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
@@ -174,7 +174,7 @@ function test_modes_fd_contract(g; params, f, viewing_params = merge(params, (; 
         @test r.positive isa AbstractMatrix{<:Complex}
         @test r.negative isa AbstractMatrix{<:Complex}
         @test size(r.positive) == size(r.negative) == (length(f), length(r.mode_indices))
-        @test r.positive[1, :] == r.negative[1, :]
+        iszero(first(f)) && @test r.positive[1, :] == r.negative[1, :]
         lo, hi = AbstractWaveforms.frequency_bounds(g, f)
         outside = [!(lo <= fi <= hi) for fi in f]
         for branch in (r.positive, r.negative)
@@ -183,8 +183,8 @@ function test_modes_fd_contract(g; params, f, viewing_params = merge(params, (; 
         end
         @test r == AbstractWaveforms.waveform_modes_fd(f, viewing_params, g)
         h = hphc_fd(f, params, g)
-        @test g(SpectralGrid(step(f), length(f), 1126259460.0, nothing), params) == h
-        prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequency_spacing = step(f), channels = (:H1,))
+        @test g(SpectralGrid(step(f), length(f), 1126259460.0, nothing; minimum_frequency = first(f)), params) == h
+        prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequencies = f, channels = (:H1,))
         wrapped = g(prototype, params)
         @test wrapped isa FrequencySeries
         @test channels(wrapped) == (:plus, :cross)

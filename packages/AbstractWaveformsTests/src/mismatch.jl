@@ -10,7 +10,9 @@ function flat_whitening(
         minimum_frequency = first(f), maximum_frequency = last(f), nsamples = nothing,
     )
     W = [(minimum_frequency <= x <= maximum_frequency && x > 0) ? 1.0 : 0.0 for x in f, _ in 1:nchannels]
-    nsamples !== nothing && iseven(nsamples) && (W[end, :] .= 0)
+    if nsamples !== nothing && iseven(nsamples) && last(f) ≈ (nsamples ÷ 2) * step(f)
+        W[end, :] .= 0
+    end
     return W
 end
 
@@ -48,8 +50,10 @@ function mismatch(a::AbstractMatrix, b::AbstractMatrix, W::AbstractArray, f::Abs
     end
     return max(zero(overlap), 1 - overlap)
 end
-mismatch(a::FrequencySeries, b::FrequencySeries, W::AbstractArray; kwargs...) =
-    mismatch(parent(a), parent(b), W, frequencies(a); kwargs...)
+function mismatch(a::FrequencySeries, b::FrequencySeries, W::AbstractArray; kwargs...)
+    GWSeries.check_same_grid(a, b)
+    return mismatch(parent(a), parent(b), W, frequencies(a); kwargs...)
+end
 
 function maximum_shifted_overlap(a, b, W, grid, scale, max_shift)
     f = collect(float.(grid))

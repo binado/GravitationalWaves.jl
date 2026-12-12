@@ -22,6 +22,9 @@ end
         s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
         h = s(f, p)
         @test h == hphc_fd(f, p, s)
+        band = FrequencySeries(h[161:801, :]; frequencies = f[161:801], epoch = 0, channels = (:plus, :cross))
+        @test validate_parameters(frequencies(band), p, s) === nothing
+        @test parent(s(band, p)) == parent(band)
         @test h[:, 1] isa Vector{ComplexF64} && h[:, 2] isa Vector{ComplexF64}
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
@@ -40,12 +43,12 @@ end
         s = LALWaveformGenerator("IMRPhenomD")
         @test_throws ArgumentError hphc_fd(f, merge(p, (spin = 1.0,)), s)
         @test_throws ArgumentError hphc_fd(f, (mass_1 = 1.0,), s)
-        @test_throws ArgumentError hphc_fd(range(1, 1024; step = 0.25), p, s)
+        @test_throws ArgumentError hphc_fd(range(1.1, 1024; step = 0.25), p, s)
         @test_throws ArgumentError hphc_fd(range(0, 1024; step = -0.25), p, s)
         @test_throws LALError hphc_fd(f, merge(p, (mass_2 = -1.0,)), s)
         @test validate_parameters(f, p, s) === nothing
         @test_throws ArgumentError validate_parameters(f, merge(p, (spin = 1.0,)), s)
-        @test_throws ArgumentError validate_parameters(range(1, 1024; step = 0.25), p, s)
+        @test_throws ArgumentError validate_parameters(range(1.1, 1024; step = 0.25), p, s)
         # A failure must not poison the next call.
         @test any(!iszero, hphc_fd(f, p, s)[:, 1])
     end

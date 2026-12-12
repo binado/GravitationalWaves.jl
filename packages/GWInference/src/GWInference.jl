@@ -8,7 +8,7 @@ import ForwardDiff
 using GWDetectors: project_fd
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
-using GWSeries: SpectralGrid, FrequencySeries, frequencies, epoch
+using GWSeries: SpectralGrid, FrequencySeries, frequencies, epoch, frequency_spacing, check_same_frequency_grid, check_coordinate
 using LinearAlgebra: Symmetric
 
 export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
@@ -62,6 +62,15 @@ struct GaussianLikelihood{M, D, N <: NoiseMetric}
         check_shape(data, metric)
         return new{typeof(model), typeof(data), typeof(metric)}(model, data, metric)
     end
+end
+
+# Compare labelled observations once, before repeated raw-array evaluations.
+function GaussianLikelihood(model::DetectorSignal, data::FrequencySeries, metric::NoiseMetric)
+    check_same_frequency_grid(model.frequencies, frequencies(data))
+    df = frequency_spacing(data)
+    check_coordinate(df, metric.df, df, "frequency spacings")
+    check_coordinate(model.epoch, epoch(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
+    return GaussianLikelihood(model, parent(data), metric)
 end
 
 """Return the predicted detector strains at θ. Not exported; call as `GWInference.signal`."""

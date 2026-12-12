@@ -92,7 +92,7 @@ Coordinate-based `hphc_fd(f, params, generator)` and `hphc_td(times, params, gen
 return ordinary matrices with plus/cross columns. Grid restrictions and out-of-support
 behavior belong to each backend; this interface does not promise arbitrary FD arrays.
 
-`hphc_fd(prototype::FrequencySeries, params, generator)` uses only its frequency grid,
+`hphc_fd(prototype::FrequencySeries, params, generator)` preserves its frequency band and any recorded FFT length,
 returning channels `(:plus, :cross)` with epoch zero. It ignores prototype values,
 channels, and epoch. Detector projection applies arrival-time placement separately.
 `hphc_td(prototype::TimeSeries, params, generator)` evaluates its peak-relative times

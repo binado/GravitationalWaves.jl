@@ -8,7 +8,7 @@ quantity, both values, and the tolerance.
 Coordinates are compared with a few-ulp tolerance (see the README), not exactly;
 identical values always pass. Time series compare the epoch as the grid origin.
 Frequency series additionally compare epochs using the spacing `1/(N df)` of the
-even-length FFT that would produce them. Epochs must match because
+recorded FFT, or an even FFT ending at the highest stored bin when unknown. Epochs must match because
 frequency-domain phases are referenced to the epoch.
 """
 function check_same_grid(a::TimeSeries, b::TimeSeries)
@@ -74,8 +74,25 @@ function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
 end
 
 """Indices of existing frequency bins inside the inclusive bounds, clipped to the grid."""
-function frequency_bins(s::FrequencySeries; fmin = first(frequencies(s)), fmax = max(zero(frequency_spacing(s)), last(frequencies(s))))
+function frequency_bins(s::FrequencySeries; fmin = first(frequencies(s)), fmax = max(first(frequencies(s)), last(frequencies(s))))
     isfinite(fmin) && isfinite(fmax) && fmin <= fmax || throw(ArgumentError("frequency bounds must be finite and ordered"))
     f = frequencies(s)
     return searchsortedfirst(f, fmin):searchsortedlast(f, fmax)
+end
+
+"""
+    pad(h::FrequencySeries; time_samples = GWSeries.time_samples(h))
+
+Restore missing low and high bins with zeros on the complete real FFT grid.
+Supply the original time length when unknown. The band must align with DC
+and fit in the requested spectrum. The epoch, spacing and channels are preserved.
+"""
+function pad(h::FrequencySeries; time_samples = nothing)
+    n = inverse_length(h, time_samples)
+    n >= 2 || throw(ArgumentError("time_samples must be at least two"))
+    offset = check_band(frequencies(h), n)
+    data = similar(parent(h), (n ÷ 2 + 1, size(h, 2)))
+    fill!(data, zero(eltype(data)))
+    data[(offset + 1):(offset + nsamples(h)), :] .= parent(h)
+    return FrequencySeries(data; grid_metadata(h)..., minimum_frequency = 0, time_samples = n)
 end

@@ -3,7 +3,8 @@
 LALWaveforms binds LALSimulation frequency-domain waveforms while matching bilby's parameters, units, and arithmetic.
 
 - Preserve bilby's operation order, including `((2π) * dt) * f` time shifts and
-  `Float64(π)` comparisons. Scope is uniform zero-start FD grids, detector-frame
+  `Float64(π)` comparisons. LAL generates from DC. Copy aligned bands using the bin offset.
+  Scope is uniform FD grids, detector-frame
   masses, and no tides; copy output and zero-mask outside configured bounds.
 - Keep library loading lazy: `__init__` must never throw without LAL installed.
   `LALWAVEFORMS_LIBDIR` overrides saved Preferences; load on the first `lal()` call.

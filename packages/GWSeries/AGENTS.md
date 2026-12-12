@@ -1,6 +1,6 @@
 # GWSeries agent guidance
 
-GWSeries provides DimensionalData-backed matrices for uniformly sampled time series and complete one-sided spectra.
+GWSeries provides DimensionalData-backed matrices for uniformly sampled time series and uniform one-sided spectra and bands.
 
 - Keep storage in `(sample, channel)` order; `flatten` must return parent storage
   and reconstructible `grid_metadata` keywords without losing metadata precision.
@@ -9,7 +9,7 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   series is the single gate deciding whether a result stays a series: it must
   return a series only for canonical grid dims with unique channels, and a plain
   `DimArray` otherwise. Grid `getindex` methods decide which slices keep a grid
-  (contiguous or strided time slices do; partial frequency bands do not).
+  (contiguous or strided time slices and contiguous frequency bands do).
 - Grids wrap the Base range they represent and delegate all values to it.
   `times`/`frequencies` must return that raw range, never the grid type: Base
   range arithmetic on custom `AbstractRange`s rebuilds via `range` and can shift
@@ -31,9 +31,9 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   Use public `DD.Dimensions.comparedims` for ordinary operand validation.
 - Methods overriding DD's AbstractFFTs extension must mirror its fixed arities;
   `Vararg` rejection methods are ambiguous with it. Run Aqua after FFT changes.
-- FrequencySeries starts at DC and records the original `time_samples` after
-  `rfft`; otherwise that value is `nothing`. Inverse transforms use the recorded
-  length or require it explicitly, preserving odd/even distinctions.
+- FrequencySeries may start above DC. Preserve the origin and any recorded
+  `time_samples` through contiguous slices. Inverse transforms require all bins
+  from DC and a recorded or explicit length. Only `pad` restores missing bins.
 - Use AbstractFFTs with a separately loaded backend. Physical transforms act on
   dimension one as `dt * rfft`, with no absolute-epoch phase; preserve epoch and
   channels. Never silently transfer unsupported storage to the CPU.

@@ -12,7 +12,7 @@ the libraries are configured. Creating an `LALWaveformGenerator` loads them.
 using LALWaveforms
 
 generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
-f = 0.0:0.25:1024.0
+f = 0.0:0.25:1024.0  # A band such as 20.0:0.25:1024.0 also works when aligned with DC.
 params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3)
 h = generator(f, params)  # equivalent to hphc_fd(f, params, generator)

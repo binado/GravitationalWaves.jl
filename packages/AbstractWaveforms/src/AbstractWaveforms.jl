@@ -9,7 +9,8 @@ on it alone.
 """
 module AbstractWaveforms
 
-using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, frequency_spacing, epoch, sampling_interval
+import GWSeries: minimum_frequency, maximum_frequency
+using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, grid_metadata, epoch, sampling_interval
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc_td
@@ -142,7 +143,7 @@ function hphc_fd! end
 """Generate peak-relative polarizations on a prototype's frequency grid; its epoch and channels are ignored."""
 function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerator)
     data = hphc_fd(frequencies(prototype), params, g)
-    return FrequencySeries(data; epoch = 0.0, frequency_spacing = frequency_spacing(prototype), channels = (:plus, :cross))
+    return FrequencySeries(data; grid_metadata(prototype)..., epoch = 0.0, channels = (:plus, :cross))
 end
 
 # `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase_fd`.
@@ -198,7 +199,7 @@ function reference_frequency end
 
 Lower edge (Hz) of the support of the returned waveform.
 """
-function minimum_frequency end
+minimum_frequency
 
 """
     maximum_frequency(generator)
@@ -206,7 +207,7 @@ function minimum_frequency end
 Upper edge (Hz) of the support of the returned waveform, or `nothing` for the last point of
 the frequency grid.
 """
-function maximum_frequency end
+maximum_frequency
 
 """
     spin_support(generator) -> Symbol
@@ -271,13 +272,14 @@ Falls back to `false`.
 is_differentiable(::AbstractWaveformGenerator) = false
 
 """
-    check_frequency_grid(f)
+    check_frequency_grid(f; require_dc = true)
 
-Throw `ArgumentError` unless `f` starts at 0, has a positive step and at least two points, as
-bilby assumes.
+Require a nonnegative uniform grid with positive spacing and at least two points.
+By default the grid must start at DC.
 """
-function check_frequency_grid(f::AbstractRange{Float64})
-    first(f) == 0 || throw(ArgumentError("frequency grid must start at 0, got $(first(f))"))
+function check_frequency_grid(f::AbstractRange{Float64}; require_dc = true)
+    isfinite(first(f)) && first(f) >= 0 || throw(ArgumentError("invalid starting frequency"))
+    require_dc && !iszero(first(f)) && throw(ArgumentError("frequency grid must start at 0, got $(first(f))"))
     df = step(f)
     df > 0 || throw(ArgumentError("frequency grid must have a positive step, got $df"))
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))

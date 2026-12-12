@@ -66,16 +66,10 @@ function phase_model(args, chi1, chi2, qnm)
     d1 = (1 + d3) * (ring - peak) / (d2 * d3)
     # Match frequency and its derivative at both boundaries, plus one interior value.
     cut = -5 / (eta * 0.81^8)
-    x = asinh(alpha * cut)
-    y = asinh(-5 * alpha / (eta * 0.95^8))
-    slope = (ring - peak) * d2 / ((1 + d3) * alpha)
-    mat = @SMatrix [x^2 x^3 x^4; y^2 y^3 y^4; 2x 3x^2 4x^3]
-    b = SVector(
-        inspiral_frequency(0.81, pn, c) - peak - slope * x,
-        merger_frequency_cp(args...) - peak - slope * y,
-        inspiral_slope(0.81, eta, pn, c) * cosh(x) / alpha - slope
+    w = merger_coefficients(
+        cut, -5 / (eta * 0.95^8), inspiral_frequency(0.81, pn, c),
+        inspiral_slope(0.81, eta, pn, c), merger_frequency_cp(args...), peak, ring, alpha, d2, d3
     )
-    w = (peak, slope, (lu(mat) \ b)...)
     offset = merger_phase(cut, alpha, w) - inspiral_phase(0.81, eta, pn, c)
     return (; eta, pn, c, cut, w, alpha, offset, ring, d1, d2, d3)
 end
@@ -121,4 +115,17 @@ function time_at_frequency(target, p)
         slope = p.alpha / cosh(x) * evalpoly(x, (w[2], 2w[3], 3w[4], 4w[5]))
     end
     return t + (target - frequency(t, p)) / slope
+end
+
+function merger_coefficients(cut, cp, omega, domega, omega_cp, peak, ring, alpha, d2, d3)
+    x = asinh(alpha * cut)
+    y = asinh(alpha * cp)
+    slope = (ring - peak) * d2 / ((1 + d3) * alpha)
+    mat = @SMatrix [x^2 x^3 x^4; y^2 y^3 y^4; 2x 3x^2 4x^3]
+    b = SVector(
+        omega - peak - slope * x,
+        omega_cp - peak - slope * y,
+        domega * cosh(x) / alpha - slope
+    )
+    return (peak, slope, (lu(mat) \ b)...)
 end

@@ -96,5 +96,5 @@ function remnant(m1, m2, chi1, chi2)
         ) /
             (1.0 - Erad)
     )
-    return (; ring = 2pi * f_rd, alpha = 2pi * fdamp, alpha2 = 2pi * overtone_damping(a) / (1 - Erad))
+    return (; spin = a, mass = 1 - Erad, ring = 2pi * f_rd, alpha = 2pi * fdamp, alpha2 = 2pi * overtone_damping(a) / (1 - Erad))
 end

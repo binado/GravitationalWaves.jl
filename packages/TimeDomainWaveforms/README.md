@@ -1,6 +1,6 @@
 # TimeDomainWaveforms
 
-Native Julia implementation of IMRPhenomT for quasi-circular binary black holes
+Native Julia implementations of IMRPhenomT and IMRPhenomTHM for quasi-circular binary black holes
 with aligned or anti-aligned spins. It implements the time-domain methods of
 [AbstractWaveforms](../AbstractWaveforms) and uses [GWSeries](../GWSeries).
 
@@ -16,6 +16,13 @@ h = g(t, p)                             # real plus and cross columns
 series = hphc_td(g, p; dt = 1/4096)     # model duration, TimeSeries
 r = waveform_modes_td(g, p; times = t)  # complex (2,2) and (2,-2)
 ```
+
+Substitute `IMRPhenomTHM` with the same keywords to include the (2, ±1),
+(3, ±3), (4, ±4) and (5, ±5) harmonics. Read the column labels from
+`r.mode_indices`. The frequency settings and time origin still refer to (2,2).
+For identical black holes the odd-m modes vanish by symmetry. As in LAL,
+the model skips them when the normalized mass difference and absolute spin
+difference are both below 1e-10. Gradients across that branch are unsupported.
 
 Use ordered detector-frame masses in solar masses, distance in Mpc and angles in
 radians. Signed spins or bilby magnitudes and aligned tilts are accepted, as are
@@ -44,4 +51,5 @@ Run `just test-pkg TimeDomainWaveforms` for the shared mode contract and
 `just test-integration-td-waveforms` for ForwardDiff comparisons with finite
 differences and live LAL comparisons using the repository's uv environment.
 The latter use AbstractWaveformsTests cases, direct strain residuals, and
-spectral mismatch on the same time coordinates.
+spectral mismatch on the same time coordinates. The higher-mode suite also
+compares every positive-m mode with LAL and checks negative-m symmetry.

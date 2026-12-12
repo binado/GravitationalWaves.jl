@@ -10,7 +10,7 @@ resolve:
 
 # Run Pkg.test() for every workspace member.
 test:
-    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWParameterConversion packages/FrequencyDomainWaveforms packages/GWDistributions packages/GWDetectors packages/GWSeries packages/GWNoise packages/GWMatchedFiltering packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
+    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWParameterConversion packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/GWDistributions packages/GWDetectors packages/GWSeries packages/GWNoise packages/GWMatchedFiltering packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
 
 # Run Pkg.test() for a single workspace member, e.g. `just test-pkg LALWaveforms`.
 test-pkg pkg:
@@ -40,11 +40,15 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-series test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-surrogates
+test-integration: test-integration-assembly test-integration-series test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-surrogates
 
 # FrequencyDomainWaveforms against LALWaveforms as the reference generator; local only, needs LALWAVEFORMS_LIBDIR.
 test-reference-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
+
+# Native TD mode derivatives and LALSimulation comparisons.
+test-integration-td-waveforms:
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # ForwardDiff and Mooncake waveform gradients against finite differences.
 test-integration-waveforms:

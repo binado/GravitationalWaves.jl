@@ -1,0 +1,101 @@
+module TimeDomainWaveforms
+
+using StaticArrays: SVector, SMatrix, @SMatrix
+using LinearAlgebra: lu, dot
+using GWParameterConversion: CBCParameters, AlignedSpins, NoTides, QuasiCircular, MTSUN_SI, PC_SI
+using GWSeries: TimeSeries
+using AbstractWaveforms: HigherModesWaveformGenerator
+import AbstractWaveforms: waveform_modes_td, hphc_td, mode_angles, approximant, minimum_frequency,
+    maximum_frequency, reference_frequency, supports_time_domain, is_differentiable, validate_parameters
+
+export IMRPhenomT, waveform_modes_td, hphc_td, validate_parameters
+
+include("fits.jl")
+include("remnant.jl")
+include("phase.jl")
+include("amplitude.jl")
+
+"""
+    IMRPhenomT(; minimum_frequency=20.0, reference_frequency=minimum_frequency)
+
+Aligned-spin, quasi-circular black-hole waveform with the (2, ±2) modes.
+Frequencies are in Hz. Use increasing peak-relative times in seconds for
+`g(times, params)`, or `hphc_td(g, params; dt)` for the model's own duration.
+The reference frequency fixes the orbital phase and must be at or below peak.
+"""
+struct IMRPhenomT <: HigherModesWaveformGenerator
+    minimum_frequency::Float64
+    reference_frequency::Float64
+end
+
+function IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = minimum_frequency)
+    0 < minimum_frequency <= reference_frequency || throw(ArgumentError("expected 0 < minimum_frequency ≤ reference_frequency"))
+    return IMRPhenomT(minimum_frequency, reference_frequency)
+end
+approximant(::IMRPhenomT) = "IMRPhenomT"
+minimum_frequency(g::IMRPhenomT) = g.minimum_frequency
+maximum_frequency(::IMRPhenomT) = nothing
+reference_frequency(g::IMRPhenomT) = g.reference_frequency
+supports_time_domain(::IMRPhenomT) = true
+is_differentiable(::IMRPhenomT) = true
+mode_angles(p, ::IMRPhenomT) = (p.theta_jn, pi / 2 - p.phase)
+
+const BBH = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
+function binary(params::NamedTuple)
+    p = CBCParameters(params; check_consistency = false)
+    p.tides isa NoTides || throw(ArgumentError("IMRPhenomT does not support tides"))
+    return CBCParameters(p; spins = AlignedSpins(p.spins), orbit = QuasiCircular(p.orbit))
+end
+binary(p::BBH) = p
+
+function validate_parameters(t::AbstractRange{Float64}, params::Union{NamedTuple, BBH}, g::IMRPhenomT)
+    !isempty(t) && step(t) > 0 || throw(ArgumentError("expected increasing times"))
+    p = binary(params)
+    p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 || throw(ArgumentError("expected ordered positive masses and positive distance"))
+    max(abs(p.spins.chi_1), abs(p.spins.chi_2)) <= 1 || throw(ArgumentError("spin magnitudes must not exceed one"))
+    model(p, g)
+    return nothing
+end
+
+function model(p, g)
+    m1, m2 = p.mass_1, p.mass_2
+    chi1, chi2 = p.spins.chi_1, p.spins.chi_2
+    mass = m1 + m2
+    seconds = mass * MTSUN_SI
+    scale = mass * 1476.6250380501247 / (p.luminosity_distance * 1.0e6 * PC_SI)
+    delta = (m1 - m2) / mass
+    eta = (1 - delta^2) / 4
+    S = (m1^2 * chi1 + m2^2 * chi2) / (m1^2 + m2^2)
+    args = (eta, S, chi1 - chi2, delta)
+    qnm = remnant(m1, m2, chi1, chi2)
+    ph = phase_model(args, chi1, chi2, qnm)
+    amp = amplitude_model(args, chi1, chi2, qnm, ph)
+    start = time_at_frequency(2pi * seconds * g.minimum_frequency, ph)
+    ref = g.reference_frequency == g.minimum_frequency ? start : time_at_frequency(2pi * seconds * g.reference_frequency, ph)
+    return (; seconds, scale, ph, amp, start, offset = phase(ref, ph))
+end
+
+function waveform_modes_td(g::IMRPhenomT, params::Union{NamedTuple, BBH}; times = nothing, dt = nothing)
+    m = model(binary(params), g)
+    (times === nothing) != (dt === nothing) || throw(ArgumentError("supply either times or dt"))
+    if times === nothing
+        dt > 0 || throw(ArgumentError("expected positive dt"))
+        n = floor(Int, (500 - m.start) * m.seconds / dt)
+        times = range(m.start * m.seconds; step = dt, length = n)
+    end
+    modes = zeros(Complex{promote_type(typeof(m.scale), typeof(m.offset))}, length(times), 2)
+    for i in eachindex(times)
+        t = times[i] / m.seconds
+        if m.start * m.seconds <= times[i] && t <= 500
+            h = m.scale * amplitude(t, m.amp, m.ph) * cis(-(phase(t, m.ph) - m.offset))
+            modes[i, 1] = h
+            modes[i, 2] = conj(h)
+        end
+    end
+    return (; t = times, mode_indices = ((2, 2), (2, -2)), modes)
+end
+
+hphc_td(t::AbstractVector{<:Real}, p::BBH, g::IMRPhenomT) = hphc_td(t, NamedTuple(p), g)
+hphc_td(g::IMRPhenomT, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
+hphc_td(t::TimeSeries, p::BBH, g::IMRPhenomT) = hphc_td(t, NamedTuple(p), g)
+end

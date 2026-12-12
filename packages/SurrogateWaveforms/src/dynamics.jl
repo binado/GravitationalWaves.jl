@@ -313,8 +313,8 @@ function dynamics(
     )
     a = rotate_spin(chiA0, -1 * init_orbphase)
     b = rotate_spin(chiB0, -1 * init_orbphase)
-    normA = sqrt(a[1]^2 + a[2]^2 + a[3]^2)
-    normB = sqrt(b[1]^2 + b[2]^2 + b[3]^2)
+    normA = guarded_sqrt(a[1]^2 + a[2]^2 + a[3]^2)
+    normB = guarded_sqrt(b[1]^2 + b[2]^2 + b[3]^2)
     max(normA, normB) <= 1.001 || throw(ArgumentError("spin magnitude $(max(normA, normB)) exceeds 1"))
     T = promote_type(
         typeof(q), element_type(a), element_type(b), typeof(init_orbphase), element_type(init_quat), typeof(something(t_ref, 0.0)), Float64,

@@ -31,7 +31,7 @@ download. Tests compare against `gwsurrogate`; generate the fixtures with
 |---|---|
 | `NaturalCubicSpline`, `spline_eval` | Natural cubic spline for real or complex data, matching `gwsurrogate`'s `_spline_interp.cpp`. |
 | `wigner_D`, `wigner_D_element` | Closed-form Wigner-D for `l <= 5` in the spinor entries `a = w + iz`, `b = y + ix`. No square roots, no branch on the rotor. |
-| `guarded_sqrt`, `rescale_to_norm` | Norm and rescaling that stay finite (and differentiable) at zero spin. |
+| `guarded_sqrt`, `rescale_to_norm` | Norm and rescaling with finite AD gradients at zero spin. |
 | `FitSet`, `fit_powers!`, `eval_fit`, `fit_params` | Parametric fits (sum of `coef * prod x_j^n_j` over 7 parameters) in flat, integer-indexed storage. |
 | `DynamicsSurrogate`, `load_dynamics`, `dynamics` | The 11-variable precession ODE: RK4 start-up then variable-step AB4 on the fixed node grid, forward and backward from `t_ref`, with per-step renormalization. Allocation-light (`SVector` state) and about 0.5 ms per trajectory. |
 | `PrecessingSurrogate`, `load_surrogate`, `inertial_modes`, `mode_sum` | The full pipeline: dynamics interpolated onto the coorbital grid, coorbital modes, Wigner-D rotation into the inertial frame, spline resampling and the `₋₂Y_ℓm` sum. About 2 ms (NRSur7dq4) and 5 ms (NRSur7dq4v2, up to `ℓ = 5`) for 2000 time samples. |
@@ -70,8 +70,10 @@ Rules the implementation follows (each was a real failure while porting):
 
 - Model data lives in flat integer-indexed vectors read with plain loops; no `Dict`, no
   closures or generators over arrays loaded from the model.
-- Exactly-zero spin is not a regular point (the renormalisation target `|chi|` has a cone-shaped
-  kink there); `rescale_to_norm` returns a zero vector unchanged instead of `NaN`.
+- When either spin is exactly zero, `guarded_sqrt` assigns its magnitude a zero gradient in
+  both dynamics and waveform assembly. `rescale_to_norm` passes a zero vector through unchanged.
+  The spin magnitude has a kink at zero, so this AD convention can differ from one-sided
+  waveform derivatives. Avoid starting gradient-based samplers at exactly zero spin.
 - No branches on differentiated values inside a recurrence (the Thomas sweep of the spline starts
   from zeroed buffers instead of special-casing its first row).
 - Derive the element type of a spin tuple with `element_type`: `eltype` of a tuple that mixes dual

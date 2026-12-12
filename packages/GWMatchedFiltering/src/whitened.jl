@@ -9,15 +9,21 @@
 """
     NoiseMetric(W, df)
 
-Bundle a whitening factor `W` and the frequency spacing `df`. The factor is stored by reference.
+Bundle a whitening factor `W` and the finite positive frequency spacing `df`. The factor is stored by reference.
 `dot(a, metric, b)` computes the complex inner product `4df Σₖ (W aₖ)† (W bₖ)`,
 conjugating the first argument. `whiten(d, metric)` and `whiten!(out, d, metric)`
 apply only the whitening factor.
 """
-struct NoiseMetric{W, T}
-    W::W
+struct NoiseMetric{WT, T <: Real}
+    W::WT
     df::T
+    function NoiseMetric{WT, T}(W::WT, df::T) where {WT, T <: Real}
+        filter_structure(W)
+        isfinite(df) && df > 0 || throw(ArgumentError("df must be finite and positive"))
+        return new{WT, T}(W, df)
+    end
 end
+NoiseMetric(W::WT, df::T) where {WT, T <: Real} = NoiseMetric{WT, T}(W, df)
 
 # How a whitening array `W` is read. Extend `filter_structure` to opt in a new storage form.
 abstract type FilterStructure end
@@ -121,7 +127,44 @@ whiten(d, metric::NoiseMetric) = whiten(d, metric.W)
 Write [`whiten`](@ref) into preallocated `out` with the same shape as `d`.
 For strided arrays, write directly into `out`. Keep `out` disjoint from `d` and `W`.
 """
-whiten!(out, d, W) = whiten!(filter_structure(W), out, d, W)
+function check_whiten_axes(::FilterStructure, out, d, W)
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    return nothing
+end
+function check_whiten_axes(::DiagonalFilter, out, d::AbstractVector, W::AbstractVector)
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    axes(W) == axes(d) || throw(DimensionMismatch("whitening factor shape differs from data"))
+    return nothing
+end
+function check_whiten_axes(::DiagonalFilter, out, d::AbstractMatrix, W::AbstractMatrix)
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    axes(W) == axes(d) || throw(DimensionMismatch("whitening factor shape differs from data"))
+    return nothing
+end
+function check_whiten_axes(::DiagonalFilter, out, d::AbstractVector, W::AbstractMatrix)
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    axes(W, 1) == axes(d, 1) && size(W, 2) == 1 ||
+        throw(DimensionMismatch("whitening factor shape differs from single-channel data"))
+    return nothing
+end
+function check_whiten_axes(::BlockFilter, out, d::AbstractVector, W::AbstractArray{<:Any, 3})
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    axes(W, 3) == axes(d, 1) && size(W, 1) == 1 && size(W, 2) == 1 ||
+        throw(DimensionMismatch("whitening factor shape differs from single-channel data"))
+    return nothing
+end
+function check_whiten_axes(::BlockFilter, out, d::AbstractMatrix, W::AbstractArray{<:Any, 3})
+    axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
+    axes(W, 3) == axes(d, 1) && axes(W, 1) == axes(d, 2) && axes(W, 2) == axes(d, 2) ||
+        throw(DimensionMismatch("whitening factor shape differs from data"))
+    return nothing
+end
+
+function whiten!(out, d, W)
+    structure = filter_structure(W)
+    check_whiten_axes(structure, out, d, W)
+    return whiten!(structure, out, d, W)
+end
 whiten!(out, d, metric::NoiseMetric) = whiten!(out, d, metric.W)
 whiten!(structure::FilterStructure, out, d, W) = copyto!(out, whiten(structure, d, W))
 

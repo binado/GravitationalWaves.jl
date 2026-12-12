@@ -6,7 +6,7 @@ Julia workspace; each package has its own dependencies, tests, version, and publ
 | Package | Purpose | License |
 |---------|---------|---------|
 | [AbstractWaveforms](packages/AbstractWaveforms) | Waveform-generator interface using GWSeries shared by the waveform packages | MIT |
-| [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms) | Native, differentiable TaylorF2, IMRPhenomD and IMRPhenomXAS waveforms | GPL-2.0-or-later |
+| [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms) | Native TaylorF2, IMRPhenomD and IMRPhenomX waveforms, including precession and higher modes | GPL-2.0-or-later |
 | [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native, differentiable time-domain IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct calls to LALSimulation frequency-domain waveforms | GPL-2.0-or-later |
 | [GWParameterConversion](packages/GWParameterConversion) | Differentiable mass, spin, and frame conversions | GPL-2.0-or-later |
@@ -110,10 +110,9 @@ Scope for now: frequency domain only, uniform `AbstractRange` grids starting at 
 ## FrequencyDomainWaveforms: native, differentiable waveforms
 
 [`packages/FrequencyDomainWaveforms`](packages/FrequencyDomainWaveforms) provides the same interface in pure Julia (no LAL install),
-for TaylorF2, IMRPhenomD, IMRPhenomXAS and IMRPhenomXAS_NRTidalv3. The code is generic
-over `Real`, with AD support for ForwardDiff, Mooncake
-and Enzyme. An [optional Reactant extension](packages/FrequencyDomainWaveforms#enzyme-and-reactant)
-compiles all four generators.
+for TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3, IMRPhenomXP and IMRPhenomXPHM.
+All six support ForwardDiff. The four aligned models also support Mooncake, Enzyme and
+an [optional Reactant extension](packages/FrequencyDomainWaveforms#enzyme-and-reactant).
 
 ```julia
 using FrequencyDomainWaveforms
@@ -282,7 +281,7 @@ Without fixtures the reference tests warn and skip; with `CI=true` they fail.
 Shared cases come from `packages/AbstractWaveformsTests/data/parameters.csv`:
 solar masses, Mpc, radians, and dimensionless Cartesian spins in the LAL source frame
 at the reference epoch, with inclination measured from orbital angular momentum.
-FD generators require aligned magnitude/tilt spins. Surrogates use total mass,
+Native FD generators use spin magnitudes and tilts. XP and XPHM also use `phi_jl` and `phi_12`. Surrogates use total mass,
 q = m1/m2 (the inverse of bilby's mass ratio), Cartesian spins, and observer azimuth
 π/2 - phi_ref. Case selection follows generator capabilities; precessing cases
 are never projected onto aligned models.

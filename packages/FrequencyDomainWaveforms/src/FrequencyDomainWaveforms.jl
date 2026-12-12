@@ -1,27 +1,24 @@
 """
     FrequencyDomainWaveforms
 
-Pure-Julia frequency-domain compact-binary waveforms, generic over `Real` and so
-differentiable with ForwardDiff, Mooncake and Enzyme, and compilable on CPU through the
-optional Reactant extension. Each model is a generator type
-(`TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3`) implementing the `AbstractWaveforms` interface (`hphc_fd`, bilby's
-parameter names, or typed `CBCParameters` re-exported from `GWParameterConversion`) shared with
-`LALWaveforms`. The black-hole models are ports of LALSimulation's
-TaylorF2, IMRPhenomD and IMRPhenomXAS. `IMRPhenomXAS_NRTidalv3` adds the NRTidalv3 tidal
-phase, amplitude and spin-tidal corrections on the PhenomXAS baseline.
+Pure-Julia frequency-domain compact-binary waveforms with the AbstractWaveforms
+interface. All models provide plus and cross polarizations through `hphc_fd` and
+`hphc_fd!` for bilby-style named tuples and typed `CBCParameters`.
+The aligned quadrupole generators also expose analytic amplitude and phase.
+`IMRPhenomXP` and `IMRPhenomXPHM` support precession and ForwardDiff.
 """
 module FrequencyDomainWaveforms
 
 using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
-using GWParameterConversion: MTSUN_SI, PC_SI, MASS_KEYS, convert_parameters,
-    is_aligned, aligned_spins_to_lal_frame
+using GWParameterConversion: MSUN_SI, MTSUN_SI, PC_SI, MASS_KEYS, convert_parameters,
+    is_aligned, aligned_spins_to_lal_frame, spins_to_lal_frame
 using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins,
     AbstractTides, NoTides, Tides, AbstractOrbit, QuasiCircular, Eccentric
 
 using AbstractWaveforms: AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator,
-    frequency_bounds
+    frequency_bounds, sylm_m2
 import AbstractWaveforms: hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters,
     approximant, reference_frequency, minimum_frequency, maximum_frequency, spin_support, supports_mode_array,
     is_differentiable, supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
@@ -31,6 +28,7 @@ export hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_para
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
 export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
+export IMRPhenomXP, IMRPhenomXPHM
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
 export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
     AbstractOrbit, QuasiCircular, Eccentric
@@ -52,5 +50,10 @@ include("phenomxas/model.jl")
 include("nrtidalv3.jl")
 include("phenomxas/nrtidalv3.jl")
 include("execution.jl")
+include("phenomxp/msa.jl")
+include("phenomxp/fits.jl")
+include("phenomxp/higher_modes.jl")
+include("phenomxp/model.jl")
+include("phenomxp/generator.jl")
 
 end

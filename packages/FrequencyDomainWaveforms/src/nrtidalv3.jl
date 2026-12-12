@@ -46,17 +46,20 @@ function tidal_universal(c0, c1, c2, c3, c4, x)
     return c0 + x * (c1 + x * (c2 + x * (c3 + c4 * x)))
 end
 
-# Quadrupole and octupole parameters from the dimensionless tidal deformability.
-# `lambda < 1` uses LAL's extension that recovers the black-hole limit.
+# Cubic quadrupole extension for `lambda < 1` (LAL), recovering the black-hole limit.
 function tidal_low_quad(lambda)
     return 1 + lambda * (
         0.427688866723244 + lambda * (-0.324336526985068 + lambda * 0.1107439432180572)
     )
 end
 
+# Universal relation for log(quadrupole) as a function of log(lambda).
 tidal_log_quad(lambda) = tidal_universal(0.194, 0.09163, 0.04812, -4.283e-3, 1.245e-4, log(lambda))
+# Universal relation for the octupole as a function of log(quadrupole).
 tidal_octupole(log_quad) = exp(tidal_universal(0.003131, 2.071, -0.7152, 0.2458, -0.03309, log_quad))
 
+# Quadrupole and octupole parameters from the dimensionless tidal deformability.
+# `lambda < 1` uses LAL's extension that recovers the black-hole limit.
 function tidal_quadrupole_octupole(lambda)
     if lambda < 1
         quad = tidal_low_quad(lambda)

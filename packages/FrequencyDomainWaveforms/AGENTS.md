@@ -19,9 +19,14 @@ FrequencyDomainWaveforms implements native differentiable FD models with LALSimu
 - Preserve direct component-mass differences, regular near-zero-spin ISCO evaluation,
   and normalized intermediate-amplitude coordinates. Use pivoted StaticArrays
   collocation solves and differentiate both matrix and RHS.
+- `ext/FDEnzymeExt.jl` (reverse rule for `xas_solve`) and `ext/FDReactantExt/`
+  (traced replacements, including a pivoted elimination for `xas_solve`) mirror
+  `src`. Keep them in sync with `xas_solve`, the `*_sample`/`*_amplitude_phase`
+  split, `xas_isco`, `xas_peak_shift`, `planck_taper` and `nrtidalv3_grid_phase`.
 - `Pkg.test()` needs no LAL libraries. Run `just test-reference-waveforms` with
-  configured LAL libraries for reference acceptance, and
-  `just test-integration-waveforms` for ForwardDiff/Mooncake acceptance.
+  configured LAL libraries for reference acceptance,
+  `just test-integration-waveforms` for ForwardDiff/Mooncake/Enzyme acceptance, and
+  `just test-reactant-waveforms` for the optional Reactant suite (not in CI).
 
 See the [README](README.md) for model details; use the
 [testing guide](../../README.md#development-and-tests) for current reference-suite setup.

@@ -221,7 +221,7 @@ The default suites include ForwardDiff checks. Heavy acceptance suites (AD, SNR,
 run separately, locally, rather than in CI:
 
 ```sh
-just test-integration              # all suites, including live LAL and Python references
+just test-integration              # all suites except the optional Reactant one, including live LAL and Python references
 just test-integration-waveforms    # ForwardDiff, Mooncake and Enzyme waveform gradients
 just test-reactant-waveforms       # optional compiled CPU waveforms and Enzyme gradients
 just test-integration-detectors    # detector gradients (ForwardDiff and Mooncake)

@@ -50,11 +50,12 @@ test-reference-waveforms:
 test-integration-td-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
-# ForwardDiff and Mooncake waveform gradients against finite differences.
+# ForwardDiff, Mooncake and native Enzyme waveform gradients against finite differences.
 test-integration-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # Optional Reactant CPU execution and compiled Enzyme gradients in an isolated environment.
+# Not part of test-integration; runs with default bounds checking and compiler optimizations.
 test-reactant-waveforms:
     {{ julia }} --startup-file=no --project=packages/FrequencyDomainWaveforms/test/reactant -e 'using Pkg; Pkg.instantiate(); include("packages/FrequencyDomainWaveforms/test/reactant/runtests.jl")'
 

@@ -16,5 +16,6 @@ end
             IMRPhenomXAS_NRTidalv3(; minimum_frequency = 30.0, maximum_frequency = 400.0),
         )
         test_generator_contract(g; params, f)
+        test_generator_contract(g; params, f = 35.0:0.25:512.0)
     end
 end

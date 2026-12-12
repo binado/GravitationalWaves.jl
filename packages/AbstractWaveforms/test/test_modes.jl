@@ -102,7 +102,7 @@ end
     @test_throws "supports both domains" gfd(f, p)
     @test gfd(SpectralGrid(step(f), length(f), 100.0, nothing), p) == outfd
     @test gfd(TimeGrid(times(prototype)), p) == evaluated
-    fd_prototype = FrequencySeries(zeros(length(f)); epoch = 100.0, frequency_spacing = step(f), channels = (:unused,))
+    fd_prototype = FrequencySeries(zeros(length(f)); epoch = 100.0, frequencies = f, channels = (:unused,))
     @test parent(gfd(fd_prototype, p)) == outfd
     @test parent(gfd(prototype, p)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])

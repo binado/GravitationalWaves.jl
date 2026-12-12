@@ -64,6 +64,15 @@ end
     @test isbitstype(typeof(parent(lookup(h, Freq))))
     @test parent(lookup(h, Freq)) isa SpectralGrid
     @test frequencies(h) === range(0.0; step = 0.5, length = 8)
+    f = 5.0:0.25:6.75
+    band = FrequencySeries(a; frequencies = f, epoch = 100, channels = channels(x))
+    @test frequencies(band) == f
+    @test parent(band) === a
+    @test_throws DimensionMismatch FrequencySeries(a; frequencies = f[2:end], epoch = 100, channels = channels(x))
+    @test_throws ArgumentError FrequencySeries(a; frequencies = f, epoch = 100, channels = channels(x), minimum_frequency = 0)
+    @test_throws ArgumentError FrequencySeries(a; frequencies = f, grid_metadata(band)...)
+    @test_throws ArgumentError SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 0.1)
+    @test_throws DimensionMismatch SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 8)
 end
 
 @testitem "Grid ranges" setup = [Common, Setup_series] begin
@@ -87,7 +96,7 @@ end
     @test f == 0:0.5:3.5
     @test f[1:8] === f
     @test parent(f) === range(0.0; step = 0.5, length = 8)
-    @test !(f[2:8] isa SpectralGrid) && f[2:8] == collect(f)[2:8]
+    @test f[2:8] isa SpectralGrid && f[2:8] == collect(f)[2:8]
     @test f[1:2:7] == collect(f)[1:2:7]
     c = GWSeries.ChannelNames((:H1, :L1, :V1))
     @test c[[3, 1]] == GWSeries.ChannelNames((:V1, :H1))
@@ -137,9 +146,13 @@ end
     v[1, 1] = 99
     @test x[2, 2] == 99
     h = FrequencySeries(complex.(a); epoch = 100, frequency_spacing = 0.5, channels = channels(x), time_samples = 14)
-    # Partial bands are not complete spectra: they drop epoch and time length.
-    for band in (h[3:2:7, :], h[2:4, :], h[Freq = 1 .. 2], view(h, 2:4, :))
-        @test band isa DimArray && !(band isa AbstractSeries)
+    @test h[3:2:7, :] isa DimArray
+    for band in (h[2:4, :], h[Freq = 1 .. 2], view(h, 2:4, :))
+        @test band isa FrequencySeries
+        @test time_samples(band) == 14 && epoch(band) == 100
+        @test minimum_frequency(band) == first(frequencies(band))
+        @test maximum_frequency(band) == last(frequencies(band))
+        @test check_same_grid(band, FrequencySeries(parent(band); grid_metadata(band)...)) === nothing
     end
     @test parent(h[Freq = 1 .. 2]) == parent(h)[3:5, :]
     @test lookup(h[Freq = 1 .. 2], Freq) == 1.0:0.5:2.0
@@ -155,7 +168,7 @@ end
     @test isempty(frequency_bins(h; fmin = -2, fmax = -1))
     @test_throws ArgumentError frequency_bins(h; fmin = 2, fmax = 1)
     @test_throws ArgumentError frequency_bins(h; fmax = Inf)
-    for kw in ((; frequency_start = 0), (; frequencies = 0:0.5:3.5), (; spectrum = :onesided))
+    for kw in ((; frequency_start = 0), (; spectrum = :onesided))
         @test_throws MethodError FrequencySeries(parent(h); grid_metadata(h)..., kw...)
     end
 end

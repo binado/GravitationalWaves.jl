@@ -3,8 +3,10 @@ function check_fourier_domain(s::TimeSeries)
     return nothing
 end
 function check_fourier_domain(s::FrequencySeries; nsamples::Integer)
+    inverse_length(s, nsamples)
+    iszero(minimum_frequency(s)) || throw(ArgumentError("inverse real FFT needs DC; use pad to restore missing bins"))
     nsamples >= 2 && size(s, 1) == nsamples ÷ 2 + 1 ||
-        throw(ArgumentError("inverse real FFT needs N÷2+1 bins for its output length"))
+        throw(ArgumentError("inverse real FFT needs N÷2+1 bins; use pad to restore missing bins"))
     return nothing
 end
 
@@ -36,7 +38,7 @@ function transform_dims(s::AbstractSeries, dims)
 end
 
 function fourier_metadata(s::TimeSeries)
-    return (; epoch = epoch(s), frequency_spacing = inv(duration(s)), channels = channels(s), time_samples = nsamples(s))
+    return (; epoch = epoch(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channels = channels(s), time_samples = nsamples(s))
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).
@@ -69,7 +71,6 @@ AbstractFFTs.rfft(s::TimeSeries, dims = 1) = throw(ArgumentError("wrapped forwar
 AbstractFFTs.irfft(s::FrequencySeries) = AbstractFFTs.irfft(s, inverse_length(s, nothing))
 function AbstractFFTs.irfft(s::FrequencySeries, n::Integer, dims = 1)
     transform_dims(s, dims)
-    n = inverse_length(s, n)
     check_fourier_domain(s; nsamples = n)
     spectrum = complex.(parent(s))
     require_backend(spectrum, true)

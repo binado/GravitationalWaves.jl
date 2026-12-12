@@ -19,13 +19,12 @@ end
 Base.parent(g::TimeGrid) = g.times
 
 """
-    SpectralGrid(spacing, length, epoch, time_samples)
+    SpectralGrid(spacing, length, epoch, time_samples; minimum_frequency = 0)
 
-Frequencies of a complete one-sided spectrum, used as the [`Freq`](@ref) lookup of a
-[`FrequencySeries`](@ref). It wraps the Base range `range(0; step = spacing, length)`,
+Frequencies of a uniform one-sided spectrum or band, used as the [`Freq`](@ref) lookup of a
+[`FrequencySeries`](@ref). It wraps the Base range `range(minimum_frequency; step = spacing, length)`,
 returned by `parent`, and also records the epoch that phases are referenced to and the
-original time length (`nothing` when unknown). Only the full axis keeps these records:
-partial bands return plain ranges.
+original time length (`nothing` when unknown). Contiguous bands retain these records.
 """
 struct SpectralGrid{T <: Real, E <: Real, R <: AbstractRange{T}} <: AbstractRange{T}
     bins::R
@@ -33,12 +32,31 @@ struct SpectralGrid{T <: Real, E <: Real, R <: AbstractRange{T}} <: AbstractRang
     # Zero marks an unrecorded length (recorded lengths are at least two). A `Nothing`-typed
     # field nested in the dims makes Mooncake's rule compilation segfault on Julia 1.12.
     recorded_samples::Int
-    SpectralGrid(bins::AbstractRange{T}, epoch::E, recorded_samples::Int) where {T <: Real, E <: Real} =
+    SpectralGrid(bins::AbstractRange{T}, epoch::E, recorded_samples::Int, ::Validated) where {T <: Real, E <: Real} =
         new{T, E, typeof(bins)}(bins, epoch, recorded_samples)
 end
-function SpectralGrid(spacing::Real, len::Integer, epoch::Real, time_samples::Union{Nothing, Integer})
-    bins = range(zero(spacing); step = spacing, length = Int(len))
-    return SpectralGrid(bins, epoch, Int(something(time_samples, 0)))
+function check_spectral_metadata(minimum_frequency, spacing, epoch, time_samples)
+    isfinite(epoch) || throw(ArgumentError("epoch must be finite"))
+    time_samples === nothing || time_samples >= 2 || throw(ArgumentError("time_samples must be at least two"))
+    isfinite(minimum_frequency) && minimum_frequency >= 0 || throw(ArgumentError("minimum frequency must be finite and nonnegative"))
+    isfinite(spacing) && spacing > 0 || throw(ArgumentError("frequency spacing must be finite and positive"))
+    return nothing
+end
+
+function SpectralGrid(spacing::Real, len::Integer, epoch::Real, time_samples::Union{Nothing, Integer}; minimum_frequency::Real = zero(spacing))
+    check_spectral_metadata(minimum_frequency, spacing, epoch, time_samples)
+    bins = range(minimum_frequency; step = spacing, length = Int(len))
+    isempty(bins) || isfinite(last(bins)) || throw(ArgumentError("frequency coordinates must be finite"))
+    time_samples === nothing || check_band(bins, time_samples)
+    return SpectralGrid(bins, epoch, Int(something(time_samples, 0)), Validated())
+end
+# Return the number of missing bins before a band on a real FFT grid.
+function check_band(bins, n)
+    df = step(bins)
+    offset = round(Int, first(bins) / df)
+    check_coordinate(first(bins), offset * df, df, "frequency origin and nearest FFT bin")
+    offset + length(bins) <= n ÷ 2 + 1 || throw(DimensionMismatch("frequency band exceeds the spectrum of $n samples"))
+    return offset
 end
 Base.parent(g::SpectralGrid) = g.bins
 time_samples(g::SpectralGrid) = iszero(g.recorded_samples) ? nothing : g.recorded_samples
@@ -61,9 +79,9 @@ function Base.getindex(g::TimeGrid, r::AbstractRange{<:Integer})
     return TimeGrid(times)
 end
 function Base.getindex(g::SpectralGrid, r::AbstractRange{<:Integer})
-    checkbounds(g, r)
-    first(r) == 1 && step(r) == 1 && length(r) == length(g) && return g
-    return parent(g)[r]
+    bins = parent(g)[r]
+    step(r) == 1 || return bins
+    return SpectralGrid(bins, g.epoch, g.recorded_samples, Validated())
 end
 
 # Grids are immutable, so a view is the slice itself; this keeps `view(series, rows, :)` a series.

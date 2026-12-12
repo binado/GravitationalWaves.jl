@@ -140,7 +140,7 @@ function project_fd(
         epoch::Real, channel = :strain, reference_time = sky.geocent_time,
     )
     a = project_series(polarizations, sky, d, epoch, reference_time)
-    return FrequencySeries(a; epoch, frequency_spacing = frequency_spacing(polarizations), channels = (channel,), time_samples = GWSeries.time_samples(polarizations))
+    return FrequencySeries(a; grid_metadata(polarizations)..., epoch, channels = (channel,))
 end
 
 function project_series(polarizations, sky, d, epoch, reference_time; out = nothing)

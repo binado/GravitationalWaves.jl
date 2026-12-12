@@ -15,7 +15,7 @@ function check_grid(a::SpectralGrid, b::SpectralGrid)
     check_range(a, b, "origins")
     ta, tb = time_samples(a), time_samples(b)
     ta === nothing || tb === nothing || ta == tb || throw(ArgumentError("original time lengths differ: $ta vs $tb"))
-    epoch_spacing = inv(something(ta, tb, max(2 * (length(a) - 1), 1)) * step(a))
+    epoch_spacing = inv(something(ta, tb, max(2 * last(a) / step(a), 1)) * step(a))
     check_coordinate(a.epoch, b.epoch, epoch_spacing, "epochs", EPOCH_HINT)
     return nothing
 end

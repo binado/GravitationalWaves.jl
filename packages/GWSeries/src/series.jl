@@ -24,10 +24,12 @@ struct TimeSeries{T, A <: AbstractMatrix{T}, D <: TimeDims} <: AbstractSeries{T,
 end
 
 """
-    FrequencySeries(array; epoch, frequency_spacing, channels)
+    FrequencySeries(array; epoch, frequency_spacing, channels, minimum_frequency = 0, time_samples = nothing)
+    FrequencySeries(array; epoch, frequencies, channels, time_samples = nothing)
 
-Complete one-sided spectrum with DC in the first row and ordered channels in columns.
-Frequency coordinates are `(0:size(array, 1)-1) * frequency_spacing`; original time
+Uniform one-sided spectrum or band with ordered channels in columns.
+Provide a uniform range `frequencies` matching the rows, or specify the first bin
+`minimum_frequency` and spacing `frequency_spacing` in Hz. The original time
 length is recorded in `time_samples` when the spectrum comes from a real FFT (it fixes
 the even/odd ambiguity of the inverse) and is `nothing` otherwise, in which case inverse
 transforms need an explicit length.
@@ -55,7 +57,7 @@ function FrequencySeries(a::AbstractMatrix, grid::SpectralGrid, names::ChannelNa
 end
 
 FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
-    FrequencySeries(a, SpectralGrid(m.frequency_spacing, size(a, 1), m.epoch, m.time_samples), ChannelNames(m.channels))
+    FrequencySeries(a, SpectralGrid(m.frequency_spacing, size(a, 1), m.epoch, m.time_samples; minimum_frequency = m.minimum_frequency), ChannelNames(m.channels))
 """Rebuild a series of the same kind from storage and validated [`grid_metadata`](@ref)."""
 reconstruct(::TimeSeries, a, m) = TimeSeries(a, m, Validated())
 reconstruct(::FrequencySeries, a, m) = FrequencySeries(a, m, Validated())
@@ -90,22 +92,25 @@ function TimeSeries(a; kwargs...)
     return TimeSeries(data, m, Validated())
 end
 
-"""Validated `(epoch, frequency_spacing, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
-function frequency_metadata(; epoch::Real, channels, frequency_spacing::Real, time_samples::Union{Nothing, Integer} = nothing)
+"""Validated `(epoch, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
+function frequency_metadata(; epoch::Real, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
+    f0 = metadata_value(minimum_frequency)
     t0, df = metadata_value(epoch), metadata_value(frequency_spacing)
-    isfinite(t0) || throw(ArgumentError("epoch must be finite"))
-    isfinite(df) && df > 0 || throw(ArgumentError("frequency spacing must be finite and positive"))
-    time_samples === nothing || time_samples >= 2 || throw(ArgumentError("time_samples must be at least two"))
-    return (; epoch = t0, frequency_spacing = df, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
+    check_spectral_metadata(f0, df, t0, time_samples)
+    return (; epoch = t0, frequency_spacing = df, minimum_frequency = f0, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
 end
 
-function FrequencySeries(a; kwargs...)
+function FrequencySeries(a; frequencies::Union{Nothing, AbstractRange} = nothing, kwargs...)
     data = matrix_storage(a)
-    m = frequency_metadata(; kwargs...)
+    m = if frequencies === nothing
+        frequency_metadata(; kwargs...)
+    else
+        length(frequencies) == size(data, 1) || throw(DimensionMismatch("frequency range must match the number of rows"))
+        (haskey(kwargs, :frequency_spacing) || haskey(kwargs, :minimum_frequency)) &&
+            throw(ArgumentError("supply frequencies or the origin and spacing separately"))
+        frequency_metadata(; minimum_frequency = first(frequencies), frequency_spacing = step(frequencies), kwargs...)
+    end
     check_storage(data, m.channels)
-    m.time_samples === nothing || size(data, 1) == m.time_samples ÷ 2 + 1 ||
-        throw(DimensionMismatch("a real FFT of $(m.time_samples) samples has $(m.time_samples ÷ 2 + 1) bins, got $(size(data, 1))"))
-    isfinite(max(size(data, 1) - 1, 0) * m.frequency_spacing) || throw(ArgumentError("frequency coordinates must be finite"))
     return FrequencySeries(data, m, Validated())
 end
 
@@ -211,7 +216,7 @@ end
 
 """Canonical constructor keywords, independent of sample storage and precision."""
 grid_metadata(s::TimeSeries) = (; epoch = epoch(s), sampling_interval = sampling_interval(s), channels = channels(s))
-grid_metadata(s::FrequencySeries) = (; epoch = epoch(s), frequency_spacing = frequency_spacing(s), channels = channels(s), time_samples = time_samples(s))
+grid_metadata(s::FrequencySeries) = (; epoch = epoch(s), frequency_spacing = frequency_spacing(s), minimum_frequency = minimum_frequency(s), channels = channels(s), time_samples = time_samples(s))
 """Return parent storage and constructor keywords without copying samples."""
 flatten(s::AbstractSeries) = (parent(s), grid_metadata(s))
 
@@ -232,6 +237,10 @@ sampling_interval(s::TimeSeries) = step(times(s))
 Base.step(s::TimeSeries) = sampling_interval(s)
 sampling_frequency(s::TimeSeries) = inv(sampling_interval(s))
 duration(s::TimeSeries) = nsamples(s) * sampling_interval(s)
+"""Frequency of the first stored bin in Hz."""
+minimum_frequency(s::FrequencySeries) = first(frequencies(s))
+"""Frequency of the last stored bin in Hz."""
+maximum_frequency(s::FrequencySeries) = last(frequencies(s))
 frequency_spacing(s::FrequencySeries) = step(frequencies(s))
 """Original time length of a spectrum produced by a real FFT, or `nothing` when unrecorded."""
 time_samples(s::FrequencySeries) = time_samples(grid(s))

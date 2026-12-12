@@ -1,7 +1,7 @@
 # GWSeries
 
 MIT-licensed `TimeSeries` matrices for uniform time segments and `FrequencySeries`
-matrices for complete, zero-origin, one-sided spectra, built on
+matrices for uniform one-sided spectra and frequency bands, built on
 [DimensionalData.jl](https://github.com/rafaqz/DimensionalData.jl). Rows are samples
 or frequency bins (`GPSTime` or `Freq` dimensions); columns are ordered channels (`Chan`).
 Ordinary matrices, vectors (reshaped to one column), and views can be wrapped without
@@ -19,12 +19,12 @@ times(y)                        # Base range of absolute GPS sample times
 ```
 
 `grid_metadata(TimeSeries)` contains `epoch`, `sampling_interval`, and `channels`.
-`grid_metadata(FrequencySeries)` contains `epoch`, `frequency_spacing`, `channels`, and
+`grid_metadata(FrequencySeries)` contains `epoch`, `frequency_spacing`, `minimum_frequency`, `channels`, and
 `time_samples`. (DimensionalData's own `metadata` is unused and returns `NoMetadata()`.)
 The grid lives in the dimension lookups: `lookup(x, GPSTime)` wraps a `TimeGrid` of
-absolute sample times and `lookup(h, Freq)` a `SpectralGrid` from DC, which also records
+absolute sample times and `lookup(h, Freq)` a `SpectralGrid`, which also records
 the epoch and original time length. `times(x)` and `frequencies(h)` return their raw Base
-ranges (`range(epoch; step, length)` and `range(0; step = df, length)`), so code that
+ranges (`range(epoch; step, length)` and `range(f0; step = df, length)`), so code that
 computes with coordinates gets ordinary Base range arithmetic. Sample count is derived from storage,
 so reconstruction with different row counts changes duration/extent. Constructors
 validate intrinsic metadata, one-based storage axes, and unique channel names through
@@ -68,8 +68,8 @@ the series guarantees.
 
 | Operation | Result |
 |---|---|
-| same-grid `+`, `-`, scalar `*` and `/`, broadcasting, `map`, `copy`, `similar`, `cumsum(; dims=1)`, contiguous or strided time slices, channel selection | series |
-| `reverse`, `circshift`, `diff`, partial frequency bands, reductions (`sum(; dims=1)`), `x * A`, `x * x'`, `permutedims`, repeated channels, `cumsum(; dims=2)` | `DimArray` |
+| same-grid `+`, `-`, scalar `*` and `/`, broadcasting, `map`, `copy`, `similar`, `cumsum(; dims=1)`, contiguous or strided time slices, contiguous frequency bands, channel selection | series |
+| `reverse`, `circshift`, `diff`, strided frequency slices, reductions (`sum(; dims=1)`), `x * A`, `x * x'`, `permutedims`, repeated channels, `cumsum(; dims=2)` | `DimArray` |
 | grid, epoch, or channel-order mismatch between operands | throws |
 
 ```julia
@@ -80,15 +80,15 @@ x[101:200, :]                   # copy, advanced epoch
 x[GPSTime = t0 .. t0 + 1]       # closed interval of absolute GPS times
 x[1:2:end, :]                   # TimeSeries with doubled sampling interval
 view(x, 101:200, :)             # TimeSeries wrapping shared storage
-h[Freq = 20 .. 1024]            # DimArray: a band is not a complete spectrum
+h[Freq = 20 .. 1024]            # FrequencySeries retaining epoch and FFT length
 ```
 
 `At`, `Near`, and `..` are re-exported; load DimensionalData for its other selectors.
 Positional and keyword indices cannot be mixed in one call (`x[GPSTime = 1:4, Chan = At(:H1)]`
 works). Reversed or irregular time selections return `DimArray`s. Frequency selections
-preserve `FrequencySeries` only for the full axis; partial bands drop the epoch and time
-length. In-place reordering (`reverse!`, `sort!`) cannot change the type, so avoid it on
-series. `crop(x; start, stop)` and `pad(x; before, after)` apply only to TimeSeries. Crop
+preserve `FrequencySeries` for contiguous ranges. Strided, reversed or irregular
+frequency selections return a `DimArray`. In-place reordering (`reverse!`, `sort!`) cannot change the type, so avoid it on
+series. `crop(x; start, stop)` and `pad(x; before, after)` operate on time samples. Crop
 uses grid-aligned half-open boundaries; padding before shifts the epoch.
 
 Operands are checked before executing on parent storage: broadcasting (including into a
@@ -105,8 +105,7 @@ broadcasting them with any DimensionalData array is unsupported upstream.
 
 `frequency_bins(h; fmin, fmax)` returns indices of existing bins inside inclusive bounds,
 clipped to the available grid, without rounding bounds onto a new grid. Disjoint bounds
-produce an empty range; nonfinite or reversed bounds throw. Keep these indices separately
-when selecting a band.
+produce an empty range; nonfinite or reversed bounds throw.
 
 Coordinate comparison retains exact fast paths and a few-ulp tolerance: four ulps
 of absolute coordinates plus eight ulps of displacement and spacing. Ambiguous
@@ -143,7 +142,7 @@ Channel, multiple, empty, and unknown dimensions throw before backend execution.
 Series transforms act only on dimension one, preserve epoch and channels, and
 use physical normalization. Transforms of `parent(x)` retain standard backend
 conventions. Real transforms support odd and even lengths; the original length is always required
-for an inverse, including inverse plans. A spectrum must have `N÷2+1` bins.
+for an inverse, including inverse plans. An inverse requires `N÷2+1` bins starting at DC.
 Complex/two-sided transforms operate on `parent(series)` without series metadata.
 No absolute-GPS phase factor is applied. Imaginary DC/even-Nyquist components
 follow the backend's real-inverse convention.
@@ -182,28 +181,65 @@ AD acceptance covers fixed metadata and numerical samples, including the
 this contract. ArrayInterface traits come from DimensionalData's extension and forward to
 the parent storage.
 
-## Inverting a selected band
+## Frequency bands and explicit padding
 
-A band is a `DimArray`, not an independently invertible spectrum. Restore its bins
-explicitly to produce a band-limited signal; zeros do not recover discarded values:
+Supply a uniform frequency range matching the rows, or specify `minimum_frequency`
+(default zero) and `frequency_spacing` in Hz. Both forms below store the same grid.
 
 ```julia
-bins = frequency_bins(h; fmin=20.1, fmax=1024.0)
-band = view(h, bins, :)
-full = copy(h)
-fill!(full, 0)
-full[bins, :] = band
-t_bandlimited = irfft(full)
+f = 20.0:0.25:512.0
+a = zeros(ComplexF64, length(f))
+h = FrequencySeries(a; frequencies = f, epoch = 0, channels = (:H1,))
+h2 = FrequencySeries(a; minimum_frequency = 20, frequency_spacing = 0.25,
+                     epoch = 0, channels = (:H1,))
+minimum_frequency(h), maximum_frequency(h)  # (20.0, 512.0)
+full = pad(h; time_samples = 8192)           # DC through 1024 Hz
 ```
 
-A spectrum from `rfft` records its original length (`time_samples(h)`), which removes the
-even/odd ambiguity of the inverse: lengths `N` and `N + 1` can share a bin count, and
-`irfft(h, N + 1)` throws for a spectrum recorded at `N`. A `FrequencySeries` built from
-elsewhere, such as a waveform, has `time_samples(h) === nothing` and needs the length
-passed explicitly. Changing the number of bins while holding Δf fixed changes the time
-sampling implied by a chosen inverse length.
+A contiguous band of an FFT retains its original length, including odd lengths.
+Inverse transforms and inverse plans reject incomplete spectra. Explicit padding
+puts the stored samples back in their original bins and fills missing bins with
+zeros. The result gives a band-limited reconstruction.
 
-### Differentiating the forward Fourier transform
+```julia
+spectrum = rfft(x)
+band = spectrum[Freq = 20 .. 1024]
+t_bandlimited = irfft(pad(band))
+```
+
+When the length is unknown, supply `time_samples` to `pad`, or pass the length to
+`irfft` for a complete spectrum. A recorded length cannot be overridden. Padding
+requires the starting frequency to be an integer multiple of the spacing and the
+last bin to fit within the requested transform. Other uniform grids are valid for
+frequency-domain work.
+
+### Exchanging spectra with GWpy
+
+The [GWpy series attributes](https://gwpy.readthedocs.io/en/stable/concepts/)
+map to the following GWSeries conventions.
+
+| GWpy | GWSeries |
+|---|---|
+| `t0`, `dt`, `sample_rate` | `epoch`, `sampling_interval`, `sampling_frequency` |
+| `f0`, `df`, `frequencies` | `minimum_frequency`, `frequency_spacing`, `frequencies` |
+| One `channel` per series | Ordered `channels`, one per column on a shared grid |
+| Physical units on quantities | Supply numeric coordinates in seconds and Hz |
+
+When combining GWpy channels, check that their epochs, spacing and coordinates
+match before stacking them. Carry the original time length separately for an
+inverse. GWpy permits explicit irregular coordinates. Keep those as labelled
+`DimArray` data in Julia until they have been resampled onto a uniform grid.
+
+[GWpy 4.0.2's forward transform](https://github.com/gwpy/gwpy/blob/v4.0.2/gwpy/timeseries/timeseries.py#L177-L222)
+divides by the FFT length and doubles every bin after DC. For its `TimeSeries.fft()`
+output, multiply DC by the transform duration `1/df` and every positive frequency
+by `1/(2df)` to obtain GWSeries coefficients. This conversion applies to FFT
+coefficients only. PSDs and ASDs have their own normalization.
+[GWpy's inverse](https://github.com/gwpy/gwpy/blob/v4.0.2/gwpy/frequencyseries/frequencyseries.py#L181-L219)
+infers an even length and treats the first stored bin as DC. Restore missing
+bins before exchanging a spectrum for inversion.
+
+## Differentiating the forward Fourier transform
 
 The allocating `to_frequencydomain(::TimeSeries)` / `rfft(::TimeSeries)` path
 supports sample derivatives with ForwardDiff, or Mooncake together with

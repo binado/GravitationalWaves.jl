@@ -8,6 +8,10 @@ using TestItems
     @test probe.seen[] == frequencies(fd)
     @test epoch(evaluated_fd) == 0.0
     @test channels(evaluated_fd) == (:plus, :cross)
+    band = probe(fd[3:6, :], (;))
+    @test frequencies(band) == 1.0:0.5:2.5
+    @test minimum_frequency(band) == 1.0
+    @test maximum_frequency(band) == 2.5
     td = TimeSeries(zeros(8, 1); epoch = 1126259460.125, sampling_interval = 0.25, channels = (:H1,))
     evaluated_td = probe(td, (;))
     @test probe.seen[] isa StepRangeLen

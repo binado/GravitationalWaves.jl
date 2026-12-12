@@ -8,7 +8,7 @@ units: required `mass_1`, `mass_2` (detector-frame solar masses),
 `tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. `CBCParameters` without tides are also
 accepted (see [`bilby_parameters`](@ref)).
 
-`f` must start at 0 and have a positive step, as bilby assumes. The output is zero
+`f` may select a contiguous band of LAL’s zero-origin grid. The output is zero
 outside `minimum_frequency ≤ f ≤ maximum_frequency`.
 
 Throws [`LALError`](@ref) when LAL rejects the input, and `ArgumentError` for
@@ -17,7 +17,7 @@ with `GWParameterConversion.convert_parameters`.
 """
 function hphc_fd(f::AbstractRange{Float64}, params, g::LALWaveformGenerator)
     p = bilby_parameters(params)
-    check_frequency_grid(f)
+    offset = lal_bin_offset(f)
     df = step(f)
 
     fns = lal()
@@ -62,8 +62,8 @@ function hphc_fd(f::AbstractRange{Float64}, params, g::LALWaveformGenerator)
         )
         check(rc, g.fd_native ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD, fns)
 
-        plus = copy_masked(hp[], f, f_min, f_max)
-        cross = copy_masked(hc[], f, f_min, f_max)
+        plus = copy_masked(hp[], f, f_min, f_max, offset)
+        cross = copy_masked(hc[], f, f_min, f_max, offset)
         if !g.fd_native
             # SimInspiralFD returns a series whose time origin is shifted; undo it as bilby does.
             ts = unsafe_load(hp[])
@@ -84,18 +84,27 @@ function hphc_fd(f::AbstractRange{Float64}, params, g::LALWaveformGenerator)
     end
 end
 
+# LAL generates from DC. Only bands on that same grid can be copied directly.
+function lal_bin_offset(f)
+    check_frequency_grid(f; require_dc = false)
+    offset = round(Int, first(f) / step(f))
+    abs(first(f) - offset * step(f)) <= 4 * eps(first(f)) ||
+        throw(ArgumentError("LAL requires a starting frequency aligned with DC"))
+    return offset
+end
+
 # LAL may return fewer samples than the grid (zero-pad) or more, when padded to a
 # power of two (truncate). Samples outside [f_min, f_max] are zeroed.
-function copy_masked(series::Ptr{COMPLEX16FrequencySeries}, f, f_min, f_max)
+function copy_masked(series::Ptr{COMPLEX16FrequencySeries}, f, f_min, f_max, offset)
     ts = unsafe_load(series)
     seq = unsafe_load(ts.data)
     out = zeros(ComplexF64, length(f))
-    n = min(length(out), Int(seq.length))
+    n = min(length(out), Int(seq.length) - offset)
     src = unsafe_wrap(Array, seq.data, Int(seq.length))
-    @inbounds for i in 1:n
+    for i in Base.OneTo(n)
         fi = f[i]
         if f_min <= fi <= f_max
-            out[i] = src[i]
+            out[i] = src[offset + i]
         end
     end
     return out
@@ -122,7 +131,7 @@ so generic code can validate with any backend.
 function validate_parameters(
         f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, ::LALWaveformGenerator,
     )
-    check_frequency_grid(f)
+    lal_bin_offset(f)
     bilby_parameters(params)
     return nothing
 end

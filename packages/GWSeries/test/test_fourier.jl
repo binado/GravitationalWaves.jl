@@ -27,8 +27,8 @@ end
         @test_throws ArgumentError ifft(h)
         @test_throws ArgumentError fft(x)
         @test_throws ArgumentError fft!(x)
-        @test_throws MethodError to_timedomain(h[2:end, :]; nsamples = n)
-        @test h[2:end, :] isa DimArray
+        @test_throws ArgumentError to_timedomain(h[2:end, :]; nsamples = n)
+        @test h[2:end, :] isa FrequencySeries
         @test_throws ArgumentError rfft(h)
         @test_throws ArgumentError irfft(x, n)
         @test_throws ArgumentError plan_rfft(x)
@@ -99,13 +99,13 @@ end
     @test check_same_grid(h, bare) === nothing
     odd = FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = 9)
     @test_throws ArgumentError check_same_grid(h, odd)
-    @test_throws DimensionMismatch FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = 16)
+    @test_throws DimensionMismatch FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = 6)
     @test_throws ArgumentError FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = 1)
-    # Arithmetic and full-row slices keep the record; partial bands drop it.
+    # Arithmetic and full-row slices keep the record; contiguous bands do too.
     @test time_samples(h .+ h) == 8
     @test time_samples(h[:, :]) == 8
     @test time_samples(2h) == 8
-    @test !(h[2:end, :] isa FrequencySeries)
+    @test time_samples(h[2:end, :]) == 8
 end
 
 @testitem "Series assignment checks the destination grid" setup = [Common, Setup_fourier] begin
@@ -160,4 +160,35 @@ end
     end
     @test_throws ArgumentError rfft(x, Freq)
     @test_throws ArgumentError irfft(h, 8, GPSTime)
+end
+
+@testitem "Explicit frequency band padding" setup = [Common] begin
+    for n in (8, 9)
+        x = TimeSeries(randn(n, 2); sampling_frequency = n, epoch = 100, channels = (:H1, :L1))
+        h = rfft(x)
+        for bins in (2:4, 1:4, 2:5)
+            band = view(h, bins, :)
+            @test_throws ArgumentError irfft(band)
+            @test_throws ArgumentError plan_to_timedomain(band)
+            @test_throws ArgumentError pad(band; time_samples = n + 1)
+            full = pad(band)
+            expected = zero(parent(h))
+            expected[bins, :] .= parent(h)[bins, :]
+            @test grid_metadata(full) == grid_metadata(h)
+            @test parent(full) == expected
+            @test parent(irfft(full)) ≈ irfft(expected, n, 1) .* n
+            @test parent(transform(plan_to_timedomain(full), full)) ≈ parent(irfft(full))
+        end
+    end
+    meta = (; epoch = 0, channels = (:plus,), frequency_spacing = 0.1)
+    band = FrequencySeries(ones(3); meta..., minimum_frequency = 0.3)
+    @test_throws ArgumentError pad(band)
+    @test_throws ArgumentError irfft(band, 4)
+    @test_throws ArgumentError plan_to_timedomain(band; nsamples = 4)
+    @test_throws DimensionMismatch pad(band; time_samples = 8)
+    @test vec(parent(pad(band; time_samples = 10))) == [0, 0, 0, 1, 1, 1]
+    offgrid = FrequencySeries(ones(3); meta..., minimum_frequency = 0.35)
+    @test_throws ArgumentError pad(offgrid; time_samples = 16)
+    @test_throws ArgumentError band .+ offgrid
+    @test_throws ArgumentError FrequencySeries(ones(3); meta..., minimum_frequency = -1)
 end

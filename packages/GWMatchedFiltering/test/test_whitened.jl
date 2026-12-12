@@ -71,6 +71,8 @@ end
     @test check_template(h, metric) === nothing
     @test_throws DomainError check_template(zero(h), metric)
     @test_throws DimensionMismatch check_template(h[1:2], metric)
+    @test check_shape(h, metric) === nothing
+    @test_throws DimensionMismatch check_shape(h[1:2], metric)
     @test whiten(h, metric) == W .* h
     out = similar(h)
     @test whiten!(out, h, metric) === out && out == whiten(h, W)

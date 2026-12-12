@@ -1,0 +1,50 @@
+using TestItems
+
+@testitem "Turing likelihood contribution" tags = [:integration] begin
+    using Random, Turing, GWMatchedFiltering, ForwardDiff
+    waveform(p) = [p.a + im * p.b]
+    ℓ = GaussianLikelihood(waveform, [1.0 + 2im], NoiseMetric([1.0], 0.25))
+    @model function posterior(likelihood, b)
+        a ~ Normal()
+        @addlogprob! likelihood((; a, b))
+    end
+    model = posterior(ℓ, 2.0)
+    contribution(a) = loglikelihood(model, (; a))
+    @test contribution(0.3) ≈ ℓ((; a = 0.3, b = 2.0))
+    @test ForwardDiff.derivative(contribution, 0.3) ≈ 0.7
+    chain = sample(Xoshiro(42), model, NUTS(10, 0.8), 5; progress = false)
+    @test length(chain[:a]) == 5
+    @test all(isfinite, chain[:a])
+end
+
+@testitem "TaylorF2 network with correlated noise" tags = [:integration] begin
+    using GWDetectors, GWSeries, FrequencyDomainWaveforms, GWMatchedFiltering
+    using DifferentiationInterface, ForwardDiff, LinearAlgebra
+    import Mooncake
+
+    grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
+    g = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
+    network = (detectors.H1, detectors.L1)
+    model = DetectorSignal(g, network, grid)
+    θ = (;
+        mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
+        ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25,
+    )
+    data = model(θ)
+    @test size(data) == (length(grid), 2)
+    prototype = FrequencySeries(data; frequency_spacing = step(grid), channels = (:H1, :L1), epoch = grid.epoch)
+    @test DetectorSignal(g, network, prototype)(θ) ≈ data
+    @test DetectorSignal(g, (detectors.H1,), parent(grid); epoch = grid.epoch)(θ) ≈ data[:, 1:1]
+    pol = g(grid, θ)
+    for (i, d) in pairs(network)
+        @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), epoch = grid.epoch)
+    end
+    W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
+    metric = NoiseMetric(W, step(grid))
+    ℓ = GaussianLikelihood(model, data, metric)
+    loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
+    x = [35.8, 1.2]
+    @test gradient(loss, AutoMooncake(; config = nothing), x) ≈ ForwardDiff.gradient(loss, x) rtol = 1.0e-7
+    Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
+    @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
+end

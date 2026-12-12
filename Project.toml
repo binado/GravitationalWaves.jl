@@ -8,6 +8,7 @@ projects = [
     "packages/GWDetectors",
     "packages/GWDistributions",
     "packages/GWMatchedFiltering",
+    "packages/GWInference",
     "packages/GWNoise",
     "packages/GWParameterConversion",
     "packages/GWSeries",

@@ -1,6 +1,6 @@
 name = "GWMatchedFiltering"
 uuid = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
-version = "0.3.0"
+version = "0.3.1"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]

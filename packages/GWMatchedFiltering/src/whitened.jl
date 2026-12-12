@@ -98,11 +98,24 @@ whitening_nchannels(W::AbstractVector) = 1
 whitening_nchannels(W::AbstractMatrix) = size(W, 2)
 whitening_nchannels(W::AbstractArray{<:Any, 3}) = size(W, 1)
 
+"""
+    check_shape(array, W)
+    check_shape(array, metric::NoiseMetric)
+
+Throw a `DimensionMismatch` unless `array` has the frequency bins and channels of the
+whitening factor `W`. A vector counts as one channel.
+"""
+function check_shape(array, W)
+    Base.require_one_based_indexing(array)
+    size(array, 1) == whitening_nbins(W) && size(array, 2) == whitening_nchannels(W) ||
+        throw(DimensionMismatch("array shape differs from whitening factor"))
+    return nothing
+end
+check_shape(array, metric::NoiseMetric) = check_shape(array, metric.W)
+
 """Host-only check of template shape against `W` and of a finite nonzero template norm."""
 function check_template(template, W, df)
-    Base.require_one_based_indexing(template)
-    size(template, 1) == whitening_nbins(W) && size(template, 2) == whitening_nchannels(W) ||
-        throw(DimensionMismatch("template shape differs from whitening factor"))
+    check_shape(template, W)
     norm_squared = optimal_snr_squared(template, W, df)
     isfinite(norm_squared) && norm_squared > 0 ||
         throw(DomainError(norm_squared, "matched-filter SNR needs a finite nonzero template"))

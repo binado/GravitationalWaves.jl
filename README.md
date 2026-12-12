@@ -15,6 +15,7 @@ Julia workspace; each package has its own dependencies, tests, version, and publ
 | [GWSeries](packages/GWSeries) | Sample/channel series, reconstructible metadata, and physical AbstractFFTs plans | MIT |
 | [GWNoise](packages/GWNoise) | Read PSD/ASD tables and sample stationary Gaussian strain noise | GPL-2.0-or-later |
 | [GWMatchedFiltering](packages/GWMatchedFiltering) | Joint frequency-domain metrics, inner products, and SNRs with correlated detector noise | MIT |
+| [GWInference](packages/GWInference) | Detector signals, Gaussian log-likelihood ratios and Fisher matrices | GPL-2.0-or-later |
 | [SurrogateWaveforms](packages/SurrogateWaveforms) | Differentiable NRSur7dq4 numerical-relativity surrogate (in progress) | MIT |
 | [AbstractWaveformsTests](packages/AbstractWaveformsTests) | Shared contract, reference-generator and gradient test suites for AbstractWaveforms backends | MIT |
 | [SurrogatePyCallWaveforms](packages/SurrogatePyCallWaveforms) | PyCall adapter around upstream `gwsurrogate`, used as a reference generator (local only) | MIT |
@@ -63,6 +64,7 @@ are available in General. The workspace root has no package to register.
 | 3 | `TimeDomainWaveforms` | `AbstractWaveforms`, `GWParameterConversion`, `GWSeries` |
 | 3 | `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWParameterConversion` |
 | 3 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWSeries` |
+| 3 | `GWInference` | `AbstractWaveforms`, `GWDetectors`, `GWMatchedFiltering`, `GWSeries` |
 | 3, when ready for public release | `SurrogateWaveforms` | `AbstractWaveforms` |
 
 `GWDistributions` can be registered independently of those stages once General
@@ -289,6 +291,7 @@ are never projected onto aligned models.
 - [GWSeries](packages/GWSeries/README.md): physical Fourier AD and metadata regression.
 - [GWDetectors](packages/GWDetectors/README.md): geometry, timing and projection AD.
 - [GWMatchedFiltering](packages/GWMatchedFiltering/README.md): composed likelihoods, vectors and windows.
+- [GWInference](packages/GWInference/README.md) covers Turing, detector networks and Fisher forecasting.
 - [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms/README.md): waveform AD, SNR, Jacobians and live LAL comparison.
 - [SurrogateWaveforms](packages/SurrogateWaveforms/README.md): native kernels, dynamics, waveform AD and SNR.
 - [AbstractWaveforms](packages/AbstractWaveforms/README.md): shared harmonic assembly AD.

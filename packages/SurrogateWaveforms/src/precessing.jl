@@ -135,8 +135,8 @@ function inertial_modes(
     coorb = s.coorbital
     t_coorb = coorb.t
 
-    chiA_norm = sqrt(chiA0[1]^2 + chiA0[2]^2 + chiA0[3]^2)
-    chiB_norm = sqrt(chiB0[1]^2 + chiB0[2]^2 + chiB0[3]^2)
+    chiA_norm = guarded_sqrt(chiA0[1]^2 + chiA0[2]^2 + chiA0[3]^2)
+    chiB_norm = guarded_sqrt(chiB0[1]^2 + chiB0[2]^2 + chiB0[3]^2)
 
     omega_ref = use_f_ref ? π * f_ref : nothing
     if omega_ref !== nothing

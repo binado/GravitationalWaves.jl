@@ -102,14 +102,21 @@ end
             @testset "inertial modes and strain, fixed t_ref" begin
                 objective(p) = begin
                     out = G.inertial_modes(
-                        sur, p[1], (p[2], p[3], p[4]), (p[5], 0.5, -0.3);
+                        sur, p[1], (p[2], p[3], p[4]), (p[5], p[6], p[7]);
                         ell_max = 3, t_ref = -100.0, times = range(-1000.0, 90.0; length = 40),
                     )
-                    h = G.mode_sum(out.modes, 3, p[6], p[7])
+                    h = G.mode_sum(out.modes, 3, p[8], p[9])
                     sum(real, h) + 2 * sum(imag, h)
                 end
-                x = [2.2, 0.3, 0.2, 0.4, -0.1, 0.7, 0.3]
+                x = [2.2, a2..., b2..., 0.7, 0.3]
                 check_gradients(objective, x)
+
+                # The spin norm has a kink at zero, so check finiteness without finite differences.
+                z = (0.0, 0.0, 0.0)
+                @testset "$name zero spin ($a, $b)" for (name, backend) in BACKENDS, (a, b) in ((z, z), (z, b2), (a2, z))
+                    g = DifferentiationInterface.gradient(objective, backend, [2.2, a..., b..., 0.7, 0.3])
+                    @test all(isfinite, g)
+                end
             end
 
             @testset "SI strain with f_ref and dt" begin

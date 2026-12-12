@@ -221,7 +221,7 @@ end
                 @test_throws ArgumentError SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 10.0, f_low = 20.0)
             end
 
-            @testset "ForwardDiff agrees with finite differences" begin
+            @testset "ForwardDiff strain gradients" begin
                 fdm = central_fdm(5, 1)
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; ell_max = 3, f_ref = 25.0)
                 function objective(p)
@@ -236,6 +236,9 @@ end
                 g = ForwardDiff.gradient(objective, p0)
                 @test all(isfinite, g)
                 @test g ≈ grad(fdm, objective, p0)[1] rtol = 1.0e-5 atol = 1.0e-5
+
+                p0[3:5] .= 0.0
+                @test all(isfinite, ForwardDiff.gradient(objective, p0))
             end
 
             if JET.JET_AVAILABLE

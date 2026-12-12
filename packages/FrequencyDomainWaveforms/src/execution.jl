@@ -40,7 +40,7 @@ end
 
 function _hphc_fd(f::AbstractRange{Float64}, params, g)
     T, p = prepare_parameters(params, g)
-    h = zeros(Complex{T}, length(f), 2)
+    h = zeros(typeof(complex(zero(T))), length(f), 2)
     return write_polarizations!(h, f, p, g)
 end
 

@@ -110,8 +110,10 @@ Scope for now: frequency domain only, uniform `AbstractRange` grids starting at 
 ## FrequencyDomainWaveforms: native, differentiable waveforms
 
 [`packages/FrequencyDomainWaveforms`](packages/FrequencyDomainWaveforms) provides the same interface in pure Julia (no LAL install),
-for TaylorF2, IMRPhenomD and IMRPhenomXAS. The code is generic over `Real`, with AD support for ForwardDiff and
-Mooncake, and its tests check it against `LALWaveforms` to about 1e-12.
+for TaylorF2, IMRPhenomD, IMRPhenomXAS and IMRPhenomXAS_NRTidalv3. The code is generic
+over `Real`, with AD support for ForwardDiff, Mooncake
+and Enzyme. An [optional Reactant extension](packages/FrequencyDomainWaveforms#enzyme-and-reactant)
+compiles all four generators.
 
 ```julia
 using FrequencyDomainWaveforms
@@ -220,14 +222,15 @@ run separately, locally, rather than in CI:
 
 ```sh
 just test-integration              # all suites, including live LAL and Python references
-just test-integration-waveforms    # ForwardDiff and Mooncake waveform gradients
+just test-integration-waveforms    # ForwardDiff, Mooncake and Enzyme waveform gradients
+just test-reactant-waveforms       # optional compiled CPU waveforms and Enzyme gradients
 just test-integration-detectors    # detector gradients (ForwardDiff and Mooncake)
 ```
 
 These recipes require Julia 1.12 or newer and `just`. Set `JULIA='julia +1.12'`
 to select a Julia version. The Julia acceptance recipes need no LAL or Python;
 the aggregate also runs the two live reference recipes, which require their configured
-libraries and Python interpreter. Enzyme and Reactant support is deferred.
+libraries and Python interpreter. The Reactant suite runs separately in its own environment.
 Run the affected acceptance suite before submitting numerical or AD changes.
 
 Every package uses independently discoverable TestItems, with TestItemRunner under

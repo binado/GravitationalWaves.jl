@@ -3,8 +3,9 @@
 Pure-Julia frequency-domain compact-binary waveforms with the interface of
 [`LALWaveforms`](../LALWaveforms): the generic `hphc_fd(f, params, generator)` of [`AbstractWaveforms`](../AbstractWaveforms), and [bilby](https://bilby-dev.github.io/bilby/)'s
 parameter names, units and mass conversions. The code is generic over `Real`, so it differentiates with
-[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl) and
-[Mooncake](https://github.com/chalk-lab/Mooncake.jl), needs no LAL install, and the compiler can specialise it.
+[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl),
+[Mooncake](https://github.com/chalk-lab/Mooncake.jl) and
+[Enzyme](https://github.com/EnzymeAD/Enzyme.jl). No LAL installation is required.
 
 | generator    | model |
 |--------------|-------|
@@ -78,7 +79,7 @@ h = hphc_fd(f, p, generator)
 
 ## Automatic differentiation
 
-Allocating evaluation supports ForwardDiff and Mooncake. The frequency grid and generator
+The frequency grid and generator
 are fixed configuration. Parameters including masses, spins, distance, inclination and phase
 may be differentiated.
 Kernels use ordinary Julia loops, branches and small matrix solves.
@@ -86,6 +87,52 @@ IMRPhenomD uses component masses directly for mass differences and remnant fits,
 keeping component-mass derivatives finite at exact equal masses.
 `maximum_frequency` must be positive; intrinsic mass-dependent cutoffs are applied within
 the configured frequency interval.
+
+### Enzyme and Reactant
+
+All four generators support native Enzyme forward and reverse mode with the allocating
+and in-place methods. Differentiate a real scalar objective with respect to the source
+parameters. Keep validation outside the differentiated function. Loading Enzyme activates
+a reverse rule for the PhenomXAS collocation solves. It differentiates both the matrix
+and the right-hand side while retaining the native pivoted StaticArrays solve.
+
+```julia
+using FrequencyDomainWaveforms, Enzyme
+
+const grid = 17.5:1.0:1024.5
+const enzyme_generator = IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = 500.0)
+parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], a_1 = x[3], a_2 = x[4],
+    luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
+loss(x) = 1.0e44 * sum(abs2, enzyme_generator(grid, parameters(x)))
+derivative(x) = Enzyme.gradient(Enzyme.Reverse, loss, x)[1]
+
+x = [28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1]
+validate_parameters(grid, parameters(x), enzyme_generator)
+native = derivative(x)
+```
+
+Loading [Reactant](https://github.com/EnzymeAD/Reactant.jl) activates the extension.
+Traced arrays select the broadcast implementation automatically. Ordinary Julia calls
+keep the fused loops and StaticArrays solves. To compile the example above on CPU:
+
+```julia
+using Reactant
+Reactant.set_default_backend("cpu")
+input = Reactant.to_rarray(x)
+opts = Reactant.CompileOptions(; disable_reduce_slice_fusion_passes = true)
+compiled = @allowscalar @compile compile_options = opts derivative(input)
+Array(compiled(input)) ≈ native
+```
+
+Here `@allowscalar` permits indexing the short parameter vector during tracing. Apply it
+around compilation so native Enzyme does not differentiate task-local state. For a
+named tuple, use `Reactant.to_rarray(parameters(x); track_numbers = true)` to make its
+numbers dynamic. Reuse the compiled function with new inputs of the same type and shape.
+
+**Zero spins** can produce NaN gradients with Reactant 0.2.299 when the compiler
+fuses products of adjacent parameters into a reduction. Use the option above on
+the outermost gradient compilation. The compiled tests cover Float64 on CPU.
+GPU execution has not been verified.
 
 ## Scope
 
@@ -148,34 +195,22 @@ complex-polarization error relative to the largest sample is about `2e-11`.
 
 ## Tests
 
-The comparison with LAL needs the LAL libraries (see the [repository README](../../README.md)):
+Run these from the repository root. The default suite needs no LAL libraries.
+The integration suite compares native Enzyme gradients and directional derivatives
+with ForwardDiff and checks Mooncake, finite differences, SNR and Jacobians.
+The optional Reactant suite uses its own environment under `test/reactant`.
 
 ```sh
-export LALWAVEFORMS_LIBDIR=$(uv run --project python python python/libdir.py)
-julia --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test()'
-```
-
-Without them the comparison warns and is skipped (with `CI=true` it fails). The default
-AD tests differentiate a scalar loss with ForwardDiff through DifferentiationInterface
-and compare against finite differences.
-
-Run the separate integration suite from the repository root to check ForwardDiff
-and Mooncake against finite differences and each other:
-
-```sh
+just test-pkg FrequencyDomainWaveforms
 just test-integration-waveforms
+just test-reactant-waveforms
 ```
 
-This installs its own dependencies on first use and runs locally, outside CI. It
-needs no LAL libraries.
+For live comparisons against LALSimulation, follow the
+[reference setup](../../README.md#development-and-tests) and run
+`just test-reference-waveforms`. This checks identical zero support, mismatch
+below 1e-14 and peak-relative pointwise tolerance 1e-10.
 
 ## License
 
 GPL-2.0-or-later: the models are ports of LALSimulation.
-
-## Local acceptance tests
-
-Acceptance checks ForwardDiff/Mooncake waveform gradients, boundaries and cache reuse, optimal SNR, phase sensitivity and forward-mode Jacobians. `just test-reference-waveforms` selects the live LAL reference items and requires `LALWAVEFORMS_LIBDIR` or a saved library preference. Polarizations agree to mismatch 1e-14 and peak-relative pointwise tolerance 1e-10, with identical zero support; missing libraries fail this explicit selection.
-
-From the repository root, run `just test-integration-waveforms`. These `:integration` items are excluded
-from default `Pkg.test()` and CI. See the [selection and SNR conventions](../../README.md#development-and-tests).

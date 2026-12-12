@@ -48,17 +48,22 @@ end
 
 # Quadrupole and octupole parameters from the dimensionless tidal deformability.
 # `lambda < 1` uses LAL's extension that recovers the black-hole limit.
+function tidal_low_quad(lambda)
+    return 1 + lambda * (
+        0.427688866723244 + lambda * (-0.324336526985068 + lambda * 0.1107439432180572)
+    )
+end
+
+tidal_log_quad(lambda) = tidal_universal(0.194, 0.09163, 0.04812, -4.283e-3, 1.245e-4, log(lambda))
+tidal_octupole(log_quad) = exp(tidal_universal(0.003131, 2.071, -0.7152, 0.2458, -0.03309, log_quad))
+
 function tidal_quadrupole_octupole(lambda)
-    oct0, oct1, oct2, oct3, oct4 = 0.003131, 2.071, -0.7152, 0.2458, -0.03309
     if lambda < 1
-        quad = 1 + lambda * (
-            0.427688866723244 + lambda * (-0.324336526985068 + lambda * 0.1107439432180572)
-        )
-        return quad, exp(tidal_universal(oct0, oct1, oct2, oct3, oct4, log(quad)))
+        quad = tidal_low_quad(lambda)
+        return quad, tidal_octupole(log(quad))
     end
-    log_quad = tidal_universal(0.194, 0.09163, 0.04812, -4.283e-3, 1.245e-4, log(lambda))
-    log_oct = tidal_universal(oct0, oct1, oct2, oct3, oct4, log_quad)
-    return exp(log_quad), exp(log_oct)
+    log_quad = tidal_log_quad(lambda)
+    return exp(log_quad), tidal_octupole(log_quad)
 end
 
 # κ_eff^T with LAL's 3/13 prefactor (NRTidalv2 Eq. 8).

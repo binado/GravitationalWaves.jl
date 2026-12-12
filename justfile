@@ -54,6 +54,10 @@ test-integration-td-waveforms:
 test-integration-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
+# Optional Reactant CPU execution and compiled Enzyme gradients in an isolated environment.
+test-reactant-waveforms:
+    {{ julia }} --startup-file=no --project=packages/FrequencyDomainWaveforms/test/reactant -e 'using Pkg; Pkg.instantiate(); include("packages/FrequencyDomainWaveforms/test/reactant/runtests.jl")'
+
 # Geometry, timing, and phase-sensitive projection gradients (ForwardDiff and Mooncake).
 test-integration-detectors:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/GWDetectors -e 'using Pkg; Pkg.test(; test_args = ["integration"])'

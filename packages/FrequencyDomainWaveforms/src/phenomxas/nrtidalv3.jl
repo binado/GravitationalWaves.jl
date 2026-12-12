@@ -31,11 +31,10 @@ function nrtidalv3_xas_phase(bbh, linb, Mf, Mfref, bbh_ref, phi_ref, coalescence
         psi - Float64(π)
 end
 
-struct NRTidalv3Kernel{BA, BP, TM, V, T}
+struct NRTidalv3Coefficients{BA, BP, TM, T}
     bbh_amplitude::BA
     bbh_phase::BP
     tidal::TM
-    nr_phase::V
     cutoff::T
     M_sec::T
     norm::T
@@ -51,11 +50,21 @@ struct NRTidalv3Kernel{BA, BP, TM, V, T}
     coalescence_phase::T
 end
 
-function (k::NRTidalv3Kernel)(f, i)
+struct NRTidalv3Kernel{C, V}
+    coefficients::C
+    nr_phase::V
+end
+
+function (kernel::NRTidalv3Kernel)(f, i)
+    k = kernel.coefficients
     frequency = f[i]
     frequency <= k.cutoff || return (zero(k.amp0), zero(k.amp0))
     Mf = k.M_sec * frequency
     Mf < k.amplitude_end || return (zero(k.amp0), zero(k.amp0))
+    return nrtidalv3_sample(k, Mf, kernel.nr_phase[i])
+end
+
+function nrtidalv3_sample(k, Mf, nr)
     f13 = cbrt(Mf)
     v = NRTIDAL_PI_CBRT * f13
     x = v * v
@@ -63,12 +72,7 @@ function (k::NRTidalv3Kernel)(f, i)
     tidal_amp = nrtidal_amplitude_correction_from_v(v, x, k.tidal.kappa, k.amp0)
     window = 1 - planck_taper(Mf, k.Mf_merger, k.amplitude_end)
     signed = window * (bbh_amp + tidal_amp)
-    psi = if Mf <= k.phase_start
-        k.nr_phase[i]
-    else
-        taper = planck_taper(Mf, k.phase_start, k.phase_end)
-        k.nr_phase[i] * (1 - taper) + nrtidalv3_pn_phase_from_v(v, k.tidal) * taper
-    end + nrtidalv3_spin_phase_from_v(v, x, k.tidal)
+    psi = nrtidalv3_blend(k, Mf, v, nr) + nrtidalv3_spin_phase_from_v(v, x, k.tidal)
     bbh = phenomxas_phase(k.bbh_phase, Mf, f13)
     phi = nrtidalv3_xas_phase(bbh, k.linb, Mf, k.Mfref, k.bbh_ref, k.phi_ref, k.coalescence_phase, psi)
     return canonical_amplitude_phase(signed, phi)
@@ -78,7 +82,6 @@ end
 # inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
 # Inputs are trusted; run `validate_parameters` on the host first.
 function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
-    T = typeof(p.mass_1)
     f_ref = phenom_reference_frequency(g, f_start)
     remnant = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
     bbh_amplitude = xas_amplitude_coefficients(remnant, p.chi_1, p.chi_2)
@@ -100,16 +103,31 @@ function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f
     phase_start = 1.15 * Mf_merger
     phase_end = 1.35 * Mf_merger
     amplitude_end = 1.2 * Mf_merger
-    nr_phase = zeros(T, length(f))
+    nr_phase = nrtidalv3_grid_phase(f, M_sec, tidal, cutoff, amplitude_end, f_merger)
+
+    coefficients = NRTidalv3Coefficients(
+        bbh_amplitude, bbh_phase, tidal, cutoff, M_sec, norm, amp0,
+        Mf_merger, amplitude_end, phase_start, phase_end, linb, Mfref, bbh_ref, phi_ref, p.phase,
+    )
+    return NRTidalv3Kernel(coefficients, nr_phase)
+end
+
+function nrtidalv3_grid_phase(f, M_sec, tidal, cutoff, amplitude_end, f_merger)
+    nr_phase = zeros(typeof(M_sec), length(f))
     for (i, fi) in pairs(f)
         if fi > 0 && fi <= cutoff && M_sec * fi < amplitude_end
             nr_phase[i] = nrtidalv3_nr_phase(M_sec * fi, tidal)
         end
     end
-    nrtidalv3_freeze_minimum!(nr_phase, f, 0.9 * f_merger)
+    return nrtidalv3_freeze_minimum!(nr_phase, f, 0.9 * f_merger)
+end
 
-    return NRTidalv3Kernel(
-        bbh_amplitude, bbh_phase, tidal, nr_phase, cutoff, M_sec, norm, amp0,
-        Mf_merger, amplitude_end, phase_start, phase_end, linb, Mfref, bbh_ref, phi_ref, p.phase,
-    )
+function nrtidalv3_blend(k, Mf, v, nr)
+    Mf <= k.phase_start && return nr
+    return nrtidalv3_blend_pn(k, Mf, v, nr)
+end
+
+function nrtidalv3_blend_pn(k, Mf, v, nr)
+    taper = planck_taper(Mf, k.phase_start, k.phase_end)
+    return nr * (1 - taper) + nrtidalv3_pn_phase_from_v(v, k.tidal) * taper
 end

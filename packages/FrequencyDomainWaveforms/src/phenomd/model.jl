@@ -585,7 +585,8 @@ struct PhenomDKernel{M, T, C}
     cutoff::C
 end
 
-(k::PhenomDKernel)(f, i) = phenomd_amplitude_phase(f[i], k.model, k.amp0, k.cutoff)
+(k::PhenomDKernel)(f, i) = k(f[i])
+(k::PhenomDKernel)(frequency) = phenomd_amplitude_phase(frequency, k.model, k.amp0, k.cutoff)
 
 # IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`) kernel preparation: zero outside `[f_start, f_max]`
 # and above `min(f_max, 0.2 / M)`. The upper edge is rounded down to a multiple of `step(f)` and
@@ -608,6 +609,10 @@ end
 # cutoff are prepared once per waveform; the caller handles the lower bounds.
 function phenomd_amplitude_phase(frequency, model, amp0, cutoff)
     frequency < cutoff || return (zero(amp0), zero(amp0))
+    return phenomd_sample(frequency, model, amp0)
+end
+
+function phenomd_sample(frequency, model, amp0)
     Mf = model.M_sec * frequency
     pm = useful_powers(Mf)
     amp = amp0 * _phenomd_amplitude(model.amp, Mf, pm)

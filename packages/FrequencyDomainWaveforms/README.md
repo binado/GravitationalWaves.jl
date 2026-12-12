@@ -36,23 +36,28 @@ ones `LALWaveforms` shares, so code can switch between the native and the LAL-ba
 
 ### Precessing binaries
 
-For XP and XPHM, specify the spin magnitudes and angles at `reference_frequency`.
-Masses must satisfy `mass_1 ≥ mass_2`. The angles are in radians and default to zero
-except for the required `theta_jn` and `phase`.
+For XP and XPHM, specify the spin magnitudes and angles at `reference_frequency`
+(`reference_frequency = 0` selects `minimum_frequency`). Masses must satisfy `mass_1 ≥ mass_2`
+with a mass ratio of at most 1000, and spin magnitudes are at most 1. The angles are in radians
+and default to zero except for the required `theta_jn` and `phase`. As for the aligned
+generators, `hphc_fd` does not validate its input: call `validate_parameters` first.
 
 ```julia
 precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
 g = IMRPhenomXPHM(; reference_frequency = 50.0)
 validate_parameters(f, precessing, g)
 h = g(f, precessing)
-hphc_fd!(h, f, CBCParameters(precessing), IMRPhenomXP())
+hphc_fd!(h, f, CBCParameters(precessing), g)  # in place, from typed parameters
 ```
 
 Both accept `PrecessingSpins` and `AlignedSpins` with `NoTides` and `QuasiCircular`.
 The rotation depends on frequency, so use `hphc_fd` or `hphc_fd!` for the two polarizations.
 There is no single inclination-independent amplitude and phase or configurable mode list.
-ForwardDiff tests cover generic two-spin systems away from singular orientations and
-branch boundaries. Mooncake, Enzyme and Reactant have not been verified for XP or XPHM.
+The ForwardDiff tests compare gradients with finite differences for a generic precessing
+configuration and check that gradients stay finite for aligned, anti-aligned and zero spins and
+for equal masses. At those points the derivative is taken on one side of a nonsmooth switch (for
+example the odd-`m` modes of XPHM switch off at equal mass and spin). Mooncake, Enzyme and
+Reactant have not been verified for XP or XPHM.
 
 ### Aligned binaries
 
@@ -192,9 +197,12 @@ GPU execution has not been verified.
   Grid validation runs in `validate_parameters`, outside waveform evaluation.
 - All models require quasi-circular orbits. Only XP and XPHM support tilted spins.
   They use the default multiple-scale precession angles (version 223), the precession-averaged
-  remnant spin and a cutoff of `0.3 / M_sec` (`0.33 / M_sec` for effective spin above 0.99).
+  remnant spin and a cutoff of `0.3 / M_sec` (`0.33 / M_sec` when the mass-weighted aligned spin
+  component `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99). The strain is zero above the cutoff.
   They evaluate every frequency directly. LAL's optional alternative precession prescriptions,
   fallback to post-Newtonian angles on MSA failure and multiband interpolation are not implemented.
+  Where the multiple-scale solution returns NaN, the angle correction is set to zero instead,
+  which also removes its derivative.
 - `TaylorF2` takes `pn_spin_order`, `pn_phase_order` and `pn_amplitude_order` as in LAL (`-1` selects the highest
   order); `IMRPhenomD` and `IMRPhenomXAS` only take `pn_amplitude_order`, which shifts the start frequency.
 - `IMRPhenomXAS` implements LAL's default calibration versions. Its intrinsic cutoff is
@@ -269,8 +277,11 @@ generated with LALSuite 8.0.2 with multibanding disabled.
 
 GPL-2.0-or-later: the models are ports of LALSimulation.
 
-The XP and XPHM ports retain [Ripple's MIT notice](src/phenomxp/LICENSE.ripple)
-and adapt GPL-2.0-or-later LALSuite code through Ripple. Upstream copyrights include
+The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts
+LALSuite code. The MIT notice for the code that originated in Ripple is kept in
+[`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and the upstream LALSuite
+copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite).
+They include
 Geraint Pratten (2018–2019, PhenomX and precession), Marta Colleoni and Cecilio García
 Quirós (2019, XHM), Cecilio García Quirós and Geraint Pratten (2019, XPHM), and
 Katerina Chatziioannou and Sebastian Khan (2017, FD precession angles).

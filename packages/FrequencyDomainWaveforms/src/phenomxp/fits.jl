@@ -1,5 +1,7 @@
-# GPL-2.0-or-later. Adapted 2026-12-12 from Ripple 0.5.1 (3a61e76) and LALSimulation.
-# See LICENSE.ripple and the package README for attribution.
+# GPL-2.0-or-later. Adapted from Ripple 0.5.1 (3a61e76), which adapts LALSimulation. See
+# NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
+# This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
+# operation order when editing.
 
 function evaluate_QNMfit_fring21(a)
     x2 = (a * a)

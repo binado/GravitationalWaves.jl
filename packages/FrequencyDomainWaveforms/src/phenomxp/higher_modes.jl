@@ -1,12 +1,23 @@
-# GPL-2.0-or-later. Adapted 2026-12-12 from Ripple 0.5.1 (3a61e76) and LALSimulation.
-# See LICENSE.ripple and the package README for attribution.
+# GPL-2.0-or-later. Adapted from Ripple 0.5.1 (3a61e76), which adapts LALSimulation. See
+# NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
+# This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
+# operation order when editing.
 const _QNM_FRING =
     (evaluate_QNMfit_fring21, evaluate_QNMfit_fring33, evaluate_QNMfit_fring32, evaluate_QNMfit_fring44)
 const _QNM_FDAMP =
     (evaluate_QNMfit_fdamp21, evaluate_QNMfit_fdamp33, evaluate_QNMfit_fdamp32, evaluate_QNMfit_fdamp44)
 
+# Position of the (ell, emm) mode in the QNM fit tables and the amplitude prefactors.
+function xhm_mode_index(ell, emm)
+    (ell, emm) == (2, 1) && return 0
+    (ell, emm) == (3, 3) && return 1
+    (ell, emm) == (3, 2) && return 2
+    (ell, emm) == (4, 4) && return 3
+    throw(ArgumentError("unsupported higher mode (ell, emm) = ($ell, $emm); expected (2,1), (3,3), (3,2) or (4,4)"))
+end
+
 function xhm_set_waveform_variables(ell, emm, pWF22)
-    modeInt = ell == 2 ? 0 : ell == 4 ? 3 : emm == 3 ? 1 : 2
+    modeInt = xhm_mode_index(ell, emm)
     afinal = pWF22.afinal
     finmass = pWF22.finmass
     fRING = (_QNM_FRING[modeInt + 1](afinal) / finmass)
@@ -284,8 +295,10 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     DeltaT = ((-2.0 * Float64(π)) * (500.0 + psi4tostrain))
     all_vals = (_xhm_inter_phase_colloc_pts(2, eta, STotR, dchi, delta, chi1L, chi2L) .+ DeltaT)
     fcutRD = fMatchIM
-    # Phase differences of ratios avoid crossing the branch cut. A wider,
-    # fourth-order stencil stabilizes the second derivative for parameter AD.
+    # Phase differences of ratios avoid crossing the branch cut. A fourth-order,
+    # five-point stencil (wider than a three-point central difference) stabilizes the
+    # second derivative for parameter AD. The step is small enough to be local in the
+    # normalized frequency and large enough that the phase differences keep their precision.
     fstep = 1.0e-5
     z0 = xhm_mixed_ringdown(fcutRD, rd)
     p1 = angle(xhm_mixed_ringdown(fcutRD + fstep, rd) / z0)

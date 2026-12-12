@@ -409,6 +409,8 @@ function xas_pn_amplitude(eta, delta, chi1, chi2)
     return (A0, 0.0, A2, A3, A4, A5, A6)
 end
 
+# Ringdown frequency and damping rate fits for the final spin `a`. XP and XPHM reuse them
+# with the precession-averaged final spin.
 function xas_ringdown(a, Erad)
     a2 = (a * a)
     a3 = (a2 * a)

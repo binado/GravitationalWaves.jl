@@ -3,9 +3,12 @@
 
 Pure-Julia frequency-domain compact-binary waveforms with the AbstractWaveforms
 interface. All models provide plus and cross polarizations through `hphc_fd` and
-`hphc_fd!` for bilby-style named tuples and typed `CBCParameters`.
-The aligned quadrupole generators also expose analytic amplitude and phase.
-`IMRPhenomXP` and `IMRPhenomXPHM` support precession and ForwardDiff.
+`hphc_fd!` for bilby-style named tuples and typed `CBCParameters`. The generators are
+`TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic
+amplitude and phase), and `IMRPhenomXP` and `IMRPhenomXPHM` (precessing spins). They are ports of
+LALSimulation. All support ForwardDiff. The four aligned generators also support Mooncake and
+Enzyme, and compile on CPU through the optional Reactant extension. The precessing generators
+have been verified with ForwardDiff only.
 """
 module FrequencyDomainWaveforms
 

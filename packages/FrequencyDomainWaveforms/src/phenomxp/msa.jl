@@ -1,7 +1,23 @@
-# GPL-2.0-or-later. Adapted 2026-12-12 from Ripple 0.5.1 (3a61e76) and LALSimulation.
-# See LICENSE.ripple and the package README for attribution.
+# GPL-2.0-or-later. Adapted from Ripple 0.5.1 (3a61e76), which adapts LALSimulation. See
+# NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
+# This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
+# operation order when editing.
 
-# Incomplete elliptic integral F via Carlson's duplication for RF.
+# Guards for AD at the domain edge of sqrt, acos, asin and atan2 (aligned or zero spins,
+# equal masses). They agree with the plain functions where those are differentiable and
+# return a zero value with zero partials where the derivative is singular. Dual numbers
+# break ties in `==`, `>` and `>=` using their partials, so every test below is a strict
+# `<` against `floatmin`, which depends on the value alone.
+xp_iszero(x) = abs(x) < floatmin(Float64)
+safe_sqrt(x) = x < floatmin(Float64) ? zero(x) : sqrt(x)
+safe_acos(x) = 1 - x < floatmin(Float64) ? zero(x) : 1 + x < floatmin(Float64) ? oftype(x, π) : acos(x)
+safe_asin(x) = 1 - abs(x) < floatmin(Float64) ? copysign(oftype(x, π / 2), x) : asin(x)
+safe_atan2(y, x) = xp_iszero(y) & xp_iszero(x) ? zero(y + x) : atan(y, x)
+# Zero with the promoted type of the arguments, so that branches stay type stable.
+xp_zero_like(args...) = zero(*(args...))
+
+# Incomplete elliptic integral F via Carlson's duplication for RF, with a fixed 12 iterations
+# so that the cost and the derivative are the same for every input.
 function ellint_F(phi, k)
     s = sin(phi)
     x, y, z = cos(phi)^2, 1 - (k * s)^2, one(s)
@@ -12,7 +28,9 @@ function ellint_F(phi, k)
     return s / sqrt((x + y + z) / 3)
 end
 
-# Descending Landen transformation for the Jacobi amplitude.
+# Jacobi amplitude by the descending Landen transformation, started from `a = 1` and
+# `b = sqrt(1 - m)`. Each of the `n` steps replaces them by their arithmetic and geometric
+# means, and the recursion ends early once `a` and `b` agree to 1e-15.
 function xp_amplitude(u, a, b, n)
     (n == 0 || abs(a - b) < 1.0e-15) && return a * u
     φ = xp_amplitude(2u, (a + b) / 2, sqrt(a * b), n - 1)
@@ -20,7 +38,9 @@ function xp_amplitude(u, a, b, n)
 end
 
 
-# Match LAL’s SI mass round trip before solving the nearly degenerate cubic.
+# Reproduces LAL's conversion of the masses to SI and back, so that the floating-point rounding
+# of `q` and `eta` matches. Near equal masses this decides whether `q == 1` exactly, which the
+# nearly degenerate cubic and the `1 - q^2` divisions are sensitive to.
 function lal_mass_conventions(mass_1, mass_2)
     m1_SI = (mass_1 * MSUN_SI)
     m2_SI = (mass_2 * MSUN_SI)
@@ -71,8 +91,8 @@ function xp_initialize_msa_system(
     dotS1L = xp_vector_dot_product(S1v, Lhat)
     dotS2L = xp_vector_dot_product(S2v, Lhat)
     dotS1S2 = xp_vector_dot_product(S1v, S2v)
-    dotS1Ln = iszero(S1_0_norm) ? zero(dotS1L) : dotS1L / S1_0_norm
-    dotS2Ln = iszero(S2_0_norm) ? zero(dotS2L) : dotS2L / S2_0_norm
+    dotS1Ln = xp_iszero(S1_0_norm) ? zero(dotS1L) : dotS1L / S1_0_norm
+    dotS2Ln = xp_iszero(S2_0_norm) ? zero(dotS2L) : dotS2L / S2_0_norm
     (constants_L_0, constants_L_1, constants_L_2, constants_L_3, constants_L_4) =
         compute_constants_L(eta, dotS1L, dotS2L, q)
     Seff = (((1.0 + q) * dotS1L) + ((1 + (1.0 / q)) * dotS2L))
@@ -121,9 +141,10 @@ function xp_initialize_msa_system(
     c1 = c_1
     c1_over_eta = (c_1 / eta)
     omq2 = (1.0 - (q * q))
-    omq2_safe = ((omq2 == 0.0) ? one(omq2) : omq2)
-    S1L_pav = ((omq2 == 0.0) ? zero(omq2) : (((c_1 * (1.0 + q)) - ((q * eta) * Seff)) / (eta * omq2_safe)))
-    S2L_pav = ((omq2 == 0.0) ? zero(omq2) : ((-q * ((c_1 * (1.0 + q)) - (eta * Seff))) / (eta * omq2_safe)))
+    equal_mass = xp_iszero(omq2)
+    omq2_safe = (equal_mass ? one(omq2) : omq2)
+    S1L_pav = (equal_mass ? zero(omq2) : (((c_1 * (1.0 + q)) - ((q * eta) * Seff)) / (eta * omq2_safe)))
+    S2L_pav = (equal_mass ? zero(omq2) : ((-q * ((c_1 * (1.0 + q)) - (eta * Seff))) / (eta * omq2_safe)))
     a0 = (eta * domegadt_constants_NS[1])
     a2 = (eta * (domegadt_constants_NS[2] + (eta * domegadt_constants_NS[3])))
     a3 = (
@@ -167,8 +188,9 @@ function xp_initialize_msa_system(
     g4 = (-((a4 * a0) - a2_2) / a0_3)
     delta = delta_qq
     delta2 = (delta * delta)
-    _delta2_safe = ((delta2 > 0.0) ? delta2 : one(delta2))
-    psi1 = ((delta2 > 0.0) ? ((3.0 * (((2.0 * eta2) * Seff) - c_1)) / (eta * _delta2_safe)) : 0.0)
+    equal_mass_delta = xp_iszero(delta2)
+    _delta2_safe = (equal_mass_delta ? one(delta2) : delta2)
+    psi1 = (equal_mass_delta ? zero(delta2 * c_1 * Seff) : ((3.0 * (((2.0 * eta2) * Seff) - c_1)) / (eta * _delta2_safe)))
     c_1_over_nu = c1_over_eta
     c_1_over_nu_2 = (c_1_over_nu * c_1_over_nu)
     one_p_q_sq = ((1.0 + q) * (1.0 + q))
@@ -183,10 +205,11 @@ function xp_initialize_msa_system(
     Del4 = (((4.0 * c_1_over_nu_2) * q_2) * one_p_q_sq)
     Del5 = ((((8.0 * c_1_over_nu) * q_2) * (1.0 + q)) * Seff)
     Del6 = (4.0 * ((one_m_q2_2 * S2_norm_2) - (q_2 * Seff_2)))
-    Delta = sqrt(abs((((Del1 - Del2) - Del3) * ((Del4 - Del5) - Del6))))
+    Delta = safe_sqrt(abs((((Del1 - Del2) - Del3) * ((Del4 - Del5) - Del6))))
     u1 = ((3.0 * g2) / g0)
-    _one_m_q_4_safe = ((one_m_q_4 > 0.0) ? one_m_q_4 : one(one_m_q_4))
-    u2 = ((one_m_q_4 > 0.0) ? ((0.75 * one_p_q_sq) / _one_m_q_4_safe) : 0.0)
+    one_m_q_4_zero = xp_iszero(one_m_q_4)
+    _one_m_q_4_safe = (one_m_q_4_zero ? one(one_m_q_4) : one_m_q_4)
+    u2 = (one_m_q_4_zero ? zero(one_m_q_4 * one_p_q_sq) : ((0.75 * one_p_q_sq) / _one_m_q_4_safe))
     u3 = (((-20.0 * c_1_over_nu_2) * q_2) * one_p_q_sq)
     u4 = (
         (2.0 * one_m_q2_2) *
@@ -201,7 +224,7 @@ function xp_initialize_msa_system(
     cp = ((Spl2 * eta2) - c1_2)
     cm = ((Smi2 * eta2) - c1_2)
     cpcm = abs((cp * cm))
-    sqrt_cpcm = sqrt(cpcm)
+    sqrt_cpcm = safe_sqrt(cpcm)
     a1dD = (0.5 + (0.75 / eta))
     a2dD = ((-0.75 * Seff) / eta)
     D2RmSq = ((cp - sqrt_cpcm) / eta2)
@@ -274,7 +297,7 @@ function xp_initialize_msa_system(
             psi0,
             psi1,
             psi2,
-        ) : (zero(v_0), zero(v_0))
+        ) : (xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2), xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2))
     phiz_0_init = 0.0
     phiz_0 = xp_phiz_msa(
         v_0,
@@ -368,14 +391,14 @@ function xp_roots_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Sef
     BC = (B * C)
     p = (C - (B2 / 3.0))
     qc = ((((2.0 / 27.0) * B3) - (BC / 3.0)) + D)
-    sqrtarg = sqrt(max(-p / 3, 0))
+    sqrtarg = safe_sqrt(-p / 3)
     acosarg = ((1.5 * qc) / (p * sqrtarg))
-    acosarg = clamp(acosarg, -1.0, 1.0)
-    theta = (acos(acosarg) / 3.0)
+    theta = (safe_acos(acosarg) / 3.0)
     cos_theta = cos(theta)
     # Degenerate spin evolution. LAL perturbs the upper root to regularize the azimuth.
-    if isnan(theta) || abs(dotS1Ln) == 1 || abs(dotS2Ln) == 1 || iszero(S1_norm_2) || iszero(S2_norm_2)
-        return zero(LNorm), S_0_norm^2, S_0_norm^2 + 1.0e-9
+    if isnan(theta) || xp_iszero(abs(dotS1Ln) - 1) || xp_iszero(abs(dotS2Ln) - 1) || xp_iszero(S1_norm_2) || xp_iszero(S2_norm_2)
+        z = xp_zero_like(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff)
+        return z, S_0_norm^2 + z, S_0_norm^2 + 1.0e-9 + z
     end
     # Deflate the isolated cubic root before resolving a nearly coincident pair.
     tmp1 = (((2.0 * sqrtarg) * cos((theta - ((4.0 * Float64(π)) / 3.0)))) - (B / 3.0))
@@ -396,7 +419,7 @@ function xp_roots_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Sef
     sum_deflated = ((C - prod_deflated) / r_iso_safe)
     pair_sum = (r_iso_dominates ? sum_deflated : sum_direct)
     pair_prod = (r_iso_dominates ? prod_deflated : prod_direct)
-    pair_diff = sqrt(max(((pair_sum * pair_sum) - (4.0 * pair_prod)), 0.0))
+    pair_diff = safe_sqrt(((pair_sum * pair_sum) - (4.0 * pair_prod)))
     pair_hi = (0.5 * (pair_sum + pair_diff))
     pair_lo = (0.5 * (pair_sum - pair_diff))
     S32 = (upper_pair_collides ? r_iso : pair_lo)
@@ -487,8 +510,8 @@ function compute_constants_L(eta, dotS1L, dotS2L, q)
 end
 
 function compute_spin_norm_squared(chi1x, chi1y, chi1z, chi2x, chi2y, chi2z, mass_1_fraction, mass_2_fraction)
-    chi1_norm = sqrt((((chi1x * chi1x) + (chi1y * chi1y)) + (chi1z * chi1z)))
-    chi2_norm = sqrt((((chi2x * chi2x) + (chi2y * chi2y)) + (chi2z * chi2z)))
+    chi1_norm = safe_sqrt((((chi1x * chi1x) + (chi1y * chi1y)) + (chi1z * chi1z)))
+    chi2_norm = safe_sqrt((((chi2x * chi2x) + (chi2y * chi2y)) + (chi2z * chi2z)))
     m1_2 = (mass_1_fraction * mass_1_fraction)
     m2_2 = (mass_2_fraction * mass_2_fraction)
     S1_norm = (abs(chi1_norm) * m1_2)
@@ -502,7 +525,7 @@ function compute_psi0(Smi2, Spl2, S32, S_0_norm, v, v2, psi1, psi2, g0, delta, L
     k = sqrt((Smi2 - Spl2) / (S32 - Spl2))
     b = clamp((S_0_norm^2 - Spl2) / (Smi2 - Spl2), 0, 1)
     volume = L[3] * (S1[1] * S2[2] - S1[2] * S2[1])
-    return ellint_F(asin(sign(volume) * sqrt(b)), k) - xp_psiofv(v, v2, 0.0, psi1, psi2, g0, delta)
+    return ellint_F(safe_asin(sign(volume) * safe_sqrt(b)), k) - xp_psiofv(v, v2, 0.0, psi1, psi2, g0, delta)
 end
 
 function xp_psiofv(v, v2, psi0, psi1, psi2, g0, delta_qq)
@@ -590,15 +613,15 @@ function xp_msa_corrections(
     (c0, c2, c4) = c_vec
     (d0, d2, d4) = d_vec
     two_d0 = (2.0 * d0)
-    sd = sqrt(abs(((d2 * d2) - ((4.0 * d0) * d4))))
+    sd = safe_sqrt(abs(((d2 * d2) - ((4.0 * d0) * d4))))
     A_theta_L = (0.5 * (((JNorm / LNorm) + (LNorm / JNorm)) - (Spl2 / (JNorm * LNorm))))
     B_theta_L = ((0.5 * Spl2mSmi2) / (JNorm * LNorm))
     nc_num = (2.0 * ((d0 + d2) + d4))
     nc_denom = ((two_d0 + d2) + sd)
     nc = (nc_num / nc_denom)
     nd = (nc_denom / two_d0)
-    sqrt_nc = sqrt(abs(nc))
-    sqrt_nd = sqrt(abs(nd))
+    sqrt_nc = safe_sqrt(abs(nc))
+    sqrt_nd = safe_sqrt(abs(nd))
     psi = (xp_psi_msa(v, v2, g0, delta_qq, psi1, psi2) + psi0)
     psi_dot = xp_psi_dot_msa(v, Seff, inveta, Spl2, S32)
     tan_psi = tan(psi)
@@ -607,7 +630,7 @@ function xp_msa_corrections(
 
 
     phiz_0_MSA_Cphi_term = (
-        (nc == 1.0) ? 0.0 :
+        xp_iszero(nc - 1) ? xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
             (
                 (
                     (
@@ -623,7 +646,7 @@ function xp_msa_corrections(
             )
     )
     phiz_0_MSA_Dphi_term = (
-        (nd == 1.0) ? 0.0 :
+        xp_iszero(nd - 1) ? xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
             (
                 (
                     (
@@ -645,8 +668,10 @@ function xp_msa_corrections(
                 ((phiz_0_MSA_Cphi_term / (sd - d2)) - (phiz_0_MSA_Dphi_term / (sd + d2)))
         )
     )
-    vMSA_x = (isnan(vMSA_x) ? 0.0 : vMSA_x)
-    vMSA_y = (isnan(vMSA_y) ? 0.0 : vMSA_y)
+    # A NaN correction is dropped instead of falling back to post-Newtonian angles. It also drops
+    # the derivative. See the limitations in the package README.
+    vMSA_x = (isnan(vMSA_x) ? zero(vMSA_x) : vMSA_x)
+    vMSA_y = (isnan(vMSA_y) ? zero(vMSA_y) : vMSA_y)
     return (vMSA_x, vMSA_y)
 end
 
@@ -720,7 +745,7 @@ function xp_phiz_msa(
             ) + (phiz_5_coeff * Omegaz5_coeff)
         ) + phiz_0
     )
-    phiz_out = isnan(phiz_out) ? 0.0 : phiz_out
+    phiz_out = isnan(phiz_out) ? zero(phiz_out) : phiz_out
     return phiz_out
 end
 
@@ -754,7 +779,7 @@ function xp_zeta_msa(
             )
         ) + zeta_0
     )
-    zeta_out = isnan(zeta_out) ? 0.0 : zeta_out
+    zeta_out = isnan(zeta_out) ? zero(zeta_out) : zeta_out
     return zeta_out
 end
 
@@ -764,7 +789,7 @@ end
 
 function xp_vector_l2_norm(v1)
     dot_product = (((v1[1] * v1[1]) + (v1[2] * v1[2])) + (v1[3] * v1[3]))
-    return sqrt(dot_product)
+    return safe_sqrt(dot_product)
 end
 
 function xp_vector_scalar(v1, a)
@@ -900,7 +925,8 @@ function xp_phi_zeta_costhetal_msa(v, msa)
             psi2,
         )
     else
-        (zero(v), zero(v))
+        z = xp_zero_like(v, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2)
+        (z, z)
     end
     phiz = xp_phiz_msa(
         v,
@@ -950,7 +976,7 @@ function xp_snorm_msa(v, Smi2, Spl2, S32, psi0, psi1, psi2, g0, delta_qq)
     cancel_condition && return sqrt(Spl2)
     m = ((Smi2 - Spl2) / (S32 - Spl2))
     psi = xp_psiofv(v, v2, psi0, psi1, psi2, g0, delta_qq)
-    sn = sin(xp_amplitude(psi, one(m), sqrt(max(0, 1 - m)), 10))
+    sn = sin(xp_amplitude(psi, one(m), safe_sqrt(1 - m), 10))
     SNorm2 = (Spl2 + (((Smi2 - Spl2) * sn) * sn))
     return sqrt(SNorm2)
 end
@@ -979,7 +1005,7 @@ function compute_thetaJN_kappa_and_zeta(
     J0z_Sf = (((mass1_2 * chi1z) + (mass2_2 * chi2z)) + LRef)
     J0_Sf = (J0x_Sf, J0y_Sf, J0z_Sf)
     J0 = sqrt((((J0x_Sf * J0x_Sf) + (J0y_Sf * J0y_Sf)) + (J0z_Sf * J0z_Sf)))
-    thetaJ_Sf = ((J0 < 1.0e-10) ? 0.0 : acos(clamp((J0z_Sf / J0), -1.0, 1.0)))
+    thetaJ_Sf = ((J0 < 1.0e-10) ? zero(J0z_Sf) : safe_acos(J0z_Sf / J0))
     MAX_TOL_ATAN = 1.0e-15
     tol_condition = ((abs(J0x_Sf) < MAX_TOL_ATAN) & (abs(J0y_Sf) < MAX_TOL_ATAN))
     phiJ_Sf = get_phiJ_Sf(tol_condition, J0_Sf)
@@ -1001,8 +1027,8 @@ function compute_thetaJN_kappa_and_zeta(
     (PArun_Jf, QArun_Jf) = PQ_Arun_1_6_7(Nx_Jf, Nz_Jf)
     XdotPArun = (((vout[1] * PArun_Jf[1]) + (vout[2] * PArun_Jf[2])) + (vout[3] * PArun_Jf[3]))
     XdotQArun = (((vout[1] * QArun_Jf[1]) + (vout[2] * QArun_Jf[2])) + (vout[3] * QArun_Jf[3]))
-    zeta_polarization = atan(XdotQArun, XdotPArun)
-    return (thetaJN, Nz_Jf, Nx_Jf, phiJ_Sf, kappa, zeta_polarization)
+    zeta_polarization = safe_atan2(XdotQArun, XdotPArun)
+    return (; thetaJN, Nz_Jf, Nx_Jf, phiJ_Sf, kappa, zeta_polarization)
 end
 
 function PQ_Arun_1_6_7(Nx_Jf, Nz_Jf)
@@ -1017,15 +1043,15 @@ end
 
 function thetaJN_Nz_Nx_1_6_7(N_Sf, J0_Sf, J0)
     J0dotN = (((J0_Sf[1] * N_Sf[1]) + (J0_Sf[2] * N_Sf[2])) + (J0_Sf[3] * N_Sf[3]))
-    cos_thetaJN = ((J0 < 1.0e-10) ? 1.0 : clamp((J0dotN / J0), -1.0, 1.0))
-    thetaJN = acos(cos_thetaJN)
+    cos_thetaJN = ((J0 < 1.0e-10) ? one(J0dotN) : (J0dotN / J0))
+    thetaJN = safe_acos(cos_thetaJN)
     Nz_Jf = cos(thetaJN)
     Nx_Jf = sin(thetaJN)
     return (thetaJN, Nz_Jf, Nx_Jf)
 end
 
 function get_phiJ_Sf(tol_condition, J0_Sf)
-    phiJ_Sf = (tol_condition ? 0.0 : atan(J0_Sf[2], J0_Sf[1]))
+    phiJ_Sf = (tol_condition ? zero(J0_Sf[1] + J0_Sf[2]) : atan(J0_Sf[2], J0_Sf[1]))
     return phiJ_Sf
 end
 
@@ -1103,5 +1129,5 @@ end
 
 function XLALSimIMRPhenomXatan2tol(vy, vx, tol)
     cond = ((abs(vy) < tol) & (abs(vx) < tol))
-    return (cond ? 0.0 : atan(vy, vx))
+    return (cond ? zero(vy + vx) : atan(vy, vx))
 end

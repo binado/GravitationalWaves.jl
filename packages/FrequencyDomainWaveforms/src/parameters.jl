@@ -49,7 +49,8 @@ function aligned_parameters(p::CBCParameters{<:Number, <:AlignedSpins})
 end
 
 # The checks on `params` alone: names, redundant mass parameters, and the model assumptions.
-function check_parameters(params::NamedTuple, tidal::Bool, precessing = false)
+# `precessing = true` accepts spins that are not aligned, as the precessing models do.
+function check_parameters(params::NamedTuple, tidal::Bool; precessing::Bool = false)
     allowed = parameter_keys(tidal)
     for k in keys(params)
         k in allowed || throw(
@@ -133,7 +134,7 @@ tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
 """
     validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
 
-Everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
+For the aligned generators, everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
 or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
 masses, distance and frequencies. Throws `ArgumentError` (`InconsistentParametersError` for
 redundant mass parameters that disagree) and returns `nothing` otherwise. The aligned models require

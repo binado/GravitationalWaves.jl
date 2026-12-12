@@ -281,7 +281,7 @@ Without fixtures the reference tests warn and skip; with `CI=true` they fail.
 Shared cases come from `packages/AbstractWaveformsTests/data/parameters.csv`:
 solar masses, Mpc, radians, and dimensionless Cartesian spins in the LAL source frame
 at the reference epoch, with inclination measured from orbital angular momentum.
-Native FD generators use spin magnitudes and tilts. XP and XPHM also use `phi_jl` and `phi_12`. Surrogates use total mass,
+The aligned FD generators need only spin magnitudes and tilts of 0 or π. XP and XPHM also use `phi_jl` and `phi_12`. Surrogates use total mass,
 q = m1/m2 (the inverse of bilby's mass ratio), Cartesian spins, and observer azimuth
 π/2 - phi_ref. Case selection follows generator capabilities; precessing cases
 are never projected onto aligned models.

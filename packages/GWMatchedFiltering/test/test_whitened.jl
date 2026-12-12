@@ -1,6 +1,10 @@
 using TestItems
 
 @testsnippet Setup_whitened begin
+    function whitening_allocations(out, data, W)
+        whiten!(out, data, W)
+        return @allocated whiten!(out, data, W)
+    end
 end
 
 @testitem "Plain-array inner products" setup = [Common, Setup_whitened] begin
@@ -47,6 +51,39 @@ end
     @test complex_inner_product(reshape(h, :, 1), reshape(d, :, 1), Wone, df) ≈ 12
 end
 
+@testitem "NoiseMetric" setup = [Common, Setup_whitened] begin
+    h = ComplexF64[0, 1, 2im, -1, 0]
+    data = (2 + 3im) .* h
+    W = vec(whitening_diagonal(fill(2.0, length(h), 1)))
+    df = 0.5
+    metric = NoiseMetric(W, df)
+    @test metric.W === W
+    @test dot(h, metric, data) ≈ 12 + 18im
+    @test dot(data, metric, h) ≈ 12 - 18im
+    @test complex_inner_product(h, data, metric) ≈ dot(h, metric, data)
+    @test noise_weighted_inner_product(h, data, metric) ≈ 12
+    @test optimal_snr_squared(h, metric) ≈ 6
+    @test optimal_snr(h, metric) ≈ sqrt(6)
+    @test matched_filter_snr(h, data, metric) ≈ (2 + 3im) * sqrt(6)
+    @test residual_squared(data, h, metric) ≈ 60
+    @test likelihood_statistics(h, data, metric) == likelihood_statistics(h, data, W, df)
+    @test log_likelihood_ratio(h, data, metric) ≈ 9
+    @test check_template(h, metric) === nothing
+    @test_throws DomainError check_template(zero(h), metric)
+    @test_throws DimensionMismatch check_template(h[1:2], metric)
+    @test whiten(h, metric) == W .* h
+    out = similar(h)
+    @test whiten!(out, h, metric) === out && out == whiten(h, W)
+    for bad_df in (0.0, -0.5, NaN, Inf, -Inf)
+        @test_throws ArgumentError NoiseMetric(W, bad_df)
+    end
+    @test_throws MethodError NoiseMetric(df, W)
+    @test_throws MethodError NoiseMetric(0.5, 0.5)
+    @test_throws MethodError NoiseMetric(zeros(2, 2, 2, 2), 0.5)
+    @test NoiseMetric{typeof(W), Float64}(W, df) == metric
+    @test_throws ArgumentError NoiseMetric{typeof(W), Float64}(W, -1.0)
+end
+
 @testitem "Whitened contraction" setup = [Common, Setup_whitened] begin
     rng = Xoshiro(7)
     nf = 9
@@ -60,6 +97,7 @@ end
     # Oracle: explicit dense whitening per bin, then an ordinary dot.
     oracle = sum(dot(Wb[:, :, k] * h[k, :], Wb[:, :, k] * d[k, :]) for k in 1:nf)
     @test GWMatchedFiltering.whitened_contraction(h, d, Wb) ≈ oracle
+    @test dot(h, NoiseMetric(Wb, 0.5), d) ≈ 2oracle
     # Views take the same kernels as arrays.
     @test complex_inner_product(view(h, :, :), view(d, :, :), Wb, 0.25) ≈ complex_inner_product(h, d, Wb, 0.25)
     @test optimal_snr_squared(h .* 1.0e-22, Wd, 0.25) ≈ 1.0e-44 * optimal_snr_squared(h, Wd, 0.25)
@@ -79,8 +117,70 @@ end
     Wb = whitening_blocks(repeat(S0, 1, 1, nf))
     white = whiten(d, Wb)
     @test white[3, :] ≈ Wb[:, :, 3] * d[3, :]
-    out = similar(d)
-    @test whiten!(out, d, Wb) === out && out ≈ white
+    d1 = d[:, 1]
+    Wb1 = Wb[1:1, 1:1, :]
+    for (data, W) in ((d, Wd), (d, Wb), (d1, Wd[:, 1]), (d1, Wd[:, 1:1]), (d1, Wb1))
+        out = similar(data)
+        @test whiten!(out, data, W) === out && out ≈ whiten(data, W)
+        @test whitening_allocations(out, data, W) == 0
+        metric = NoiseMetric(W, 0.5)
+        @test whitening_allocations(out, data, metric) == 0
+    end
+    # Strided SubArray views hit the zero-allocation paths.
+    out_strided = similar(d)
+    out_view = view(out_strided, 2:5, :)
+    for (data, W, expected) in (
+            (view(d, 2:5, :), view(Wd, 2:5, :), whiten(d[2:5, :], Wd[2:5, :])),
+            (view(d, 2:5, :), view(Wb, :, :, 2:5), white[2:5, :]),
+        )
+        @test whiten!(out_view, data, W) === out_view && out_view ≈ expected
+        @test whitening_allocations(out_view, data, W) == 0
+    end
+    out1_strided = similar(d1)
+    out1_view = view(out1_strided, 2:5)
+    for (data, W) in (
+            (view(d, 2:5, 1), view(Wd, 2:5, 1)),
+            (view(d, 2:5, 1), view(Wd, 2:5, 1:1)),
+            (view(d, 2:5, 1), view(Wb1, :, :, 2:5)),
+        )
+        @test whiten!(out1_view, data, W) === out1_view && out1_view ≈ whiten(data, W)
+        @test whitening_allocations(out1_view, data, W) == 0
+    end
+    # Real 3D block weights.
+    Wb_real = whitening_blocks(repeat(Float64[2 0.3; 0.3 1], 1, 1, nf))
+    out_real = similar(d)
+    @test whiten!(out_real, d, Wb_real) === out_real && out_real ≈ whiten(d, Wb_real)
+    @test whitening_allocations(out_real, d, Wb_real) == 0
+    # Non-strided views take the generic fallback.
+    data_view = view(d, [3, 1, 2], :)
+    weights_view = view(Wb, :, :, [3, 1, 2])
+    out = similar(data_view)
+    @test whiten!(out, data_view, weights_view) === out && out ≈ white[[3, 1, 2], :]
+    # Shape and rank mismatches throw DimensionMismatch without mutating out.
+    @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(d)), d, Wd)
+    @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(d)), d, Wb)
+    @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(data_view)), data_view, weights_view)
+    @test_throws DimensionMismatch whiten!(similar(d, nf, 1), d1, Wd[:, 1])
+    for W in (Wd, Wb)
+        for bad_out in (
+                fill(ComplexF64(-99), nf + 1, 2),
+                fill(ComplexF64(-99), nf - 1, 2),
+                fill(ComplexF64(-99), nf, 3),
+                fill(ComplexF64(-99), nf, 1),
+            )
+            snapshot = copy(bad_out)
+            @test_throws DimensionMismatch whiten!(bad_out, d, W)
+            @test bad_out == snapshot
+        end
+    end
+    @test_throws DimensionMismatch whiten!(similar(d), d, Wd[:, 1:1])
+    @test_throws DimensionMismatch whiten!(similar(d), d[:, 1:1], Wd)
+    @test_throws DimensionMismatch whiten!(similar(d), d, Wb[:, :, 1:(nf - 1)])
+    @test_throws DimensionMismatch whiten!(similar(d), d, Wb1)
+    @test_throws DimensionMismatch whiten!(similar(d), d, Wb[1:1, :, :])
+    @test_throws DimensionMismatch whiten!(similar(d), d, Wb[:, 1:1, :])
+    @test_throws DimensionMismatch whiten!(similar(d1), d1, Wd)
+    @test_throws DimensionMismatch whiten!(similar(d1), d1, Wb)
     # Whitened Euclidean sums reproduce the inner product.
     @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈ complex_inner_product(d, d, Wb, 0.5)
 end

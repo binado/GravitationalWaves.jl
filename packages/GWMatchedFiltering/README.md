@@ -5,13 +5,15 @@ arrays. Data are `(frequency, channel)` complex arrays in one-sided physical Fou
 normalization; the noise enters through a whitening factor `W` and the frequency spacing `df`.
 
 ```julia
-using GWMatchedFiltering, GWNoise
+using GWMatchedFiltering, GWNoise, LinearAlgebra
 f = 0:0.25:1024
-S = band_psd(TabulatedPSD(psd_path(:AplusDesign), ' '), f; fmin = 20, fmax = 512)
+S = band_psd(TabulatedPSD(:AplusDesign), f; fmin = 20, fmax = 512)
 W = whitening_factor(reshape(S, :, 1))
-h = ones(ComplexF64, length(f), 1)
+h = ones(ComplexF64, length(f))
 data = copy(h)
-log_likelihood_ratio(h, data, W, step(f))
+metric = NoiseMetric(W, step(f))
+dot(h, metric, data)
+log_likelihood_ratio(h, data, metric)
 ```
 
 ## Whitening factor
@@ -31,16 +33,22 @@ structure-dependent operations.
 
 `complex_inner_product(a, b, W, df)`, `noise_weighted_inner_product`, `optimal_snr_squared(h, W, df)`,
 `optimal_snr`, `matched_filter_snr(template, data, W, df)`, `residual_squared(data, template, W, df)`,
-`likelihood_statistics` and `log_likelihood_ratio`. Kernels check no shapes or values; `a` and `b`
-must have the same shape. Matched-filter SNR assumes a finite nonzero template, so run
-`check_template(template, W, df)` explicitly on the host.
+`likelihood_statistics` and `log_likelihood_ratio` accept `NoiseMetric(W, df)` in place of the
+two trailing arguments. `dot(a, metric, b)` returns the same complex value as `complex_inner_product`.
+Kernels assume prevalidated inputs and identical data shapes. Matched-filter SNR assumes a finite
+nonzero template, so run `check_template(template, metric)` or `check_template(template, W, df)`
+explicitly on the host.
+
+`whiten(d, metric)` and `whiten!(out, d, metric)` use the factor `W`. For strided arrays,
+`whiten!` writes directly into the supplied destination, which must match the shape of `d`
+and be disjoint from `d` and `W`.
 
 ## Differentiation and performance
 
 ForwardDiff and Mooncake acceptance lives in the package’s `test/test_acceptance_*.jl` files; only strain
 parameters are differentiated, `W` and `df` are fixed. Enzyme and Reactant are not supported
-(see `AGENTS.md` for the pitfalls found). The kernels are written as array expressions so they
-trace and differentiate, which allocates: for three channels they are roughly 4x (diagonal) to
+(see `AGENTS.md` for the pitfalls found). The contraction kernels use array expressions so they
+trace and differentiate, which allocates. For three channels they are roughly 4x (diagonal) to
 6-16x (blocks) slower than hand-written host loops. A host fast path is a recorded TODO in
 `src/whitened.jl`. Layout measurements live in `benchmarks/GWMatchedFiltering`.
 

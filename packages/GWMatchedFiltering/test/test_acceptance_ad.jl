@@ -70,10 +70,10 @@ end
 @testitem "Series metadata at the inference boundary" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_ad] begin
     fd = PIPE_METRIC_domain
     a = pipeline_signal([35.8, 1.2]);b = PIPE_DATA
-    check_data(fd, a)
-    check_data(fd, b)
+    GWSeries.check_data(fd, a)
+    GWSeries.check_data(fd, b)
     check_template(a, PIPE_W, PIPE_DF)
-    @test check_same_grid(fd, frequency_prototype(; frequencies = PIPE_F, epoch = epoch(fd), channels = channels(fd))) === nothing
+    @test GWSeries.check_same_grid(fd, frequency_prototype(; frequencies = PIPE_F, epoch = epoch(fd), channels = channels(fd))) === nothing
     loss(values) = log_likelihood_ratio(values .* a, b, PIPE_W, PIPE_DF)
     sample = ones(size(a))
     expected = ForwardDiff.gradient(loss, sample)

@@ -1,6 +1,6 @@
 # GWMatchedFiltering agent guidance
 
-GWMatchedFiltering computes whitened frequency-domain statistics on plain arrays without runtime dependencies.
+GWMatchedFiltering computes whitened frequency-domain statistics on plain arrays. Its only runtime dependency is the `LinearAlgebra` standard library.
 
 - Use `(nf, nc)` data (or vectors for one channel) and `W = L⁻¹`, `L L† = S`:
   `(nf, nc)` real diagonal weights or `(nc, nc, nf)` lower-triangular blocks.

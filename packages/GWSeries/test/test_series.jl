@@ -428,4 +428,6 @@ end
     @test parent(x .+ x[:, [1]]) == parent(x) .+ parent(x)[:, [1]]
     singleton = TimeSeries(ones(1, 2); grid_metadata(x)...)
     @test parent(x .+ singleton) == parent(x) .+ 1
+    @test_throws "reference times differ" x .+ timeshift(singleton, 1.0)
+    @test !DD.Dimensions.comparedims(Bool, x, timeshift(singleton, 1.0); val = true)
 end

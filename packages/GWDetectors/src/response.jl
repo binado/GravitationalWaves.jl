@@ -87,11 +87,12 @@ function light_travel_time(d1::Detector, d2::Detector)
 end
 
 """
-    project_fd(polarizations, sky, detector; epoch, channel=:strain, reference_time=sky.geocent_time)
+    project_fd(polarizations::FrequencySeries, sky, detector; epoch, channel=:strain, reference_time=sky.geocent_time)
+    project_fd(polarizations, sky, detector; frequencies, epoch, reference_time=sky.geocent_time)
 
-Project a FrequencySeries with (:plus, :cross) channels into one detector channel.
+Project a `FrequencySeries` with `(:plus, :cross)` channels into one detector channel.
 The destination epoch is explicit; source waveform times are peak-relative.
-Raw inputs are a two-column matrix (plus, cross) or a NamedTuple of vectors
+Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
 `(; plus, cross)`. Supply `frequencies` as a range for raw inputs. Both return
 a vector and assume a peak-relative source epoch of zero.
 """
@@ -103,6 +104,7 @@ function project_fd(
 end
 
 function polarization_columns(p::AbstractMatrix)
+    Base.require_one_based_indexing(p)
     size(p, 2) == 2 || throw(DimensionMismatch("expected plus and cross columns"))
     return (; plus = view(p, :, 1), cross = view(p, :, 2))
 end
@@ -133,7 +135,6 @@ function project_fd!(out::AbstractVector, p::FrequencySeries, sky, d::Detector; 
     return project_series(p, sky, d, epoch, reference_time; out)
 end
 
-"""Project peak-relative polarization series to a detector series at an explicit destination epoch."""
 function project_fd(
         polarizations::FrequencySeries, sky, d::Detector;
         epoch::Real, channel = :strain, reference_time = sky.geocent_time,
@@ -152,19 +153,24 @@ function project_series(polarizations, sky, d, epoch, reference_time; out = noth
 end
 function _project_fd(f0, df, n, start_time, polarizations, sky, d, reference_time, source_epoch = 0.0; out = nothing)
     hp, hc = polarizations.plus, polarizations.cross
+    indices = Base.OneTo(n)
+    axes(hp) == (indices,) && axes(hc) == (indices,) ||
+        throw(DimensionMismatch("polarization axes must match frequency grid"))
+    if !isnothing(out)
+        axes(out) == (indices,) ||
+            throw(DimensionMismatch("output axes must match frequency grid"))
+    end
     gmst = greenwich_mean_sidereal_time(reference_time)
     factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
     delay = time_delay_from_geocenter(sky, d)
     dt = (sky.geocent_time - start_time) + delay
     dt += source_epoch
     phase_scale = ((-2 * Float64(π)) * dt) * im
-    indices = Base.OneTo(n)
     # One scalar broadcast function prevents Base's range arithmetic shortcuts
     # from constructing a floating-point range inside differentiated code.
     if isnothing(out)
         return project_bin.(hp, hc, indices, factors.plus, factors.cross, phase_scale, f0, df)
     end
-    length(out) == n || throw(DimensionMismatch("output length must match frequency count"))
     out .= project_bin.(hp, hc, indices, factors.plus, factors.cross, phase_scale, f0, df)
     return out
 end

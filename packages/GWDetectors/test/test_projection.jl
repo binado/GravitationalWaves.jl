@@ -11,6 +11,18 @@ using TestItems
     Base.size(v::ShiftedVector) = size(v.data)
     Base.axes(v::ShiftedVector) = (0:(length(v.data) - 1),)
     Base.getindex(v::ShiftedVector, i::Int) = v.data[i + 1]
+
+    struct ShiftedMatrix{T} <: AbstractMatrix{T}
+        data::Matrix{T}
+    end
+    Base.size(m::ShiftedMatrix) = size(m.data)
+    Base.axes(m::ShiftedMatrix) = (Base.OneTo(size(m.data, 1)), 0:(size(m.data, 2) - 1))
+    Base.getindex(m::ShiftedMatrix, i::Int, j::Int) = m.data[i, j + 1]
+
+    function projection_allocations(out, input, sky, d, f, epoch)
+        project_fd!(out, input, sky, d; frequencies = f, epoch)
+        return @allocated project_fd!(out, input, sky, d; frequencies = f, epoch)
+    end
 end
 
 @testitem "projection" setup = [Common, Setup_projection] begin
@@ -45,6 +57,22 @@ end
     end
     @test_throws DimensionMismatch project_fd(zeros(2, 3), sky, d; frequencies = 0:1, epoch = start_time)
     @test_throws DimensionMismatch project_fd!(zeros(ComplexF64, 1), zeros(2, 2), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd(zeros(1, 2), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd!(zeros(ComplexF64, 2), zeros(1, 2), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd(zeros(2, 2), sky, d; frequencies = 0:0, epoch = start_time)
+    @test_throws DimensionMismatch project_fd!(zeros(ComplexF64, 1), zeros(2, 2), sky, d; frequencies = 0:0, epoch = start_time)
+    @test_throws DimensionMismatch project_fd((; plus = zeros(1), cross = zeros(1)), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd((; plus = zeros(2), cross = zeros(2)), sky, d; frequencies = 0:0, epoch = start_time)
+    @test_throws ArgumentError project_fd(ShiftedMatrix(zeros(2, 2)), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws ArgumentError project_fd!(zeros(ComplexF64, 2), ShiftedMatrix(zeros(2, 2)), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd((; plus = ShiftedVector(zeros(2)), cross = zeros(2)), sky, d; frequencies = 0:1, epoch = start_time)
+    @test_throws DimensionMismatch project_fd!(ShiftedVector(zeros(ComplexF64, 2)), zeros(2, 2), sky, d; frequencies = 0:1, epoch = start_time)
+    f_alloc = range(0, 100; length = 11)
+    p_alloc = (; plus = complex.(1 .+ f_alloc / 100, f_alloc / 200), cross = complex.(f_alloc / 300, 2 .- f_alloc / 100))
+    mat_alloc = hcat(p_alloc.plus, p_alloc.cross)
+    out_alloc = Vector{ComplexF64}(undef, length(f_alloc))
+    @test projection_allocations(out_alloc, p_alloc, sky, d, f_alloc, start_time) == 0
+    @test projection_allocations(out_alloc, mat_alloc, sky, d, f_alloc, start_time) == 0
     domain = frequency_prototype(; frequencies = 0:20:20, epoch = start_time, channels = (:H1,))
     @test_throws DimensionMismatch check_data(domain, ones(1))
     @test_throws ArgumentError check_data(domain, ShiftedVector(ones(2)))

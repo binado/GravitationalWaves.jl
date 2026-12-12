@@ -165,7 +165,7 @@ preparation. A single channel stays a vector throughout the analysis.
 using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering
 using Random, LinearAlgebra
 
-f = 0.0:0.5:512.0
+f = 0.0:0.25:512.0
 g = IMRPhenomD(; minimum_frequency = 20.0)
 p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
@@ -181,7 +181,8 @@ log_likelihood_ratio(h, data, metric)
 ```
 
 For repeated evaluations, reuse `noise` and `metric` and fill existing buffers with
-`hphc_fd!`, `project_fd!`, `rand!` and `whiten!`. For migration, explicitly import the
+`hphc_fd!`, `project_fd!`, `whiten!` (destination-first) and `rand!(rng, noise, buf)`.
+For migration, explicitly import the
 [GWSeries checks](packages/GWSeries/README.md) and [specialized mass conversions](packages/GWParameterConversion/README.md#inference-coordinate-changes)
 you use. These functions remain public and are now accessed by qualification or explicit import.
 

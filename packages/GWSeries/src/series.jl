@@ -244,3 +244,8 @@ maximum_frequency(s::FrequencySeries) = last(frequencies(s))
 frequency_spacing(s::FrequencySeries) = step(frequencies(s))
 """Original time length of a spectrum produced by a real FFT, or `nothing` when unrecorded."""
 time_samples(s::FrequencySeries) = time_samples(grid(s))
+
+# TimeseriesBase uses its own time and variable dimensions for channel-wise analysis.
+"""Wrap the same samples in a native TimeseriesBase array with time and variable labels."""
+Timeseries(s::TimeSeries) = Timeseries(parent(s), times(s), collect(channels(s)))
+freqs(s::FrequencySeries) = frequencies(s)

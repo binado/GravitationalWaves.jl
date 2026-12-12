@@ -2,6 +2,7 @@
 
 MIT-licensed `TimeSeries` matrices for uniform time segments and `FrequencySeries`
 matrices for uniform one-sided spectra and frequency bands, built on
+[TimeseriesBase.jl](https://github.com/brendanjohnharris/TimeseriesBase.jl) and
 [DimensionalData.jl](https://github.com/rafaqz/DimensionalData.jl). Rows are samples
 or frequency bins (`GPSTime` or `Freq` dimensions); columns are ordered channels (`Chan`).
 Ordinary matrices, vectors (reshaped to one column), and views can be wrapped without
@@ -40,6 +41,40 @@ Grid and storage checks are public qualified functions. Use
 `GWSeries.check_same_grid(a, b)`, `GWSeries.check_same_frequency_grid(f, g)`,
 `GWSeries.check_data(series, data)`, `GWSeries.check_compatible` and
 `GWSeries.check_fourier_domain`, or import the names you use explicitly.
+
+## TimeseriesTools interoperability
+
+A `TimeSeries` is a regular multivariate TimeseriesBase array, including when it
+has one column. A `FrequencySeries` is a regular multivariate spectrum.
+TimeseriesTools and DSP are optional. The following example uses the two-channel `x` above.
+
+```julia
+import TimeseriesTools as TT
+import DSP  # activates filtering and downsampling in TimeseriesTools
+
+TT.samplingrate(x)             # 4096 Hz
+TT.nyquist(x)                  # 2048 Hz
+filtered = TT.bandpass(x, [20.0, 500.0])
+phase = TT.analyticphase(filtered)
+slow = TT.downsample(filtered, 2)
+TT.samplingrate(slow)          # 2048 Hz, same epoch and channels
+power = TT.powerspectrum(x)
+TT.freqs(power)                # frequency bins of the estimate
+```
+
+`TT.powerspectrum` and `TT.energyspectrum` return native TimeseriesTools estimates
+with one column per channel. Use `to_frequencydomain(x)` for complex physical
+Fourier coefficients and invertible spectra. `TT.freqs(h)` returns the same
+range as `frequencies(h)` for a GWSeries spectrum or band.
+
+For algorithms that require native time and variable dimensions, use
+`native = TT.Timeseries(x)`. This shares sample storage and uses `𝑡` and `Var`
+in place of `GPSTime` and `Chan`. Changes to the samples affect both arrays.
+Keep the GWSeries wrapper when combining signals that require GPS grid checks.
+
+The shared `duration` function uses the FFT duration `N * dt` on a GWSeries
+time series. On the native array it measures the span between the first and
+last samples, `(N - 1) * dt`. Spectral estimates use the native convention.
 
 ## Array operations and selection
 

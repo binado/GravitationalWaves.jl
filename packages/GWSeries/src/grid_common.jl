@@ -55,7 +55,15 @@ function check_coordinate(a, b, spacing, label, hint = "")
     return nothing
 end
 
-const EPOCH_HINT = "; frequency-domain phases are referenced to the epoch, so build both series with the same start time"
+const EPOCH_HINT = "; frequency-domain phases are referenced to the start time, so build both series with the same start time"
+
+const REFERENCE_HINT = "; align the series with `reference_time(series, t_ref)` first"
+
+"""Throw `ArgumentError` unless two reference times are identical; references are labels, so no tolerance applies."""
+function check_reference(a, b)
+    a == b || throw(ArgumentError("reference times differ: $a vs $b$REFERENCE_HINT"))
+    return nothing
+end
 
 # Count, spacing, origin, and accumulated extent; `origin` names the origin in errors.
 function check_range(a::AbstractRange, b::AbstractRange, origin, hint = "")

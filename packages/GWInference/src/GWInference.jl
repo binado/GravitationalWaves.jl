@@ -35,7 +35,7 @@ struct DetectorSignal{G, N <: Tuple, F, E}
 end
 
 DetectorSignal(g, network, f::AbstractRange; epoch) = DetectorSignal(g, network, f, epoch)
-DetectorSignal(g, network, grid::SpectralGrid) = DetectorSignal(g, network, parent(grid), grid.epoch)
+DetectorSignal(g, network, grid::SpectralGrid) = DetectorSignal(g, network, parent(grid), epoch(grid))
 DetectorSignal(g, network, s::FrequencySeries) = DetectorSignal(g, network, frequencies(s), epoch(s))
 
 function (model::DetectorSignal)(θ)

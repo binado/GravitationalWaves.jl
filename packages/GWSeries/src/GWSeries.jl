@@ -16,7 +16,7 @@ export AbstractSeries, TimeSeries, FrequencySeries, grid_metadata, flatten
 export GPSTime, Freq, Chan, TimeGrid, SpectralGrid
 # DimensionalData selectors, so `x[Chan = At(:H1)]` needs no extra import.
 export At, Near, var".."
-export epoch, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, duration, frequency_spacing, time_samples
+export epoch, start_time, reference_time, timeshift, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, duration, frequency_spacing, time_samples
 public check_data, check_same_grid, check_same_frequency_grid, check_compatible, check_fourier_domain
 export minimum_frequency, maximum_frequency, frequency_bins, crop, pad, to_frequencydomain, to_timedomain
 export plan_to_frequencydomain, plan_to_timedomain, transform, transform!

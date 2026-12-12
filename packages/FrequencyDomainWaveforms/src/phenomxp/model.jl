@@ -22,7 +22,8 @@ function xp_angles(prec, f, m)
 end
 
 function xp_harmonics(::Val{l}, θ) where {l}
-    return ntuple(i -> real(sylm_m2(l, i - l - 1, θ, zero(θ))), Val(2l + 1))
+    m = ntuple(identity, Val(2l + 1)) .- (l + 1)
+    return real.(sylm_m2.(l, m, θ, zero(θ)))
 end
 
 # Wigner d columns m'=l and m'=l-1. The latter is the derivative
@@ -84,11 +85,13 @@ function xhm_setup(model, chi1L, chi2L, ampNorm, θ)
         model.amplitude,
     )
     mix = xhm_32_coefficients(xhm_set_waveform_variables(3, 2, p), p, model.linb, model.phiref)
-    modes = map(((2, 1), (3, 3), (4, 4))) do (l, m)
-        wf = xhm_set_waveform_variables(l, m, p)
-        (; wf, phase = xhm_get_phase_coefficients(wf, p, model.linb), amp = xhm_get_amp_coefficients(wf, p))
-    end
+    modes = xhm_mode_setup.(((2, 1), (3, 3), (4, 4)), Ref(p), model.linb)
     return (; p, modes, mix, Y3 = xp_harmonics(Val(3), θ), Y4 = xp_harmonics(Val(4), θ))
+end
+
+function xhm_mode_setup((l, m), p, linb)
+    wf = xhm_set_waveform_variables(l, m, p)
+    return (; wf, phase = xhm_get_phase_coefficients(wf, p, linb), amp = xhm_get_amp_coefficients(wf, p))
 end
 
 function xp_sample(k, f)

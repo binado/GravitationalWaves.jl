@@ -29,20 +29,63 @@ end
 # normalized frequency. The end rows may constrain the strain derivative.
 function xhm_rows(freqs::NTuple{N, Any}, deriv) where {N}
     width = last(freqs) - first(freqs)
-    return map(freqs, deriv) do f, d
-        t = (f - first(freqs)) / width
-        ntuple(Val(N)) do i
-            j = i - 1
-            v = t^j
-            dv = j == 0 ? zero(t) : j * t^(j - 1) / width
-            f^(-7 / 6) * (d ? dv - 7v / (6f) : v)
-        end
-    end
+    return xhm_amp_row.(freqs, deriv, first(freqs), width, Val(N))
 end
 
-function xhm_slope(fun, f)
+function xhm_amp_row(f, d, f0, width, ::Val{N}) where {N}
+    t = (f - f0) / width
+    return xhm_amp_entry.(ntuple(identity, Val(N)), f, d, t, width)
+end
+
+function xhm_amp_entry(i, f, d, t, width)
+    j = i - 1
+    v = t^j
+    dv = j == 0 ? zero(t) : j * t^(j - 1) / width
+    return f^(-7 / 6) * (d ? dv - 7v / (6f) : v)
+end
+
+function xhm_slope(fun, f, coeffs)
     h = 1.0e-6
-    return (fun(f - 2h) - 8fun(f - h) + 8fun(f + h) - fun(f + 2h)) / (12h)
+    return (fun(f - 2h, coeffs) - 8fun(f - h, coeffs) + 8fun(f + h, coeffs) - fun(f + 2h, coeffs)) / (12h)
+end
+
+function xhm_inspiral_strain(f, coeffs)
+    (; PNgf, pn_coeffs, rho1, rho2, rho3, fIN, ampNorm) = coeffs
+    v = _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
+    return ampNorm * f^(-7.0 / 6.0) * v
+end
+
+xhm_mixed_amp(f, rd) = abs(xhm_mixed_ringdown(f, rd))
+
+function xhm_inspiral_phase(f, ins, emm, eta, LambdaPN)
+    return (emm * 0.5) / eta * xas_inspiral_phase(ins, 2 * f / emm) + LambdaPN * f
+end
+
+function xhm_spheroidal_row(f, fRING, fDAMP)
+    ffm2 = 1.0 / (f * f)
+    L = fDAMP / (fDAMP^2 + (f - fRING)^2)
+    return (1.0, L, ffm2, ffm2 * ffm2)
+end
+
+function xhm_phase_row(f, fRING, fDAMP)
+    ffm1 = 1.0 / f
+    ffm2 = ffm1 * ffm1
+    return (1.0, fDAMP / (fDAMP^2 + (f - fRING)^2), ffm1, ffm2, ffm2 * ffm2)
+end
+
+function xhm_phase_row_32(f, fRING, fDAMP)
+    row = xhm_phase_row(f, fRING, fDAMP)
+    return (row..., row[3] * row[4])
+end
+
+function xhm_dphase_row_32(f, fRING, fDAMP)
+    ffm1 = 1.0 / f
+    ffm2 = ffm1 * ffm1
+    ffm3 = ffm2 * ffm1
+    ffm4 = ffm2 * ffm2
+    ffm5 = ffm3 * ffm2
+    dL = -2.0 * fDAMP * (f - fRING) / (fDAMP^2 + (f - fRING)^2)^2
+    return (0.0, dL, -ffm2, -2.0 * ffm3, -4.0 * ffm5, -3.0 * ffm4)
 end
 
 function _xhm_get_spheroidal_coeffs(pWFHM, pWF22, t0, phifRef)
@@ -63,12 +106,7 @@ function _xhm_get_spheroidal_coeffs(pWFHM, pWF22, t0, phifRef)
         (fRING22, (fRING32 - (1.5 * fDAMP32)), (fRING32 - (0.5 * fDAMP32)), (fRING32 + (0.5 * fDAMP32)))
     vals = _xhm_rd_phase_32_collocpts(eta, STotR, dchi, delta, chi1L, chi2L)
 
-    function _mrow(f)
-        ffm2 = (1.0 / (f * f))
-        L = (fDAMP32 / ((fDAMP32^2) + ((f - fRING32)^2)))
-        return (1.0, L, ffm2, (ffm2 * ffm2))
-    end
-    A = map(_mrow, f_collocpts)
+    A = xhm_spheroidal_row.(f_collocpts, fRING32, fDAMP32)
     sol = xas_solve(A, vals)
     alpha0_S = sol[1]
     alphaL_S = sol[2]
@@ -218,18 +256,11 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     f_int3_32 = (fIN + (3.0 * df_inter))
     f_int4_32 = (fIN + (4.0 * df_inter))
 
-    function insp_amp_32(f)
-        v = _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
-        return ((ampNorm * (f^(-7.0 / 6.0))) * v)
-    end
-    inspF_IN_32 = insp_amp_32(fIN)
-    d_inspF_IN_32 = xhm_slope(insp_amp_32, fIN)
-
-    function rd_amp_32(f)
-        return abs(xhm_mixed_ringdown(f, rd))
-    end
-    rdF_IM_32 = rd_amp_32(fIM)
-    d_rdF_IM_32 = xhm_slope(rd_amp_32, fIM)
+    insp = (; PNgf, pn_coeffs, rho1, rho2, rho3, fIN, ampNorm)
+    inspF_IN_32 = xhm_inspiral_strain(fIN, insp)
+    d_inspF_IN_32 = xhm_slope(xhm_inspiral_strain, fIN, insp)
+    rdF_IM_32 = xhm_mixed_amp(fIM, rd)
+    d_rdF_IM_32 = xhm_slope(xhm_mixed_amp, fIM, rd)
     _AMP_EPS = 1.0e-15
     inspF_IN_32_s = ((abs(inspF_IN_32) < _AMP_EPS) ? _AMP_EPS : inspF_IN_32)
     rdF_IM_32_s = ((abs(rdF_IM_32) < _AMP_EPS) ? _AMP_EPS : rdF_IM_32)
@@ -271,29 +302,8 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     freqs_6 = (all_freqs[1], all_freqs[2], all_freqs[3], all_freqs[4], freq4, freq5)
     vals_6 = (all_vals[1], all_vals[2], all_vals[3], all_vals[4], val4, val5)
 
-    function _ph_row1(f)
-        ffm1 = (1.0 / f)
-        ffm2 = (ffm1 * ffm1)
-        return (
-            1.0,
-            (fDAMP32 / ((fDAMP32^2) + ((f - fRING32)^2))),
-            ffm1,
-            ffm2,
-            (ffm2 * ffm2),
-            (ffm1 * ffm2),
-        )
-    end
-
-    function _ph_row2(f)
-        ffm1 = (1.0 / f)
-        ffm2 = (ffm1 * ffm1)
-        ffm3 = (ffm2 * ffm1)
-        ffm4 = (ffm2 * ffm2)
-        ffm5 = (ffm3 * ffm2)
-        dL = (((-2.0 * fDAMP32) * (f - fRING32)) / (((fDAMP32^2) + ((f - fRING32)^2))^2))
-        return (0.0, dL, -ffm2, (-2.0 * ffm3), (-4.0 * ffm5), (-3.0 * ffm4))
-    end
-    A_ph = (map(_ph_row1, Base.front(freqs_6))..., _ph_row2(freq5))
+    rows = xhm_phase_row_32.(Base.front(freqs_6), fRING32, fDAMP32)
+    A_ph = (rows..., xhm_dphase_row_32(freq5, fRING32, fDAMP32))
     coeffs_ph = xas_solve(A_ph, vals_6)
     c0_ph = coeffs_ph[1]
     cL_ph = coeffs_ph[2]
@@ -305,8 +315,7 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
         _xhm_inter_phase_ansatz_deriv_6(fcutRD, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
     c0_ph = ((eta <= etaEMR) ? ((c0_ph + dphi0RD) - inter_dphi_fcutRD) : c0_ph)
     LambdaPN = _xhm_insp_phase_LambdaPN(modeTag, eta)
-    ins_phase(Mf_) = m_over_2 / eta * xas_inspiral_phase(phase_coeffs.ins, 2 * Mf_ / emm) + LambdaPN * Mf_
-    ins_phi_fIN = ins_phase(fMatchIN)
+    ins_phi_fIN = xhm_inspiral_phase(fMatchIN, phase_coeffs.ins, emm, eta, LambdaPN)
     ins_dphi_fIN = (xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN)
     inter_phi_fIN =
         _xhm_inter_phase_ansatz_int_6(fMatchIN, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
@@ -317,7 +326,7 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     falign = ((eta > etaEMR) ? ((0.6 * m_over_2) * fMECO) : (m_over_2 * fMECO))
     two_over_m = (1.0 / m_over_2)
     phi_22_at_falign = ((1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign)))
-    phi_ins_falign_with_C1 = ((ins_phase(falign) + (C1INSP * falign)) + CINSP)
+    phi_ins_falign_with_C1 = ((xhm_inspiral_phase(falign, phase_coeffs.ins, emm, eta, LambdaPN) + (C1INSP * falign)) + CINSP)
     deltaphiLM = mod(
         (
             (
@@ -413,15 +422,19 @@ function xhm_32(Mf, k)
     return amp * Mf^(-7 / 6) * cis(ph + deltaphiLM)
 end
 
+xhm_rho_row(x) = (x^(7 / 3), x^(8 / 3), x^3)
+
+function xhm_rho_rhs(x, a, fc, PNgf, pn, an)
+    f = x * fc
+    return abs(a) * f^(7 / 6) / an - PNgf * abs(_xhm_pn_poly(f, pn))
+end
+
 # The pseudo-PN collocation points are fixed fractions of the matching frequency.
 function xhm_rho(tag, eta, chiPN, dchi, delta, fc, PNgf, pn, an)
     iv = _xhm_insp_amp_colloc_pts(tag, eta, chiPN, dchi, delta)
     xs = (0.5, 0.75, 1.0)
-    rows = map(x -> (x^(7 / 3), x^(8 / 3), x^3), xs)
-    rhs = map(xs, iv) do x, a
-        f = x * fc
-        abs(a) * f^(7 / 6) / an - PNgf * abs(_xhm_pn_poly(f, pn))
-    end
+    rows = map(xhm_rho_row, xs)
+    rhs = xhm_rho_rhs.(xs, iv, fc, PNgf, Ref(pn), an)
     return xas_solve(rows, rhs)
 end
 
@@ -459,7 +472,7 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     all_vals = (_xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, chi2L) .+ DeltaT)
     if pWFHM.modeTag == 21 && STotR >= 0.8
 
-        insp_vals = ntuple(i -> xas_dphase(phase_coeffs, 2 * all_freqs[i]), Val(3))
+        insp_vals = xas_dphase.(Ref(phase_coeffs), 2 .* (f0, f1, f2))
         diff12 = (insp_vals[1] - insp_vals[2])
         diff23 = (insp_vals[2] - insp_vals[3])
         all_vals_21hs = Base.setindex(all_vals, all_vals[3] + diff23, 2)
@@ -486,17 +499,11 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     freqs_5 = (all_freqs[1], all_freqs[2], all_freqs[i2 + 1], all_freqs[i3 + 1], all_freqs[6])
     vals_5 = (all_vals[1], all_vals[2], all_vals[i2 + 1], all_vals[i3 + 1], all_vals[6])
 
-    function matrix_row(f)
-        ffm1 = (1.0 / f)
-        ffm2 = (ffm1 * ffm1)
-        return (1.0, (fDAMP / ((fDAMP^2) + ((f - fRING)^2))), ffm1, ffm2, (ffm2 * ffm2))
-    end
-    A = map(matrix_row, freqs_5)
+    A = xhm_phase_row.(freqs_5, fRING, fDAMP)
     coeffs = xas_solve(A, vals_5)
     (c0, cL, c1, c2, c4) = (coeffs[1], coeffs[2], coeffs[3], coeffs[4], coeffs[5])
     LambdaPN = _xhm_insp_phase_LambdaPN(modeTag, eta)
-    ins_phase(Mf_) = m_over_2 / eta * xas_inspiral_phase(phase_coeffs.ins, 2 * Mf_ / emm) + LambdaPN * Mf_
-    ins_phi_fIN = ins_phase(fMatchIN)
+    ins_phi_fIN = xhm_inspiral_phase(fMatchIN, phase_coeffs.ins, emm, eta, LambdaPN)
     ins_dphi_fIN = (xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN)
     inter_phi_fIN = _xhm_inter_phase_ansatz_int(fMatchIN, c0, c1, c2, c4, cL, fRING, fDAMP)
     inter_dphi_fIN = _xhm_inter_phase_ansatz_deriv(fMatchIN, c0, c1, c2, c4, cL, fRING, fDAMP)
@@ -509,7 +516,7 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     falign = ((eta > etaEMR) ? ((0.6 * m_over_2) * fMECO) : (m_over_2 * fMECO))
     two_over_m = (1.0 / m_over_2)
     phi_22_at_falign = ((1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign)))
-    phi_ins_falign = ins_phase(falign)
+    phi_ins_falign = xhm_inspiral_phase(falign, phase_coeffs.ins, emm, eta, LambdaPN)
     phi_ins_falign_with_C1 = ((phi_ins_falign + (C1INSP * falign)) + CINSP)
     deltaphiLM = (
         (((m_over_2 * phi_22_at_falign) + (t0 * falign)) - (((3.0 * Float64(π)) / 4.0) * (1.0 - m_over_2))) - phi_ins_falign_with_C1
@@ -659,12 +666,9 @@ function xhm_get_amp_coefficients(pWFHM, pWF22)
     int3 = abs(int3)
     int4 = abs(int4)
 
-    function insp_strain(f)
-        v = _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
-        return ((ampNorm * (f^(-7.0 / 6.0))) * v)
-    end
-    inspF_IN = insp_strain(fIN)
-    d_inspF_IN = xhm_slope(insp_strain, fIN)
+    insp = (; PNgf, pn_coeffs, rho1, rho2, rho3, fIN, ampNorm)
+    inspF_IN = xhm_inspiral_strain(fIN, insp)
+    d_inspF_IN = xhm_slope(xhm_inspiral_strain, fIN, insp)
 
     rdF_IM = xhm_lorentz(fIM, rd)
     d_rdF_IM = -xhm_decay(fIM, rd) * rdF_IM

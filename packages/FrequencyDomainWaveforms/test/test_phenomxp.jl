@@ -54,14 +54,14 @@ end
 
 @testitem "PhenomXP and XPHM ForwardDiff" setup = [Common, PrecessingBBH] begin
     using ForwardDiff
-    f = 20.0:4.0:480.0
     function strain(x, g)
+        f = 20.0:4.0:480.0
         p = merge(binary, (; mass_1 = x[1], tilt_1 = x[2], phi_12 = x[3]))
         return sum(abs2, g(f, p) * 1.0e23)
     end
     for g in (IMRPhenomXP(), IMRPhenomXPHM())
         x = [binary.mass_1, binary.tilt_1, binary.phi_12]
-        grad = ForwardDiff.gradient(y -> strain(y, g), x)
+        grad = ForwardDiff.gradient(Base.Fix2(strain, g), x)
         @test all(isfinite, grad)
         for i in eachindex(x)
             step = zeros(3)

@@ -28,7 +28,7 @@ GWParameterConversion = {path = "../GWParameterConversion"}
 
 [compat]
 Enzyme = "0.13"
-Reactant = "0.2.299"
+Reactant = "0.2.313"
 TestItems = "1"
 TestItemRunner = "1"
 ADTypes = "1"

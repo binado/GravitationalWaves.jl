@@ -10,13 +10,10 @@ Reactant.set_default_backend("cpu")
 function test_compiled(g)
     cases = enzyme_cases(g)
     x0 = Reactant.to_rarray(first(cases))
-    # Fusing adjacent spin products to reduce(*) gives 0/0 in the adjoint
-    # at zero spin in Reactant 0.2.299.
-    opts = Reactant.CompileOptions(; disable_reduce_slice_fusion_passes = true)
     for outputs in (enzyme_outputs, enzyme_inplace)
         # Allow scalar reads of the short parameter vector during tracing.
         forward = @allowscalar @compile outputs(x0, g)
-        reverse = @allowscalar @compile compile_options = opts reverse_gradient(x0, g, outputs)
+        reverse = @allowscalar @compile reverse_gradient(x0, g, outputs)
         for x in cases
             input = Reactant.to_rarray(x)
             expected = enzyme_outputs(x, g)

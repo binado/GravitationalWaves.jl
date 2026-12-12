@@ -119,8 +119,7 @@ keep the fused loops and StaticArrays solves. To compile the example above on CP
 using Reactant
 Reactant.set_default_backend("cpu")
 input = Reactant.to_rarray(x)
-opts = Reactant.CompileOptions(; disable_reduce_slice_fusion_passes = true)
-compiled = @allowscalar @compile compile_options = opts derivative(input)
+compiled = @allowscalar @compile derivative(input)
 Array(compiled(input)) ≈ native
 ```
 
@@ -129,9 +128,7 @@ around compilation so native Enzyme does not differentiate task-local state. For
 named tuple, use `Reactant.to_rarray(parameters(x); track_numbers = true)` to make its
 numbers dynamic. Reuse the compiled function with new inputs of the same type and shape.
 
-**Zero spins** can produce NaN gradients with Reactant 0.2.299 when the compiler
-fuses products of adjacent parameters into a reduction. Use the option above on
-the outermost gradient compilation. The compiled tests cover Float64 on CPU.
+The compiled tests cover Float64 on CPU with default compiler optimizations.
 GPU execution has not been verified.
 
 ## Scope

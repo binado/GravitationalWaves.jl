@@ -4,6 +4,7 @@ projects = [
     "packages/AbstractWaveforms",
     "packages/AbstractWaveformsTests",
     "packages/FrequencyDomainWaveforms",
+    "packages/TimeDomainWaveforms",
     "packages/GWDetectors",
     "packages/GWDistributions",
     "packages/GWMatchedFiltering",

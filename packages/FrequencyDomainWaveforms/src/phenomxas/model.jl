@@ -231,9 +231,13 @@ end
 function phenomxas_model(m1in, m2in, chi1in, chi2in, fref, phase)
     m1, m2, chi1, chi2 = m1in, m2in, chi1in, chi2in
     r = xas_remnant(m1, m2, chi1, chi2)
+    return phenomxas_model(r, m1 + m2, chi1, chi2, fref, phase)
+end
+
+function phenomxas_model(r::NamedTuple, M, chi1, chi2, fref, phase)
     amplitude = xas_amplitude_coefficients(r, chi1, chi2)
     phase_coefficients = xas_phase_coefficients(r, chi1, chi2)
-    M_sec = (m1 + m2) * MTSUN_SI
+    M_sec = M * MTSUN_SI
     _, linb, psi4 = xas_phase_at_peak(r.eta, r.s_tot_r, r.chia, r.delta)
     linb -= xas_dphase(phase_coefficients, r.f_rd - r.fdamp) + 2Float64(π) * (500 + psi4)
     Mfref = M_sec * fref

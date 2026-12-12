@@ -1,0 +1,20 @@
+Third-party notices for the IMRPhenomXP and IMRPhenomXPHM sources in this directory.
+
+These files are distributed under GPL-2.0-or-later. They are adapted from Ripple 0.5.1
+(https://github.com/GW-JAX-Team/ripple, commit 3a61e76e56edaaf974eda2bb7751b898ad7cbb8b),
+which is itself GPL-2.0-or-later because it adapts LALSimulation. The MIT notice for the code
+that originated in Ripple is in LICENSE.ripple. Ripple's own list of notices is
+https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md
+
+Upstream LALSimulation copyright notices (https://git.ligo.org/lscsoft/lalsuite):
+
+  lalsimulation/lib/LALSimIMRPhenomX.c, LALSimIMRPhenomX_internals.c, LALSimIMRPhenomXUtilities.c
+    Copyright (C) 2018 Geraint Pratten
+  lalsimulation/lib/LALSimIMRPhenomX_precession.c
+    Copyright (C) 2018/2019 Geraint Pratten
+  lalsimulation/lib/LALSimIMRPhenomXHM.c and the LALSimIMRPhenomXHM_* files
+    Copyright (C) 2019 Marta Colleoni, Cecilio García Quirós
+  lalsimulation/lib/LALSimIMRPhenomXPHM.c
+    Copyright (C) 2019 Cecilio García Quirós, Geraint Pratten
+  lalsimulation/lib/LALSimInspiralFDPrecAngles_internals.c
+    Copyright (C) 2017 Katerina Chatziioannou, Sebastian Khan

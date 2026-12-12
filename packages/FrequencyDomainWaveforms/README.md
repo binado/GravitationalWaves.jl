@@ -2,8 +2,8 @@
 
 Pure-Julia frequency-domain compact-binary waveforms with the interface of
 [`LALWaveforms`](../LALWaveforms): the generic `hphc_fd(f, params, generator)` of [`AbstractWaveforms`](../AbstractWaveforms), and [bilby](https://bilby-dev.github.io/bilby/)'s
-parameter names, units and mass conversions. The code is generic over `Real`, so it differentiates with
-[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl),
+parameter names, units and mass conversions. All models support
+[ForwardDiff](https://github.com/JuliaDiff/ForwardDiff.jl). The aligned generators also support
 [Mooncake](https://github.com/chalk-lab/Mooncake.jl) and
 [Enzyme](https://github.com/EnzymeAD/Enzyme.jl). No LAL installation is required.
 
@@ -12,6 +12,8 @@ parameter names, units and mass conversions. The code is generic over `Real`, so
 | `TaylorF2()` | post-Newtonian stationary-phase inspiral, aligned spins, optional SPA amplitude corrections |
 | `IMRPhenomD()` | aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | default aligned-spin quadrupole inspiral-merger-ringdown (Pratten et al. 2020) |
+| `IMRPhenomXP()` | precessing black-hole binary with the co-precessing (2,2) mode |
+| `IMRPhenomXPHM()` | precession with (2,1), (2,2), (3,2), (3,3) and (4,4) modes |
 | `IMRPhenomXAS_NRTidalv3()` | PhenomXAS plus NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
 
 ```julia
@@ -32,7 +34,34 @@ h = generator(f, params)  # equivalent to hphc_fd(f, params, generator)
 Each model is its own generator type with only the options it uses; the generators and `hphc_fd` are the
 ones `LALWaveforms` shares, so code can switch between the native and the LAL-backed implementation.
 
-All four generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
+### Precessing binaries
+
+For XP and XPHM, specify the spin magnitudes and angles at `reference_frequency`
+(`reference_frequency = 0` selects `minimum_frequency`). Masses must satisfy `mass_1 ≥ mass_2`
+with a mass ratio of at most 1000, and spin magnitudes are at most 1. The angles are in radians
+and default to zero except for the required `theta_jn` and `phase`. As for the aligned
+generators, `hphc_fd` does not validate its input: call `validate_parameters` first.
+
+```julia
+precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
+g = IMRPhenomXPHM(; reference_frequency = 50.0)
+validate_parameters(f, precessing, g)
+h = g(f, precessing)
+hphc_fd!(h, f, CBCParameters(precessing), g)  # in place, from typed parameters
+```
+
+Both accept `PrecessingSpins` and `AlignedSpins` with `NoTides` and `QuasiCircular`.
+The rotation depends on frequency, so use `hphc_fd` or `hphc_fd!` for the two polarizations.
+There is no single inclination-independent amplitude and phase or configurable mode list.
+The ForwardDiff tests compare gradients with finite differences for a generic precessing
+configuration and check that gradients stay finite for aligned, anti-aligned and zero spins and
+for equal masses. At those points the derivative is taken on one side of a nonsmooth switch (for
+example the odd-`m` modes of XPHM switch off at equal mass and spin). Mooncake, Enzyme and
+Reactant have not been verified for XP or XPHM.
+
+### Aligned binaries
+
+The four aligned generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
 `amplitude_phase_fd` methods return nonnegative amplitude (including distance normalization)
 and analytic, unwrapped phase in radians. The inclination-independent strain is
 `amplitude .* exp.(im .* phase)`; `hphc_fd` applies the shared inclination factors.
@@ -90,7 +119,7 @@ the configured frequency interval.
 
 ### Enzyme and Reactant
 
-All four generators support native Enzyme forward and reverse mode with the allocating
+All four aligned generators support native Enzyme forward and reverse mode with the allocating
 and in-place methods. Differentiate a real scalar objective with respect to the source
 parameters. Keep validation outside the differentiated function. Loading Enzyme activates
 a reverse rule for the PhenomXAS collocation solves. It differentiates both the matrix
@@ -166,9 +195,14 @@ GPU execution has not been verified.
   All models evaluate the supplied frequencies directly and accept grids starting above zero,
   without a DC bin.
   Grid validation runs in `validate_parameters`, outside waveform evaluation.
-- All models are aligned-spin and quasi-circular: spins must be (anti-)aligned (`tilt` 0 or π, or zero spin) and
-  `eccentricity` zero, otherwise `validate_parameters` throws `ArgumentError` (LAL rejects such input too). None has higher
-  modes, so there is no `mode_array` option.
+- All models require quasi-circular orbits. Only XP and XPHM support tilted spins.
+  They use the default multiple-scale precession angles (version 223), the precession-averaged
+  remnant spin and a cutoff of `0.3 / M_sec` (`0.33 / M_sec` when the mass-weighted aligned spin
+  component `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99). The strain is zero above the cutoff.
+  They evaluate every frequency directly. LAL's optional alternative precession prescriptions,
+  fallback to post-Newtonian angles on MSA failure and multiband interpolation are not implemented.
+  Where the multiple-scale solution returns NaN, the angle correction is set to zero instead,
+  which also removes its derivative.
 - `TaylorF2` takes `pn_spin_order`, `pn_phase_order` and `pn_amplitude_order` as in LAL (`-1` selects the highest
   order); `IMRPhenomD` and `IMRPhenomXAS` only take `pn_amplitude_order`, which shifts the start frequency.
 - `IMRPhenomXAS` implements LAL's default calibration versions. Its intrinsic cutoff is
@@ -211,6 +245,13 @@ that implementation, including its grid-dependent alignment. Against ripplegw 0.
 equal-mass, unequal-spin, high-tide and low-deformability points, the largest
 complex-polarization error relative to the largest sample is about `2e-11`.
 
+The precession and higher-mode fits follow
+[Ripple 0.5.1](https://github.com/GW-JAX-Team/ripple/tree/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/src/ripplegw/waveforms/cbc/IMRPhenomX)
+and [LALSimulation](https://git.ligo.org/lscsoft/lalsuite/-/tree/27e46916dca4d7b019c171e90b6ef02fb45d9432/lalsimulation/lib).
+The Julia implementation reuses the XAS quadrupole, evaluates the Jacobi amplitude by
+descending Landen transformations and includes spherical–spheroidal mixing for (3,2).
+A five-point stencil estimates the mixed phase derivatives at the ringdown boundary.
+
 ## Tests
 
 Run these from the repository root. The default suite needs no LAL libraries.
@@ -226,9 +267,22 @@ just test-reactant-waveforms
 
 For live comparisons against LALSimulation, follow the
 [reference setup](../../README.md#development-and-tests) and run
-`just test-reference-waveforms`. This checks identical zero support, mismatch
-below 1e-14 and peak-relative pointwise tolerance 1e-10.
+`just test-reference-waveforms`. The aligned BBH checks require identical zero support,
+mismatch below 1e-14 and peak-relative pointwise tolerance 1e-10. For the precession
+cases the relative norm tolerances across both complex polarizations are 1e-7 for XP and
+2e-3 for XPHM with LAL's default multibanding. The ordinary tests also check samples
+generated with LALSuite 8.0.2 with multibanding disabled.
 
 ## License
 
 GPL-2.0-or-later: the models are ports of LALSimulation.
+
+The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts
+LALSuite code. The MIT notice for the code that originated in Ripple is kept in
+[`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and the upstream LALSuite
+copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite).
+They include
+Geraint Pratten (2018–2019, PhenomX and precession), Marta Colleoni and Cecilio García
+Quirós (2019, XHM), Cecilio García Quirós and Geraint Pratten (2019, XPHM), and
+Katerina Chatziioannou and Sebastian Khan (2017, FD precession angles).
+See [Ripple's source notices](https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md).

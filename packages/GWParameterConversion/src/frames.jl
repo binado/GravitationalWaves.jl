@@ -13,8 +13,15 @@
 Whether a spin of magnitude `a` and angle `tilt` to the orbital angular momentum is aligned
 or anti-aligned (or zero). Compares with the rounded double, not the `Irrational`, because
 bilby tests `tilt in [0, np.pi]`.
+
+The tests are strict `<` comparisons against `floatmin` rather than `==`. For real numbers they
+agree with exact equality, but dual numbers break `==` ties with their partials, which would send
+a differentiated aligned input down the singular precessing path.
 """
-is_aligned(a::Number, tilt::Number) = (a == 0) | (tilt == 0) | (tilt == Float64(π))
+function is_aligned(a::Number, tilt::Number)
+    tiny = floatmin(Float64)
+    return (abs(a) < tiny) | (abs(tilt) < tiny) | (abs(tilt - Float64(π)) < tiny)
+end
 
 """
     aligned_spins_to_lal_frame(theta_jn, a_1, tilt_1, a_2, tilt_2) -> (; iota, s1x, s1y, s1z, s2x, s2y, s2z)
@@ -138,5 +145,8 @@ function spins_to_lal_frame(p::NamedTuple, f_ref::Number)
     safe = (0.4, 2.5, 0.7, 1.9, 1.1, 0.6, 0.4, 36.0, 29.0, 50.0, 1.3)
     selected = map((x, fallback) -> ifelse(aligned, oftype(float(x), fallback), x), inputs, safe)
     precessing_result = transform_precessing_initial_conditions(selected...)
-    return map((a, b) -> ifelse(aligned, a, b), aligned_result, precessing_result)
+    return map(Base.Fix1(_select_promoted, aligned), aligned_result, precessing_result)
 end
+
+# Promote both branches first so that `ifelse` is type stable when only one is a dual number.
+_select_promoted(condition::Bool, a, b) = ifelse(condition, promote(a, b)...)

@@ -49,7 +49,8 @@ function aligned_parameters(p::CBCParameters{<:Number, <:AlignedSpins})
 end
 
 # The checks on `params` alone: names, redundant mass parameters, and the model assumptions.
-function check_parameters(params::NamedTuple, tidal::Bool)
+# `precessing = true` accepts spins that are not aligned, as the precessing models do.
+function check_parameters(params::NamedTuple, tidal::Bool; precessing::Bool = false)
     allowed = parameter_keys(tidal)
     for k in keys(params)
         k in allowed || throw(
@@ -70,7 +71,7 @@ function check_parameters(params::NamedTuple, tidal::Bool)
     end
     a_1, a_2 = get(nt, :a_1, 0.0), get(nt, :a_2, 0.0)
     tilt_1, tilt_2 = get(nt, :tilt_1, 0.0), get(nt, :tilt_2, 0.0)
-    (is_aligned(a_1, tilt_1) && is_aligned(a_2, tilt_2)) || throw(
+    precessing || (is_aligned(a_1, tilt_1) && is_aligned(a_2, tilt_2)) || throw(
         ArgumentError(
             "only aligned or anti-aligned spins are supported (tilt_1 and tilt_2 must be 0 or π, " *
                 "or the spin magnitude zero)"
@@ -133,14 +134,14 @@ tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
 """
     validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
 
-Everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
+For the aligned generators, everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
 or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
 masses, distance and frequencies. Throws `ArgumentError` (`InconsistentParametersError` for
-redundant mass parameters that disagree) and returns `nothing` otherwise. All models are
-quasi-circular and aligned-spin. `IMRPhenomXAS_NRTidalv3` also accepts nonnegative `lambda_1` and
+redundant mass parameters that disagree) and returns `nothing` otherwise. The aligned models require
+quasi-circular orbits and aligned spins. `IMRPhenomXAS_NRTidalv3` also accepts nonnegative `lambda_1` and
 `lambda_2`; the other generators reject those keys.
 
-For `CBCParameters`, the components must be `AlignedSpins` and `QuasiCircular`, and
+For aligned generators with `CBCParameters`, the components must be `AlignedSpins` and `QuasiCircular`, and
 `Tides` are accepted only by `IMRPhenomXAS_NRTidalv3`; otherwise `ArgumentError` names the
 narrowing conversion to apply. These are the combinations [`hphc_fd`](@ref) dispatches on.
 

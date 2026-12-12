@@ -2,15 +2,16 @@
 module GWInference
 
 using AbstractWaveforms: hphc_fd
+import DimensionalData as DD
 using DifferentiationInterface: AutoForwardDiff, jacobian
 import ForwardDiff
 using GWDetectors: project_fd
-using GWMatchedFiltering: NoiseMetric, whiten
+using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
 using GWSeries: SpectralGrid, FrequencySeries, frequencies, epoch
 using LinearAlgebra: Symmetric
 
-export DetectorSignal, GaussianLikelihood, signal, residual, log_likelihood_ratio, fisher
+export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
 
 """
     DetectorSignal(generator, network, domain)
@@ -20,12 +21,17 @@ Generate polarizations once and project them in the order of the detector tuple
 `network`. Supply a SpectralGrid, a FrequencySeries prototype, or a frequency
 range with a GPS epoch. The same named tuple supplies waveform and sky parameters.
 The result is a plain (frequency, detector) matrix, including for one detector.
+`network` must be a non-empty tuple.
 """
-struct DetectorSignal{G, N, F, E}
+struct DetectorSignal{G, N <: Tuple, F, E}
     generator::G
     network::N
     frequencies::F
     epoch::E
+    function DetectorSignal(generator, network::Tuple, frequencies, epoch)
+        isempty(network) && throw(ArgumentError("network must contain at least one detector"))
+        return new{typeof(generator), typeof(network), typeof(frequencies), typeof(epoch)}(generator, network, frequencies, epoch)
+    end
 end
 
 DetectorSignal(g, network, f::AbstractRange; epoch) = DetectorSignal(g, network, f, epoch)
@@ -44,19 +50,24 @@ end
 
 Callable fixed-PSD Gaussian log likelihood ratio relative to noise alone.
 `model(θ)` and `data` must have matching shapes, frequency bins and channel order;
-a `DimensionMismatch` is thrown on evaluation otherwise.
+the data are checked against the metric on construction and the model output on evaluation,
+and a `DimensionMismatch` is thrown on a mismatch.
 The noise metric and observations are held fixed during differentiation.
 """
 struct GaussianLikelihood{M, D, N <: NoiseMetric}
     model::M
     data::D
     metric::N
+    function GaussianLikelihood(model, data, metric::NoiseMetric)
+        check_shape(data, metric)
+        return new{typeof(model), typeof(data), typeof(metric)}(model, data, metric)
+    end
 end
 
-"""Return the predicted detector strains at θ."""
+"""Return the predicted detector strains at θ. Not exported; call as `GWInference.signal`."""
 signal(ℓ::GaussianLikelihood, θ) = ℓ.model(θ)
 
-"""Return observed minus predicted detector strains at θ."""
+"""Return observed minus predicted detector strains at θ. Not exported; call as `GWInference.residual`."""
 residual(ℓ::GaussianLikelihood, θ) = ℓ.data .- signal(ℓ, θ)
 
 function log_likelihood_ratio(ℓ::GaussianLikelihood, θ)
@@ -66,6 +77,20 @@ function log_likelihood_ratio(ℓ::GaussianLikelihood, θ)
     return log_likelihood_ratio(h, ℓ.data, ℓ.metric)
 end
 (ℓ::GaussianLikelihood)(θ) = log_likelihood_ratio(ℓ, θ)
+
+function Base.show(io::IO, ::MIME"text/plain", model::DetectorSignal)
+    f = model.frequencies
+    print(io, "DetectorSignal: ", length(model.network), " detector(s), ", length(f), " frequency bins")
+    isempty(f) || print(io, " (", first(f), " to ", last(f), " Hz)")
+    print(io, "\n  generator: ", typeof(model.generator))
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", ℓ::GaussianLikelihood)
+    print(io, "GaussianLikelihood: data of size ", size(ℓ.data), ", df = ", ℓ.metric.df)
+    print(io, "\n  model: ", typeof(ℓ.model))
+    return nothing
+end
 
 include("fisher.jl")
 

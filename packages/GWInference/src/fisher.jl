@@ -15,7 +15,9 @@ end
     fisher(ℓ::GaussianLikelihood, θ; kwargs...)
 
 Expected Fisher information for real scalar fields of a named tuple, in the
-order given by the tuple of symbols `parameters`. Other fields are held fixed.
+order given by the tuple of symbols `parameters`. The result is a
+`DimensionalData.DimArray` over `Symmetric` with `:row` and `:column` dimensions labelled by `parameters`;
+`parent` returns the `Symmetric` matrix. Other fields are held fixed.
 Integer fields are promoted to floating point. The backend must support real Jacobians via DifferentiationInterface. This
 materializes the whitened signal Jacobian and uses neither data nor priors.
 """
@@ -30,7 +32,9 @@ function fisher(model, θ::NamedTuple, metric::NoiseMetric; parameters = keys(θ
     s = WhitenedSignal{parameters, typeof(model), typeof(θ), typeof(metric)}(model, θ, metric)
     J = jacobian(s, backend, x)
     # Stacking real and imaginary parts takes the real part of the Hermitian product.
-    return Symmetric((4 * metric.df) .* (J' * J))
+    Γ = Symmetric((4 * metric.df) .* (J' * J))
+    labels = DD.Categorical(collect(parameters); order = DD.Unordered())
+    return DD.DimArray(Γ, (DD.Dim{:row}(labels), DD.Dim{:column}(labels)))
 end
 
 fisher(ℓ::GaussianLikelihood, θ; kwargs...) = fisher(ℓ.model, θ, ℓ.metric; kwargs...)

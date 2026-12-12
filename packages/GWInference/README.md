@@ -26,13 +26,13 @@ parameters = (:mass_1, :phase)
 data = model(θ)  # zero-noise injection
 ℓ = GaussianLikelihood(model, data, metric)
 ℓ(θ)
-signal(ℓ, θ)
-residual(ℓ, θ)
+GWInference.signal(ℓ, θ)    # not exported
+GWInference.residual(ℓ, θ)
 fisher(ℓ, θ; parameters)
 ```
 
 `DetectorSignal` projects the same polarizations into every detector in tuple order.
-Use matching columns in the data and whitening factor, including a one-column
+`network` must be a non-empty tuple. Use matching columns in the data and whitening factor, including a one-column
 matrix for a one-detector tuple. A FrequencySeries prototype supplies only the
 frequencies and epoch. Use `parent(series)` for the observed array. See
 [GWMatchedFiltering](../GWMatchedFiltering) for the whitening conventions,
@@ -61,8 +61,10 @@ chain = sample(binary(ℓ, θ), NUTS(), 1000)
 
 ## Fisher information
 
-The rows and columns follow the order of `parameters`, which defaults to all
-keys of the named tuple. Select continuous real scalar parameters. To change
+The result is a `DimensionalData.DimArray` wrapping a `Symmetric` matrix. Its `:row`
+and `:column` dimensions are labelled by `parameters`, which defaults to all keys of
+the named tuple; select with `Γ[row = At(:mass_1), column = At(:phase)]` and use
+`parent(Γ)` for the plain matrix. Select continuous real scalar parameters. To change
 coordinates, pass a composed model such as `model ∘ to_component_masses`.
 
 The calculation stacks real and imaginary parts of the whitened strain,

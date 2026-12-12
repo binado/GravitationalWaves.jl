@@ -91,3 +91,35 @@ end
         @test @inferred(spins_to_lal_frame(precessing, 50.0)) isa NamedTuple
     end
 end
+
+@testitem "alignment under dual numbers" setup = [Common, Setup_spins] begin
+    using ForwardDiff: Dual, jacobian
+    @testset "tests look at values, not partials" begin
+        @test is_aligned(0.5, Dual(0.0, 1.0))
+        @test is_aligned(Dual(0.0, 1.0), 1.0)
+        @test is_aligned(0.5, Dual(Float64(π), 1.0))
+        @test !is_aligned(0.5, Dual(1.0, 1.0))
+        @test !is_aligned(Dual(0.5, 1.0), Dual(Float64(π) - 1.0e-12, 1.0))
+    end
+
+    base = (mass_1 = 36.0, mass_2 = 29.0, theta_jn = 0.4, phase = 1.3, a_2 = 0.2, tilt_2 = 0.0)
+    keys_ = (:mass_1, :theta_jn, :a_1, :tilt_1)
+    function frame(x, tilt_1)
+        p = merge(base, NamedTuple{keys_}((x[1], x[2], x[3], tilt_1)))
+        return collect(values(spins_to_lal_frame(p, 50.0)))
+    end
+
+    @testset "aligned spins have finite derivatives" begin
+        for tilt_1 in (0.0, Float64(π))
+            jac = jacobian(x -> frame(x, tilt_1), [36.0, 0.4, 0.3])
+            @test all(isfinite, jac)
+            @test jac[4, 3] ≈ cos(tilt_1)  # ∂ s1z / ∂ a_1
+            @test jac[1, 2] == 1.0  # ∂ iota / ∂ theta_jn
+        end
+    end
+
+    @testset "branch selection is type stable" begin
+        p = merge(base, (; mass_1 = Dual(36.0, 1.0), a_1 = 0.3, tilt_1 = 0.0))
+        @test @inferred(spins_to_lal_frame(p, 50.0)) isa NamedTuple{(:iota, :s1x, :s1y, :s1z, :s2x, :s2y, :s2z), <:NTuple{7, Dual}}
+    end
+end

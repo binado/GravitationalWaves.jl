@@ -8,7 +8,7 @@ import Random: rand, rand!
 
 export available_psds, psd_path
 export TabulatedPSD, psd, asd
-export band_psd, GaussianNoise, whitening_factor, sample_noise, sample_noise!
+export band_psd, GaussianNoise, whitening_factor
 
 include("psd.jl")
 include("bundled.jl")

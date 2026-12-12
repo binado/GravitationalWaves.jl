@@ -33,11 +33,15 @@ function band_psd(
     return S
 end
 
+check_df(df::Real) =
+    (isfinite(df) && df > 0) || throw(ArgumentError("df must be finite and positive"))
+
 check_diagonal_spectrum(S::AbstractVecOrMat{<:Real}) =
     (all(isfinite, S) && all(>=(0), S)) || throw(ArgumentError("PSDs must be finite and nonnegative"))
 
 # Lower Cholesky factors `L` of the `(nc, nc, nf)` blocks; all-zero blocks give zero factors.
 function cholesky_factors(S::AbstractArray{<:Number, 3})
+    Base.require_one_based_indexing(S)
     nc, nc2, nf = size(S)
     nc == nc2 || throw(DimensionMismatch("spectral matrices must have shape (channel, channel, frequency)"))
     T = typeof(float(zero(real(eltype(S)))))
@@ -62,23 +66,25 @@ end
     GaussianNoise(S, df)
 
 Prepare a stationary, one-sided frequency-domain Gaussian noise model with covariance
-`E[n n†] = S / (2df)` in `rfft(strain) * dt` units. `df` is the positive bin spacing in Hz.
-`S` is a real `(nf,)` vector for one channel, a real `(nf, nc)` matrix for independent
+`E[n n†] = S / (2df)` in `rfft(strain) * dt` units. `df` is the finite, positive bin spacing
+in Hz. `S` is a real `(nf,)` vector for one channel, a real `(nf, nc)` matrix for independent
 channels, or a Hermitian `(nc, nc, nf)` array for correlated channels. Use full-length
 arrays with zeros for inactive bins and at DC and Nyquist by convention.
 
 Preparation validates `S` and caches the scales or Cholesky factors needed for repeated
-draws. `rand([rng], noise)` returns a `ComplexF64` vector for a vector PSD and an
-`(nf, nc)` matrix otherwise. Use `rand!([rng], noise, out)` to fill a complex array of the
-same shape. Draws consume random numbers for every bin, including inactive bins.
-Use [`whitening_factor`](@ref) to compute the corresponding whitening factor.
+draws. `size(noise)`, `length(noise)`, and `eltype(noise)` describe a single draw so buffers
+can be preallocated with `Array{eltype(noise)}(undef, size(noise))`. `rand([rng], noise)`
+returns a `ComplexF64` vector for a vector PSD and an `(nf, nc)` matrix otherwise. Use
+`rand!([rng], noise, out)` to fill a complex array of the same shape. Draws consume random
+numbers for every bin, including inactive bins. Use [`whitening_factor`](@ref) to compute
+the corresponding whitening factor.
 """
 struct GaussianNoise{Factors, Scale}
     factors::Factors
     scale::Scale
 
     function GaussianNoise(S::AbstractVecOrMat{<:Real}, df::Real)
-        df > 0 || throw(ArgumentError("df must be positive"))
+        check_df(df)
         check_diagonal_spectrum(S)
         factors = sqrt.(float.(S))
         scale = sqrt.(S ./ df) ./ 2
@@ -86,7 +92,7 @@ struct GaussianNoise{Factors, Scale}
     end
 
     function GaussianNoise(S::AbstractArray{<:Number, 3}, df::Real)
-        df > 0 || throw(ArgumentError("df must be positive"))
+        check_df(df)
         factors = cholesky_factors(S)
         scale = inv(2 * sqrt(df))
         return new{typeof(factors), typeof(scale)}(factors, scale)
@@ -123,8 +129,11 @@ function inverse_cholesky_factors(L)
     return W
 end
 
-noise_size(noise::GaussianNoise{<:AbstractVecOrMat}) = size(noise.factors)
-noise_size(noise::GaussianNoise{<:AbstractArray{<:Number, 3}}) = (size(noise.factors, 3), size(noise.factors, 1))
+Base.size(noise::GaussianNoise{<:AbstractVecOrMat}) = size(noise.factors)
+Base.size(noise::GaussianNoise{<:AbstractArray{<:Number, 3}}) = (size(noise.factors, 3), size(noise.factors, 1))
+Base.length(noise::GaussianNoise) = prod(size(noise))
+Base.eltype(::Type{<:GaussianNoise}) = ComplexF64
+Base.eltype(noise::GaussianNoise) = eltype(typeof(noise))
 
 function check_output_size(out, expected)
     size(out) == expected || throw(DimensionMismatch("noise output has size $(size(out)), expected $expected"))
@@ -132,18 +141,19 @@ function check_output_size(out, expected)
 end
 
 rand(noise::GaussianNoise) = rand(default_rng(), noise)
-rand(rng::AbstractRNG, noise::GaussianNoise) = rand!(rng, noise, Array{ComplexF64}(undef, noise_size(noise)))
+rand(rng::AbstractRNG, noise::GaussianNoise) = rand!(rng, noise, Array{eltype(noise)}(undef, size(noise)))
 
 rand!(noise::GaussianNoise, out::AbstractVecOrMat{<:Complex}) = rand!(default_rng(), noise, out)
 function rand!(rng::AbstractRNG, noise::GaussianNoise{<:AbstractVecOrMat}, out::AbstractVecOrMat{<:Complex})
-    check_output_size(out, noise_size(noise))
+    check_output_size(out, size(noise))
     for i in eachindex(out, noise.scale)
         out[i] = noise.scale[i] * complex(randn(rng), randn(rng))
     end
     return out
 end
 function rand!(rng::AbstractRNG, noise::GaussianNoise{<:AbstractArray{<:Number, 3}}, out::AbstractVecOrMat{<:Complex})
-    check_output_size(out, noise_size(noise))
+    Base.require_one_based_indexing(out)
+    check_output_size(out, size(noise))
     L = noise.factors
     # A dense ComplexF64 output row can hold the standard normal draws at full precision.
     scratch = out isa Matrix{ComplexF64} ? nothing : Vector{ComplexF64}(undef, size(L, 1))
@@ -162,33 +172,6 @@ function rand!(rng::AbstractRNG, noise::GaussianNoise{<:AbstractArray{<:Number, 
             end
             row[i] = noise.scale * acc
         end
-    end
-    return out
-end
-
-"""
-    sample_noise([rng], S, df)
-    sample_noise!([rng], out, S, df)
-
-Draw one frequency-domain Gaussian noise segment from PSD `S` at bin spacing `df`.
-`sample_noise!` fills `out` with the corresponding draw. See [`GaussianNoise`](@ref)
-for supported shapes and normalization. Prepare a `GaussianNoise` model to reuse the
-scales or Cholesky factors across draws.
-"""
-sample_noise(S::AbstractArray, df::Real) = sample_noise(default_rng(), S, df)
-sample_noise(rng::AbstractRNG, S::AbstractArray, df::Real) = rand(rng, GaussianNoise(S, df))
-function sample_noise(rng::AbstractRNG, S::AbstractVecOrMat{<:Real}, df::Real)
-    return sample_noise!(rng, Array{ComplexF64}(undef, size(S)), S, df)
-end
-sample_noise!(out::AbstractVecOrMat{<:Complex}, S::AbstractArray, df::Real) = sample_noise!(default_rng(), out, S, df)
-sample_noise!(rng::AbstractRNG, out::AbstractVecOrMat{<:Complex}, S::AbstractArray, df::Real) = rand!(rng, GaussianNoise(S, df), out)
-function sample_noise!(rng::AbstractRNG, out::AbstractVecOrMat{<:Complex}, S::AbstractVecOrMat{<:Real}, df::Real)
-    check_output_size(out, size(S))
-    df > 0 || throw(ArgumentError("df must be positive"))
-    check_diagonal_spectrum(S)
-    for i in eachindex(out, S)
-        scale = sqrt(S[i] / df) / 2
-        out[i] = scale * complex(randn(rng), randn(rng))
     end
     return out
 end

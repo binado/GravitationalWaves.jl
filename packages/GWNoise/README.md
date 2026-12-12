@@ -50,9 +50,9 @@ Everything works on ordinary arrays; no series types are involved.
   zeroes everything outside `[fmin, fmax]`, plus DC and the last bin (it assumes an
   even-length transform, so for an odd-length one it also drops a real bin).
 - `GaussianNoise(S, df)` validates the PSD and caches the diagonal draw scales or
-  correlated Cholesky factors. Use `rand([rng], noise)` for a fresh draw or
+  correlated Cholesky factors. `size(noise)`, `length(noise)`, and `eltype(noise)` give
+  the shape and element type of a draw. Use `rand([rng], noise)` for a fresh draw or
   `rand!([rng], noise, out)` to fill a complex buffer of the draw's shape.
-  Use `sample_noise([rng], S, df)` and `sample_noise!([rng], out, S, df)` for one-off draws.
 - `whitening_factor(S)` or `whitening_factor(noise)` computes `W = L⁻¹` with `L L† = S`.
   For a real vector or matrix PSD, `W` has the same shape and contains `1/√S` in
   active bins. For a correlated PSD, `W` contains the inverse lower Cholesky factor per

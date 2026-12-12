@@ -33,10 +33,10 @@ end
     @test duration(x) == 1
     # Accessors return raw Base ranges; the grid types live in the lookups.
     @test times(x) isa StepRangeLen
-    @test parent(lookup(x, GPSTime)) isa TimeGrid
-    @test parent(parent(lookup(x, GPSTime))) === times(x)
+    @test parent(lookup(x, 𝑡)) isa TimeGrid
+    @test parent(parent(lookup(x, 𝑡))) === times(x)
     @test times(x) == range(epoch(x); step = 0.125, length = 8)
-    @test lookup(x, GPSTime) == times(x)
+    @test lookup(x, 𝑡) == times(x)
     @test channels(x) == (:H1, :L1, :V1)
     @test grid_metadata(TimeSeries(zeros(4, 3); meta...)) == meta
     v = ones(4)
@@ -59,10 +59,10 @@ end
         @test epoch(s) == 2
     end
     # Grids are bits types, so series wrappers stay cheap to copy.
-    @test isbitstype(typeof(parent(lookup(x, GPSTime))))
+    @test isbitstype(typeof(parent(lookup(x, 𝑡))))
     h = FrequencySeries(complex.(a); epoch = 100, frequency_spacing = 0.5, channels = channels(x))
-    @test isbitstype(typeof(parent(lookup(h, Freq))))
-    @test parent(lookup(h, Freq)) isa SpectralGrid
+    @test isbitstype(typeof(parent(lookup(h, 𝑓))))
+    @test parent(lookup(h, 𝑓)) isa SpectralGrid
     @test frequencies(h) === range(0.0; step = 0.5, length = 8)
     f = 5.0:0.25:6.75
     band = FrequencySeries(a; frequencies = f, epoch = 100, channels = channels(x))
@@ -108,7 +108,7 @@ end
     # Waveform epochs can depend on differentiated parameters such as the total mass.
     function objective(m)
         x = TimeSeries(ones(4, 2); epoch = -m * 1.0e-3, sampling_interval = m * 1.0e-4, channels = (:plus, :cross))
-        return epoch(x[2:3, :]) + sum(x[Chan = At(:plus)]) * sampling_interval(x)
+        return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * sampling_interval(x)
     end
     @test ForwardDiff.derivative(objective, 60.0) ≈ -1.0e-3 + 1.0e-4 + 4 * 1.0e-4
 end
@@ -117,10 +117,10 @@ end
     a = reshape(collect(1.0:24.0), 8, 3)
     x = TimeSeries(a; epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1, :V1))
     @test x[2, 3] == a[2, 3]
-    @test parent(x[Chan = At(:H1)]) == a[:, 1]
-    @test x[Chan = At(:H1)] isa DimArray
-    @test lookup(x[Chan = At(:H1)], GPSTime) == times(x)
-    s = x[GPSTime = 2:8, Chan = At([:V1, :H1])]
+    @test parent(x[Var = At(:H1)]) == a[:, 1]
+    @test x[Var = At(:H1)] isa DimArray
+    @test lookup(x[Var = At(:H1)], 𝑡) == times(x)
+    s = x[𝑡 = 2:8, Var = At([:V1, :H1])]
     @test s isa TimeSeries
     @test channels(s) == (:V1, :H1)
     @test parent(s) == a[2:8, [3, 1]]
@@ -130,36 +130,36 @@ end
     strided = x[2:2:8, :]
     @test strided isa TimeSeries
     @test epoch(strided) == 100.25 && sampling_interval(strided) == 0.5
-    window = x[GPSTime = 100.5 .. 101.0]
+    window = x[𝑡 = 100.5 .. 101.0]
     @test window isa TimeSeries
     @test epoch(window) == 100.5 && nsamples(window) == 3
-    @test x[GPSTime = At(100.5), Chan = At(:L1)] == a[3, 2]
-    @test_throws DimensionalData.Lookups.SelectorError x[Chan = At(:missing)]
+    @test x[𝑡 = At(100.5), Var = At(:L1)] == a[3, 2]
+    @test_throws DimensionalData.Lookups.SelectorError x[Var = At(:missing)]
     # Repeated channels and reordered samples keep labels but are no longer series.
     @test x[:, [1, 1]] isa DimArray && !(x[:, [1, 1]] isa AbstractSeries)
     @test !(x[[1, 3, 4], :] isa AbstractSeries)
     @test !(x[end:-1:1, :] isa AbstractSeries)
     @test x[1:0, :] isa TimeSeries
-    v = view(x; GPSTime = 2:8, Chan = At([:L1, :H1]))
+    v = view(x; 𝑡 = 2:8, Var = At([:L1, :H1]))
     @test v isa TimeSeries
     @test parent(v) isa SubArray
     v[1, 1] = 99
     @test x[2, 2] == 99
     h = FrequencySeries(complex.(a); epoch = 100, frequency_spacing = 0.5, channels = channels(x), time_samples = 14)
     @test h[3:2:7, :] isa DimArray
-    for band in (h[2:4, :], h[Freq = 1 .. 2], view(h, 2:4, :))
+    for band in (h[2:4, :], h[𝑓 = 1 .. 2], view(h, 2:4, :))
         @test band isa FrequencySeries
         @test time_samples(band) == 14 && epoch(band) == 100
         @test minimum_frequency(band) == first(frequencies(band))
         @test maximum_frequency(band) == last(frequencies(band))
         @test check_same_grid(band, FrequencySeries(parent(band); grid_metadata(band)...)) === nothing
     end
-    @test parent(h[Freq = 1 .. 2]) == parent(h)[3:5, :]
-    @test lookup(h[Freq = 1 .. 2], Freq) == 1.0:0.5:2.0
-    full = h[Chan = At([:L1])]
+    @test parent(h[𝑓 = 1 .. 2]) == parent(h)[3:5, :]
+    @test lookup(h[𝑓 = 1 .. 2], 𝑓) == 1.0:0.5:2.0
+    full = h[Var = At([:L1])]
     @test full isa FrequencySeries
     @test time_samples(full) == 14 && epoch(full) == 100
-    @test channels(view(h; Chan = At([:L1, :H1]))) == (:L1, :H1)
+    @test channels(view(h; Var = At([:L1, :H1]))) == (:L1, :H1)
     @test frequencies(h) == 0:0.5:3.5
     @test frequency_bins(h; fmin = 0.6, fmax = 1.6) == 3:4
     @test frequency_bins(h; fmin = -1, fmax = 1) == 1:3
@@ -178,7 +178,7 @@ end
     b = ones(8, 2)
     for y in (
             2 .* x, x .+ b, b .+ x, x + b, b + x, x - b, x + x, 2x, x / 2, -x, map(sin, x), map(+, x, x),
-            x .* x, copy(x), similar(x), similar(x, Float32), cumsum(x; dims = 1), cumsum(x; dims = GPSTime),
+            x .* x, copy(x), similar(x), similar(x, Float32), cumsum(x; dims = 1), cumsum(x; dims = 𝑡),
         )
         @test y isa TimeSeries
         @test grid_metadata(y) == grid_metadata(x)
@@ -224,7 +224,7 @@ end
 
 @testitem "Epoch shifts beyond DimensionalData's relative tolerance throw" setup = [Common, Setup_series] begin
     # DimensionalData alone compares lookups with a relative ≈, which accepts GPS epochs
-    # seconds apart; the GPSTime comparison hook must reject them. This guards DD upgrades.
+    # seconds apart; the 𝑡 comparison hook must reject them. This guards DD upgrades.
     t0 = 1126259460.125
     x = TimeSeries(randn(MersenneTwister(1), 64, 1); epoch = t0, sampling_frequency = 64, channels = (:H1,))
     one_second = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = t0 + 1)
@@ -381,8 +381,8 @@ end
                 TimeSeries(fill(-1.0, size(x)); grid_metadata(x)..., channels = (:L1, :H1)),
             ), source in (
                 other, DimArray(parent(other), dims(other)),
-                DimArray(parent(other), (GPSTime(times(other)), dims(other, Chan))),
-                DimArray(parent(other), (GPSTime(collect(times(other))), dims(other, Chan))),
+                DimArray(parent(other), (𝑡(times(other)), dims(other, Var))),
+                DimArray(parent(other), (𝑡(collect(times(other))), dims(other, Var))),
             )
         @test_throws Union{ArgumentError, DimensionMismatch} map(+, x, source)
         @test_throws Union{ArgumentError, DimensionMismatch} map(+, source, x)
@@ -395,14 +395,14 @@ end
         @test parent(out) == saved
     end
     for coordinates in (times(x), collect(times(x)))
-        plain = DimArray(copy(parent(x)), (GPSTime(coordinates), dims(x, Chan)))
+        plain = DimArray(copy(parent(x)), (𝑡(coordinates), dims(x, Var)))
         @test parent(map(+, plain, x)) == 2 .* parent(x)
         @test parent(map(+, x, plain)) == 2 .* parent(x)
         @test parent(copyto!(copy(x), plain)) == parent(x)
     end
     out = copy(x)
     @test copyto!(out, labelled) === out
-    out[GPSTime = 2:4, Chan = At([:L1])] = DimArray(fill(42.0, 3, 1), dims(x[2:4, [2]]))
+    out[𝑡 = 2:4, Var = At([:L1])] = DimArray(fill(42.0, 3, 1), dims(x[2:4, [2]]))
     @test all(==(42), parent(out)[2:4, 2])
     saved = copy(parent(out))
     @test_throws ArgumentError out[2:4, :] = DimArray(parent(x)[1:3, :], dims(x[1:3, :]))

@@ -1,7 +1,7 @@
 """
     AbstractWaveforms
 
-The interface shared by the waveform backends (`FrequencyDomainWaveforms`, `LALWaveforms`): the supertype
+The interface shared by the waveform backends: the supertype
 [`AbstractWaveformGenerator`](@ref), the generic functions [`hphc_fd`](@ref),
 [`amplitude_phase_fd`](@ref) and [`validate_parameters`](@ref), and the accessors
 and capability queries every generator provides. Uses the MIT GWSeries types, so generic code can depend
@@ -9,34 +9,57 @@ on it alone.
 """
 module AbstractWaveforms
 
-using GWSeries: TimeSeries, FrequencySeries, times, channels, frequencies, frequency_spacing, epoch, sampling_interval
+using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, frequency_spacing, epoch, sampling_interval
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc_td
-export hphc_fd, amplitude_phase_fd, validate_parameters
+export hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
+export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
 
-# Helpers for backend implementers. The shared contract tests live in `test/contract.jl`, which
-# backends `include` from their own tests.
+# Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
 
 """
     AbstractWaveformGenerator
 
-Supertype of waveform generators in either domain. A generator holds everything about a
-waveform call that does not vary between parameter draws (approximant, frequency bounds,
-post-Newtonian orders, ...); build it once and reuse it with [`hphc_fd`](@ref).
+Supertype of waveform generators in either domain. Build a generator once and reuse its fixed
+configuration across parameter draws. Call `g(coords, params)` on a generator that supports
+one domain to obtain a plus/cross matrix. A `SpectralGrid` or `TimeGrid` selects the domain
+explicitly and also returns a matrix. Call `g(prototype, params)` with a `FrequencySeries`
+or `TimeSeries` to select the domain and obtain a series.
 
-A concrete subtype implements [`hphc_fd`](@ref), optionally [`validate_parameters`](@ref), and the accessors [`approximant`](@ref),
-[`reference_frequency`](@ref), [`minimum_frequency`](@ref) and [`maximum_frequency`](@ref). It
-may override the capability queries [`spin_support`](@ref), [`supports_mode_array`](@ref) and
-[`is_differentiable`](@ref). Aligned-spin quadrupole backends can instead subtype
+A concrete subtype provides [`hphc_fd`](@ref) or [`hphc_td`](@ref) and declares its domains
+through [`supports_frequency_domain`](@ref) and [`supports_time_domain`](@ref). It provides
+the accessors [`approximant`](@ref), [`reference_frequency`](@ref), [`minimum_frequency`](@ref)
+and [`maximum_frequency`](@ref), and can specialize [`validate_parameters`](@ref).
+Aligned-spin quadrupole backends can instead subtype
 [`AlignedSpinQuadrupolarWaveformGenerator`](@ref) and implement [`amplitude_phase_fd`](@ref)
 to inherit polarization assembly. Higher-mode backends can subtype
 [`HigherModesWaveformGenerator`](@ref) and implement modes in either domain.
 """
 abstract type AbstractWaveformGenerator end
+
+function (g::AbstractWaveformGenerator)(coords::AbstractVector{<:Real}, params; kwargs...)
+    fd = supports_frequency_domain(g)
+    td = supports_time_domain(g)
+    if fd && td
+        throw(ArgumentError("generator supports both domains; use a domain-specific grid, series prototype, hphc_fd, or hphc_td"))
+    elseif !fd && !td
+        throw(ArgumentError("generator declares neither frequency-domain nor time-domain support"))
+    end
+    if fd
+        isempty(kwargs) || throw(ArgumentError("frequency-domain generator calls take no keyword arguments"))
+        return hphc_fd(coords, params, g)
+    end
+    return hphc_td(coords, params, g; kwargs...)
+end
+
+(g::AbstractWaveformGenerator)(grid::SpectralGrid, params) = hphc_fd(parent(grid), params, g)
+(g::AbstractWaveformGenerator)(grid::TimeGrid, params; kwargs...) = hphc_td(parent(grid), params, g; kwargs...)
+(g::AbstractWaveformGenerator)(prototype::FrequencySeries, params) = hphc_fd(prototype, params, g)
+(g::AbstractWaveformGenerator)(prototype::TimeSeries, params; kwargs...) = hphc_td(prototype, params, g; kwargs...)
 
 """
     AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator
@@ -69,6 +92,15 @@ must support this method under the same conditions as their `hphc_fd` implementa
 function amplitude_phase_fd end
 
 """
+    amplitude_phase_fd!(amplitude, phase, f, params, generator) -> (; amplitude, phase)
+
+Write [`amplitude_phase_fd`](@ref) into two distinct, writable, one-based vectors of
+length `length(f)`, including zeros outside waveform support. Use element types that
+can represent the waveform's amplitude and phase. Available with native FD generators.
+"""
+function amplitude_phase_fd! end
+
+"""
     hphc_fd(f::AbstractRange{Float64}, params, generator::AbstractWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
@@ -97,6 +129,15 @@ once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for plus and
 `-im * cos(theta_jn)` for cross.
 """
 function hphc_fd end
+
+"""
+    hphc_fd!(out, f, params, generator) -> out
+
+Write [`hphc_fd`](@ref) into the writable, one-based `(length(f), 2)` matrix `out`, with
+plus and cross columns and zeros outside waveform support. Use an element type that can
+represent the complex polarizations. Available with native FD generators.
+"""
+function hphc_fd! end
 
 """Generate peak-relative polarizations on a prototype's frequency grid; its epoch and channels are ignored."""
 function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerator)
@@ -186,11 +227,46 @@ supports_mode_array(::AbstractWaveformGenerator) = false
 supports_mode_array(::AlignedSpinQuadrupolarWaveformGenerator) = false
 
 """
+    supports_frequency_domain(generator) -> Bool
+
+Whether the generator evaluates frequency-domain polarizations through [`hphc_fd`](@ref).
+Aligned-spin quadrupole generators return `true`. Falls back to `false`.
+"""
+supports_frequency_domain(::AbstractWaveformGenerator) = false
+supports_frequency_domain(::AlignedSpinQuadrupolarWaveformGenerator) = true
+
+"""
+    supports_time_domain(generator) -> Bool
+
+Whether the generator evaluates time-domain polarizations through [`hphc_td`](@ref).
+Falls back to `false`.
+"""
+supports_time_domain(::AbstractWaveformGenerator) = false
+
+"""
+    supports_tides(generator) -> Bool
+
+Whether the generator accepts tidal deformabilities. Falls back to `false`.
+"""
+supports_tides(::AbstractWaveformGenerator) = false
+
+"""
+    supports_amplitude_phase(generator) -> Bool
+
+Whether the generator evaluates analytic frequency-domain amplitude and phase through
+[`amplitude_phase_fd`](@ref). Aligned-spin quadrupole generators return `true`.
+Falls back to `false`.
+"""
+supports_amplitude_phase(::AbstractWaveformGenerator) = false
+supports_amplitude_phase(::AlignedSpinQuadrupolarWaveformGenerator) = true
+
+"""
     is_differentiable(generator) -> Bool
 
-Whether waveform evaluation in the supported domain can be differentiated with respect to
-its parameters by automatic
-differentiation. Falls back to `false`.
+Whether the generator supports automatic differentiation of its allocating waveform
+evaluation with respect to waveform parameters. Check the backend for supported AD
+engines and parameter coordinates. Grids and generator configuration are held fixed.
+Falls back to `false`.
 """
 is_differentiable(::AbstractWaveformGenerator) = false
 

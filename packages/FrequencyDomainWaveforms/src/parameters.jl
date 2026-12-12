@@ -4,9 +4,6 @@ const TIDAL_KEYS = (:lambda_1, :lambda_2)
 # Any mass parameterisation is accepted; it is converted to mass_1 and mass_2.
 const ALLOWED_KEYS = Tuple(unique((REQUIRED_KEYS..., OPTIONAL_KEYS..., MASS_KEYS...)))
 
-# Only the NRTidal generator accepts dimensionless tidal deformabilities.
-accepts_tides(::AlignedSpinQuadrupolarWaveformGenerator) = false
-
 # Typed parameters each model accepts: the dispatch makes unsupported physics a `MethodError`.
 const AlignedBBHParameters = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
 const AlignedTidalParameters = CBCParameters{<:Number, <:AlignedSpins, <:AbstractTides, QuasiCircular}
@@ -157,7 +154,7 @@ function validate_parameters(
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
     isfinite(first(f)) && isfinite(last(f)) && first(f) >= 0 && step(f) > 0 ||
         throw(ArgumentError("frequency grid must be finite, nonnegative and increasing"))
-    tidal = accepts_tides(g)
+    tidal = supports_tides(g)
     check_parameters(params, tidal)
     aligned_params = aligned_parameters(params)
     if tidal

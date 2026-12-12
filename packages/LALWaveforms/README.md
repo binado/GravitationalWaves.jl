@@ -15,8 +15,11 @@ generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
 f = 0.0:0.25:1024.0
 params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3)
-h = hphc_fd(f, params, generator)  # plus and cross columns
+h = generator(f, params)  # equivalent to hphc_fd(f, params, generator)
 ```
+
+`supports_frequency_domain(generator)` describes the adapter's available output, including
+approximants LAL itself evaluates through its time-domain pipeline.
 
 See the [LAL library setup](../../README.md#pointing-the-package-at-lal) for
 using libraries from a Python `lalsuite` wheel.

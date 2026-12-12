@@ -23,15 +23,23 @@ end
     aligned = CBCParameters(precessing; spins = AlignedSpins(precessing.spins))
     for g in generators()
         @test validate_parameters(F, aligned, g) === nothing
-        @test hphc_fd(F, aligned, g) == hphc_fd(F, BBH, g)
-        @test amplitude_phase_fd(F, aligned, g) == amplitude_phase_fd(F, BBH, g)
+        h = hphc_fd(F, aligned, g)
+        @test hphc_fd!(similar(h), F, aligned, g) == h == hphc_fd(F, BBH, g)
+        a = amplitude_phase_fd(F, aligned, g)
+        @test amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, aligned, g) == a == amplitude_phase_fd(F, BBH, g)
         @inferred hphc_fd(F, aligned, g)
+        @inferred g(F, aligned)
+        @inferred hphc_fd!(similar(h), F, aligned, g)
+        @inferred amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, aligned, g)
     end
 
     g = IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0)
     tidal = CBCParameters(BNS)
     @test validate_parameters(F, tidal, g) === nothing
-    @test hphc_fd(F, tidal, g) == hphc_fd(F, BNS, g)
+    h = hphc_fd(F, tidal, g)
+    @test hphc_fd!(similar(h), F, tidal, g) == h == hphc_fd(F, BNS, g)
+    a = amplitude_phase_fd(F, tidal, g)
+    @test amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, tidal, g) == a == amplitude_phase_fd(F, BNS, g)
     # NoTides is the zero-deformability limit.
     bbh = CBCParameters(merge(BNS, (lambda_1 = 0.0, lambda_2 = 0.0)))
     @test hphc_fd(F, CBCParameters(bbh; tides = NoTides()), g) == hphc_fd(F, bbh, g)
@@ -43,11 +51,15 @@ end
     tidal = CBCParameters(BNS)
     for g in generators()
         @test_throws MethodError hphc_fd(F, precessing, g)
+        @test_throws MethodError hphc_fd!(zeros(ComplexF64, length(F), 2), F, precessing, g)
+        @test_throws MethodError amplitude_phase_fd!(zeros(length(F)), zeros(length(F)), F, precessing, g)
         @test_throws ArgumentError validate_parameters(F, precessing, g)
         @test_throws ArgumentError validate_parameters(F, eccentric, g)
     end
     for g in generators()[1:3]
         @test_throws MethodError hphc_fd(F, tidal, g)
+        @test_throws MethodError hphc_fd!(zeros(ComplexF64, length(F), 2), F, tidal, g)
+        @test_throws MethodError amplitude_phase_fd!(zeros(length(F)), zeros(length(F)), F, tidal, g)
         @test_throws ArgumentError validate_parameters(F, tidal, g)
     end
     negative = CBCParameters(merge(BNS, (lambda_1 = -1.0,)))

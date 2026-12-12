@@ -1,32 +1,34 @@
 # AbstractWaveforms
 
-The interface shared by the gravitational-wave waveform backends in this repository,
-[`FrequencyDomainWaveforms`](../FrequencyDomainWaveforms) (pure Julia, differentiable) and [`LALWaveforms`](../LALWaveforms)
-(LALSimulation through `ccall`). It depends on the MIT GWSeries package.
-
-It defines `AbstractWaveformGenerator` and the generic function
+The interface shared by the gravitational-wave waveform backends. A concrete
+`AbstractWaveformGenerator` holds the model configuration and can be reused across parameter draws.
 
 ```julia
+generator(coords, params) -> Matrix     # columns: plus, cross
+generator(prototype, params) -> TimeSeries or FrequencySeries
 hphc_fd(f, params, generator) -> Matrix  # columns: plus, cross
-hphc_fd(prototype::FrequencySeries, params, generator) -> FrequencySeries
+hphc_td(t, params, generator) -> Matrix
 ```
 
-where `f` is a backend-supported uniform frequency grid (LAL requires a zero start), `params` a `NamedTuple` with bilby's
-parameter names, and `generator` a concrete generator such as `TaylorF2()`, `IMRPhenomD()` or
-`LALWaveformGenerator("IMRPhenomXPHM")`. Code written against this package works with any backend.
+With a plain coordinate vector or range, the generator must support exactly one domain. A
+`SpectralGrid` or `TimeGrid` selects the domain and returns a matrix. A `FrequencySeries` or
+`TimeSeries` prototype selects the domain and returns a series. The explicit `hphc_fd` and
+`hphc_td` functions also select the domain. Each backend defines supported grids and parameter
+representations. For example, FD backends use uniform frequency grids and accept `NamedTuple`s
+with bilby's parameter names. These calls perform evaluation in the selected domain.
 
-and `validate_parameters(f, params, generator)`, which throws `ArgumentError` on invalid input and
-returns `nothing` otherwise. Backends that skip runtime checks for speed (`FrequencyDomainWaveforms`) do not
-check parameter values in `hphc_fd`; callers run `validate_parameters` once on the host instead.
-The fallback accepts everything, so generic code can always call it.
+`validate_parameters(f, params, generator)` checks FD inputs where supported and returns `nothing`
+on success. Run it on the host before evaluating a native FD waveform. The generic fallback
+accepts everything.
 
-Every generator provides `approximant`, `reference_frequency`, `minimum_frequency` and
-`maximum_frequency`, and may answer the capability queries `spin_support` (`:none`, `:aligned` or
-`:precessing`), `supports_mode_array` and `is_differentiable`. `check_frequency_grid` and
-`frequency_bounds` hold the grid checks and masking bounds backends share.
+Every generator provides `approximant`, `reference_frequency`, `minimum_frequency` and `maximum_frequency`.
+Capability queries include `supports_frequency_domain`, `supports_time_domain`, `supports_tides`,
+`supports_amplitude_phase`, `spin_support` (`:none`, `:aligned` or `:precessing`), `supports_mode_array`
+and `is_differentiable`. The AD query refers to allocating evaluation with fixed grids and model
+configuration. Each backend documents its supported AD engines and parameter coordinates.
 
-`test/contract.jl` defines `test_generator_contract(g; params, f)`, which backends `include` from
-their tests to check a generator against the contract.
+The [AbstractWaveformsTests](../AbstractWaveformsTests) package provides shared contract checks,
+including `test_generator_contract(g; params, f)`.
 
 MIT; see [LICENSE](LICENSE).
 
@@ -49,6 +51,9 @@ The default `hphc_fd` evaluates `amplitude_phase_fd` once and applies the inclin
 `(1 + cos(theta_jn)^2)/2` for plus and `-im * cos(theta_jn)` for cross.
 Generators continue to store fixed configuration.
 
+Native FD generators also accept caller-owned buffers. `hphc_fd!(out, f, params, generator)`
+returns its complex plus/cross matrix, and `amplitude_phase_fd!(amplitude, phase, f, params, generator)`
+returns a named tuple of the two real buffers. Each call overwrites the output, including inactive bins.
 
 ## Higher modes in either domain
 
@@ -78,8 +83,8 @@ in the modes. Override it for another viewing convention. The half-angle harmoni
 supports finite derivatives at the poles and preserves promoted numeric types. Angular
 coefficients are computed once per call, independently of sample count.
 
-`test/contract.jl` also provides `test_modes_td_contract` and `test_modes_fd_contract`;
-`viewing_params` supplies a second observer configuration to check mode independence.
+AbstractWaveformsTests also provides `test_modes_td_contract` and `test_modes_fd_contract`.
+Use `viewing_params` to check mode independence with a second observer configuration.
 The small committed `test/harmonics.csv` oracle is regenerated with
 `uv run --project python/surrogates python python/surrogates/generate_harmonics.py`.
 

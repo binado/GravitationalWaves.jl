@@ -20,7 +20,8 @@ end
 
     @testset "shape and masking" begin
         s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
-        h = hphc_fd(f, p, s)
+        h = s(f, p)
+        @test h == hphc_fd(f, p, s)
         @test h[:, 1] isa Vector{ComplexF64} && h[:, 2] isa Vector{ComplexF64}
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
@@ -61,10 +62,13 @@ end
         @test minimum_frequency(g) == 20.0
         @test maximum_frequency(g) === nothing
         @test supports_mode_array(g) && !is_differentiable(g)
+        @test supports_frequency_domain(g) && !supports_time_domain(g)
+        @test !supports_tides(g) && !supports_amplitude_phase(g)
         @test spin_support(g) === :precessing
         @test spin_support(LALWaveformGenerator("IMRPhenomD")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorF2")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorT4")) === :none
+        @test supports_frequency_domain(LALWaveformGenerator("TaylorT4"))
         @test LW.spin_support_symbol(1) === :precessing
         @test LW.spin_support_symbol(4) === :precessing
     end

@@ -96,6 +96,7 @@ minimum_frequency(g::LALWaveformGenerator) = g.minimum_frequency
 maximum_frequency(g::LALWaveformGenerator) = g.maximum_frequency
 spin_support(g::LALWaveformGenerator) = g.spin_support
 supports_mode_array(::LALWaveformGenerator) = true
+supports_frequency_domain(::LALWaveformGenerator) = true
 is_differentiable(::LALWaveformGenerator) = false
 
 # Mirrors bilby's `set_waveform_dictionary` for the options we support: the four PN

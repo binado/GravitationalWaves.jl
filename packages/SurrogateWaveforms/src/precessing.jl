@@ -44,8 +44,6 @@ end
 
 # Rotate the coorbital-frame modes `h` (n_times × n_modes) into the inertial frame:
 # h_inertial[ell, m′] = Σ_m D^ell_{m′ m}(R) h[ell, m] with the rotor R of each time.
-# Only the elements with m′ >= 0 are evaluated: D^ell_{-m′,-m} = (-1)^(m′-m) conj(D^ell_{m′ m}), so
-# each of them also gives the row -m′, from h[ell, -m].
 function rotate_modes(h::AbstractMatrix, quat, ell_max::Integer)
     out = zeros(promote_type(eltype(h), eltype(quat)), size(h))
     return rotate_into!(out, h, quat, ell_max)
@@ -58,50 +56,61 @@ function rotate_modes!(h::AbstractMatrix, quat, ell_max::Integer)
     return rotate_into!(h, h, quat, ell_max)
 end
 
-# `out` may be `h` itself: each block of a sample is read before it is written.
-function rotate_into!(out, h, quat, ell_max::Integer)
-    2 <= ell_max <= 5 || throw(ArgumentError("ell_max must be in 2:5"))
-    powers = SpinorPowers(complex(eltype(quat)), 2ell_max)
-    for k in axes(h, 1)
-        ra = complex(quat[k, 1], quat[k, 4])
-        rb = complex(quat[k, 3], quat[k, 2])
-        fill_powers!(powers, ra, rb)
-        rotate_block!(out, h, k, Val(2), powers)
-        ell_max >= 3 && rotate_block!(out, h, k, Val(3), powers)
-        ell_max >= 4 && rotate_block!(out, h, k, Val(4), powers)
-        ell_max >= 5 && rotate_block!(out, h, k, Val(5), powers)
+# Couple spin (n-1)/2 to spin 1/2, whose matrix is [a conj(b); -b conj(a)].
+# With zero-based row i and column j, remove one of the n-i spin-down factors:
+# sqrt(n-i) D[i,j] = sqrt(n-j) a prev[i,j] + sqrt(j) conj(b) prev[i,j-1].
+# For i <= n/2 the denominator stays away from zero. Reflect the other rows
+# by D[n-i,n-j] = (-1)^(i-j) conj(D[i,j]).
+const SPIN_ROOTS = sqrt.(ntuple(identity, 10))
+
+function advance_wigner!(D, prev, n, a, b)
+    for i in 0:(n ÷ 2)
+        u = a / SPIN_ROOTS[n - i]
+        v = conj(b) / SPIN_ROOTS[n - i]
+        D[i + 1, 1] = SPIN_ROOTS[n] * u * prev[i + 1, 1]
+        for j in 1:(n - 1)
+            D[i + 1, j + 1] = SPIN_ROOTS[n - j] * u * prev[i + 1, j + 1] + SPIN_ROOTS[j] * v * prev[i + 1, j]
+        end
+        D[i + 1, n + 1] = SPIN_ROOTS[n] * v * prev[i + 1, n]
+        if 2i < n
+            for j in 0:n
+                d = conj(D[i + 1, j + 1])
+                D[n - i + 1, n - j + 1] = iseven(i - j) ? d : -d
+            end
+        end
     end
-    return out
+    return nothing
 end
 
-# The rotation of the ell block of sample `k`, with the sums written out for the literal `ell`: the power
-# table indices and factorial products of `wigner_D_element` become constants, with the same operation
-# order. Loops with runtime bounds over (ell, m′, m, s) are about 1.5 times slower.
-@generated function rotate_block!(out, h, k, ::Val{L}, p::SpinorPowers) where {L}
-    body = Expr(:block, :(ra = p.ra), :(ra_c = p.ra_c), :(nrb = p.nrb), :(rb_c = p.rb_c), :(T0 = eltype(ra)))
-    for m in (-L):L
-        push!(body.args, :($(Symbol(:h_, m + L)) = h[k, $(mode_column(L, m))]))
-    end
-    for mp in 0:L
-        rows = Any[]
-        rows_neg = Any[]
-        for m in (-L):L
-            acc = :(zero(T0))
-            for s in max(0, m - mp):min(L + m, L - mp)
-                den = FACTORIAL[L + m - s + 1] * FACTORIAL[s + 1] * FACTORIAL[mp - m + s + 1] * FACTORIAL[L - mp - s + 1]
-                acc = :($acc + ra_c[$(L + m - s + 1)] * ra[$(L - mp - s + 1)] * nrb[$(mp - m + s + 1)] * rb_c[$(s + 1)] / $den)
+function rotate_into!(out, h, quat, ell_max::Integer)
+    2 <= ell_max <= 5 || throw(ArgumentError("ell_max must be in 2:5"))
+    width = 2ell_max + 1
+    D = Matrix{complex(eltype(quat))}(undef, width, width)
+    half = similar(D)
+    block = Vector{eltype(out)}(undef, width)
+    for k in axes(h, 1)
+        a = complex(quat[k, 1], quat[k, 4])
+        b = complex(quat[k, 3], quat[k, 2])
+        D[1, 1] = one(a)
+        for l in 1:ell_max
+            advance_wigner!(half, D, 2l - 1, a, b)
+            advance_wigner!(D, half, 2l, a, b)
+            l == 1 && continue
+            # Read the whole block before overwriting any modes when out === h.
+            first = mode_column(l, -l)
+            for i in 1:(2l + 1)
+                acc = zero(eltype(out))
+                for j in 1:(2l + 1)
+                    acc += D[i, j] * h[k, first + j - 1]
+                end
+                block[i] = acc
             end
-            pref = sqrt(FACTORIAL[L + mp + 1] * FACTORIAL[L - mp + 1] * FACTORIAL[L + m + 1] * FACTORIAL[L - m + 1])
-            d = Symbol(:d_, mp, :_, m + L)
-            push!(body.args, :($d = $pref * $acc))
-            push!(rows, :($d * $(Symbol(:h_, m + L))))
-            push!(rows_neg, :($(iseven(mp - m) ? 1 : -1) * conj($d) * $(Symbol(:h_, -m + L))))
+            for i in 1:(2l + 1)
+                out[k, first + i - 1] = block[i]
+            end
         end
-        push!(body.args, :(out[k, $(mode_column(L, mp))] = $(reduce((a, b) -> :($a + $b), rows))))
-        mp > 0 && push!(body.args, :(out[k, $(mode_column(L, -mp))] = $(reduce((a, b) -> :($a + $b), rows_neg))))
     end
-    push!(body.args, :(return nothing))
-    return body
+    return out
 end
 
 """

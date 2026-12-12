@@ -59,20 +59,27 @@ end
             end
             return out
         end
+        # Include the identity, beta = pi and a pure z rotation alongside generic rotors.
+        quat = randn(rng, n, 4)
+        quat ./= sqrt.(sum(abs2, quat; dims = 2))
+        quat[1, :] .= (1.0, 0.0, 0.0, 0.0)
+        quat[2, :] .= (0.0, 0.6, 0.8, 0.0)
+        quat[3, :] .= (0.8, 0.0, 0.0, 0.6)
         for ell_max in 2:5
             h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(ell_max))
-            quat = randn(rng, n, 4)
-            quat ./= sqrt.(sum(abs2, quat; dims = 2))
             @test SurrogateWaveforms.rotate_modes(h, quat, ell_max) ≈ reference(h, quat, ell_max) rtol = 1.0e-13
         end
-        # Dual numbers in the rotor and in the modes.
-        h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(4))
-        quat0 = randn(rng, n, 4)
-        quat0 ./= sqrt.(sum(abs2, quat0; dims = 2))
-        f(rotate) = x -> sum(abs2, rotate(h .* x[1], quat0 .+ x[2] .* [0.1 0.2 -0.1 0.05], 4))
-        x0 = [1.1, 0.3]
-        @test ForwardDiff.gradient(f(SurrogateWaveforms.rotate_modes), x0) ≈ ForwardDiff.gradient(f(reference), x0)
-        @test_throws ArgumentError SurrogateWaveforms.rotate_modes(h, quat0, 6)
+        # Check every complex mode derivative, including at the poles.
+        h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(5))
+        function components(rotate, x)
+            r = rotate(h .* x[1], quat .+ x[2] .* [0.1 0.2 -0.1 0.05], 5)
+            return [real.(r) imag.(r)]
+        end
+        rotated(x) = components(SurrogateWaveforms.rotate_modes, x)
+        expected(x) = components(reference, x)
+        x0 = [1.1, 0.0]
+        @test ForwardDiff.jacobian(rotated, x0) ≈ ForwardDiff.jacobian(expected, x0)
+        @test_throws ArgumentError SurrogateWaveforms.rotate_modes(h, quat, 6)
     end
 
     @testset "rotate_modes! reuses the buffer" begin

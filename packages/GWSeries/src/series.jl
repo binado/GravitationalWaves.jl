@@ -1,5 +1,5 @@
-const TimeDims = Tuple{GPSTime{<:Sampled{<:Any, <:TimeGrid}}, Chan{<:Categorical{Symbol, <:ChannelNames}}}
-const FrequencyDims = Tuple{Freq{<:Sampled{<:Any, <:SpectralGrid}}, Chan{<:Categorical{Symbol, <:ChannelNames}}}
+const TimeDims = Tuple{TimeGridDim, ChannelDim}
+const FrequencyDims = Tuple{SpectralGridDim, ChannelDim}
 
 function check_dims(a::AbstractMatrix, grid, names::ChannelNames)
     Base.require_one_based_indexing(a)
@@ -12,8 +12,8 @@ end
     TimeSeries(array; start_time = 0, reference_time = 0, channels, sampling_interval | sampling_frequency)
     TimeSeries(array; epoch, channels, sampling_interval | sampling_frequency)
 
-Rows are time samples on the [`GPSTime`](@ref) grid and columns are ordered
-[`Chan`](@ref) channels. Sample times are stored relative to `reference_time`, so the first
+Rows are time samples on the [`𝑡`](@ref) grid and columns are ordered
+[`Var`](@ref) channels. Sample times are stored relative to `reference_time`, so the first
 sample sits at `start_time` and at absolute time `reference_time + start_time`. Supply
 exactly one of `sampling_interval` and `sampling_frequency`. The grid is immutable; only
 the samples can change.
@@ -54,7 +54,7 @@ end
 
 function TimeSeries(a::AbstractMatrix, grid::TimeGrid, names::ChannelNames)
     check_dims(a, grid, names)
-    d = DD.format((GPSTime(grid_lookup(grid)), Chan(channel_lookup(names))), a)
+    d = DD.format((𝑡(grid_lookup(grid)), Var(channel_lookup(names))), a)
     return TimeSeries(a, d, Validated())
 end
 
@@ -62,7 +62,7 @@ TimeSeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
     TimeSeries(a, TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time), ChannelNames(m.channels))
 function FrequencySeries(a::AbstractMatrix, grid::SpectralGrid, names::ChannelNames)
     check_dims(a, grid, names)
-    d = DD.format((Freq(grid_lookup(grid)), Chan(channel_lookup(names))), a)
+    d = DD.format((𝑓(grid_lookup(grid)), Var(channel_lookup(names))), a)
     return FrequencySeries(a, d, Validated())
 end
 
@@ -199,8 +199,8 @@ function check_labelled_operands(a::AbstractDimArray, bs::AbstractDimArray...)
     return nothing
 end
 check_labelled_dimension(a, b) = nothing
-check_labelled_dimension(a::GPSTime, b::GPSTime) = check_labelled_coordinates(a, b, "epochs", EPOCH_HINT)
-check_labelled_dimension(a::Freq, b::Freq) = check_labelled_coordinates(a, b, "origins", "")
+check_labelled_dimension(a::𝑡, b::𝑡) = check_labelled_coordinates(a, b, "epochs", EPOCH_HINT)
+check_labelled_dimension(a::𝑓, b::𝑓) = check_labelled_coordinates(a, b, "origins", "")
 function check_labelled_coordinates(a, b, origin, hint)
     ga, gb = parent(lookup(a)), parent(lookup(b))
     if comparable_grids(ga, gb)

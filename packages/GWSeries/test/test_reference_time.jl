@@ -86,7 +86,7 @@ end
         x = TimeSeries(randn(MersenneTwister(n), n, 2); reference_time = t_ref, start_time = 0.5, sampling_frequency = 64, channels = (:H1, :L1))
         h = rfft(x)
         @test reference_time(h) == t_ref && start_time(h) == 0.5 && epoch(h) == t_ref + 0.5
-        band = h[Freq = 10 .. 20]
+        band = h[𝑓 = 10 .. 20]
         @test reference_time(band) == t_ref && start_time(band) == 0.5
         @test_throws "reference times differ" band .+ timeshift(band, 1.0)
         y = irfft(h)

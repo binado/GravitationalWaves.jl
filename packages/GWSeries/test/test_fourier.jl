@@ -117,10 +117,10 @@ end
     @test_throws ArgumentError (out[:, :] = shifted)
     # Label-indexed assignment compares against the selected channel only.
     single = TimeSeries(ones(8, 1); epoch = 100, sampling_interval = 0.25, channels = (:L1,))
-    out[Chan = At([:L1])] = single
+    out[Var = At([:L1])] = single
     @test all(==(1), parent(out)[:, 2])
     wrong = TimeSeries(ones(8, 1); epoch = 100, sampling_interval = 0.25, channels = (:H1,))
-    @test_throws ArgumentError (out[Chan = At([:L1])] = wrong)
+    @test_throws ArgumentError (out[Var = At([:L1])] = wrong)
     # Validation must not copy the destination block.
     big = TimeSeries(zeros(100_000, 2); epoch = 0, sampling_interval = 1, channels = (:H1, :L1))
     src = copy(big)
@@ -144,22 +144,22 @@ end
 @testitem "Named FFT dimensions" setup = [Common, Setup_fourier] begin
     x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1))
     h = rfft(x, 1)
-    for d in (1, GPSTime(), GPSTime, :GPSTime, Val(:GPSTime), Val{1}, Val((1,)), (GPSTime,), [GPSTime], (:GPSTime,), [1])
+    for d in (1, 𝑡(), 𝑡, :𝑡, Val(:𝑡), Val{1}, Val((1,)), (𝑡,), [𝑡], (:𝑡,), [1])
         actual = rfft(x, d)
         @test parent(actual) ≈ parent(h)
         @test grid_metadata(actual) == grid_metadata(h)
     end
-    for d in (1, Freq(), Freq, :Freq, Val(:Freq), Val{1}, Val((1,)), (Freq,), [Freq], (:Freq,), [1])
+    for d in (1, 𝑓(), 𝑓, :𝑓, Val(:𝑓), Val{1}, Val((1,)), (𝑓,), [𝑓], (:𝑓,), [1])
         actual = irfft(h, 8, d)
         @test parent(actual) ≈ parent(irfft(h, 8, 1))
         @test grid_metadata(actual) == grid_metadata(x)
     end
-    for d in (2, Chan(), Chan, :Chan, Val(:Chan), (1, 2), [1, 2], (), Int[], :unknown, 0, 3)
+    for d in (2, Var(), Var, :Var, Val(:Var), (1, 2), [1, 2], (), Int[], :unknown, 0, 3)
         @test_throws ArgumentError rfft(x, d)
         @test_throws ArgumentError irfft(h, 8, d)
     end
-    @test_throws ArgumentError rfft(x, Freq)
-    @test_throws ArgumentError irfft(h, 8, GPSTime)
+    @test_throws ArgumentError rfft(x, 𝑓)
+    @test_throws ArgumentError irfft(h, 8, 𝑡)
 end
 
 @testitem "Explicit frequency band padding" setup = [Common] begin

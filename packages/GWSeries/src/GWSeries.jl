@@ -4,17 +4,16 @@ module GWSeries
 import AbstractFFTs
 import TimeseriesBase: Timeseries, times, duration, freqs
 using TimeseriesBase: AbstractToolsArray
-# Non-public in TimeseriesBase 0.3. Recheck dispatch on Freq and Chan when upgrading.
-using TimeseriesBase.ToolsArrays: FrequencyDim, VariableDim
+using TimeseriesBase: 𝑡, 𝑓, Var
 import DimensionalData as DD
-using DimensionalData: AbstractDimArray, DimArray, Dimension, TimeDim, @dim, dims, dimnum, lookup, rebuild
+using DimensionalData: AbstractDimArray, DimArray, Dimension, dims, dimnum, lookup, rebuild
 using DimensionalData: Dimensions, NoName, NoMetadata, At, Near, var".."
 using DimensionalData.Lookups: Sampled, Categorical, ForwardOrdered, Unordered, Regular, Points
 using LinearAlgebra: mul!, Transpose, Adjoint
 
 export AbstractSeries, TimeSeries, FrequencySeries, grid_metadata, flatten
-export GPSTime, Freq, Chan, TimeGrid, SpectralGrid
-# DimensionalData selectors, so `x[Chan = At(:H1)]` needs no extra import.
+export 𝑡, 𝑓, Var, TimeGrid, SpectralGrid
+# DimensionalData selectors, so `x[Var = At(:H1)]` needs no extra import.
 export At, Near, var".."
 export epoch, start_time, reference_time, timeshift, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, duration, frequency_spacing, time_samples
 public check_data, check_same_grid, check_same_frequency_grid, check_compatible, check_fourier_domain

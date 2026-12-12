@@ -70,7 +70,7 @@ end
         check_gradients(
             x -> begin
                 h = hphc_td(ADModes(), (; x, theta_jn = x[5]); times = 0.0:1.0:1.0)
-                sum(h[Chan = At(:plus)]) + 0.2 * sum(h[Chan = At(:cross)])
+                sum(h[Var = At(:plus)]) + 0.2 * sum(h[Var = At(:cross)])
             end,
             [0.7, 0.2, 0.4, 0.3, theta],
         )

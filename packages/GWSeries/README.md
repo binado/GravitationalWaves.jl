@@ -4,7 +4,7 @@ MIT-licensed `TimeSeries` matrices for uniform time segments and `FrequencySerie
 matrices for uniform one-sided spectra and frequency bands, built on
 [TimeseriesBase.jl](https://github.com/brendanjohnharris/TimeseriesBase.jl) and
 [DimensionalData.jl](https://github.com/rafaqz/DimensionalData.jl). Rows are samples
-or frequency bins (`GPSTime` or `Freq` dimensions); columns are ordered channels (`Chan`).
+or frequency bins (`𝑡` or `𝑓` dimensions); columns are ordered channels (`Var`).
 Ordinary matrices, vectors (reshaped to one column), and views can be wrapped without
 copying samples. Metadata precision is independent of sample precision.
 
@@ -22,15 +22,15 @@ times(y)                        # Base range of sample times relative to referen
 `grid_metadata(TimeSeries)` contains `start_time`, `reference_time`, `sampling_interval`, and `channels`.
 `grid_metadata(FrequencySeries)` contains `start_time`, `reference_time`, `frequency_spacing`, `minimum_frequency`, `channels`, and
 `time_samples`. (DimensionalData's own `metadata` is unused and returns `NoMetadata()`.)
-The grid lives in the dimension lookups: `lookup(x, GPSTime)` wraps a `TimeGrid` of
-sample times relative to a reference and `lookup(h, Freq)` a `SpectralGrid`, which also records
+The grid lives in the dimension lookups: `lookup(x, 𝑡)` wraps a `TimeGrid` of
+sample times relative to a reference and `lookup(h, 𝑓)` a `SpectralGrid`, which also records
 the phase-reference time and original time length. `times(x)` and `frequencies(h)` return their raw Base
 ranges (`range(start_time; step, length)` and `range(f0; step = df, length)`), so code that
 computes with coordinates gets ordinary Base range arithmetic. Sample count is derived from storage,
 so reconstruction with different row counts changes duration/extent. Constructors
 validate intrinsic metadata, one-based storage axes, and unique channel names through
 DimensionalData's dimension formatting API. `rebuild(x; data, dims)` retains a series
-only for `(GPSTime, Chan)` or `(Freq, Chan)` dimensions with the appropriate grid
+only for `(𝑡, Var)` or `(𝑓, Var)` dimensions with the appropriate grid
 wrapper, forward order, matching regular spacing, point sampling, and unique channels.
 It preserves supplied lookups (including lookup metadata) and shares the supplied
 sample storage. Noncanonical dimensions produce a `DimArray` with those exact lookup
@@ -69,7 +69,7 @@ range as `frequencies(h)` for a GWSeries spectrum or band.
 
 For algorithms that require native time and variable dimensions, use
 `native = TT.Timeseries(x)`. This shares sample storage and uses `𝑡` and `Var`
-in place of `GPSTime` and `Chan`. Changes to the samples affect both arrays.
+in place of `𝑡` and `Var`. Changes to the samples affect both arrays.
 Keep the GWSeries wrapper when combining signals that require GPS grid checks.
 
 The shared `duration` function uses the FFT duration `N * dt` on a GWSeries
@@ -109,17 +109,17 @@ the series guarantees.
 
 ```julia
 2 .* x                          # TimeSeries, unchanged grid
-x[Chan = At(:H1)]               # DimArray vector with GPS times
-x[Chan = At([:L1, :H1])]        # TimeSeries, channels in the requested order
+x[Var = At(:H1)]               # DimArray vector with GPS times
+x[Var = At([:L1, :H1])]        # TimeSeries, channels in the requested order
 x[101:200, :]                   # copy, advanced epoch
-x[GPSTime = t0 .. t0 + 1]       # closed interval of absolute GPS times
+x[𝑡 = t0 .. t0 + 1]       # closed interval of absolute GPS times
 x[1:2:end, :]                   # TimeSeries with doubled sampling interval
 view(x, 101:200, :)             # TimeSeries wrapping shared storage
-h[Freq = 20 .. 1024]            # FrequencySeries retaining epoch and FFT length
+h[𝑓 = 20 .. 1024]            # FrequencySeries retaining epoch and FFT length
 ```
 
 `At`, `Near`, and `..` are re-exported; load DimensionalData for its other selectors.
-Positional and keyword indices cannot be mixed in one call (`x[GPSTime = 1:4, Chan = At(:H1)]`
+Positional and keyword indices cannot be mixed in one call (`x[𝑡 = 1:4, Var = At(:H1)]`
 works). Reversed or irregular time selections return `DimArray`s. Frequency selections
 preserve `FrequencySeries` for contiguous ranges. Strided, reversed or irregular
 frequency selections return a `DimArray`. In-place reordering (`reverse!`, `sort!`) cannot change the type, so avoid it on
@@ -137,7 +137,7 @@ constructor keyword remains as a compatibility spelling of the absolute start: i
 `start_time = epoch - reference_time` and takes precedence over `start_time`.
 
 References are labels, not measurements. Operands with different references throw (no
-tolerance), and `GPSTime` selectors work on the relative values. Two named operations
+tolerance), and `𝑡` selectors work on the relative values. Two named operations
 change them, and they are different things:
 
 ```julia
@@ -175,7 +175,7 @@ of absolute coordinates plus eight ulps of displacement and spacing. Ambiguous
 comparisons whose tolerance reaches half a sample/bin are rejected. BigFloat
 metadata is available for GPS epochs requiring sub-microsecond precision.
 DimensionalData itself compares numeric lookups with a relative `≈`, which would accept
-GPS epochs seconds apart; GWSeries replaces that comparison for `GPSTime` and `Freq`
+GPS epochs seconds apart; GWSeries replaces that comparison for `𝑡` and `𝑓`
 grids through a DimensionalData-internal hook (hence the narrow `DimensionalData` compat
 bound), so broadcasting with `strict_broadcast` (the default) applies the tolerance above.
 
@@ -187,8 +187,8 @@ supporting your parent storage (for example FFTW for CPU arrays):
 ```julia
 using AbstractFFTs, FFTW
 h = rfft(x)                    # FrequencySeries: dt*rfft(parent(x), 1)
-h = rfft(x, GPSTime)           # also GPSTime(), :GPSTime, or Val(:GPSTime)
-z = irfft(h, nsamples(x), Freq) # named frequency dimension
+h = rfft(x, 𝑡)           # also 𝑡(), :𝑡, or Val(:𝑡)
+z = irfft(h, nsamples(x), 𝑓) # named frequency dimension
 z = irfft(h)                   # TimeSeries, original epoch, channels and length
 z = irfft(h, nsamples(x))      # explicit length, checked against the recorded one
 h = to_frequencydomain(x)      # real samples only
@@ -266,7 +266,7 @@ zeros. The result gives a band-limited reconstruction.
 
 ```julia
 spectrum = rfft(x)
-band = spectrum[Freq = 20 .. 1024]
+band = spectrum[𝑓 = 20 .. 1024]
 t_bandlimited = irfft(pad(band))
 ```
 

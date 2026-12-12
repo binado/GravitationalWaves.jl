@@ -16,6 +16,11 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   `epoch` means the absolute start `reference + start`; the `epoch` constructor keyword
   is a compatibility alias that wins over `start_time`. `timeshift` changes only the
   reference; the `reference_time(x, t_ref)` setter keeps absolute times fixed.
+- Dimensions are TimeseriesBase's `𝑡`, `𝑓` and `Var`; GWSeries defines no dim types.
+  Only the grid-constrained aliases (`TimeGridDim`, `SpectralGridDim`, `ChannelDim`)
+  may carry methods on DD or TimeseriesBase functions, otherwise Aqua flags piracy.
+  Methods on GWSeries-owned functions (`check_labelled_dimension`) take the bare
+  `𝑡`/`𝑓` so plain dims compare with grid dims.
 - Grids wrap the Base range they represent and delegate all values to it.
   `times`/`frequencies` must return that raw range, never the grid type: Base
   range arithmetic on custom `AbstractRange`s rebuilds via `range` and can shift

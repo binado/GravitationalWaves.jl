@@ -128,10 +128,10 @@ end
                             spin_1 = (p[3], p[4], p[5]), spin_2 = (p[6], 0.5, -0.3), inclination = p[7], phi_ref = p[8],
                         )
                         out = G.hphc_td(gen, params; dt = 1 / 1024)
-                        n = length(out[Chan = At(:plus)])
-                        acc = zero(eltype(out[Chan = At(:plus)]))
+                        n = length(out[Var = At(:plus)])
+                        acc = zero(eltype(out[Var = At(:plus)]))
                         for k in 1:n
-                            acc += out[Chan = At(:plus)][k] * (1 + (k - 1) / (n - 1)) + 2 * out[Chan = At(:cross)][k]
+                            acc += out[Var = At(:plus)][k] * (1 + (k - 1) / (n - 1)) + 2 * out[Var = At(:cross)][k]
                         end
                         1.0e21 * acc
                     end,

@@ -1,9 +1,9 @@
-"""Absolute GPS sample-time dimension of a [`TimeSeries`](@ref); select with `x[GPSTime = t0 .. t1]`."""
-@dim GPSTime TimeDim "GPS time"
-"""Frequency dimension of a [`FrequencySeries`](@ref); select with `h[Freq = 20 .. 1024]`."""
-@dim Freq FrequencyDim "Frequency"
-"""Channel dimension of a series; select with `x[Chan = At(:H1)]` or `x[Chan = At([:L1, :H1])]`."""
-@dim Chan VariableDim "Channel"
+# Dimension types come from TimeseriesBase: `𝑡` (time), `𝑓` (frequency) and `Var` (channel).
+# Only grid-constrained instances (`TimeGridDim`, `SpectralGridDim`) take part in the
+# series machinery, so TimeseriesBase's own use of the same types is untouched.
+const TimeGridDim = 𝑡{<:Sampled{<:Any, <:TimeGrid}}
+const SpectralGridDim = 𝑓{<:Sampled{<:Any, <:SpectralGrid}}
+const ChannelDim = Var{<:Categorical{Symbol, <:ChannelNames}}
 
 grid_lookup(g::Union{TimeGrid, SpectralGrid}) =
     Sampled(g; order = ForwardOrdered(), span = Regular(step(g)), sampling = Points(), metadata = NoMetadata())

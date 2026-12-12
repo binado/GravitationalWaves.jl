@@ -2,7 +2,7 @@
     TimeGrid(start, step, length; reference = 0)
     TimeGrid(times::AbstractRange; reference = 0)
 
-Uniform sample times relative to a `reference` time, used as the [`GPSTime`](@ref) lookup
+Uniform sample times relative to a `reference` time, used as the [`𝑡`](@ref) lookup
 of a [`TimeSeries`](@ref). The wrapped Base range holds the *relative* times and is
 returned by `parent`, so the grid values are exactly those of that range. The absolute
 time of a sample is `reference + t`; the reference defaults to zero, so a grid built from
@@ -37,7 +37,7 @@ epoch(g::TimeGrid) = g.reference + first(g)
 """
     SpectralGrid(spacing, length, start, time_samples; minimum_frequency = 0, reference = 0)
 
-Frequencies of a uniform one-sided spectrum or band, used as the [`Freq`](@ref) lookup of a
+Frequencies of a uniform one-sided spectrum or band, used as the [`𝑓`](@ref) lookup of a
 [`FrequencySeries`](@ref). It wraps the Base range `range(minimum_frequency; step = spacing, length)`,
 returned by `parent`, and also records the time that phases are referenced to and the
 original time length (`nothing` when unknown). That time is `start`, relative to `reference`
@@ -115,7 +115,7 @@ Base.view(g::Union{TimeGrid, SpectralGrid}, r::AbstractRange{<:Integer}) = g[r]
 """
     ChannelNames(names::NTuple{N,Symbol})
 
-Ordered channel labels used as the [`Chan`](@ref) lookup. Every slice is again a
+Ordered channel labels used as the [`Var`](@ref) lookup. Every slice is again a
 `ChannelNames`; uniqueness is checked when a series is rebuilt.
 """
 struct ChannelNames{N} <: AbstractVector{Symbol}

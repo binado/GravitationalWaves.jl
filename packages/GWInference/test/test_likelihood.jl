@@ -24,4 +24,15 @@ using TestItems
     loss(x) = ℓ((; b = x[1], a = x[2], scale = θ.scale))
     @test -ForwardDiff.hessian(loss, [θ.b, θ.a]) ≈ Γ
     @test fisher(ℓ, p; parameters = (:b,)) ≈ Γ[1:1, 1:1]
+
+    # Fisher information is not the Hessian away from the injection: the data term contributes.
+    off = merge(θ, (; a = 0.7))
+    @test !(fisher(ℓ, off; parameters) ≈ -ForwardDiff.hessian(loss, [off.b, off.a]))
+
+    @test_throws ArgumentError fisher(ℓ, θ; parameters = ())
+    @test_throws ArgumentError fisher(ℓ, θ; parameters = (:a, :a))
+    @test_throws ArgumentError fisher(ℓ, θ; parameters = (:a, :nope))
+    @test_throws ArgumentError fisher(ℓ, merge(θ, (; label = "x")); parameters = (:a, :label))
+    bad = GaussianLikelihood(waveform, reshape(data, :, 1), metric)
+    @test_throws DimensionMismatch bad(θ)
 end

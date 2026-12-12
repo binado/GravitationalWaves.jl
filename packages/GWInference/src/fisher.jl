@@ -16,10 +16,16 @@ end
 
 Expected Fisher information for real scalar fields of a named tuple, in the
 order given by the tuple of symbols `parameters`. Other fields are held fixed.
-The backend must support real Jacobians via DifferentiationInterface. This
+Integer fields are promoted to floating point. The backend must support real Jacobians via DifferentiationInterface. This
 materializes the whitened signal Jacobian and uses neither data nor priors.
 """
 function fisher(model, θ::NamedTuple, metric::NoiseMetric; parameters = keys(θ), backend = AutoForwardDiff())
+    isempty(parameters) && throw(ArgumentError("parameters must name at least one field"))
+    allunique(parameters) || throw(ArgumentError("parameters must not repeat a field: $parameters"))
+    missing_fields = filter(!in(keys(θ)), parameters)
+    isempty(missing_fields) || throw(ArgumentError("parameters not in θ: $missing_fields"))
+    all(p -> getfield(θ, p) isa Real, parameters) ||
+        throw(ArgumentError("parameters must be real scalar fields of θ"))
     x = collect(promote(values(NamedTuple{parameters}(θ))...))
     s = WhitenedSignal{parameters, typeof(model), typeof(θ), typeof(metric)}(model, θ, metric)
     J = jacobian(s, backend, x)

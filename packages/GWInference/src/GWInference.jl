@@ -36,14 +36,15 @@ function (model::DetectorSignal)(θ)
     f = model.frequencies
     pol = hphc_fd(f, θ, model.generator)
     strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = f, epoch = model.epoch)
-    return hcat(strains...)
+    return reduce(hcat, strains)
 end
 
 """
     GaussianLikelihood(model, data, metric)
 
 Callable fixed-PSD Gaussian log likelihood ratio relative to noise alone.
-`model(θ)` and `data` must have matching shapes, frequency bins and channel order.
+`model(θ)` and `data` must have matching shapes, frequency bins and channel order;
+a `DimensionMismatch` is thrown on evaluation otherwise.
 The noise metric and observations are held fixed during differentiation.
 """
 struct GaussianLikelihood{M, D, N <: NoiseMetric}
@@ -58,7 +59,12 @@ signal(ℓ::GaussianLikelihood, θ) = ℓ.model(θ)
 """Return observed minus predicted detector strains at θ."""
 residual(ℓ::GaussianLikelihood, θ) = ℓ.data .- signal(ℓ, θ)
 
-log_likelihood_ratio(ℓ::GaussianLikelihood, θ) = log_likelihood_ratio(signal(ℓ, θ), ℓ.data, ℓ.metric)
+function log_likelihood_ratio(ℓ::GaussianLikelihood, θ)
+    h = signal(ℓ, θ)
+    size(h) == size(ℓ.data) ||
+        throw(DimensionMismatch("model output has size $(size(h)) but data has size $(size(ℓ.data))"))
+    return log_likelihood_ratio(h, ℓ.data, ℓ.metric)
+end
 (ℓ::GaussianLikelihood)(θ) = log_likelihood_ratio(ℓ, θ)
 
 include("fisher.jl")

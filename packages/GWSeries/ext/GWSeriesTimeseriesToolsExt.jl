@@ -1,6 +1,6 @@
 module GWSeriesTimeseriesToolsExt
 
-using GWSeries: TimeSeries, channels
+using GWSeries: TimeSeries, channels, reference_time
 using TimeseriesBase: Timeseries, times
 import TimeseriesTools as TT
 
@@ -14,7 +14,7 @@ function TT.downsample(x::TimeSeries, factor::Integer; kwargs...)
     factor == 1 && return x
     y = TT.downsample(Timeseries(x), factor; kwargs...)
     t = times(y)
-    return TimeSeries(parent(y); epoch = first(t), sampling_interval = step(t), channels = channels(x))
+    return TimeSeries(parent(y); start_time = first(t), reference_time = reference_time(x), sampling_interval = step(t), channels = channels(x))
 end
 
 end

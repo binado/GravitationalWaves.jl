@@ -50,7 +50,7 @@ end
     crop(series::TimeSeries; start, stop)
 
 Copy the half-open interval `[start, stop)` with grid-aligned boundaries. Bounds
-are in seconds. Throws
+are in seconds on the relative grid, i.e. measured from `reference_time`. Throws
 `ArgumentError` for non-finite, off-grid, or out-of-extent boundaries and when
 `start` follows `stop`.
 """
@@ -69,7 +69,7 @@ function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
     data = similar(parent(x), (n, size(x, 2)))
     fill!(data, zero(eltype(data)))
     data[(before + 1):(before + nsamples(x)), :] .= parent(x)
-    m = merge(grid_metadata(x), (; epoch = origin))
+    m = merge(grid_metadata(x), (; start_time = origin))
     return reconstruct(x, data, m)
 end
 
@@ -95,4 +95,37 @@ function pad(h::FrequencySeries; time_samples = nothing)
     fill!(data, zero(eltype(data)))
     data[(offset + 1):(offset + nsamples(h)), :] .= parent(h)
     return FrequencySeries(data; grid_metadata(h)..., minimum_frequency = 0, time_samples = n)
+end
+
+"""
+    timeshift(x, Δt)
+
+Move the signal later by `Δt` seconds: the reference time becomes `reference_time(x) + Δt`
+while the relative grid and the samples stay as they are. Nothing is resampled and no
+phase is applied, so spectra need no rotation either. This is the physical operation that
+places a waveform at a coalescence time. The reference is rounded to its own precision, so
+use `BigFloat` references when shifts below the Float64 resolution at GPS magnitude matter.
+"""
+function timeshift(x::AbstractSeries, Δt::Real)
+    isfinite(Δt) || throw(ArgumentError("time shift must be finite"))
+    return reconstruct(x, parent(x), merge(grid_metadata(x), (; reference_time = reference_time(x) + metadata_value(Δt))))
+end
+
+"""
+    reference_time(x, t_ref)
+
+Return `x` with its reference time set to `t_ref` while every absolute sample time stays
+fixed: the relative grid moves by `reference_time(x) - t_ref`. This is the alignment step
+that lets series with different references pass the compatibility checks. The shift must
+be small enough that the shifted grid is still resolvable in floating point; otherwise an
+`ArgumentError` is thrown rather than silently losing precision.
+"""
+function reference_time(x::AbstractSeries, t_ref::Real)
+    ref = metadata_value(t_ref)
+    isfinite(ref) || throw(ArgumentError("reference time must be finite"))
+    start = start_time(x) + (reference_time(x) - ref)
+    # Subtracting the references first keeps the result accurate; resolvability guards the rest.
+    spacing = x isa TimeSeries ? sampling_interval(x) : inv(something(time_samples(x), 2 * nsamples(x)) * frequency_spacing(x))
+    coordinate_tolerance(start, start, spacing, "shifted start time")
+    return reconstruct(x, parent(x), merge(grid_metadata(x), (; start_time = start, reference_time = ref)))
 end

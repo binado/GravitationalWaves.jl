@@ -1,54 +1,74 @@
 """
-    TimeGrid(epoch, step, length)
+    TimeGrid(start, step, length; reference = 0)
+    TimeGrid(times::AbstractRange; reference = 0)
 
-Uniform absolute sample times, used as the [`GPSTime`](@ref) lookup of a
-[`TimeSeries`](@ref). It wraps the Base range `range(epoch; step, length)`, returned by
-`parent`, so its values are exactly those of that range. Slicing with a positive-step
-integer range returns a `TimeGrid` wrapping the sliced range; any other index returns plain
-values, so reordered or irregular selections stop being series. Coordinates are any
-`Real`, so epochs that depend on differentiated parameters (dual numbers) are allowed.
+Uniform sample times relative to a `reference` time, used as the [`GPSTime`](@ref) lookup
+of a [`TimeSeries`](@ref). The wrapped Base range holds the *relative* times and is
+returned by `parent`, so the grid values are exactly those of that range. The absolute
+time of a sample is `reference + t`; the reference defaults to zero, so a grid built from
+absolute times is its own absolute grid. Keeping the large offset out of the range lets
+the grid tolerance act on small numbers (one ulp near GPS 1.1e9 s is about 238 ns).
+
+References are labels, not measurements: grids with different references never compare
+equal. Slicing with a positive-step integer range returns a `TimeGrid` with the same
+reference; any other index returns plain values, so reordered or irregular selections stop
+being series. Coordinates are any `Real`, so starts that depend on differentiated
+parameters (dual numbers) are allowed.
 """
-struct TimeGrid{T <: Real, R <: AbstractRange{T}} <: AbstractRange{T}
+struct TimeGrid{T <: Real, R <: AbstractRange{T}, S <: Real} <: AbstractRange{T}
     times::R
-    TimeGrid(times::AbstractRange{T}) where {T <: Real} = new{T, typeof(times)}(times)
+    reference::S
+    function TimeGrid(times::AbstractRange{T}, reference::S) where {T <: Real, S <: Real}
+        isfinite(reference) || throw(ArgumentError("reference time must be finite"))
+        return new{T, typeof(times), S}(times, reference)
+    end
 end
-function TimeGrid(epoch::Real, step::Real, len::Integer)
-    t0, dt = promote(float(epoch), float(step))
-    return TimeGrid(range(t0; step = dt, length = Int(len)))
+TimeGrid(times::AbstractRange; reference::Real = 0.0) = TimeGrid(times, reference)
+function TimeGrid(start::Real, step::Real, len::Integer; reference::Real = 0.0)
+    t0, dt = promote(float(start), float(step))
+    return TimeGrid(range(t0; step = dt, length = Int(len)), reference)
 end
 Base.parent(g::TimeGrid) = g.times
+"""Reference time that the relative coordinates of a grid are measured from."""
+reference_time(g::TimeGrid) = g.reference
+"""Absolute time of the first sample, `reference + start`."""
+epoch(g::TimeGrid) = g.reference + first(g)
 
 """
-    SpectralGrid(spacing, length, epoch, time_samples; minimum_frequency = 0)
+    SpectralGrid(spacing, length, start, time_samples; minimum_frequency = 0, reference = 0)
 
 Frequencies of a uniform one-sided spectrum or band, used as the [`Freq`](@ref) lookup of a
 [`FrequencySeries`](@ref). It wraps the Base range `range(minimum_frequency; step = spacing, length)`,
-returned by `parent`, and also records the epoch that phases are referenced to and the
-original time length (`nothing` when unknown). Contiguous bands retain these records.
+returned by `parent`, and also records the time that phases are referenced to and the
+original time length (`nothing` when unknown). That time is `start`, relative to `reference`
+exactly as for a [`TimeGrid`](@ref); the absolute phase reference is `reference + start`.
+Contiguous bands retain these records.
 """
-struct SpectralGrid{T <: Real, E <: Real, R <: AbstractRange{T}} <: AbstractRange{T}
+struct SpectralGrid{T <: Real, E <: Real, F <: Real, R <: AbstractRange{T}} <: AbstractRange{T}
     bins::R
-    epoch::E
+    start::E
+    reference::F
     # Zero marks an unrecorded length (recorded lengths are at least two). A `Nothing`-typed
     # field nested in the dims makes Mooncake's rule compilation segfault on Julia 1.12.
     recorded_samples::Int
-    SpectralGrid(bins::AbstractRange{T}, epoch::E, recorded_samples::Int, ::Validated) where {T <: Real, E <: Real} =
-        new{T, E, typeof(bins)}(bins, epoch, recorded_samples)
+    SpectralGrid(bins::AbstractRange{T}, start::E, reference::F, recorded_samples::Int, ::Validated) where {T <: Real, E <: Real, F <: Real} =
+        new{T, E, F, typeof(bins)}(bins, start, reference, recorded_samples)
 end
-function check_spectral_metadata(minimum_frequency, spacing, epoch, time_samples)
-    isfinite(epoch) || throw(ArgumentError("epoch must be finite"))
+function check_spectral_metadata(minimum_frequency, spacing, start, time_samples, reference = 0.0)
+    isfinite(start) || throw(ArgumentError("start time must be finite"))
+    isfinite(reference) || throw(ArgumentError("reference time must be finite"))
     time_samples === nothing || time_samples >= 2 || throw(ArgumentError("time_samples must be at least two"))
     isfinite(minimum_frequency) && minimum_frequency >= 0 || throw(ArgumentError("minimum frequency must be finite and nonnegative"))
     isfinite(spacing) && spacing > 0 || throw(ArgumentError("frequency spacing must be finite and positive"))
     return nothing
 end
 
-function SpectralGrid(spacing::Real, len::Integer, epoch::Real, time_samples::Union{Nothing, Integer}; minimum_frequency::Real = zero(spacing))
-    check_spectral_metadata(minimum_frequency, spacing, epoch, time_samples)
+function SpectralGrid(spacing::Real, len::Integer, start::Real, time_samples::Union{Nothing, Integer}; minimum_frequency::Real = zero(spacing), reference::Real = 0.0)
+    check_spectral_metadata(minimum_frequency, spacing, start, time_samples, reference)
     bins = range(minimum_frequency; step = spacing, length = Int(len))
     isempty(bins) || isfinite(last(bins)) || throw(ArgumentError("frequency coordinates must be finite"))
     time_samples === nothing || check_band(bins, time_samples)
-    return SpectralGrid(bins, epoch, Int(something(time_samples, 0)), Validated())
+    return SpectralGrid(bins, start, reference, Int(something(time_samples, 0)), Validated())
 end
 # Return the number of missing bins before a band on a real FFT grid.
 function check_band(bins, n)
@@ -60,6 +80,11 @@ function check_band(bins, n)
 end
 Base.parent(g::SpectralGrid) = g.bins
 time_samples(g::SpectralGrid) = iszero(g.recorded_samples) ? nothing : g.recorded_samples
+reference_time(g::SpectralGrid) = g.reference
+"""Start time (relative to the reference) that the phases of a spectrum are referenced to."""
+start_time(g::SpectralGrid) = g.start
+start_time(g::TimeGrid) = first(g)
+epoch(g::SpectralGrid) = g.reference + g.start
 
 # Values come from the wrapped range, so grids agree bitwise with `parent(grid)`.
 for G in (:TimeGrid, :SpectralGrid)
@@ -76,12 +101,12 @@ end
 function Base.getindex(g::TimeGrid, r::AbstractRange{<:Integer})
     times = parent(g)[r]
     step(r) > 0 && isfinite(first(times)) && isfinite(step(times)) || return times
-    return TimeGrid(times)
+    return TimeGrid(times, g.reference)
 end
 function Base.getindex(g::SpectralGrid, r::AbstractRange{<:Integer})
     bins = parent(g)[r]
     step(r) == 1 || return bins
-    return SpectralGrid(bins, g.epoch, g.recorded_samples, Validated())
+    return SpectralGrid(bins, g.start, g.reference, g.recorded_samples, Validated())
 end
 
 # Grids are immutable, so a view is the slice itself; this keeps `view(series, rows, :)` a series.

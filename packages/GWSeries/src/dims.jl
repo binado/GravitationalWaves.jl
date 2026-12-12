@@ -10,13 +10,17 @@ grid_lookup(g::Union{TimeGrid, SpectralGrid}) =
 # Unordered: channel order is a label, not a sort order, so swapped channels report a value mismatch.
 channel_lookup(c::ChannelNames) = Categorical(c; order = Unordered(), metadata = NoMetadata())
 
-check_grid(a::TimeGrid, b::TimeGrid) = check_range(a, b, "epochs", EPOCH_HINT)
+function check_grid(a::TimeGrid, b::TimeGrid)
+    check_reference(a.reference, b.reference)
+    return check_range(a, b, "epochs", EPOCH_HINT)
+end
 function check_grid(a::SpectralGrid, b::SpectralGrid)
+    check_reference(a.reference, b.reference)
     check_range(a, b, "origins")
     ta, tb = time_samples(a), time_samples(b)
     ta === nothing || tb === nothing || ta == tb || throw(ArgumentError("original time lengths differ: $ta vs $tb"))
     epoch_spacing = inv(something(ta, tb, max(2 * last(a) / step(a), 1)) * step(a))
-    check_coordinate(a.epoch, b.epoch, epoch_spacing, "epochs", EPOCH_HINT)
+    check_coordinate(a.start, b.start, epoch_spacing, "epochs", EPOCH_HINT)
     return nothing
 end
 
@@ -24,6 +28,10 @@ end
 comparable_grids(a::TimeGrid, b::TimeGrid) = length(a) == length(b)
 comparable_grids(a::SpectralGrid, b::SpectralGrid) = length(a) == length(b)
 comparable_grids(a, b) = false
+
+same_grid_kind(a::TimeGrid, b::TimeGrid) = true
+same_grid_kind(a::SpectralGrid, b::SpectralGrid) = true
+same_grid_kind(a, b) = false
 
 function grids_agree(a, b)
     try

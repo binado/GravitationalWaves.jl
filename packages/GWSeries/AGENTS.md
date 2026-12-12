@@ -10,6 +10,12 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   return a series only for canonical grid dims with unique channels, and a plain
   `DimArray` otherwise. Grid `getindex` methods decide which slices keep a grid
   (contiguous or strided time slices and contiguous frequency bands do).
+- Time coordinates are relative: `TimeGrid` and `SpectralGrid` store a relative start
+  plus a concrete `reference` field (default `0.0`, never `nothing`: see the Mooncake
+  note below). References compare exactly, relative grids with the ulp tolerance.
+  `epoch` means the absolute start `reference + start`; the `epoch` constructor keyword
+  is a compatibility alias that wins over `start_time`. `timeshift` changes only the
+  reference; the `reference_time(x, t_ref)` setter keeps absolute times fixed.
 - Grids wrap the Base range they represent and delegate all values to it.
   `times`/`frequencies` must return that raw range, never the grid type: Base
   range arithmetic on custom `AbstractRange`s rebuilds via `range` and can shift

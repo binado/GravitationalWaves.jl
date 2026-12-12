@@ -38,7 +38,7 @@ function transform_dims(s::AbstractSeries, dims)
 end
 
 function fourier_metadata(s::TimeSeries)
-    return (; epoch = epoch(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channels = channels(s), time_samples = nsamples(s))
+    return (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channels = channels(s), time_samples = nsamples(s))
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).
@@ -50,7 +50,7 @@ function inverse_length(s::FrequencySeries, n)
     return Int(n)
 end
 function inverse_metadata(s::FrequencySeries, n)
-    return (; epoch = epoch(s), sampling_interval = inv(n * frequency_spacing(s)), channels = channels(s))
+    return (; start_time = start_time(s), reference_time = reference_time(s), sampling_interval = inv(n * frequency_spacing(s)), channels = channels(s))
 end
 
 # Array boundary for optional AD extensions. Metadata stays outside the primitive.

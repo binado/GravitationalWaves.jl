@@ -10,22 +10,22 @@ copying samples. Metadata precision is independent of sample precision.
 
 ```julia
 using GWSeries
-x = TimeSeries(randn(8192, 2); epoch=1126259460.125,
+x = TimeSeries(randn(8192, 2); reference_time=1126259460, start_time=0.125,
                sampling_frequency=4096, channels=(:H1, :L1))
 array, meta = flatten(x)
 y = TimeSeries(2 .* array; meta...)
 parent(y)                       # ordinary matrix
 grid_metadata(y)                # canonical constructor keywords
-times(y)                        # Base range of absolute GPS sample times
+times(y)                        # Base range of sample times relative to reference_time(y)
 ```
 
-`grid_metadata(TimeSeries)` contains `epoch`, `sampling_interval`, and `channels`.
-`grid_metadata(FrequencySeries)` contains `epoch`, `frequency_spacing`, `minimum_frequency`, `channels`, and
+`grid_metadata(TimeSeries)` contains `start_time`, `reference_time`, `sampling_interval`, and `channels`.
+`grid_metadata(FrequencySeries)` contains `start_time`, `reference_time`, `frequency_spacing`, `minimum_frequency`, `channels`, and
 `time_samples`. (DimensionalData's own `metadata` is unused and returns `NoMetadata()`.)
 The grid lives in the dimension lookups: `lookup(x, GPSTime)` wraps a `TimeGrid` of
-absolute sample times and `lookup(h, Freq)` a `SpectralGrid`, which also records
-the epoch and original time length. `times(x)` and `frequencies(h)` return their raw Base
-ranges (`range(epoch; step, length)` and `range(f0; step = df, length)`), so code that
+sample times relative to a reference and `lookup(h, Freq)` a `SpectralGrid`, which also records
+the phase-reference time and original time length. `times(x)` and `frequencies(h)` return their raw Base
+ranges (`range(start_time; step, length)` and `range(f0; step = df, length)`), so code that
 computes with coordinates gets ordinary Base range arithmetic. Sample count is derived from storage,
 so reconstruction with different row counts changes duration/extent. Constructors
 validate intrinsic metadata, one-based storage axes, and unique channel names through
@@ -124,7 +124,35 @@ works). Reversed or irregular time selections return `DimArray`s. Frequency sele
 preserve `FrequencySeries` for contiguous ranges. Strided, reversed or irregular
 frequency selections return a `DimArray`. In-place reordering (`reverse!`, `sort!`) cannot change the type, so avoid it on
 series. `crop(x; start, stop)` and `pad(x; before, after)` operate on time samples. Crop
-uses grid-aligned half-open boundaries; padding before shifts the epoch.
+uses grid-aligned half-open boundaries on the relative grid; padding before moves the start time.
+
+### Relative time and reference times
+
+Sample times are stored *relative* to a `reference_time` (default `0`), so the large GPS
+offset never enters the grid arithmetic: one ulp near GPS 1.1e9 s is about 238 ns, but the
+relative coordinates of a few-second segment resolve to picoseconds. The absolute time of a
+sample is `reference_time(x) + t`, and `epoch(x) = reference_time(x) + start_time(x)` is the
+absolute time of the first sample (or the phase reference of a spectrum). The `epoch`
+constructor keyword remains as a compatibility spelling of the absolute start: it sets
+`start_time = epoch - reference_time` and takes precedence over `start_time`.
+
+References are labels, not measurements. Operands with different references throw (no
+tolerance), and `GPSTime` selectors work on the relative values. Two named operations
+change them, and they are different things:
+
+```julia
+timeshift(x, Δt)               # move the signal later: reference += Δt, grid and samples unchanged
+reference_time(x, t_ref)       # re-express the same absolute times against another zero point
+x .+ reference_time(y, reference_time(x))   # align, then combine
+```
+
+`timeshift` is exact up to the rounding of the reference itself (use a `BigFloat`
+reference below the Float64 resolution at GPS magnitude) and applies no phase, because the
+reference carries the shift. The `reference_time(x, t_ref)` setter keeps absolute sample
+times fixed and moves the relative grid by `reference_time(x) - t_ref`; it throws when the
+shifted grid is no longer resolvable in floating point, so use it for small adjustments.
+A reference of exactly zero is "no reference": consumers that need absolute time (such as
+detector projection) must be given it explicitly.
 
 Operands are checked before executing on parent storage: broadcasting (including into a
 destination with `.=`), `+`, `-`, binary `map` in either labelled operand order,

@@ -9,11 +9,17 @@ function check_dims(a::AbstractMatrix, grid, names::ChannelNames)
 end
 
 """
+    TimeSeries(array; start_time = 0, reference_time = 0, channels, sampling_interval | sampling_frequency)
     TimeSeries(array; epoch, channels, sampling_interval | sampling_frequency)
 
-Rows are time samples on the absolute [`GPSTime`](@ref) grid and columns are ordered
-[`Chan`](@ref) channels. Supply exactly one of `sampling_interval` and
-`sampling_frequency`. The grid is immutable; only the samples can change.
+Rows are time samples on the [`GPSTime`](@ref) grid and columns are ordered
+[`Chan`](@ref) channels. Sample times are stored relative to `reference_time`, so the first
+sample sits at `start_time` and at absolute time `reference_time + start_time`. Supply
+exactly one of `sampling_interval` and `sampling_frequency`. The grid is immutable; only
+the samples can change.
+
+`epoch` is a compatibility keyword for the *absolute* start: it sets
+`start_time = epoch - reference_time` and takes precedence over `start_time`.
 """
 struct TimeSeries{T, A <: AbstractMatrix{T}, D <: TimeDims} <: AbstractSeries{T, D, A}
     data::A
@@ -24,8 +30,8 @@ struct TimeSeries{T, A <: AbstractMatrix{T}, D <: TimeDims} <: AbstractSeries{T,
 end
 
 """
-    FrequencySeries(array; epoch, frequency_spacing, channels, minimum_frequency = 0, time_samples = nothing)
-    FrequencySeries(array; epoch, frequencies, channels, time_samples = nothing)
+    FrequencySeries(array; start_time = 0, reference_time = 0, frequency_spacing, channels, minimum_frequency = 0, time_samples = nothing)
+    FrequencySeries(array; start_time = 0, reference_time = 0, frequencies, channels, time_samples = nothing)
 
 Uniform one-sided spectrum or band with ordered channels in columns.
 Provide a uniform range `frequencies` matching the rows, or specify the first bin
@@ -33,6 +39,10 @@ Provide a uniform range `frequencies` matching the rows, or specify the first bi
 length is recorded in `time_samples` when the spectrum comes from a real FFT (it fixes
 the even/odd ambiguity of the inverse) and is `nothing` otherwise, in which case inverse
 transforms need an explicit length.
+
+The phases refer to the time `start_time` relative to `reference_time` (the start of the
+transformed time series). `epoch` is accepted as in [`TimeSeries`](@ref), as the absolute
+phase reference.
 """
 struct FrequencySeries{T, A <: AbstractMatrix{T}, D <: FrequencyDims} <: AbstractSeries{T, D, A}
     data::A
@@ -49,7 +59,7 @@ function TimeSeries(a::AbstractMatrix, grid::TimeGrid, names::ChannelNames)
 end
 
 TimeSeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
-    TimeSeries(a, TimeGrid(m.epoch, m.sampling_interval, size(a, 1)), ChannelNames(m.channels))
+    TimeSeries(a, TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time), ChannelNames(m.channels))
 function FrequencySeries(a::AbstractMatrix, grid::SpectralGrid, names::ChannelNames)
     check_dims(a, grid, names)
     d = DD.format((Freq(grid_lookup(grid)), Chan(channel_lookup(names))), a)
@@ -57,7 +67,7 @@ function FrequencySeries(a::AbstractMatrix, grid::SpectralGrid, names::ChannelNa
 end
 
 FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
-    FrequencySeries(a, SpectralGrid(m.frequency_spacing, size(a, 1), m.epoch, m.time_samples; minimum_frequency = m.minimum_frequency), ChannelNames(m.channels))
+    FrequencySeries(a, SpectralGrid(m.frequency_spacing, size(a, 1), m.start_time, m.time_samples; minimum_frequency = m.minimum_frequency, reference = m.reference_time), ChannelNames(m.channels))
 """Rebuild a series of the same kind from storage and validated [`grid_metadata`](@ref)."""
 reconstruct(::TimeSeries, a, m) = TimeSeries(a, m, Validated())
 reconstruct(::FrequencySeries, a, m) = FrequencySeries(a, m, Validated())
@@ -66,12 +76,23 @@ matrix_storage(a::AbstractMatrix{<:Number}) = a
 matrix_storage(a::AbstractVector{<:Number}) = reshape(a, :, 1)
 matrix_storage(a) = throw(ArgumentError("samples must be a numeric vector or matrix"))
 
-"""Validated `(epoch, sampling_interval, channels)` keywords; exactly one of `sampling_interval` and `sampling_frequency` is required."""
-function time_metadata(; epoch::Real, channels, sampling_interval = nothing, sampling_frequency = nothing)
+"""
+Resolve `(start_time, reference_time)`. An explicit absolute `epoch` wins over `start_time`;
+the subtraction of the reference happens in the metadata precision.
+"""
+function start_and_reference(start_time, reference_time, epoch)
+    ref = metadata_value(reference_time)
+    isfinite(ref) || throw(ArgumentError("reference time must be finite"))
+    t0 = metadata_value(epoch === nothing ? start_time : epoch - ref)
+    isfinite(t0) || throw(ArgumentError(epoch === nothing ? "start time must be finite" : "epoch must be finite"))
+    return t0, ref
+end
+
+"""Validated `(start_time, reference_time, sampling_interval, channels)` keywords; exactly one of `sampling_interval` and `sampling_frequency` is required."""
+function time_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, epoch::Union{Nothing, Real} = nothing, channels, sampling_interval = nothing, sampling_frequency = nothing)
     (sampling_interval === nothing) != (sampling_frequency === nothing) ||
         throw(ArgumentError("supply exactly one of sampling_interval and sampling_frequency"))
-    t0 = metadata_value(epoch)
-    isfinite(t0) || throw(ArgumentError("epoch must be finite"))
+    t0, ref = start_and_reference(start_time, reference_time, epoch)
     spacing = if sampling_interval === nothing
         fs = metadata_value(sampling_frequency)
         isfinite(fs) && fs > 0 || throw(ArgumentError("sampling frequency must be finite and positive"))
@@ -80,24 +101,25 @@ function time_metadata(; epoch::Real, channels, sampling_interval = nothing, sam
         metadata_value(sampling_interval)
     end
     isfinite(spacing) && spacing > 0 || throw(ArgumentError("sampling interval must be finite and positive"))
-    return (; epoch = t0, sampling_interval = spacing, channels = channel_order(channels))
+    return (; start_time = t0, reference_time = ref, sampling_interval = spacing, channels = channel_order(channels))
 end
 
 function TimeSeries(a; kwargs...)
     data = matrix_storage(a)
     m = time_metadata(; kwargs...)
     check_storage(data, m.channels)
-    isfinite(m.epoch + max(size(data, 1) - 1, 0) * m.sampling_interval) ||
+    isfinite(m.start_time + max(size(data, 1) - 1, 0) * m.sampling_interval) ||
         throw(ArgumentError("sample coordinates must be finite"))
     return TimeSeries(data, m, Validated())
 end
 
-"""Validated `(epoch, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
-function frequency_metadata(; epoch::Real, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
+"""Validated `(start_time, reference_time, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
+function frequency_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, epoch::Union{Nothing, Real} = nothing, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
     f0 = metadata_value(minimum_frequency)
-    t0, df = metadata_value(epoch), metadata_value(frequency_spacing)
-    check_spectral_metadata(f0, df, t0, time_samples)
-    return (; epoch = t0, frequency_spacing = df, minimum_frequency = f0, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
+    t0, ref = start_and_reference(start_time, reference_time, epoch)
+    df = metadata_value(frequency_spacing)
+    check_spectral_metadata(f0, df, t0, time_samples, ref)
+    return (; start_time = t0, reference_time = ref, frequency_spacing = df, minimum_frequency = f0, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
 end
 
 function FrequencySeries(a; frequencies::Union{Nothing, AbstractRange} = nothing, kwargs...)
@@ -215,22 +237,26 @@ function Base.copyto!(destination::AbstractSeries, source::AbstractDimArray)
 end
 
 """Canonical constructor keywords, independent of sample storage and precision."""
-grid_metadata(s::TimeSeries) = (; epoch = epoch(s), sampling_interval = sampling_interval(s), channels = channels(s))
-grid_metadata(s::FrequencySeries) = (; epoch = epoch(s), frequency_spacing = frequency_spacing(s), minimum_frequency = minimum_frequency(s), channels = channels(s), time_samples = time_samples(s))
+grid_metadata(s::TimeSeries) = (; start_time = start_time(s), reference_time = reference_time(s), sampling_interval = sampling_interval(s), channels = channels(s))
+grid_metadata(s::FrequencySeries) = (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = frequency_spacing(s), minimum_frequency = minimum_frequency(s), channels = channels(s), time_samples = time_samples(s))
 """Return parent storage and constructor keywords without copying samples."""
 flatten(s::AbstractSeries) = (parent(s), grid_metadata(s))
 
 # The grids stay inside the lookups; public accessors return their raw Base ranges, so code
 # consuming coordinates gets exactly the range arithmetic it had before DimensionalData.
 grid(s::AbstractSeries) = parent(lookup(s, 1))
-"""Absolute sample times as a Base range (`parent` of the [`TimeGrid`](@ref) lookup)."""
+"""Sample times relative to [`reference_time`](@ref), as a Base range (`parent` of the [`TimeGrid`](@ref) lookup)."""
 times(s::TimeSeries) = parent(grid(s))
 """Bin frequencies as a Base range (`parent` of the [`SpectralGrid`](@ref) lookup)."""
 frequencies(s::FrequencySeries) = parent(grid(s))
 coordinates(s::TimeSeries) = times(s)
 coordinates(s::FrequencySeries) = frequencies(s)
-epoch(s::TimeSeries) = first(times(s))
-epoch(s::FrequencySeries) = grid(s).epoch
+"""Time of the first sample (or phase reference of a spectrum), relative to [`reference_time`](@ref)."""
+start_time(s::AbstractSeries) = start_time(grid(s))
+"""Reference time the relative coordinates are measured from; zero unless set."""
+reference_time(s::AbstractSeries) = reference_time(grid(s))
+"""Absolute time of the first sample (or phase reference of a spectrum): `reference_time + start_time`."""
+epoch(s::AbstractSeries) = epoch(grid(s))
 channels(s::AbstractSeries) = Tuple(parent(lookup(s, 2)))
 nsamples(s::AbstractSeries) = size(s, 1)
 sampling_interval(s::TimeSeries) = step(times(s))

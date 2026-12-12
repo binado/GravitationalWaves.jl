@@ -50,6 +50,7 @@ function phase_model(args, chi1, chi2, qnm)
     eta, S, dchi, delta = args
     (; ring, alpha) = qnm
     pn = omega_pn(eta, delta, chi1, chi2)
+    # In the three-region model t0 calibrates only the first collocation point.
     early = -5 / (eta * THETA_CP[1]^8)
     t0 = taylor_t0(args...)
     values = SVector(
@@ -76,7 +77,7 @@ function phase_model(args, chi1, chi2, qnm)
     )
     w = (peak, slope, (lu(mat) \ b)...)
     offset = merger_phase(cut, alpha, w) - inspiral_phase(0.81, eta, pn, c)
-    return (; eta, early, t0, pn, c, cut, w, alpha, offset, ring, d1, d2, d3)
+    return (; eta, pn, c, cut, w, alpha, offset, ring, d1, d2, d3)
 end
 
 function frequency(t, p)
@@ -98,9 +99,7 @@ function phase(t, p)
     return p.ring * t + p.d1 * log((1 + p.d3 * exp(-p.d2 * t)) / (1 + p.d3))
 end
 
-# LAL shifts the time argument by the calibrated TaylorT3 origin only
-# for the early part of the frequency inversion. Refine the bracket with
-# Newton's method so the root has the implicit derivative with respect to
+# Refine the bracket with Newton's method so the root has the implicit derivative with respect to
 # the physical parameters even though the bisection decisions are discrete.
 function time_at_frequency(target, p)
     0 < target <= p.w[1] || throw(ArgumentError("frequency must be positive and at or below the peak frequency"))
@@ -121,6 +120,5 @@ function time_at_frequency(target, p)
         w = p.w
         slope = p.alpha / cosh(x) * evalpoly(x, (w[2], 2w[3], 3w[4], 4w[5]))
     end
-    root = t + (target - frequency(t, p)) / slope
-    return root < p.early ? root + p.t0 : root
+    return t + (target - frequency(t, p)) / slope
 end

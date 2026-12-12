@@ -11,6 +11,20 @@ const params = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15, theta_
 const grid = -0.15:(1 / 4096):0.05
 const generator = IMRPhenomT(reference_frequency = 30.0)
 
+@testset "Early inspiral frequency inversion" begin
+    td = TimeDomainWaveforms
+    p = merge(params, (; mass_1 = 5.0, mass_2 = 5.0, chi_1 = 0.0, chi_2 = 0.0))
+    model = td.model(td.binary(p), IMRPhenomT(minimum_frequency = 20.0))
+    @test td.frequency(model.start, model.ph) / (2pi * model.seconds) ≈ 20.0
+
+    # Straddle the first TaylorT3 collocation point at fixed peak time.
+    early = -5 / (model.ph.eta * td.THETA_CP[1]^8)
+    f = td.frequency(early, model.ph) / (2pi * model.seconds)
+    below = IMRPhenomT(reference_frequency = f - 1.0e-9)
+    above = IMRPhenomT(reference_frequency = f + 1.0e-9)
+    @test below([0.0], p) ≈ above([0.0], p) rtol = 1.0e-6
+end
+
 @testset "IMRPhenomT interface" begin
     g = generator
     test_modes_td_contract(g; params, times = grid)

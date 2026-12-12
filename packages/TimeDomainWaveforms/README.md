@@ -35,6 +35,10 @@ and the [IMRPhenomT family](https://arxiv.org/abs/2012.11923).
 It uses continuous matching times and a refined frequency inversion. LAL's
 grid-dependent switch, finite-difference slopes and root tolerance can give
 slightly different phases and first samples.
+Before the first inspiral collocation point, LAL also shifts the time origin
+during frequency inversion. Here inversion uses the same time coordinate as
+the waveform throughout, so early start times and reference phases can differ
+from LAL while remaining continuous across that point.
 
 Run `just test-pkg TimeDomainWaveforms` for the shared mode contract and
 `just test-integration-td-waveforms` for ForwardDiff comparisons with finite

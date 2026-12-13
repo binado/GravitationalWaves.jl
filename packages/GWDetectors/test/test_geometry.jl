@@ -81,8 +81,10 @@ end
     )
     for (name, site) in pairs(sites)
         pinned = detectors[name]
-        geodetic = Detector(; site.latitude, site.longitude, site.elevation, site.xarm_azimuth, site.yarm_azimuth,
-            site.xarm_tilt, site.yarm_tilt, pinned.arm_lengths)
+        geodetic = Detector(;
+            site.latitude, site.longitude, site.elevation, site.xarm_azimuth, site.yarm_azimuth,
+            site.xarm_tilt, site.yarm_tilt, pinned.arm_lengths
+        )
         @test norm(geodetic.xarm - pinned.xarm) < site.atol
         @test norm(geodetic.yarm - pinned.yarm) < site.atol
     end

@@ -56,6 +56,27 @@ Grid and storage checks are public qualified functions. Use
 `GWSeries.check_data(series, data)`, `GWSeries.check_compatible` and
 `GWSeries.check_fourier_domain`, or import the names you use explicitly.
 
+## Migrating from 0.2
+
+| 0.2 | 0.3 |
+|---|---|
+| `TimeSeries(...; epoch = t)` (absolute) | `start_time` plus `reference_time` (default `0`). `epoch(x) = reference_time(x) + start_time(x)` is still an accessor; `epoch=` now throws a `MethodError`. |
+| `duration(x) = N * dt` | `duration(x)` is TimeseriesBase's span `(N - 1) * dt`. The FFT period `N * dt` is `GWSeries.fft_period(x)`. `duration`, `samplingrate` and `samplingperiod` are re-exported from TimeseriesBase (#109). |
+| Package-specific shape and dimensions | TimeseriesBase `𝑡` / `𝑓` / `Var` dimensions (#105). Univariate vector series come from `channel = :H1` or `x[Var = At(:H1)]`, and `grid_metadata` reports `channel` for them (#107). |
+| `plan_to_frequencydomain`, `plan_to_timedomain`, `transform` | AbstractFFTs plans (#108): `forward = plan_rfft(x)`, `h = forward * x`, `inverse = inv(forward)` (or `plan_irfft(h, n)`), `mul!(h, forward, x)`. One-shot calls are `rfft(x)`, `irfft(h)`, `to_frequencydomain` and `to_timedomain`. |
+| TimeseriesTools `powerspectrum` / `energyspectrum` adapters | Removed; `duration` now agrees with TimeseriesBase, so the native TimeseriesTools estimates work on a series directly (#109). |
+| Keyword constructors only | Positional `TimeSeries(data, range, channel(s); reference_time)` and `FrequencySeries(data, range, channel(s); reference_time, start_time, time_samples)` (#109). |
+| GWDetectors `project_fd(!)` with `epoch`; GMST keyword `reference_time` | `start_time` plus `reference_time` replace `epoch`; the GMST keyword is now `gmst_time`. |
+| GWInference `DetectorSignal.epoch` | `DetectorSignal.start_time` and `DetectorSignal.reference_time` fields. |
+
+A `reference_time` of zero is the default and means "no reference", so code that only
+used relative times needs no change. Consumers that need absolute time must be given the
+reference explicitly. GWDetectors `project_series` handles absolute time itself and needs
+no guard. See the [GWDetectors README](../GWDetectors/README.md) for the `project_fd`
+destination-start convention and the [GWInference README](../GWInference/README.md) for
+how `DetectorSignal` takes its grid. The full list of changes is in the
+[CHANGELOG](CHANGELOG.md).
+
 ## TimeseriesTools interoperability
 
 A `TimeSeries` is a regular multivariate TimeseriesBase array, including when it

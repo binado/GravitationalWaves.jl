@@ -9,7 +9,7 @@ import DimensionalData as DD
 using DimensionalData: AbstractDimArray, DimArray, Dimension, dims, dimnum, lookup, rebuild
 using DimensionalData: Dimensions, NoName, NoMetadata, At, Near, var".."
 using DimensionalData.Lookups: Sampled, Categorical, ForwardOrdered, Unordered, Regular, Points
-using LinearAlgebra: mul!, Transpose, Adjoint
+using LinearAlgebra: LinearAlgebra, mul!, Transpose, Adjoint
 
 export AbstractSeries, TimeSeries, FrequencySeries, grid_metadata, flatten
 export 𝑡, 𝑓, Var, TimeGrid, SpectralGrid
@@ -18,7 +18,6 @@ export At, Near, var".."
 export epoch, start_time, reference_time, timeshift, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, duration, frequency_spacing, time_samples
 public check_data, check_same_grid, check_same_frequency_grid, check_compatible, check_fourier_domain
 export minimum_frequency, maximum_frequency, frequency_bins, crop, pad, to_frequencydomain, to_timedomain
-export plan_to_frequencydomain, plan_to_timedomain, transform, transform!
 export PlanckWindow, apply_window, apply_window!
 
 # Construction helpers that dependent packages build prepared objects from.

@@ -1,6 +1,6 @@
 name = "GWMatchedFiltering"
 uuid = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
-version = "0.3.1"
+version = "0.3.2"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -9,10 +9,10 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 [compat]
 TestItems = "1"
 TestItemRunner = "1"
-GWSeries = "0.2.0"
+GWSeries = "0.3"
 AbstractWaveforms = "0.3.0"
 DifferentiationInterface = "0.7"
-GWDetectors = "0.2.0"
+GWDetectors = "0.3"
 GWNoise = "0.3.0"
 FrequencyDomainWaveforms = "0.4.0"
 Mooncake = "0.5"

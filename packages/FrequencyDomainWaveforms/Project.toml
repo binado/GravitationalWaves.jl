@@ -1,6 +1,6 @@
 name = "FrequencyDomainWaveforms"
 uuid = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
-version = "0.4.0"
+version = "0.4.1"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -42,7 +42,7 @@ FiniteDifferences = "0.12"
 ForwardDiff = "1"
 GWMatchedFiltering = "0.3"
 GWParameterConversion = "0.1"
-GWSeries = "0.2"
+GWSeries = "0.3"
 JET = "0.12, 0.13"
 LALWaveforms = "0.3"
 LinearAlgebra = "1"

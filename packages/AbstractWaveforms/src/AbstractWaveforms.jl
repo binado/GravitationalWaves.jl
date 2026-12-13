@@ -10,7 +10,7 @@ on it alone.
 module AbstractWaveforms
 
 import GWSeries: minimum_frequency, maximum_frequency
-using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, grid_metadata, epoch, sampling_interval
+using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, grid_metadata, epoch, start_time, reference_time, sampling_interval
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc_td
@@ -143,7 +143,9 @@ function hphc_fd! end
 """Generate peak-relative polarizations on a prototype's frequency grid; its epoch and channels are ignored."""
 function hphc_fd(prototype::FrequencySeries, params, g::AbstractWaveformGenerator)
     data = hphc_fd(frequencies(prototype), params, g)
-    return FrequencySeries(data; grid_metadata(prototype)..., epoch = 0.0, channels = (:plus, :cross))
+    # A univariate prototype carries `channel`, which would clash with the output `channels`.
+    metadata = Base.structdiff(grid_metadata(prototype), (; channel = nothing))
+    return FrequencySeries(data; metadata..., start_time = 0.0, reference_time = 0.0, channels = (:plus, :cross))
 end
 
 # `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase_fd`.

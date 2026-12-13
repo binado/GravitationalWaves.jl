@@ -54,7 +54,7 @@ end
             p = (; plus = complex_vector(c["plus"]), cross = complex_vector(c["cross"]))
             f = range(first(c["f"]); step = c["f"][2] - c["f"][1], length = length(c["f"]))
             @test length(p.plus) == length(p.cross) == length(f)
-            actual = project_fd(p, sky, d; frequencies = f, epoch = c["start_time"], reference_time = c["reference_time"])
+            actual = project_fd(p, sky, d; frequencies = f, start_time = c["start_time"], gmst_time = c["reference_time"])
             expected = complex_vector(c["strain"])
             # Bilby reduces sidereal angles internally; timing differences of
             # ~1e-13 s accumulate phase at the largest frequency.

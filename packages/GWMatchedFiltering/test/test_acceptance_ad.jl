@@ -18,11 +18,11 @@ using TestItems
     include("ad_helpers.jl")
 
     const PIPE_F = 0.0:1.0:128.0
-    const PIPE_H1_DOMAIN = frequency_prototype(; frequencies = PIPE_F, epoch = 1126259460.0, channels = (:H1,))
-    const PIPE_L1_DOMAIN = frequency_prototype(; frequencies = PIPE_F, epoch = 1126259460.0, channels = (:L1,))
+    const PIPE_H1_DOMAIN = frequency_prototype(; frequencies = PIPE_F, start_time = 1126259460.0, channels = (:H1,))
+    const PIPE_L1_DOMAIN = frequency_prototype(; frequencies = PIPE_F, start_time = 1126259460.0, channels = (:L1,))
     const PIPE_GENERATOR = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
     const PIPE_SKY = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
-    const PIPE_METRIC_domain = frequency_prototype(; frequencies = PIPE_F, epoch = 1126259460.0, channels = (:H1, :L1))
+    const PIPE_METRIC_domain = frequency_prototype(; frequencies = PIPE_F, start_time = 1126259460.0, channels = (:H1, :L1))
     const PIPE_DF = step(PIPE_F)
     # Correlated H1/L1 noise above 20 Hz; zero blocks mark the inactive bins.
     const PIPE_W = whitening_blocks(
@@ -32,8 +32,8 @@ using TestItems
     function pipeline_signal(x)
         params = (; mass_1 = x[1], mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = x[2])
         pol = hphc_fd(PIPE_H1_DOMAIN, params, PIPE_GENERATOR)
-        h1 = project_fd(pol, PIPE_SKY, detectors.H1; epoch = epoch(PIPE_H1_DOMAIN), channel = :H1)
-        l1 = project_fd(pol, PIPE_SKY, detectors.L1; epoch = epoch(PIPE_L1_DOMAIN), channel = :L1)
+        h1 = project_fd(pol, PIPE_SKY, detectors.H1; start_time = epoch(PIPE_H1_DOMAIN), channel = :H1)
+        l1 = project_fd(pol, PIPE_SKY, detectors.L1; start_time = epoch(PIPE_L1_DOMAIN), channel = :L1)
         return hcat(parent(h1), parent(l1))
     end
 
@@ -74,7 +74,7 @@ end
     GWSeries.check_data(fd, a)
     GWSeries.check_data(fd, b)
     check_template(a, PIPE_W, PIPE_DF)
-    @test GWSeries.check_same_grid(fd, frequency_prototype(; frequencies = PIPE_F, epoch = epoch(fd), channels = channels(fd))) === nothing
+    @test GWSeries.check_same_grid(fd, frequency_prototype(; frequencies = PIPE_F, start_time = epoch(fd), channels = channels(fd))) === nothing
     loss(values) = log_likelihood_ratio(values .* a, b, PIPE_W, PIPE_DF)
     sample = ones(size(a))
     expected = ForwardDiff.gradient(loss, sample)

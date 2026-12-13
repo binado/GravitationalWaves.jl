@@ -22,7 +22,7 @@ end
         s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
         h = s(f, p)
         @test h == hphc_fd(f, p, s)
-        band = FrequencySeries(h[161:801, :]; frequencies = f[161:801], epoch = 0, channels = (:plus, :cross))
+        band = FrequencySeries(h[161:801, :]; frequencies = f[161:801], start_time = 0, channels = (:plus, :cross))
         @test validate_parameters(frequencies(band), p, s) === nothing
         @test parent(s(band, p)) == parent(band)
         @test h[:, 1] isa Vector{ComplexF64} && h[:, 2] isa Vector{ComplexF64}

@@ -32,14 +32,14 @@ end
     )
     data = model(θ)
     @test size(data) == (length(grid), 2)
-    prototype = FrequencySeries(data; frequencies = parent(grid), channels = (:H1, :L1), epoch = grid.epoch)
+    prototype = FrequencySeries(data; frequencies = parent(grid), channels = (:H1, :L1), start_time = start_time(grid), reference_time = reference_time(grid))
     @test DetectorSignal(g, network, prototype)(θ) ≈ data
     band = prototype[21:101, :]
     @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
-    @test DetectorSignal(g, (detectors.H1,), parent(grid); epoch = grid.epoch)(θ) ≈ data[:, 1:1]
+    @test DetectorSignal(g, (detectors.H1,), parent(grid); start_time = start_time(grid), reference_time = reference_time(grid))(θ) ≈ data[:, 1:1]
     pol = g(grid, θ)
     for (i, d) in pairs(network)
-        @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), epoch = grid.epoch)
+        @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     end
     W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
     metric = NoiseMetric(W, step(grid))

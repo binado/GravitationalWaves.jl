@@ -87,20 +87,22 @@ function light_travel_time(d1::Detector, d2::Detector)
 end
 
 """
-    project_fd(polarizations::FrequencySeries, sky, detector; epoch, channel=:strain, reference_time=sky.geocent_time)
-    project_fd(polarizations, sky, detector; frequencies, epoch, reference_time=sky.geocent_time)
+    project_fd(polarizations::FrequencySeries, sky, detector; start_time, reference_time=0.0, channel=:strain, gmst_time=sky.geocent_time)
+    project_fd(polarizations, sky, detector; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
 
 Project a `FrequencySeries` with `(:plus, :cross)` channels into one detector channel.
-The destination epoch is explicit; source waveform times are peak-relative.
+The destination start is explicit: its absolute GPS time is `reference_time + start_time`,
+as for a GWSeries grid, and the output series carries both. Source waveform times are
+peak-relative. `gmst_time` is the GPS time that sets the antenna factors.
 Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
 `(; plus, cross)`. Supply `frequencies` as a range for raw inputs. Both return
 a vector and assume a peak-relative source epoch of zero.
 """
 function project_fd(
         polarizations::NamedTuple, sky, d::Detector;
-        frequencies::AbstractRange, epoch::Real, reference_time = sky.geocent_time,
+        frequencies::AbstractRange, start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time,
     )
-    return _project_fd(first(frequencies), step(frequencies), length(frequencies), epoch, polarizations, sky, d, reference_time)
+    return _project_fd(first(frequencies), step(frequencies), length(frequencies), start_time, reference_time, polarizations, sky, d, gmst_time)
 end
 
 function polarization_columns(p::AbstractMatrix)
@@ -114,7 +116,7 @@ function project_fd(p::AbstractMatrix, sky, d::Detector; kwargs...)
 end
 
 """
-    project_fd!(out, polarizations, sky, detector; epoch, reference_time=sky.geocent_time, ...)
+    project_fd!(out, polarizations, sky, detector; start_time, reference_time=0.0, gmst_time=sky.geocent_time, ...)
 
 Write the detector strain directly into a preallocated vector and return it.
 As for [`project_fd`](@ref), supply `frequencies` for a raw matrix or named tuple.
@@ -122,36 +124,36 @@ A FrequencySeries supplies its own frequencies and source epoch.
 """
 function project_fd!(
         out::AbstractVector, p::NamedTuple, sky, d::Detector;
-        frequencies::AbstractRange, epoch::Real, reference_time = sky.geocent_time,
+        frequencies::AbstractRange, start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time,
     )
-    return _project_fd(first(frequencies), step(frequencies), length(frequencies), epoch, p, sky, d, reference_time; out)
+    return _project_fd(first(frequencies), step(frequencies), length(frequencies), start_time, reference_time, p, sky, d, gmst_time; out)
 end
 
 function project_fd!(out::AbstractVector, p::AbstractMatrix, sky, d::Detector; kwargs...)
     return project_fd!(out, polarization_columns(p), sky, d; kwargs...)
 end
 
-function project_fd!(out::AbstractVector, p::FrequencySeries, sky, d::Detector; epoch::Real, reference_time = sky.geocent_time)
-    return project_series(p, sky, d, epoch, reference_time; out)
+function project_fd!(out::AbstractVector, p::FrequencySeries, sky, d::Detector; start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time)
+    return project_series(p, sky, d, start_time, reference_time, gmst_time; out)
 end
 
 function project_fd(
         polarizations::FrequencySeries, sky, d::Detector;
-        epoch::Real, channel = :strain, reference_time = sky.geocent_time,
+        start_time::Real, reference_time::Real = 0.0, channel = :strain, gmst_time = sky.geocent_time,
     )
-    a = project_series(polarizations, sky, d, epoch, reference_time)
-    return FrequencySeries(a; grid_metadata(polarizations)..., epoch, channels = (channel,))
+    a = project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
+    return FrequencySeries(a; grid_metadata(polarizations)..., start_time, reference_time, channels = (channel,))
 end
 
-function project_series(polarizations, sky, d, epoch, reference_time; out = nothing)
+function project_series(polarizations, sky, d, start_time, reference_time, gmst_time; out = nothing)
     channels(polarizations) == (:plus, :cross) || throw(ArgumentError("polarizations must have channels (:plus, :cross)"))
     # The source FFT is relative to its first sample, which may precede the peak.
     # Add the source offset after subtracting GPS epochs to retain timing precision.
     source = polarization_columns(parent(polarizations))
     f = frequencies(polarizations)
-    return _project_fd(first(f), step(f), length(f), epoch, source, sky, d, reference_time, GWSeries.epoch(polarizations); out)
+    return _project_fd(first(f), step(f), length(f), start_time, reference_time, source, sky, d, gmst_time, GWSeries.epoch(polarizations); out)
 end
-function _project_fd(f0, df, n, start_time, polarizations, sky, d, reference_time, source_epoch = 0.0; out = nothing)
+function _project_fd(f0, df, n, start_time, reference_time, polarizations, sky, d, gmst_time, source_epoch = 0.0; out = nothing)
     hp, hc = polarizations.plus, polarizations.cross
     indices = Base.OneTo(n)
     axes(hp) == (indices,) && axes(hc) == (indices,) ||
@@ -160,10 +162,10 @@ function _project_fd(f0, df, n, start_time, polarizations, sky, d, reference_tim
         axes(out) == (indices,) ||
             throw(DimensionMismatch("output axes must match frequency grid"))
     end
-    gmst = greenwich_mean_sidereal_time(reference_time)
+    gmst = greenwich_mean_sidereal_time(gmst_time)
     factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
     delay = time_delay_from_geocenter(sky, d)
-    dt = (sky.geocent_time - start_time) + delay
+    dt = ((sky.geocent_time - reference_time) - start_time) + delay
     dt += source_epoch
     phase_scale = ((-2 * Float64(π)) * dt) * im
     # One scalar broadcast function prevents Base's range arithmetic shortcuts

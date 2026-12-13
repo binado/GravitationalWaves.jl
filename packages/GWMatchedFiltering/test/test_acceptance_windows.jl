@@ -17,7 +17,7 @@ using TestItems
 end
 
 @testitem "Fixed Planck window ForwardDiff and Mooncake" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_windows] begin
-    td = time_prototype(; epoch = 1126259460.125, nsamples = 17, sampling_frequency = 8, channels = (:H1,))
+    td = time_prototype(; start_time = 1126259460.125, nsamples = 17, sampling_frequency = 8, channels = (:H1,))
     window = PlanckWindow(td; start_width = 0.5, end_width = 0.75)
     w = window.weights
     loss(h) = sum(abs2, apply_window(window, h))

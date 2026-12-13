@@ -4,16 +4,24 @@
 # the generic method (singleton broadcasting, size errors). This hooks private DD API; the
 # DimensionalData compat bound and the epoch-shift regression test guard it.
 # DD 0.30 tuple comparison calls this hook directly, bypassing public pairwise dispatch.
-for D in (:GPSTime, :Freq)
+for D in (:TimeGridDim, :SpectralGridDim)
     @eval function Dimensions._comparedims2(a::$D, b::$D; val = false, msg = nothing, kw...)
         ga, gb = parent(lookup(a)), parent(lookup(b))
         if val && comparable_grids(ga, gb)
             if isnothing(msg)
-                grids_agree(ga, gb) || return false
+                grids_agree(check_grid, ga, gb) || return false
             else
                 check_grid(ga, gb)
             end
             val = false
+        elseif val && same_grid_kind(ga, gb)
+            # Unequal lengths still allow singleton broadcasting, but never across references,
+            # spacings or phase references.
+            if isnothing(msg)
+                grids_agree(check_singleton_grid, ga, gb) || return false
+            else
+                check_singleton_grid(ga, gb)
+            end
         end
         return invoke(Dimensions._comparedims2, Tuple{Dimension, Dimension}, a, b; val, msg, kw...)
     end

@@ -88,9 +88,12 @@ function assemble_td(r, params, g)
 end
 
 """Sample polarizations at a time prototype's peak-relative coordinates, without detector placement."""
-function hphc_td(prototype::TimeSeries, params::NamedTuple, g::AbstractWaveformGenerator; kwargs...)
+hphc_td(prototype::TimeSeries, params::NamedTuple, g::AbstractWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
+# A univariate series is an `AbstractVector{<:Real}`, so spell out the case that would otherwise be ambiguous.
+hphc_td(prototype::TimeSeries, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
+function sample_prototype_td(prototype::TimeSeries, params::NamedTuple, g; kwargs...)
     data = hphc_td(times(prototype), params, g; kwargs...)
-    return TimeSeries(data; epoch = epoch(prototype), sampling_interval = sampling_interval(prototype), channels = (:plus, :cross))
+    return TimeSeries(data; start_time = start_time(prototype), reference_time = reference_time(prototype), sampling_interval = sampling_interval(prototype), channels = (:plus, :cross))
 end
 
 function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt = nothing, times = nothing, kwargs...)
@@ -98,11 +101,11 @@ function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt = nothi
     if times !== nothing
         times isa AbstractRange{<:Real} && step(times) > 0 && !isempty(times) || throw(ArgumentError("times must be a nonempty increasing uniform range"))
         data = hphc_td(times, params, g; kwargs...)
-        return TimeSeries(data; epoch = first(times), sampling_interval = step(times), channels = (:plus, :cross))
+        return TimeSeries(data; start_time = first(times), sampling_interval = step(times), channels = (:plus, :cross))
     end
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
     r = waveform_modes_td(g, params; dt, kwargs...)
-    return TimeSeries(assemble_td(r, params, g); epoch = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
+    return TimeSeries(assemble_td(r, params, g); start_time = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
 end
 
 function hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::HigherModesWaveformGenerator)

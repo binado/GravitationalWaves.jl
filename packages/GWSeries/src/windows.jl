@@ -97,7 +97,7 @@ apply_window!(h::AbstractArray{<:Number}, w::PlanckWindow) = apply_window!(h, w,
 function PlanckWindow(; nsamples::Integer, sampling_interval::Real, start_width::Real, end_width::Real)
     nsamples >= 0 || throw(ArgumentError("sample count must be nonnegative"))
     # A range is a storage-free prototype; no sample buffer is allocated.
-    prototype = TimeSeries(range(0.0; length = nsamples, step = 0.0); epoch = 0.0, sampling_interval, channels = (:window,))
+    prototype = TimeSeries(range(0.0; length = nsamples, step = 0.0); start_time = 0.0, sampling_interval, channels = (:window,))
     return PlanckWindow(prototype; start_width, end_width)
 end
 function apply_window(w::PlanckWindow, h::TimeSeries)

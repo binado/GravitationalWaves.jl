@@ -80,7 +80,7 @@ end
     @test evaluated isa Matrix
     @test evaluated == parent(out)
     @test g(t, p) == evaluated
-    prototype = TimeSeries(zeros(n, 1); epoch = 0, sampling_interval = 1, channels = (:unused,))
+    prototype = TimeSeries(zeros(n, 1); start_time = 0, sampling_interval = 1, channels = (:unused,))
     sampled = hphc_td(prototype, p, g)
     @test parent(sampled) == evaluated
     @test channels(sampled) == (:plus, :cross)
@@ -102,8 +102,11 @@ end
     @test_throws "supports both domains" gfd(f, p)
     @test gfd(SpectralGrid(step(f), length(f), 100.0, nothing), p) == outfd
     @test gfd(TimeGrid(times(prototype)), p) == evaluated
-    fd_prototype = FrequencySeries(zeros(length(f)); epoch = 100.0, frequencies = f, channels = (:unused,))
+    fd_prototype = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channels = (:unused,))
     @test parent(gfd(fd_prototype, p)) == outfd
+    univariate = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channel = :unused)
+    polarizations = hphc_fd(univariate, p, gfd)
+    @test parent(polarizations) == outfd && channels(polarizations) == (:plus, :cross)
     @test parent(gfd(prototype, p)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
     reordered_out = hphc_fd(f, p, SyntheticModes(td, reordered))

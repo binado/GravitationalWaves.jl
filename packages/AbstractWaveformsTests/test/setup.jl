@@ -43,7 +43,7 @@ using TestItems
     function AbstractWaveforms.hphc_td(prototype::TimeSeries, params::NamedTuple, g::Pulse)
         w = [exp(-((t - g.shift) / g.width)^2) * cos(2π * 100 * (t - g.shift)) for t in times(prototype)]
         return TimeSeries(
-            hcat(w, 0.5 .* w); epoch = epoch(prototype), sampling_interval = sampling_interval(prototype),
+            hcat(w, 0.5 .* w); start_time = start_time(prototype), reference_time = reference_time(prototype), sampling_interval = sampling_interval(prototype),
             channels = (:plus, :cross),
         )
     end

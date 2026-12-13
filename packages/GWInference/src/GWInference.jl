@@ -8,40 +8,41 @@ import ForwardDiff
 using GWDetectors: project_fd
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
-using GWSeries: SpectralGrid, FrequencySeries, frequencies, epoch, frequency_spacing, check_same_frequency_grid, check_coordinate
+using GWSeries: SpectralGrid, FrequencySeries, frequencies, start_time, reference_time, frequency_spacing, check_same_frequency_grid, check_coordinate
 using LinearAlgebra: Symmetric
 
 export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
 
 """
     DetectorSignal(generator, network, domain)
-    DetectorSignal(generator, network, frequencies; epoch)
+    DetectorSignal(generator, network, frequencies; start_time, reference_time = 0.0)
 
 Generate polarizations once and project them in the order of the detector tuple
 `network`. Supply a SpectralGrid, a FrequencySeries prototype, or a frequency
-range with a GPS epoch. The same named tuple supplies waveform and sky parameters.
+range with a destination `start_time` and `reference_time` (absolute start `reference_time + start_time`). The same named tuple supplies waveform and sky parameters.
 The result is a plain (frequency, detector) matrix, including for one detector.
 `network` must be a non-empty tuple.
 """
-struct DetectorSignal{G, N <: Tuple, F, E}
+struct DetectorSignal{G, N <: Tuple, F, S, R}
     generator::G
     network::N
     frequencies::F
-    epoch::E
-    function DetectorSignal(generator, network::Tuple, frequencies, epoch)
+    start_time::S
+    reference_time::R
+    function DetectorSignal(generator, network::Tuple, frequencies, start_time, reference_time)
         isempty(network) && throw(ArgumentError("network must contain at least one detector"))
-        return new{typeof(generator), typeof(network), typeof(frequencies), typeof(epoch)}(generator, network, frequencies, epoch)
+        return new{typeof(generator), typeof(network), typeof(frequencies), typeof(start_time), typeof(reference_time)}(generator, network, frequencies, start_time, reference_time)
     end
 end
 
-DetectorSignal(g, network, f::AbstractRange; epoch) = DetectorSignal(g, network, f, epoch)
-DetectorSignal(g, network, grid::SpectralGrid) = DetectorSignal(g, network, parent(grid), grid.epoch)
-DetectorSignal(g, network, s::FrequencySeries) = DetectorSignal(g, network, frequencies(s), epoch(s))
+DetectorSignal(g, network, f::AbstractRange; start_time, reference_time = 0.0) = DetectorSignal(g, network, f, start_time, reference_time)
+DetectorSignal(g, network, grid::SpectralGrid) = DetectorSignal(g, network, parent(grid), start_time(grid), reference_time(grid))
+DetectorSignal(g, network, s::FrequencySeries) = DetectorSignal(g, network, frequencies(s), start_time(s), reference_time(s))
 
 function (model::DetectorSignal)(θ)
     f = model.frequencies
     pol = hphc_fd(f, θ, model.generator)
-    strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = f, epoch = model.epoch)
+    strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = f, start_time = model.start_time, reference_time = model.reference_time)
     return reduce(hcat, strains)
 end
 
@@ -69,7 +70,8 @@ function GaussianLikelihood(model::DetectorSignal, data::FrequencySeries, metric
     check_same_frequency_grid(model.frequencies, frequencies(data))
     df = frequency_spacing(data)
     check_coordinate(df, metric.df, df, "frequency spacings")
-    check_coordinate(model.epoch, epoch(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
+    # Subtract the references first: summing GPS-scale references with relative starts would round away the offset the phases keep.
+    check_coordinate((model.reference_time - reference_time(data)) + model.start_time, start_time(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
     return GaussianLikelihood(model, parent(data), metric)
 end
 

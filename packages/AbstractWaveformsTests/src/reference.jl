@@ -17,7 +17,7 @@ function evaluate_polarizations(g, params, grid, domain::Symbol, prepare)
         return hphc_fd(grid, params, g), grid
     elseif domain === :td
         prototype = TimeSeries(
-            zeros(length(grid), 2); epoch = first(grid), sampling_interval = step(grid), channels = (:plus, :cross),
+            zeros(length(grid), 2); start_time = first(grid), sampling_interval = step(grid), channels = (:plus, :cross),
         )
         spectrum = to_frequencydomain(prepare(hphc_td(prototype, params, g)))
         return parent(spectrum), frequencies(spectrum)

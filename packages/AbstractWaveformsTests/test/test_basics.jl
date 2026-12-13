@@ -45,7 +45,7 @@ end
     @test_throws DimensionMismatch mismatch(a, a[1:(end - 1), :], W, F)
     @test_throws ArgumentError mismatch(a, a, W, F; maximize = :nonsense)
     @test_throws DomainError mismatch(a, zero(a), W, F)
-    series = FrequencySeries(a; epoch = 0.0, frequencies = F, channels = (:plus, :cross))
+    series = FrequencySeries(a; start_time = 0.0, frequencies = F, channels = (:plus, :cross))
     @test mismatch(series, series, W) < 1.0e-12
     @test_throws ArgumentError mismatch(series[2:end, :], series[1:(end - 1), :], W[2:end, :])
     @test all(isone, flat_whitening(1.0:3.0; nsamples = 8))

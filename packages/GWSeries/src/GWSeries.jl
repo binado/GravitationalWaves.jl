@@ -2,24 +2,25 @@
 module GWSeries
 
 import AbstractFFTs
-import TimeseriesBase: Timeseries, times, duration, freqs
-using TimeseriesBase: AbstractToolsArray
-# Non-public in TimeseriesBase 0.3. Recheck dispatch on Freq and Chan when upgrading.
-using TimeseriesBase.ToolsArrays: FrequencyDim, VariableDim
+import TimeseriesBase: Timeseries, times, freqs
+using TimeseriesBase: AbstractToolsArray, duration, samplingrate, samplingperiod
+using TimeseriesBase: 𝑡, 𝑓, Var
 import DimensionalData as DD
-using DimensionalData: AbstractDimArray, DimArray, Dimension, TimeDim, @dim, dims, dimnum, lookup, rebuild
+using DimensionalData: AbstractDimArray, DimArray, Dimension, dims, dimnum, lookup, rebuild
 using DimensionalData: Dimensions, NoName, NoMetadata, At, Near, var".."
 using DimensionalData.Lookups: Sampled, Categorical, ForwardOrdered, Unordered, Regular, Points
-using LinearAlgebra: mul!, Transpose, Adjoint
+using LinearAlgebra: LinearAlgebra, mul!, Transpose, Adjoint
 
 export AbstractSeries, TimeSeries, FrequencySeries, grid_metadata, flatten
-export GPSTime, Freq, Chan, TimeGrid, SpectralGrid
-# DimensionalData selectors, so `x[Chan = At(:H1)]` needs no extra import.
+export 𝑡, 𝑓, Var, TimeGrid, SpectralGrid
+# DimensionalData selectors, so `x[Var = At(:H1)]` needs no extra import.
 export At, Near, var".."
-export epoch, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, duration, frequency_spacing, time_samples
+export epoch, start_time, reference_time, timeshift, channels, nsamples, times, frequencies, sampling_interval, sampling_frequency, frequency_spacing, time_samples
+# Re-exported from TimeseriesBase, which defines `duration` as `last(times) - first(times)`.
+export duration, samplingrate, samplingperiod
+public fft_period
 public check_data, check_same_grid, check_same_frequency_grid, check_compatible, check_fourier_domain
 export minimum_frequency, maximum_frequency, frequency_bins, crop, pad, to_frequencydomain, to_timedomain
-export plan_to_frequencydomain, plan_to_timedomain, transform, transform!
 export PlanckWindow, apply_window, apply_window!
 
 # Construction helpers that dependent packages build prepared objects from.

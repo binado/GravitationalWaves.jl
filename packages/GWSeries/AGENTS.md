@@ -51,6 +51,10 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   Use public `DD.Dimensions.comparedims` for ordinary operand validation.
 - Methods overriding DD's AbstractFFTs extension must mirror its fixed arities;
   `Vararg` rejection methods are ambiguous with it. Run Aqua after FFT changes.
+- Prepared transforms are `SeriesFFTPlan <: AbstractFFTs.Plan`, built by `plan_rfft(x)` and
+  `plan_irfft(h, n)` and applied with `*`, `mul!` and `inv`; there are no `plan_to_*`
+  or `transform` functions. `inv` reuses the backend's `inv(p.fft)` and swaps the stored
+  metadata and scales (`dt` and `n*df`).
 - FrequencySeries may start above DC. Preserve the origin and any recorded
   `time_samples` through contiguous slices. Inverse transforms require all bins
   from DC and a recorded or explicit length. Only `pad` restores missing bins.

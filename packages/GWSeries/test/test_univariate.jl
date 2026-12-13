@@ -109,13 +109,13 @@ end
         @test parent(back) ≈ a
         @test grid_metadata(back) == grid_metadata(x)
         @test parent(to_timedomain(to_frequencydomain(x))) ≈ a
-        plan = plan_to_frequencydomain(x)
-        @test parent(transform(plan, x)) ≈ parent(h)
+        plan = plan_rfft(x)
+        @test parent(plan * x) ≈ parent(h)
         out = FrequencySeries(zeros(Complex{T}, n ÷ 2 + 1); grid_metadata(h)...)
-        transform!(out, plan, x)
+        mul!(out, plan, x)
         @test parent(out) ≈ parent(h)
-        inverse = plan_to_timedomain(h)
-        @test parent(transform(inverse, h)) ≈ a
+        inverse = plan_irfft(h)
+        @test parent(inverse * h) ≈ a
         @test_throws ArgumentError rfft(h)
     end
     td = TimeSeries(ones(16); channel = :H1, sampling_interval = 0.5)

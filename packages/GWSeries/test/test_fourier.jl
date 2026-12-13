@@ -31,50 +31,51 @@ end
         @test h[2:end, :] isa FrequencySeries
         @test_throws ArgumentError rfft(h)
         @test_throws ArgumentError irfft(x, n)
-        @test_throws ArgumentError plan_rfft(x)
+        @test_throws ArgumentError plan_rfft(h)
+        @test_throws ArgumentError plan_irfft(x, n)
         @test time_samples(h) == n
         @test parent(to_timedomain(h)) ≈ a
         @test parent(irfft(h)) ≈ a
-        @test parent(transform(plan_to_timedomain(h), h)) ≈ a
+        @test parent(plan_irfft(h) * h) ≈ a
         # N and N+1 (or N-1) can share a bin count; the recorded length disambiguates.
         @test_throws ArgumentError irfft(h, n + 1)
         @test_throws ArgumentError irfft(h, n - 1)
         @test_throws ArgumentError to_timedomain(h; nsamples = n + 1)
         @test_throws ArgumentError irfft(h, 2n)
         let
-            p = plan_to_frequencydomain(x)
-            actual = transform(p, x)
+            p = plan_rfft(x)
+            actual = p * x
             expected = h
             @test parent(actual) ≈ parent(expected)
             @test grid_metadata(p) == grid_metadata(expected)
-            raw = transform(p, parent(x))
+            raw = p * parent(x)
             @test raw ≈ parent(expected)
             target = copy(expected)
-            transform!(target, p, x)
+            mul!(target, p, x)
             @test parent(target) ≈ parent(expected)
-            @test transform!(parent(target), p, x) === parent(target)
-            @test transform!(target, p, parent(x)) === target
+            @test mul!(parent(target), p, x) === parent(target)
+            @test mul!(target, p, parent(x)) === target
             wrong_epoch = FrequencySeries(copy(parent(target)); grid_metadata(target)..., epoch = epoch(target) + 1)
-            @test_throws ArgumentError transform!(wrong_epoch, p, parent(x))
+            @test_throws ArgumentError mul!(wrong_epoch, p, parent(x))
             shifted_input = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = epoch(x) + 1)
-            @test_throws ArgumentError transform!(parent(target), p, shifted_input)
-            @test_throws ArgumentError transform(p, expected)
-            inverse = plan_to_timedomain(actual; nsamples = n)
+            @test_throws ArgumentError mul!(parent(target), p, shifted_input)
+            @test_throws ArgumentError p * expected
+            inverse = plan_irfft(actual, n)
             saved = copy(parent(actual))
-            @test parent(transform(inverse, actual)) ≈ a
+            @test parent(inverse * actual) ≈ a
             @test parent(actual) == saved
-            @test transform(inverse, parent(actual)) ≈ a
+            @test inverse * parent(actual) ≈ a
         end
     end
     x = TimeSeries(randn(rng, 16, 2) .+ im .* randn(rng, 16, 2); epoch = -2, sampling_frequency = 8, channels = (:plus, :cross))
     @test_throws ArgumentError rfft(x)
     @test_throws ArgumentError plan_fft(x)
     @test_throws ArgumentError to_frequencydomain(x)
-    @test_throws ArgumentError plan_to_frequencydomain(x)
+    @test_throws ArgumentError plan_rfft(x)
     h = to_frequencydomain(real.(x))
     @test sum(abs2, parent(x)) ≈ sum(abs2, fft(parent(x), 1)) / size(x, 1)
     @test_throws ArgumentError to_frequencydomain(TimeSeries(ones(1); epoch = 0, sampling_frequency = 1, channels = (:H1,)))
-    @test_throws DimensionMismatch transform!(zeros(1, 1), plan_to_frequencydomain(real.(x)), parent(real.(x)))
+    @test_throws DimensionMismatch mul!(zeros(1, 1), plan_rfft(real.(x)), parent(real.(x)))
     @test to_timedomain(h; nsamples = 16) isa TimeSeries
     bins = frequency_bins(h; fmin = 1.1, fmax = 2.6)
     full = copy(h)
@@ -169,7 +170,7 @@ end
         for bins in (2:4, 1:4, 2:5)
             band = view(h, bins, :)
             @test_throws ArgumentError irfft(band)
-            @test_throws ArgumentError plan_to_timedomain(band)
+            @test_throws ArgumentError plan_irfft(band)
             @test_throws ArgumentError pad(band; time_samples = n + 1)
             full = pad(band)
             expected = zero(parent(h))
@@ -177,18 +178,70 @@ end
             @test grid_metadata(full) == grid_metadata(h)
             @test parent(full) == expected
             @test parent(irfft(full)) ≈ irfft(expected, n, 1) .* n
-            @test parent(transform(plan_to_timedomain(full), full)) ≈ parent(irfft(full))
+            @test parent(plan_irfft(full) * full) ≈ parent(irfft(full))
         end
     end
     meta = (; epoch = 0, channels = (:plus,), frequency_spacing = 0.1)
     band = FrequencySeries(ones(3); meta..., minimum_frequency = 0.3)
     @test_throws ArgumentError pad(band)
     @test_throws ArgumentError irfft(band, 4)
-    @test_throws ArgumentError plan_to_timedomain(band; nsamples = 4)
+    @test_throws ArgumentError plan_irfft(band, 4)
     @test_throws DimensionMismatch pad(band; time_samples = 8)
     @test vec(parent(pad(band; time_samples = 10))) == [0, 0, 0, 1, 1, 1]
     offgrid = FrequencySeries(ones(3); meta..., minimum_frequency = 0.35)
     @test_throws ArgumentError pad(offgrid; time_samples = 16)
     @test_throws ArgumentError band .+ offgrid
     @test_throws ArgumentError FrequencySeries(ones(3); meta..., minimum_frequency = -1)
+end
+
+@testitem "AbstractFFTs plan API" setup = [Common] begin
+    rng = MersenneTwister(11)
+    for n in (7, 8), nc in (1, 2)
+        a = randn(rng, n, nc)
+        x = TimeSeries(a; epoch = 100.5, sampling_interval = 0.125, channels = Tuple(Symbol(:c, i) for i in 1:nc))
+        p = plan_rfft(x)
+        @test p isa AbstractFFTs.Plan{Float64}
+        @test eltype(p) == Float64
+        @test size(p) == size(x)
+        @test AbstractFFTs.output_size(p) == (n ÷ 2 + 1, nc)
+        h = p * x
+        @test h isa FrequencySeries
+        @test parent(h) ≈ parent(rfft(x))
+        @test grid_metadata(h) == grid_metadata(rfft(x))
+        @test parent(x) == a
+        # The inverse is the opposite plan between the same grids.
+        q = inv(p)
+        @test q isa AbstractFFTs.Plan{ComplexF64}
+        @test size(q) == AbstractFFTs.output_size(p) && AbstractFFTs.output_size(q) == size(p)
+        back = q * h
+        @test back isa TimeSeries
+        @test parent(back) ≈ a
+        @test grid_metadata(back) == grid_metadata(x)
+        @test q.scale ≈ n * frequency_spacing(h)
+        @test inv(q).scale ≈ sampling_interval(x)
+        @test parent(inv(q) * x) ≈ parent(h)
+        @test grid_metadata(inv(q)) == grid_metadata(p)
+        # A spectrum without a recorded length gets one from the inverse's inverse.
+        bare = FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = nothing)
+        qb = plan_irfft(bare, n)
+        @test time_samples(inv(qb) * (qb * bare)) == n
+        @test_throws ArgumentError plan_irfft(bare)
+        @test parent(plan_irfft(h) * h) ≈ a
+        # Preallocated output through mul!, with series or raw storage.
+        out = similar(h)
+        @test mul!(out, p, x) === out
+        @test parent(out) ≈ parent(h)
+        raw = zeros(ComplexF64, n ÷ 2 + 1, nc)
+        @test mul!(raw, p, a) === raw
+        @test raw ≈ parent(h)
+        @test_throws ArgumentError mul!(out, p, h)
+        @test_throws ArgumentError p * h
+        @test_throws ArgumentError q * x
+        @test_throws DimensionMismatch p * zeros(n + 1, nc)
+        @test_throws ArgumentError plan_rfft(h)
+        @test_throws ArgumentError plan_irfft(x, n)
+        @test_throws ArgumentError plan_rfft(x, 2)
+        @test ldiv!(zeros(n, nc), p, parent(h)) ≈ a
+    end
+    @test !isdefined(GWSeries, :plan_to_frequencydomain) && !isdefined(GWSeries, :transform)
 end

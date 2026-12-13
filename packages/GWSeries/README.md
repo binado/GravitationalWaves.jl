@@ -213,20 +213,24 @@ No absolute-GPS phase factor is applied. Imaginary DC/even-Nyquist components
 follow the backend's real-inverse convention.
 
 ```julia
-forward = plan_to_frequencydomain(x)
-h = transform(forward, x)
-inverse = plan_to_timedomain(h)
+forward = plan_rfft(x)          # SeriesFFTPlan <: AbstractFFTs.Plan, scale dt
+h = forward * x                 # FrequencySeries, same grid as rfft(x)
+inverse = inv(forward)          # opposite plan, scale n*df
+x2 = inverse * h
+inverse = plan_irfft(h, n)      # equivalent; n may be left out for a recorded length
+mul!(h, forward, x)             # preallocated output, series or raw arrays
 grid_metadata(forward)          # output constructor keywords
-transform!(h, forward, x)
-raw_h = transform(forward, parent(x))
+raw_h = forward * parent(x)
 ```
 
+`rfft(x)` returns `dt * DFT` and `irfft(h)` returns `n*df * IDFT` (the inverse with its `1/n`
+normalisation), so the two are inverses and `to_frequencydomain`/`to_timedomain` apply them.
 Prepared transforms use AbstractFFTs plans, physical scaling, and reusable private
 scratch storage. Inputs are preserved. Plans are not reentrant; use separate
 plans for concurrent tasks. Raw execution accepts prevalidated arrays; wrapped
-execution also checks metadata. DimensionalData's own AbstractFFTs methods (`plan_rfft`,
-`fft`, ...) are rejected for series because they apply an absolute-epoch phase and drop the
-grid; use the physical methods above. Backend-specific preparation keywords pass to
+execution also checks metadata. DimensionalData's own AbstractFFTs methods (`fft`, `plan_fft`, ...)
+are rejected for series because they apply an absolute-epoch phase and drop the
+grid; `plan_rfft` and `plan_irfft` on a series are the physical plans above. Backend-specific preparation keywords pass to
 AbstractFFTs. Unsupported storage never silently moves to the CPU. Type-changing
 in-place series FFTs are rejected; use a plan with reusable output storage.
 

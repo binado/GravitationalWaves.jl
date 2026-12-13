@@ -1,6 +1,6 @@
 name = "TimeDomainWaveforms"
 uuid = "ae7d3aae-61cb-40f2-885e-45e14a2d8167"
-version = "0.1.0"
+version = "0.1.1"
 
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
@@ -22,7 +22,7 @@ ADTypes = "1"
 AbstractWaveforms = "0.3"
 ForwardDiff = "1"
 GWParameterConversion = "0.1"
-GWSeries = "0.2"
+GWSeries = "0.3"
 LinearAlgebra = "1"
 StaticArrays = "1"
 Test = "1"

@@ -1,7 +1,7 @@
 name = "GWDetectors"
 uuid = "925a6270-1375-4f25-9f91-47b2a6fb8ffd"
 authors = ["binado <bernardopveronese@gmail.com>"]
-version = "0.2.0"
+version = "0.3.0"
 
 [deps]
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
@@ -18,7 +18,7 @@ TestItemRunner = "1"
 DifferentiationInterface = "0.7"
 Mooncake = "0.5"
 TOML = "1"
-GWSeries = "0.2"
+GWSeries = "0.3"
 Aqua = "0.8"
 ForwardDiff = "1"
 JET = "0.12, 0.13"

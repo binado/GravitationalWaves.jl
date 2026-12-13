@@ -4,8 +4,9 @@ using GWSeries: TimeSeries, channels, reference_time
 using TimeseriesBase: Timeseries, times
 import TimeseriesTools as TT
 
-# Called directly, TimeseriesTools' spectra on a series differ from its native arrays
-# (about 0.4% for Welch estimates), so route them through the native wrapper.
+# TimeseriesTools normalises power spectra by `duration`, which GWSeries defines as `N*dt`
+# but TimeseriesBase as `last(times) - first(times)`; called directly, spectra of a series
+# differ from the native arrays by N/(N-1). Route them through the native wrapper.
 TT.powerspectrum(x::TimeSeries, args...; kwargs...) = TT.powerspectrum(Timeseries(x), args...; kwargs...)
 TT.energyspectrum(x::TimeSeries, args...; kwargs...) = TT.energyspectrum(Timeseries(x), args...; kwargs...)
 

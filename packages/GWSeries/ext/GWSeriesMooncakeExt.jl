@@ -3,10 +3,10 @@ module GWSeriesMooncakeExt
 using GWSeries, AbstractFFTs, ChainRulesCore
 using Mooncake: Mooncake, @is_primitive, MinimalCtx, CoDual, NoRData, primal, tangent
 
-@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_rfft), Matrix{P}, P} where {P <: Union{Float32, Float64}}
+@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_rfft), Array{P}, P} where {P <: Union{Float32, Float64}}
 
 function Mooncake.rrule!!(
-        ::CoDual{typeof(GWSeries.physical_rfft)}, x::CoDual{Matrix{P}}, dt::CoDual{P},
+        ::CoDual{typeof(GWSeries.physical_rfft)}, x::CoDual{<:Array{P}}, dt::CoDual{P},
     ) where {P <: Union{Float32, Float64}}
     a, scale = primal(x), primal(dt)
     raw, fft_pullback = ChainRulesCore.rrule(AbstractFFTs.rfft, a, 1)

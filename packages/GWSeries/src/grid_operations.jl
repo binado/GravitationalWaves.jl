@@ -32,6 +32,9 @@ consumers such as noise metrics, which deliberately have no epoch.
 """
 check_same_frequency_grid(a::AbstractRange, b::AbstractRange) = check_range(a, b, "origins")
 
+"""`:` for every dimension after the first, so row selections work for vector and matrix series alike."""
+trailing_colons(x) = map(Returns(:), Base.tail(size(x)))
+
 function boundary_index(x, boundary::Real)
     grid = coordinates(x)
     origin, spacing = first(grid), step(grid)
@@ -57,7 +60,7 @@ are in seconds on the relative grid, i.e. measured from `reference_time`. Throws
 function crop(x::TimeSeries; start::Real, stop::Real)
     lo, hi = boundary_index(x, start), boundary_index(x, stop)
     lo <= hi || throw(ArgumentError("crop start must precede stop"))
-    return x[(lo + 1):hi, :]
+    return x[(lo + 1):hi, trailing_colons(x)...]
 end
 
 """Zero-pad time sample counts, shifting the origin when padding before."""
@@ -66,9 +69,9 @@ function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
     n = Base.checked_add(Base.checked_add(nsamples(x), Int(before)), Int(after))
     origin = first(coordinates(x)) - before * step(coordinates(x))
     isfinite(origin) && isfinite(origin + max(n - 1, 0) * step(coordinates(x))) || throw(ArgumentError("padded coordinates must be finite"))
-    data = similar(parent(x), (n, size(x, 2)))
+    data = similar(parent(x), (n, Base.tail(size(x))...))
     fill!(data, zero(eltype(data)))
-    data[(before + 1):(before + nsamples(x)), :] .= parent(x)
+    data[(before + 1):(before + nsamples(x)), trailing_colons(x)...] .= parent(x)
     m = merge(grid_metadata(x), (; start_time = origin))
     return reconstruct(x, data, m)
 end
@@ -91,9 +94,9 @@ function pad(h::FrequencySeries; time_samples = nothing)
     n = inverse_length(h, time_samples)
     n >= 2 || throw(ArgumentError("time_samples must be at least two"))
     offset = check_band(frequencies(h), n)
-    data = similar(parent(h), (n ÷ 2 + 1, size(h, 2)))
+    data = similar(parent(h), (n ÷ 2 + 1, Base.tail(size(h))...))
     fill!(data, zero(eltype(data)))
-    data[(offset + 1):(offset + nsamples(h)), :] .= parent(h)
+    data[(offset + 1):(offset + nsamples(h)), trailing_colons(h)...] .= parent(h)
     return FrequencySeries(data; grid_metadata(h)..., minimum_frequency = 0, time_samples = n)
 end
 

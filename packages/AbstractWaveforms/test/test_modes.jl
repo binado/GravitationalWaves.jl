@@ -104,6 +104,9 @@ end
     @test gfd(TimeGrid(times(prototype)), p) == evaluated
     fd_prototype = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channels = (:unused,))
     @test parent(gfd(fd_prototype, p)) == outfd
+    univariate = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channel = :unused)
+    polarizations = hphc_fd(univariate, p, gfd)
+    @test parent(polarizations) == outfd && channels(polarizations) == (:plus, :cross)
     @test parent(gfd(prototype, p)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
     reordered_out = hphc_fd(f, p, SyntheticModes(td, reordered))

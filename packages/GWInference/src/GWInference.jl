@@ -8,7 +8,7 @@ import ForwardDiff
 using GWDetectors: project_fd
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
-using GWSeries: SpectralGrid, FrequencySeries, frequencies, epoch, start_time, reference_time, frequency_spacing, check_same_frequency_grid, check_coordinate
+using GWSeries: SpectralGrid, FrequencySeries, frequencies, start_time, reference_time, frequency_spacing, check_same_frequency_grid, check_coordinate
 using LinearAlgebra: Symmetric
 
 export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
@@ -70,7 +70,8 @@ function GaussianLikelihood(model::DetectorSignal, data::FrequencySeries, metric
     check_same_frequency_grid(model.frequencies, frequencies(data))
     df = frequency_spacing(data)
     check_coordinate(df, metric.df, df, "frequency spacings")
-    check_coordinate(model.reference_time + model.start_time, epoch(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
+    # Subtract the references first: summing GPS-scale references with relative starts would round away the offset the phases keep.
+    check_coordinate((model.reference_time - reference_time(data)) + model.start_time, start_time(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
     return GaussianLikelihood(model, parent(data), metric)
 end
 

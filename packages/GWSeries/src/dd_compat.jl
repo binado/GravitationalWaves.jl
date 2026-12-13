@@ -9,17 +9,18 @@ for D in (:TimeGridDim, :SpectralGridDim)
         ga, gb = parent(lookup(a)), parent(lookup(b))
         if val && comparable_grids(ga, gb)
             if isnothing(msg)
-                grids_agree(ga, gb) || return false
+                grids_agree(check_grid, ga, gb) || return false
             else
                 check_grid(ga, gb)
             end
             val = false
         elseif val && same_grid_kind(ga, gb)
-            # Unequal lengths still allow singleton broadcasting, but never across reference times.
+            # Unequal lengths still allow singleton broadcasting, but never across references,
+            # spacings or phase references.
             if isnothing(msg)
-                ga.reference == gb.reference || return false
+                grids_agree(check_singleton_grid, ga, gb) || return false
             else
-                check_reference(ga.reference, gb.reference)
+                check_singleton_grid(ga, gb)
             end
         end
         return invoke(Dimensions._comparedims2, Tuple{Dimension, Dimension}, a, b; val, msg, kw...)

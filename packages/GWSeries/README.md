@@ -60,13 +60,13 @@ Grid and storage checks are public qualified functions. Use
 
 | 0.2 | 0.3 |
 |---|---|
-| `TimeSeries(...; epoch = t)` (absolute) | `start_time` plus `reference_time` (default `0`). `epoch(x) = reference_time(x) + start_time(x)` is still an accessor; `epoch=` now throws a `MethodError`. |
-| `duration(x) = N * dt` | `duration(x)` is TimeseriesBase's span `(N - 1) * dt`. The FFT period `N * dt` is `GWSeries.fft_period(x)`. `duration`, `samplingrate` and `samplingperiod` are re-exported from TimeseriesBase (#109). |
+| `TimeSeries(...; epoch = t)` (absolute) | `start_time` plus `reference_time` (default `0`). `epoch(x) = reference_time(x) + start_time(x)` is still an accessor; `epoch=` now throws an `ArgumentError` that points here. |
+| `duration(x) = N * dt` | **Silent behaviour change:** `duration(x)` is TimeseriesBase's span `(N - 1) * dt`, so code that used it as the FFT period (for example `df = 1 / duration(x)`) is now off by one sample and raises no error. The FFT period `N * dt` is `GWSeries.fft_period(x)`. `duration`, `samplingrate` and `samplingperiod` are re-exported from TimeseriesBase (#109). |
 | Package-specific shape and dimensions | TimeseriesBase `𝑡` / `𝑓` / `Var` dimensions (#105). Univariate vector series come from `channel = :H1` or `x[Var = At(:H1)]`, and `grid_metadata` reports `channel` for them (#107). |
 | `plan_to_frequencydomain`, `plan_to_timedomain`, `transform` | AbstractFFTs plans (#108): `forward = plan_rfft(x)`, `h = forward * x`, `inverse = inv(forward)` (or `plan_irfft(h, n)`), `mul!(h, forward, x)`. One-shot calls are `rfft(x)`, `irfft(h)`, `to_frequencydomain` and `to_timedomain`. |
 | TimeseriesTools `powerspectrum` / `energyspectrum` adapters | Removed; `duration` now agrees with TimeseriesBase, so the native TimeseriesTools estimates work on a series directly (#109). |
 | Keyword constructors only | Positional `TimeSeries(data, range, channel(s); reference_time)` and `FrequencySeries(data, range, channel(s); reference_time, start_time, time_samples)` (#109). |
-| GWDetectors `project_fd(!)` with `epoch`; GMST keyword `reference_time` | `start_time` plus `reference_time` replace `epoch`; the GMST keyword is now `gmst_time`. |
+| GWDetectors `project_fd(!)` with `epoch`; GMST keyword `reference_time` | `start_time` plus `reference_time` replace `epoch`; the GMST keyword is now `gmst_time`. **Silent behaviour change:** a `reference_time=` passed for the GMST time is now read as the grid reference and raises no error, so rename it. |
 | GWInference `DetectorSignal.epoch` | `DetectorSignal.start_time` and `DetectorSignal.reference_time` fields. |
 
 A `reference_time` of zero is the default and means "no reference", so code that only
@@ -92,7 +92,7 @@ TT.nyquist(x)                  # 2048 Hz
 filtered = TT.bandpass(x, [20.0, 500.0])
 phase = TT.analyticphase(filtered)
 slow = TT.downsample(filtered, 2)
-TT.samplingrate(slow)          # 2048 Hz, same epoch and channels
+TT.samplingrate(slow)          # 2048 Hz; reference time and channels are kept
 power = TT.powerspectrum(x)
 TT.freqs(power)                # frequency bins of the estimate
 ```
@@ -103,9 +103,10 @@ Fourier coefficients and invertible spectra. `TT.freqs(h)` returns the same
 range as `frequencies(h)` for a GWSeries spectrum or band.
 
 For algorithms that require native time and variable dimensions, use
-`native = TT.Timeseries(x)`. This shares sample storage and uses `𝑡` and `Var`
-in place of `𝑡` and `Var`. Changes to the samples affect both arrays.
-Keep the GWSeries wrapper when combining signals that require GPS grid checks.
+`native = TT.Timeseries(x)`. This shares sample storage and keeps the `𝑡` and `Var`
+dimensions, but replaces the grid with a plain range of relative times, so the
+`reference_time` and the grid checks are dropped. Changes to the samples affect both arrays.
+Keep the GWSeries wrapper when combining signals that require grid and reference-time checks.
 
 `duration(x)` is TimeseriesBase's span `last(times(x)) - first(times(x))`, `(N - 1) * dt`, on
 a GWSeries series and on the native array alike, so TimeseriesTools spectral estimates need no
@@ -117,7 +118,7 @@ adapters. The FFT period `N * dt = 1 / frequency_spacing(rfft(x))` is `GWSeries.
 ### Plotting with Makie
 
 Load a Makie backend such as CairoMakie to plot all channels as lines with a
-legend. Time is shown in seconds relative to the GPS epoch; frequency is in Hz.
+legend. Time is shown in seconds since `epoch(x)`; frequency is in Hz.
 Complex frequency series require an explicit representation: `:magnitude`,
 `:phase`, `:real`, or `:imaginary`. Real frequency values are plotted as stored.
 
@@ -148,7 +149,7 @@ the series guarantees.
 x[Var = At(:H1)]               # univariate TimeSeries (vector); channel kept in refdims
 x[Var = At([:L1, :H1])]        # TimeSeries, channels in the requested order
 x[101:200, :]                   # copy, advanced epoch
-x[𝑡 = t0 .. t0 + 1]       # closed interval of absolute GPS times
+x[𝑡 = t0 .. t0 + 1]       # closed interval of times relative to reference_time(x)
 x[1:2:end, :]                   # TimeSeries with doubled sampling interval
 view(x, 101:200, :)             # TimeSeries wrapping shared storage
 h[𝑓 = 20 .. 1024]            # FrequencySeries retaining epoch and FFT length
@@ -237,7 +238,7 @@ parent storage, series transforms and plans throw an `ArgumentError` naming the 
 Series transforms accept the sample axis as an integer, dimension type or instance,
 symbol, or supported `Val` form, including single-element tuple/vector arguments.
 Channel, multiple, empty, and unknown dimensions throw before backend execution.
-Series transforms act only on dimension one, preserve epoch and channels, and
+Series transforms act only on dimension one, preserve `start_time`, `reference_time` and channels, and
 use physical normalization. Transforms of `parent(x)` retain standard backend
 conventions. Real transforms support odd and even lengths; the original length is always required
 for an inverse, including inverse plans. An inverse requires `N÷2+1` bins starting at DC.
@@ -322,7 +323,7 @@ map to the following GWSeries conventions.
 
 | GWpy | GWSeries |
 |---|---|
-| `t0`, `dt`, `sample_rate` | `epoch` (or `start_time`), `sampling_interval`, `sampling_frequency` |
+| `t0`, `dt`, `sample_rate` | `start_time` (plus `reference_time`; `epoch` is their sum), `sampling_interval`, `sampling_frequency` |
 | `f0`, `df`, `frequencies` | `minimum_frequency`, `frequency_spacing`, `frequencies` |
 | One `channel` per series | Ordered `channels`, one per column on a shared grid |
 | Physical units on quantities | Supply numeric coordinates in seconds and Hz |

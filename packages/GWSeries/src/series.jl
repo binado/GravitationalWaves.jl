@@ -33,8 +33,9 @@ sample sits at `start_time` and at absolute time `reference_time + start_time`. 
 exactly one of `sampling_interval` and `sampling_frequency`. The grid is immutable; only
 the samples can change.
 
-The positional range form takes `start_time = first(t)` and `sampling_interval = step(t)`;
-a `Symbol` makes a univariate series and a tuple or vector of names a matrix series. The
+The positional range form takes `start_time = first(t)` and `sampling_interval = step(t)`, so
+the range needs at least two samples; a `Symbol` makes a univariate series and a tuple or
+vector of names a matrix series, also when the range is a [`TimeGrid`](@ref). The
 absolute start is [`epoch`](@ref) `= reference_time + start_time`.
 """
 struct TimeSeries{T, N, A <: AbstractVecOrMat{T}, D <: Union{TimeDims, TimeDims1}, R <: ChannelRefDims} <: AbstractSeries{T, N, D, A}
@@ -113,12 +114,20 @@ spectral_grid(a, m) = SpectralGrid(m.frequency_spacing, size(a, 1), m.start_time
 FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), ChannelNames(m.channels))
 FrequencySeries(a::AbstractVector, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), m.channel)
 
-# Grids are ranges too; a grid with plain channel names must keep its reference.
-TimeSeries(a::AbstractArray, grid::TimeGrid, names) = TimeSeries(a, grid, ChannelNames(channel_order(names)))
-FrequencySeries(a::AbstractArray, grid::SpectralGrid, names) = FrequencySeries(a, grid, ChannelNames(channel_order(names)))
+# Grids are ranges too; a grid with plain channel names must keep its reference. As for the
+# range forms below, a tuple or vector of names always gives a matrix series.
+TimeSeries(a::AbstractArray, grid::TimeGrid, names) = TimeSeries(matrix_storage(a), grid, ChannelNames(channel_order(names)))
+FrequencySeries(a::AbstractArray, grid::SpectralGrid, names) = FrequencySeries(matrix_storage(a), grid, ChannelNames(channel_order(names)))
+# `ChannelNames` is a vector of names too, so it would match the methods above and recurse
+# forever; reaching these means no method above fits the storage and the channels.
+TimeSeries(a::AbstractArray, ::TimeGrid, names::ChannelNames) = throw(storage_channels_mismatch(a, names))
+FrequencySeries(a::AbstractArray, ::SpectralGrid, names::ChannelNames) = throw(storage_channels_mismatch(a, names))
+storage_channels_mismatch(a, names) =
+    DimensionMismatch("storage of size $(size(a)) cannot hold the $(length(names)) channel(s) $(Tuple(names)); use a vector for one channel and a matrix with one column per channel")
 
-function check_range_length(a, r)
+function check_range_length(a, r, spacing = "sampling_interval")
     length(r) == size(a, 1) || throw(DimensionMismatch("range length $(length(r)) does not match the number of rows $(size(a, 1))"))
+    length(r) >= 2 || throw(ArgumentError("a range of $(length(r)) sample(s) has no spacing; use the keyword form with `$spacing`"))
     return nothing
 end
 function TimeSeries(a::AbstractArray, t::AbstractRange, channel::Symbol; reference_time = 0.0)
@@ -130,11 +139,11 @@ function TimeSeries(a::AbstractArray, t::AbstractRange, channels; reference_time
     return TimeSeries(a; channels, start_time = first(t), sampling_interval = step(t), reference_time)
 end
 function FrequencySeries(a::AbstractArray, f::AbstractRange, channel::Symbol; kwargs...)
-    check_range_length(a, f)
+    check_range_length(a, f, "frequency_spacing")
     return FrequencySeries(a; channel, frequencies = f, kwargs...)
 end
 function FrequencySeries(a::AbstractArray, f::AbstractRange, channels; kwargs...)
-    check_range_length(a, f)
+    check_range_length(a, f, "frequency_spacing")
     return FrequencySeries(a; channels, frequencies = f, kwargs...)
 end
 """Rebuild a series of the same kind from storage and validated [`grid_metadata`](@ref)."""
@@ -189,7 +198,15 @@ function time_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, cha
     return (; start_time = t0, reference_time = ref, sampling_interval = spacing, channels = channel_order(channels))
 end
 
+# The absolute `epoch` keyword of GWSeries 0.2 would otherwise fail inside the metadata helpers.
+function check_keywords(kwargs)
+    haskey(kwargs, :epoch) &&
+        throw(ArgumentError("the `epoch` keyword was removed in GWSeries 0.3; use `start_time` and `reference_time` (see the migration guide in the GWSeries README)"))
+    return nothing
+end
+
 function TimeSeries(a; channel = nothing, channels = nothing, kwargs...)
+    check_keywords(kwargs)
     data, names = series_storage(a, channel, channels)
     m = time_metadata(; kwargs..., channels = names)
     check_storage(data, m.channels)
@@ -208,6 +225,7 @@ function frequency_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0
 end
 
 function FrequencySeries(a; frequencies::Union{Nothing, AbstractRange} = nothing, channel = nothing, channels = nothing, kwargs...)
+    check_keywords(kwargs)
     data, names = series_storage(a, channel, channels)
     m = if frequencies === nothing
         frequency_metadata(; kwargs..., channels = names)

@@ -1,9 +1,10 @@
 """
     check_same_grid(a, b)
 
-Validate equal series kind, sample count, grid, epoch, and ordered channels; return nothing.
-Throws `ArgumentError` (or `DimensionMismatch` for counts) naming the differing
-quantity, both values, and the tolerance.
+Validate equal series kind, sample count, grid, reference time, epoch, and ordered channels;
+return nothing. Throws `ArgumentError` (or `DimensionMismatch` for counts) naming the
+differing quantity, both values, and the tolerance. Reference times are labels and must be
+identical (see [`reference_time`](@ref)); every other coordinate uses the tolerance.
 
 Coordinates are compared with a few-ulp tolerance (see the README), not exactly;
 identical values always pass. Time series compare the epoch as the grid origin.
@@ -55,7 +56,7 @@ end
 Copy the half-open interval `[start, stop)` with grid-aligned boundaries. Bounds
 are in seconds on the relative grid, i.e. measured from `reference_time`. Throws
 `ArgumentError` for non-finite, off-grid, or out-of-extent boundaries and when
-`start` follows `stop`.
+`start` follows `stop`. An empty interval (`start == stop`) gives an empty series.
 """
 function crop(x::TimeSeries; start::Real, stop::Real)
     lo, hi = boundary_index(x, start), boundary_index(x, stop)
@@ -119,9 +120,11 @@ end
 
 Return `x` with its reference time set to `t_ref` while every absolute sample time stays
 fixed: the relative grid moves by `reference_time(x) - t_ref`. This is the alignment step
-that lets series with different references pass the compatibility checks. The shift must
-be small enough that the shifted grid is still resolvable in floating point; otherwise an
-`ArgumentError` is thrown rather than silently losing precision.
+that lets series with different references pass the compatibility checks. The shifted start
+is rounded to its own precision, so the absolute times can move by about one ulp of the
+reference (some 238 ns at GPS magnitude in `Float64`); an `ArgumentError` is thrown when the
+shifted grid is not resolvable or the absolute start moves by more than the few-ulp grid
+tolerance. Use `BigFloat` metadata when sub-ulp timing matters.
 """
 function reference_time(x::AbstractSeries, t_ref::Real)
     ref = metadata_value(t_ref)
@@ -130,5 +133,6 @@ function reference_time(x::AbstractSeries, t_ref::Real)
     # Subtracting the references first keeps the result accurate; resolvability guards the rest.
     spacing = x isa TimeSeries ? sampling_interval(x) : inv(something(time_samples(x), 2 * nsamples(x)) * frequency_spacing(x))
     coordinate_tolerance(start, start, spacing, "shifted start time")
+    check_coordinate(ref + start, epoch(x), spacing, "shifted epoch")
     return reconstruct(x, parent(x), merge(grid_metadata(x), (; start_time = start, reference_time = ref)))
 end

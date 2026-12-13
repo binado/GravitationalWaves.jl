@@ -23,6 +23,28 @@ adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking:** `duration` is TimeseriesBase's span `(N - 1) * dt`; `duration`,
   `samplingrate` and `samplingperiod` are re-exported from TimeseriesBase (#109).
 
+### Downstream breaking changes
+
+These ship with GWSeries 0.3.0 (GWDetectors 0.3.0, GWInference 0.2.0); neither package keeps its own changelog.
+
+- GWDetectors `project_fd(!)`: `start_time` and `reference_time` replace `epoch`, and the GMST
+  keyword formerly called `reference_time` is now `gmst_time`. Old calls that pass
+  `reference_time=` for the GMST time are not rejected: the value is read as the grid reference.
+- GWInference `DetectorSignal`: `start_time` and `reference_time` fields replace `epoch`.
+
+### Fixed
+
+- Positional constructors with a grid and a mismatched storage shape raise a
+  `DimensionMismatch` instead of recursing; `TimeSeries(vector, grid, (:H1,))` gives a matrix
+  series, as the range forms do.
+- `TimeGrid` rejects non-finite coordinates and non-positive steps; grids with different
+  references (or spectra with different phase references) are no longer `==`.
+- Positional range forms reject ranges shorter than two samples, whose spacing is undefined.
+- The removed `epoch=` keyword raises an `ArgumentError` that points to the migration guide.
+- A plan applied to a series of the other dimensionality raises a `DimensionMismatch`.
+- Broadcasting a single-sample spectrum or series checks the reference, spacing and phase
+  reference; `reference_time(x, t)` checks that the absolute start is preserved.
+
 ### Removed
 
 - **Breaking:** the absolute `epoch =` constructor keyword; use `start_time` and

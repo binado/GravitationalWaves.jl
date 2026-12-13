@@ -9,8 +9,10 @@ time of a sample is `reference + t`; the reference defaults to zero, so a grid b
 absolute times is its own absolute grid. Keeping the large offset out of the range lets
 the grid tolerance act on small numbers (one ulp near GPS 1.1e9 s is about 238 ns).
 
-References are labels, not measurements: grids with different references never compare
-equal. Slicing with a positive-step integer range returns a `TimeGrid` with the same
+The times must be finite and strictly increasing, so a non-positive or non-finite step is
+rejected. References are labels, not measurements: grids with different references never
+compare equal (`==` and `isequal` between grids include the reference, while a grid still
+equals a plain range with the same values). Slicing with a positive-step integer range returns a `TimeGrid` with the same
 reference; any other index returns plain values, so reordered or irregular selections stop
 being series. Coordinates are any `Real`, so starts that depend on differentiated
 parameters (dual numbers) are allowed.
@@ -20,8 +22,15 @@ struct TimeGrid{T <: Real, R <: AbstractRange{T}, S <: Real} <: AbstractRange{T}
     reference::S
     function TimeGrid(times::AbstractRange{T}, reference::S) where {T <: Real, S <: Real}
         isfinite(reference) || throw(ArgumentError("reference time must be finite"))
+        check_time_grid(times)
         return new{T, typeof(times), S}(times, reference)
     end
+end
+# The lookup built from a grid declares it forward-ordered and regular, so enforce that here.
+function check_time_grid(times)
+    isfinite(step(times)) && step(times) > 0 || throw(ArgumentError("time step must be finite and positive"))
+    isempty(times) || isfinite(first(times)) && isfinite(last(times)) || throw(ArgumentError("time coordinates must be finite"))
+    return nothing
 end
 TimeGrid(times::AbstractRange; reference::Real = 0.0) = TimeGrid(times, reference)
 function TimeGrid(start::Real, step::Real, len::Integer; reference::Real = 0.0)
@@ -103,6 +112,16 @@ function Base.getindex(g::TimeGrid, r::AbstractRange{<:Integer})
     step(r) > 0 && isfinite(first(times)) && isfinite(step(times)) || return times
     return TimeGrid(times, g.reference)
 end
+
+# References and recorded records are labels: grids that differ in them are not equal, even
+# when their values are. Hashing stays that of the values, which is consistent with `==`
+# since equal grids have equal values. Against a plain range only the values are compared.
+Base.:(==)(a::TimeGrid, b::TimeGrid) = a.reference == b.reference && parent(a) == parent(b)
+Base.isequal(a::TimeGrid, b::TimeGrid) = isequal(a.reference, b.reference) && isequal(parent(a), parent(b))
+Base.:(==)(a::SpectralGrid, b::SpectralGrid) =
+    a.reference == b.reference && a.start == b.start && a.recorded_samples == b.recorded_samples && parent(a) == parent(b)
+Base.isequal(a::SpectralGrid, b::SpectralGrid) =
+    isequal(a.reference, b.reference) && isequal(a.start, b.start) && a.recorded_samples == b.recorded_samples && isequal(parent(a), parent(b))
 function Base.getindex(g::SpectralGrid, r::AbstractRange{<:Integer})
     bins = parent(g)[r]
     step(r) == 1 || return bins

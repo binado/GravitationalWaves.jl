@@ -122,7 +122,8 @@ end
     # A grid with plain names keeps its reference.
     g = TimeGrid(10.0, 0.25, 8; reference = 100.0)
     @test reference_time(TimeSeries(a, g, (:H1, :L1))) == 100
-    @test reference_time(TimeSeries(v, g, (:H1,))) == 100 && ndims(TimeSeries(v, g, (:H1,))) == 1
+    # Names in a tuple give a one-column matrix for a grid too, as for a range.
+    @test reference_time(TimeSeries(v, g, (:H1,))) == 100 && ndims(TimeSeries(v, g, (:H1,))) == 2
     @test reference_time(TimeSeries(v, g, :H1)) == 100
     @test_throws DimensionMismatch TimeSeries(v, t[1:4], :H1)
     @test_throws DimensionMismatch TimeSeries(a, t[1:4], (:H1, :L1))
@@ -137,4 +138,65 @@ end
     sg = SpectralGrid(0.5, 4, 1.0, 6; reference = 5.0)
     @test reference_time(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 5
     @test time_samples(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
+end
+
+@testitem "Plans keep the reference time" setup = [Common] begin
+    t_ref = 1126259460.0
+    for n in (7, 8)
+        x = TimeSeries(randn(MersenneTwister(n), n, 2); start_time = 0.25, reference_time = t_ref, sampling_interval = 0.125, channels = (:H1, :L1))
+        p = plan_rfft(x)
+        h = p * x
+        @test reference_time(h) == t_ref && start_time(h) == 0.25 && epoch(h) == epoch(x)
+        @test grid_metadata(h) == grid_metadata(rfft(x))
+        y = inv(p) * h
+        @test grid_metadata(y) == grid_metadata(x)
+        @test parent(y) ≈ parent(x)
+        @test grid_metadata(plan_irfft(h, n) * h) == grid_metadata(x)
+        @test inv(plan_irfft(h, n)) * y ≈ h
+        # A destination with another reference is rejected before anything is written.
+        other = reference_time(rfft(x), t_ref + 1.0)
+        @test_throws "reference times differ" mul!(other, p, x)
+        @test_throws "reference times differ" p * timeshift(x, 1.0)
+    end
+end
+
+@testitem "Prepared plans keep the storage precision" setup = [Common] begin
+    x = TimeSeries(randn(MersenneTwister(5), Float32, 8); channel = :H1, sampling_interval = 0.125)
+    p = plan_rfft(x)
+    @test p.scale isa Float32
+    h = p * x
+    @test eltype(h) == ComplexF32
+    @test eltype(inv(p) * h) == Float32
+    @test parent(h) ≈ parent(rfft(x)) rtol = 1.0e-5
+end
+
+@testitem "FFT period and duration" setup = [Common] begin
+    for n in (7, 8, 33), nc in (1, 2)
+        names = Tuple(Symbol(:c, i) for i in 1:nc)
+        x = TimeSeries(randn(MersenneTwister(n), n, nc); sampling_interval = 0.125, channels = names)
+        @test GWSeries.fft_period(x) == n * 0.125
+        @test duration(x) == (n - 1) * 0.125
+        @test GWSeries.fft_period(x) - duration(x) == 0.125
+        @test frequency_spacing(rfft(x)) == inv(GWSeries.fft_period(x))
+    end
+    u = TimeSeries(randn(MersenneTwister(1), 9); channel = :H1, sampling_interval = 0.5)
+    @test GWSeries.fft_period(u) == 4.5 && duration(u) == 4.0
+    single = TimeSeries([1.0]; channel = :H1, sampling_interval = 0.5)
+    @test duration(single) == 0 && GWSeries.fft_period(single) == 0.5
+end
+
+@testitem "Time shifts and reference changes under AD" tags = [:ad] setup = [Common] begin
+    using ForwardDiff
+    base = TimeSeries(ones(4, 2); start_time = 0.5, reference_time = 100.0, sampling_interval = 0.25, channels = (:H1, :L1))
+    # d epoch / d Δt = 1 through timeshift; the grid, samples and start are untouched.
+    @test ForwardDiff.derivative(Δ -> epoch(timeshift(base, Δ)), 3.0) == 1.0
+    @test ForwardDiff.derivative(Δ -> reference_time(timeshift(base, Δ)), 3.0) == 1.0
+    @test ForwardDiff.derivative(Δ -> start_time(timeshift(base, Δ)), 3.0) == 0.0
+    # A dual reference time passes through the series constructor.
+    moved(t) = TimeSeries(ones(4, 2); start_time = 0.5, reference_time = t, sampling_interval = 0.25, channels = (:H1, :L1))
+    @test ForwardDiff.derivative(t -> epoch(moved(t)), 100.0) == 1.0
+    # A dual reference keeps the relative start when the series is realigned to a fixed reference.
+    @test ForwardDiff.derivative(t -> start_time(reference_time(moved(t), 100.0)), 100.0) ≈ 1.0
+    # Spectra carry the shifted reference as well.
+    @test ForwardDiff.derivative(Δ -> epoch(timeshift(rfft(base), Δ)), 3.0) == 1.0
 end

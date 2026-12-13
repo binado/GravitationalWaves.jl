@@ -59,6 +59,10 @@ function physical_rfft(a::AbstractVecOrMat{<:Real}, dt::Real)
     return AbstractFFTs.rfft(a, 1) .* dt
 end
 
+# Plan scales follow the storage precision, so a Float32 plan does not widen to Float64 and
+# narrow again on every application. Other metadata types (dual numbers) pass through.
+scale_like(a, x) = x isa AbstractFloat ? convert(float(real(eltype(a))), x) : x
+
 """
 Physical `dt * rfft` along the samples: the discrete Fourier transform scaled by the sampling
 interval, so spectra carry units of amplitude per Hz. The loaded AbstractFFTs backend owns execution.
@@ -159,7 +163,7 @@ function AbstractFFTs.plan_rfft(s::TimeSeries{<:Real}, dims = 1; kwargs...)
     fft = AbstractFFTs.plan_rfft(input, 1; kwargs...)
     shape = (nsamples(s) ÷ 2 + 1, Base.tail(size(s))...)
     work = similar(input, Complex{real(eltype(input))}, shape)
-    return SeriesFFTPlan{Forward}(fft, input, work, grid_metadata(s), fourier_metadata(s), sampling_interval(s))
+    return SeriesFFTPlan{Forward}(fft, input, work, grid_metadata(s), fourier_metadata(s), scale_like(input, sampling_interval(s)))
 end
 AbstractFFTs.plan_rfft(s::TimeSeries, dims = 1; kwargs...) = throw(ArgumentError("wrapped forward transforms require real samples"))
 AbstractFFTs.plan_rfft(s::FrequencySeries, dims = 1; kwargs...) = throw(ArgumentError("the series is already a spectrum; use plan_irfft"))
@@ -179,7 +183,7 @@ function AbstractFFTs.plan_irfft(s::FrequencySeries, n::Integer, dims = 1; kwarg
     require_backend(input, true)
     fft = AbstractFFTs.plan_irfft(input, n, 1; kwargs...)
     work = similar(input, real(eltype(input)), (n, Base.tail(size(s))...))
-    return SeriesFFTPlan{Inverse}(fft, input, work, grid_metadata(s), inverse_metadata(s, n), n * frequency_spacing(s))
+    return SeriesFFTPlan{Inverse}(fft, input, work, grid_metadata(s), inverse_metadata(s, n), scale_like(work, n * frequency_spacing(s)))
 end
 AbstractFFTs.plan_irfft(s::FrequencySeries; kwargs...) = AbstractFFTs.plan_irfft(s, inverse_length(s, nothing); kwargs...)
 AbstractFFTs.plan_irfft(s::TimeSeries, n::Integer, dims = 1; kwargs...) = throw(ArgumentError("the series is in the time domain; use plan_rfft"))
@@ -192,12 +196,12 @@ plan and `dt` for the inverse of an inverse plan. It reuses the backend plan's o
 """
 function Base.inv(p::SeriesFFTPlan{Forward})
     output = p.output_metadata
-    return SeriesFFTPlan{Inverse}(inv(p.fft), similar(p.work), similar(p.input), output, p.input_metadata, size(p.input, 1) * output.frequency_spacing)
+    return SeriesFFTPlan{Inverse}(inv(p.fft), similar(p.work), similar(p.input), output, p.input_metadata, scale_like(p.input, size(p.input, 1) * output.frequency_spacing))
 end
 function Base.inv(p::SeriesFFTPlan{Inverse})
     output = p.output_metadata
     recorded = merge(p.input_metadata, (; time_samples = size(p.work, 1)))
-    return SeriesFFTPlan{Forward}(inv(p.fft), similar(p.work), similar(p.input), output, recorded, output.sampling_interval)
+    return SeriesFFTPlan{Forward}(inv(p.fft), similar(p.work), similar(p.input), output, recorded, scale_like(p.work, output.sampling_interval))
 end
 AbstractFFTs.plan_inv(p::SeriesFFTPlan) = inv(p)
 
@@ -211,14 +215,17 @@ function transform_storage!(destination::AbstractArray, p::SeriesFFTPlan, input:
 end
 
 # The plan's metadata is already validated, so compare grids through the trusted constructor.
-function check_plan_series(::Type{S}, s::S, meta, role) where {S <: AbstractSeries}
+function check_plan_series(::Type{S}, s::S, meta, role, shape) where {S <: AbstractSeries}
+    # Univariate and matrix series differ in their metadata keys, so compare the rank first.
+    ndims(s) == length(shape) ||
+        throw(DimensionMismatch("transform $role was prepared for $(length(shape))-dimensional storage, got a series with $(ndims(s)) dimension(s)"))
     check_same_grid(reconstruct(s, parent(s), meta), s)
     return nothing
 end
-check_plan_series(::Type, s, meta, role) = throw(ArgumentError("series kind does not match transform $role"))
-check_plan_input(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(input_type(p), s, p.input_metadata, "input")
+check_plan_series(::Type, s, meta, role, shape) = throw(ArgumentError("series kind does not match transform $role"))
+check_plan_input(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(input_type(p), s, p.input_metadata, "input", size(p.input))
 check_plan_input(::SeriesFFTPlan, ::AbstractArray) = nothing
-check_plan_destination(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(output_type(p), s, grid_metadata(p), "output")
+check_plan_destination(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(output_type(p), s, grid_metadata(p), "output", size(p.work))
 check_plan_destination(::SeriesFFTPlan, ::AbstractArray) = nothing
 storage(s::AbstractSeries) = parent(s)
 storage(a::AbstractArray) = a

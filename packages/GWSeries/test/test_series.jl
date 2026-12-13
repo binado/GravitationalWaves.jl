@@ -33,8 +33,8 @@ end
     @test duration(x) == 7 / 8
     @test GWSeries.fft_period(x) == 1
     @test epoch(x) == reference_time(x) + start_time(x)
-    @test_throws MethodError TimeSeries(a; epoch = 1, sampling_interval = 1, channels = channels(x))
-    @test_throws MethodError FrequencySeries(complex.(a); epoch = 1, frequency_spacing = 1, channels = channels(x))
+    @test_throws ArgumentError TimeSeries(a; epoch = 1, sampling_interval = 1, channels = channels(x))
+    @test_throws ArgumentError FrequencySeries(complex.(a); epoch = 1, frequency_spacing = 1, channels = channels(x))
     # Accessors return raw Base ranges; the grid types live in the lookups.
     @test times(x) isa StepRangeLen
     @test parent(lookup(x, 𝑡)) isa TimeGrid

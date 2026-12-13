@@ -8,7 +8,7 @@ end
     for n in (7, 8), nc in (1, 2), dt in (0.125, 1 / 2048)
         a = reshape(sin.(1.0:(n * nc)), n, nc)
         saved = copy(a)
-        meta = (; epoch = -0.2, sampling_interval = dt, channels = ntuple(i -> Symbol(:c, i), nc))
+        meta = (; start_time = -0.2, sampling_interval = dt, channels = ntuple(i -> Symbol(:c, i), nc))
         fourier(x) = parent(to_frequencydomain(TimeSeries(x; meta...)))
         dft = [dt * cis(-2π * k * j / n) for k in 0:(n ÷ 2), j in 0:(n - 1)]
         @test fourier(a) ≈ dft * a
@@ -33,7 +33,7 @@ end
 @testitem "Mooncake through unrecorded spectrum metadata" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_ad] begin
     # Reading the grid records of a spectrum without a recorded length once crashed Mooncake's
     # rule compilation (a `Nothing`-typed field nested in the dims); keep this path compiled.
-    spectrum(x) = FrequencySeries(reshape([x[1], x[2], x[1] * x[2]], :, 1); epoch = 0.0, frequency_spacing = 1.0, channels = (:H1,))
+    spectrum(x) = FrequencySeries(reshape([x[1], x[2], x[1] * x[2]], :, 1); start_time = 0.0, frequency_spacing = 1.0, channels = (:H1,))
     loss(x) = (s = spectrum(x); sum(abs2, parent(s)) + something(time_samples(s), 0) + epoch(s))
     @test time_samples(spectrum([1.0, 2.0])) === nothing
     @test gradient(loss, AutoMooncake(; config = nothing), [1.5, 2.0]) ≈ gradient(loss, AutoForwardDiff(), [1.5, 2.0])

@@ -10,7 +10,8 @@ GWDetectors provides differentiable interferometer geometry, LAL-convention timi
   pinned leap-table behavior documented in the README.
 - Projection consumes plus/cross series and returns detector series on uniform
   integer-indexed frequency bins. Preserve LAL/bilby phase operation order; subtract
-  destination GPS epoch before adding the source offset to retain precision.
+  the destination `reference_time` and `start_time` (absolute start `reference_time + start_time`;
+  GMST uses `gmst_time`) before adding the source offset to retain precision.
 - Keep metadata and frequency/epoch configuration fixed for AD; raw projection
   accepts prevalidated arrays. Geometry validation may be bypassed with `check=false`
   for prevalidated differentiated inputs; retain size/type checks.

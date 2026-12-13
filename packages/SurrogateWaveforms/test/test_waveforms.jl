@@ -172,7 +172,7 @@ end
                 out = SurrogateWaveforms.hphc_td(gen, params; dt = ref["mks_dt"])
                 grid = times(out)[2:(end - 1)]
                 explicit = gen(grid, params)
-                prototype = TimeSeries(zeros(length(grid)); epoch = first(grid), sampling_interval = step(grid), channels = (:unused,))
+                prototype = TimeSeries(zeros(length(grid)); start_time = first(grid), sampling_interval = step(grid), channels = (:unused,))
                 sampled = gen(prototype, params)
                 @test explicit isa Matrix
                 @test explicit ≈ parent(out)[2:(end - 1), :]

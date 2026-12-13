@@ -35,14 +35,14 @@ function test_generator_contract(g; params, f)
         @testset "output" begin
             h = hphc_fd(f, params, g)
             @test h isa Matrix
-            prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequencies = f, channels = (:H1,))
+            prototype = FrequencySeries(zeros(length(f), 1); start_time = 1126259460.0, frequencies = f, channels = (:H1,))
             wrapped = hphc_fd(prototype, params, g)
             @test wrapped isa FrequencySeries
             @test channels(wrapped) == (:plus, :cross)
             @test frequencies(wrapped) == f
             @test epoch(wrapped) == 0
             @test parent(wrapped) == h
-            later = FrequencySeries(parent(prototype); grid_metadata(prototype)..., epoch = 1126259461.0)
+            later = FrequencySeries(parent(prototype); grid_metadata(prototype)..., start_time = 1126259461.0)
             @test parent(hphc_fd(later, params, g)) == h
             grid = SpectralGrid(step(f), length(f), 1126259460.0, nothing; minimum_frequency = first(f))
             @test g(grid, params) == h
@@ -144,7 +144,7 @@ function test_modes_td_contract(g; params, viewing_params = merge(params, (; the
         @test explicit ≈ expected
         if grid isa AbstractRange
             @test g(TimeGrid(grid), params; call_kwargs...) == explicit
-            prototype = TimeSeries(zeros(length(grid), 1); epoch = first(grid), sampling_interval = step(grid), channels = (:H1,))
+            prototype = TimeSeries(zeros(length(grid), 1); start_time = first(grid), sampling_interval = step(grid), channels = (:H1,))
             wrapped = g(prototype, params; call_kwargs...)
             @test wrapped isa TimeSeries
             @test channels(wrapped) == (:plus, :cross)
@@ -184,7 +184,7 @@ function test_modes_fd_contract(g; params, f, viewing_params = merge(params, (; 
         @test r == AbstractWaveforms.waveform_modes_fd(f, viewing_params, g)
         h = hphc_fd(f, params, g)
         @test g(SpectralGrid(step(f), length(f), 1126259460.0, nothing; minimum_frequency = first(f)), params) == h
-        prototype = FrequencySeries(zeros(length(f), 1); epoch = 1126259460.0, frequencies = f, channels = (:H1,))
+        prototype = FrequencySeries(zeros(length(f), 1); start_time = 1126259460.0, frequencies = f, channels = (:H1,))
         wrapped = g(prototype, params)
         @test wrapped isa FrequencySeries
         @test channels(wrapped) == (:plus, :cross)

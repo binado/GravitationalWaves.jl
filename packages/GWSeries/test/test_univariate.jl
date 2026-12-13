@@ -97,13 +97,13 @@ end
     rng = MersenneTwister(5)
     for T in (Float32, Float64), n in (7, 8, 33)
         a = randn(rng, T, n)
-        x = TimeSeries(a; channel = :H1, epoch = 1126259460.125, sampling_interval = 0.125)
+        x = TimeSeries(a; channel = :H1, start_time = 1126259460.125, sampling_interval = 0.125)
         h = rfft(x)
         @test h isa FrequencySeries{<:Complex, 1}
         @test parent(h) ≈ rfft(a) .* T(0.125)
         @test channels(h) == (:H1,)
         @test time_samples(h) == n
-        @test parent(h) ≈ parent(rfft(TimeSeries(reshape(a, :, 1); epoch = 1126259460.125, sampling_interval = 0.125, channels = (:H1,))))[:, 1]
+        @test parent(h) ≈ parent(rfft(TimeSeries(reshape(a, :, 1); start_time = 1126259460.125, sampling_interval = 0.125, channels = (:H1,))))[:, 1]
         back = irfft(h)
         @test back isa TimeSeries{<:Real, 1}
         @test parent(back) ≈ a
@@ -136,7 +136,7 @@ end
     using ForwardDiff, Mooncake, DifferentiationInterface
     n, dt = 9, 0.25
     a = sin.(1.0:n)
-    fourier(x) = parent(to_frequencydomain(TimeSeries(x; channel = :H1, epoch = 0.0, sampling_interval = dt)))
+    fourier(x) = parent(to_frequencydomain(TimeSeries(x; channel = :H1, start_time = 0.0, sampling_interval = dt)))
     dft = [dt * cis(-2π * k * j / n) for k in 0:(n ÷ 2), j in 0:(n - 1)]
     @test fourier(a) ≈ dft * a
     weights = (0.3 .+ 0.2im) .* ones(n ÷ 2 + 1)

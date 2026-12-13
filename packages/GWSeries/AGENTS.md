@@ -21,8 +21,11 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
 - Time coordinates are relative: `TimeGrid` and `SpectralGrid` store a relative start
   plus a concrete `reference` field (default `0.0`, never `nothing`: see the Mooncake
   note below). References compare exactly, relative grids with the ulp tolerance.
-  `epoch` means the absolute start `reference + start`; the `epoch` constructor keyword
-  is a compatibility alias that wins over `start_time`. `timeshift` changes only the
+  `epoch(x)` is an accessor for the absolute start `reference + start`; there is no
+  `epoch` constructor keyword. `duration` is TimeseriesBase's `last - first` (no override);
+  `fft_period` is `N*dt`, the inverse frequency spacing. Positional
+  `(data, range, channel(s))` constructors exist next to the keyword ones, and a guard
+  method keeps a grid's reference when it is passed with plain channel names. `timeshift` changes only the
   reference; the `reference_time(x, t_ref)` setter keeps absolute times fixed.
 - Dimensions are TimeseriesBase's `𝑡`, `𝑓` and `Var`; GWSeries defines no dim types.
   Only the grid-constrained aliases (`TimeGridDim`, `SpectralGridDim`, `ChannelDim`)

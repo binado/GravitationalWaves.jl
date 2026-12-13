@@ -26,7 +26,7 @@ using TestItems
     const SNR_TIMES = range(-0.2; step = 1 / 2048, length = 432)
     const SNR_WINDOW = PlanckWindow(; nsamples = length(SNR_TIMES), sampling_interval = step(SNR_TIMES), start_width = 0.02, end_width = 0.005)
     const SNR_PADDING = zeros(80, 2)
-    const SNR_META = (; epoch = first(SNR_TIMES), sampling_interval = step(SNR_TIMES), channels = (:plus, :cross))
+    const SNR_META = (; start_time = first(SNR_TIMES), sampling_interval = step(SNR_TIMES), channels = (:plus, :cross))
 end
 
 @testitem "TD optimal SNR" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_snr] begin

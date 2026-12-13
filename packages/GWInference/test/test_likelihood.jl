@@ -45,16 +45,16 @@ end
 @testitem "DetectorSignal validation and display" begin
     using GWDetectors, GWSeries, GWMatchedFiltering
     g = nothing
-    @test_throws ArgumentError DetectorSignal(g, (), 1.0:1.0:4.0, 0.0)
-    @test_throws MethodError DetectorSignal(g, [detectors.H1], 1.0:1.0:4.0, 0.0)
-    model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; epoch = 0.0)
-    series = FrequencySeries(ones(4); frequencies = model.frequencies, epoch = 0, channels = (:H1,))
+    @test_throws ArgumentError DetectorSignal(g, (), 1.0:1.0:4.0, 0.0, 0.0)
+    @test_throws MethodError DetectorSignal(g, [detectors.H1], 1.0:1.0:4.0, 0.0, 0.0)
+    model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; start_time = 0.0)
+    series = FrequencySeries(ones(4); frequencies = model.frequencies, start_time = 0, channels = (:H1,))
     metric = NoiseMetric(ones(4), 1.0)
     @test GaussianLikelihood(model, series, metric).data === parent(series)
     @test_throws ArgumentError GaussianLikelihood(model, series, NoiseMetric(ones(4), 0.5))
     shifted = FrequencySeries(ones(4); grid_metadata(series)..., minimum_frequency = 2.0)
     @test_throws ArgumentError GaussianLikelihood(model, shifted, metric)
-    @test_throws ArgumentError GaussianLikelihood(model, FrequencySeries(ones(4); grid_metadata(series)..., epoch = 1), metric)
+    @test_throws ArgumentError GaussianLikelihood(model, FrequencySeries(ones(4); grid_metadata(series)..., start_time = 1), metric)
     shown = sprint(show, MIME("text/plain"), model)
     @test occursin("1 detector(s)", shown) && occursin("4 frequency bins", shown)
     ℓ = GaussianLikelihood(identity, ComplexF64[1, 2, 3], NoiseMetric([1.0, 1.0, 1.0], 0.5))

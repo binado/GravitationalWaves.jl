@@ -175,7 +175,7 @@ g = IMRPhenomD(; minimum_frequency = 20.0)
 p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 pol = g(f, p)
-h = project_fd(pol, sky, detectors.H1; frequencies = f, epoch = 1126259460.0)
+h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
 S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
 noise = GaussianNoise(S, step(f))

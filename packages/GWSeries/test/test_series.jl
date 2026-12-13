@@ -20,7 +20,7 @@ end
 
 @testitem "Series construction and metadata" setup = [Common, Setup_series] begin
     a = reshape(collect(1.0:24.0), 8, 3)
-    x = TimeSeries(a; epoch = 1126259460.125, sampling_frequency = 8, channels = ("H1", "L1", "V1"))
+    x = TimeSeries(a; start_time = 1126259460.125, sampling_frequency = 8, channels = ("H1", "L1", "V1"))
     @test x isa AbstractMatrix{Float64}
     @test x isa AbstractDimArray
     @test size(x) == (8, 3)
@@ -30,7 +30,11 @@ end
     @test grid_metadata(TimeSeries(raw; meta...)) == meta
     @test step(x) == sampling_interval(x) == 0.125
     @test sampling_frequency(x) == 8
-    @test duration(x) == 1
+    @test duration(x) == 7 / 8
+    @test GWSeries.fft_period(x) == 1
+    @test epoch(x) == reference_time(x) + start_time(x)
+    @test_throws MethodError TimeSeries(a; epoch = 1, sampling_interval = 1, channels = channels(x))
+    @test_throws MethodError FrequencySeries(complex.(a); epoch = 1, frequency_spacing = 1, channels = channels(x))
     # Accessors return raw Base ranges; the grid types live in the lookups.
     @test times(x) isa StepRangeLen
     @test parent(lookup(x, 𝑡)) isa TimeGrid
@@ -40,36 +44,36 @@ end
     @test channels(x) == (:H1, :L1, :V1)
     @test grid_metadata(TimeSeries(zeros(4, 3); meta...)) == meta
     v = ones(4)
-    onechannel = TimeSeries(v; epoch = 0, sampling_interval = 1, channels = (:H1,))
+    onechannel = TimeSeries(v; start_time = 0, sampling_interval = 1, channels = (:H1,))
     onechannel[2, 1] = 3
     @test v[2] == 3
     @test size(onechannel) == (4, 1)
-    @test_throws ArgumentError TimeSeries(a; epoch = 0, sampling_interval = 1, sampling_frequency = 1, channels = channels(x))
-    @test_throws ArgumentError TimeSeries(a; epoch = Inf, sampling_interval = 1, channels = channels(x))
-    @test_throws ArgumentError TimeSeries(a; epoch = 0, sampling_interval = -1, channels = channels(x))
-    @test_throws DimensionMismatch TimeSeries(a; epoch = 0, sampling_interval = 1, channels = (:H1,))
-    @test_throws ArgumentError TimeSeries(a; epoch = 0, sampling_interval = 1, channels = (:H1, :H1, :V1))
-    b = TimeSeries(zeros(Float32, 4); epoch = big"1126259460.123456789", sampling_interval = big"0.125", channels = (:H1,))
+    @test_throws ArgumentError TimeSeries(a; start_time = 0, sampling_interval = 1, sampling_frequency = 1, channels = channels(x))
+    @test_throws ArgumentError TimeSeries(a; start_time = Inf, sampling_interval = 1, channels = channels(x))
+    @test_throws ArgumentError TimeSeries(a; start_time = 0, sampling_interval = -1, channels = channels(x))
+    @test_throws DimensionMismatch TimeSeries(a; start_time = 0, sampling_interval = 1, channels = (:H1,))
+    @test_throws ArgumentError TimeSeries(a; start_time = 0, sampling_interval = 1, channels = (:H1, :H1, :V1))
+    b = TimeSeries(zeros(Float32, 4); start_time = big"1126259460.123456789", sampling_interval = big"0.125", channels = (:H1,))
     @test epoch(b) isa BigFloat
     @test sampling_interval(b) isa BigFloat
     @test epoch(b) == big"1126259460.123456789"
     for n in (0, 1)
-        s = TimeSeries(zeros(n); epoch = 2, sampling_interval = 0.25, channels = (:H1,))
+        s = TimeSeries(zeros(n); start_time = 2, sampling_interval = 0.25, channels = (:H1,))
         @test nsamples(s) == n
         @test epoch(s) == 2
     end
     # Grids are bits types, so series wrappers stay cheap to copy.
     @test isbitstype(typeof(parent(lookup(x, 𝑡))))
-    h = FrequencySeries(complex.(a); epoch = 100, frequency_spacing = 0.5, channels = channels(x))
+    h = FrequencySeries(complex.(a); start_time = 100, frequency_spacing = 0.5, channels = channels(x))
     @test isbitstype(typeof(parent(lookup(h, 𝑓))))
     @test parent(lookup(h, 𝑓)) isa SpectralGrid
     @test frequencies(h) === range(0.0; step = 0.5, length = 8)
     f = 5.0:0.25:6.75
-    band = FrequencySeries(a; frequencies = f, epoch = 100, channels = channels(x))
+    band = FrequencySeries(a; frequencies = f, start_time = 100, channels = channels(x))
     @test frequencies(band) == f
     @test parent(band) === a
-    @test_throws DimensionMismatch FrequencySeries(a; frequencies = f[2:end], epoch = 100, channels = channels(x))
-    @test_throws ArgumentError FrequencySeries(a; frequencies = f, epoch = 100, channels = channels(x), minimum_frequency = 0)
+    @test_throws DimensionMismatch FrequencySeries(a; frequencies = f[2:end], start_time = 100, channels = channels(x))
+    @test_throws ArgumentError FrequencySeries(a; frequencies = f, start_time = 100, channels = channels(x), minimum_frequency = 0)
     @test_throws ArgumentError FrequencySeries(a; frequencies = f, grid_metadata(band)...)
     @test_throws ArgumentError SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 0.1)
     @test_throws DimensionMismatch SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 8)
@@ -107,7 +111,7 @@ end
 @testitem "Grids with dual-number coordinates" setup = [Common, Setup_series] begin
     # Waveform epochs can depend on differentiated parameters such as the total mass.
     function objective(m)
-        x = TimeSeries(ones(4, 2); epoch = -m * 1.0e-3, sampling_interval = m * 1.0e-4, channels = (:plus, :cross))
+        x = TimeSeries(ones(4, 2); start_time = -m * 1.0e-3, sampling_interval = m * 1.0e-4, channels = (:plus, :cross))
         return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * sampling_interval(x)
     end
     @test ForwardDiff.derivative(objective, 60.0) ≈ -1.0e-3 + 1.0e-4 + 4 * 1.0e-4
@@ -115,7 +119,7 @@ end
 
 @testitem "Selection and slicing" setup = [Common, Setup_series] begin
     a = reshape(collect(1.0:24.0), 8, 3)
-    x = TimeSeries(a; epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1, :V1))
+    x = TimeSeries(a; start_time = 100, sampling_interval = 0.25, channels = (:H1, :L1, :V1))
     @test x[2, 3] == a[2, 3]
     @test parent(x[Var = At(:H1)]) == a[:, 1]
     # A column slice is a univariate series with its channel in the refdims.
@@ -146,7 +150,7 @@ end
     @test parent(v) isa SubArray
     v[1, 1] = 99
     @test x[2, 2] == 99
-    h = FrequencySeries(complex.(a); epoch = 100, frequency_spacing = 0.5, channels = channels(x), time_samples = 14)
+    h = FrequencySeries(complex.(a); start_time = 100, frequency_spacing = 0.5, channels = channels(x), time_samples = 14)
     @test h[3:2:7, :] isa DimArray
     for band in (h[2:4, :], h[𝑓 = 1 .. 2], view(h, 2:4, :))
         @test band isa FrequencySeries
@@ -175,7 +179,7 @@ end
 end
 
 @testitem "Metadata-preserving operations" setup = [Common, Setup_series] begin
-    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1))
+    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); start_time = 100, sampling_interval = 0.25, channels = (:H1, :L1))
     b = ones(8, 2)
     for y in (
             2 .* x, x .+ b, b .+ x, x + b, b + x, x - b, x + x, 2x, x / 2, -x, map(sin, x), map(+, x, x),
@@ -208,7 +212,7 @@ end
     raw = similar(parent(x))
     raw .= 2 .* x
     @test raw == 2 .* parent(x)
-    shifted = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = 101)
+    shifted = TimeSeries(copy(parent(x)); grid_metadata(x)..., start_time = 101)
     @test_throws ArgumentError x .+ shifted
     @test_throws ArgumentError out .= shifted
     @test_throws ArgumentError x + shifted
@@ -217,7 +221,7 @@ end
     swapped = TimeSeries(copy(parent(x)); grid_metadata(x)..., channels = (:L1, :H1))
     @test_throws DimensionMismatch x .+ swapped
     @test_throws ArgumentError check_same_grid(x, swapped)
-    close = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = nextfloat(epoch(x)))
+    close = TimeSeries(copy(parent(x)); grid_metadata(x)..., start_time = nextfloat(start_time(x)))
     @test check_same_grid(x, close) === nothing
     @test x .+ close isa TimeSeries
     @test check_same_grid(x, x) === nothing
@@ -227,17 +231,17 @@ end
     # DimensionalData alone compares lookups with a relative ≈, which accepts GPS epochs
     # seconds apart; the 𝑡 comparison hook must reject them. This guards DD upgrades.
     t0 = 1126259460.125
-    x = TimeSeries(randn(MersenneTwister(1), 64, 1); epoch = t0, sampling_frequency = 64, channels = (:H1,))
-    one_second = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = t0 + 1)
-    one_sample = TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = t0 + 1 / 64)
+    x = TimeSeries(randn(MersenneTwister(1), 64, 1); start_time = t0, sampling_frequency = 64, channels = (:H1,))
+    one_second = TimeSeries(copy(parent(x)); grid_metadata(x)..., start_time = (t0 + 1) - reference_time(x))
+    one_sample = TimeSeries(copy(parent(x)); grid_metadata(x)..., start_time = (t0 + 1 / 64) - reference_time(x))
     @test isapprox(t0, t0 + 1)
     for y in (one_second, one_sample)
         @test_throws "epochs differ" x .+ y
         @test_throws "epochs differ" x + y
     end
-    @test x .+ TimeSeries(copy(parent(x)); grid_metadata(x)..., epoch = nextfloat(t0)) isa TimeSeries
+    @test x .+ TimeSeries(copy(parent(x)); grid_metadata(x)..., start_time = (nextfloat(t0) - reference_time(x))) isa TimeSeries
     h = rfft(x)
-    later = FrequencySeries(copy(parent(h)); grid_metadata(h)..., epoch = t0 + 1)
+    later = FrequencySeries(copy(parent(h)); grid_metadata(h)..., start_time = (t0 + 1) - reference_time(h))
     @test_throws "epochs differ" h .+ later
     # The predicate form of the comparison reports a mismatch instead of throwing.
     @test !DimensionalData.Dimensions.comparedims(Bool, x, one_second; val = true)
@@ -245,7 +249,7 @@ end
 end
 
 @testitem "Crop and pad" setup = [Common, Setup_series] begin
-    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1))
+    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); start_time = 100, sampling_interval = 0.25, channels = (:H1, :L1))
     y = crop(x; start = 100.5, stop = 101.5)
     @test y isa TimeSeries
     @test parent(y) == parent(x)[3:6, :]
@@ -257,42 +261,42 @@ end
     @test parent(z)[3:10, :] == parent(x)
     @test all(iszero, parent(z)[1:2, :])
     @test_throws ArgumentError pad(x; before = -1)
-    f = FrequencySeries(ones(4); epoch = 0, frequency_spacing = 1, channels = (:H1,))
+    f = FrequencySeries(ones(4); start_time = 0, frequency_spacing = 1, channels = (:H1,))
     @test_throws MethodError pad(f; before = 1)
     @test_throws MethodError crop(f; start = 0, stop = 1)
 end
 
 @testitem "Grid compatibility tolerance" setup = [Common, Setup_series] begin
     t0 = 1126259460.1
-    x = time_prototype(; nsamples = 8, epoch = t0, sampling_frequency = 16, channels = (:H1,))
-    mismatch(; epoch = t0, fs = 16, n = 8) =
-        time_prototype(; nsamples = n, epoch, sampling_frequency = fs, channels = (:H1,))
-    @test check_same_grid(x, mismatch(; epoch = nextfloat(t0))) === nothing
-    @test check_same_grid(x, mismatch(; epoch = prevfloat(t0, 2))) === nothing
-    @test_throws ArgumentError check_same_grid(x, mismatch(; epoch = t0 + 1.0e-3))
+    x = time_prototype(; nsamples = 8, start_time = t0, sampling_frequency = 16, channels = (:H1,))
+    mismatch(; start_time = t0, fs = 16, n = 8) =
+        time_prototype(; nsamples = n, start_time, sampling_frequency = fs, channels = (:H1,))
+    @test check_same_grid(x, mismatch(; start_time = nextfloat(t0))) === nothing
+    @test check_same_grid(x, mismatch(; start_time = prevfloat(t0, 2))) === nothing
+    @test_throws ArgumentError check_same_grid(x, mismatch(; start_time = t0 + 1.0e-3))
     # Documented resolution: offsets of a few ulp of a GPS epoch are the same epoch.
-    @test check_same_grid(x, mismatch(; epoch = t0 + 1.0e-6)) === nothing
-    @test_throws ArgumentError check_same_grid(x, mismatch(; epoch = t0 + 1.0e-5))
+    @test check_same_grid(x, mismatch(; start_time = t0 + 1.0e-6)) === nothing
+    @test_throws ArgumentError check_same_grid(x, mismatch(; start_time = t0 + 1.0e-5))
     @test_throws ArgumentError check_same_grid(x, mismatch(; fs = 32))
     @test check_same_grid(x, mismatch(; fs = nextfloat(16.0))) === nothing
     @test_throws DimensionMismatch check_same_grid(x, mismatch(; n = 7))
     err = try
-        check_same_grid(x, mismatch(; epoch = t0 + 0.5))
+        check_same_grid(x, mismatch(; start_time = t0 + 0.5))
     catch e
         e
     end
     @test err isa ArgumentError
     @test occursin("epochs differ", err.msg) && occursin("same start time", err.msg)
 
-    h = frequency_prototype(; frequencies = 0:0.5:4, epoch = t0, channels = (:H1,))
-    other(; f = 0:0.5:4, epoch = t0) = frequency_prototype(; frequencies = f, epoch, channels = (:H1,))
+    h = frequency_prototype(; frequencies = 0:0.5:4, start_time = t0, channels = (:H1,))
+    other(; f = 0:0.5:4, start_time = t0) = frequency_prototype(; frequencies = f, start_time, channels = (:H1,))
     @test check_same_grid(h, other(; f = range(0.0; step = 0.5, length = 9))) === nothing
     @test check_same_grid(h, other(; f = LinRange(0, 4, 9))) === nothing
-    @test check_same_grid(h, other(; epoch = nextfloat(t0))) === nothing
+    @test check_same_grid(h, other(; start_time = nextfloat(t0))) === nothing
     @test_throws ArgumentError check_same_grid(h, other(; f = 0:0.25:2))
     @test_throws ArgumentError check_same_frequency_grid(frequencies(h), 0.5:0.5:4.5)
     @test_throws ArgumentError check_same_grid(h, other(; f = 0:0.5001:4.0008))
-    @test_throws ArgumentError check_same_grid(h, other(; epoch = t0 + 0.01))
+    @test_throws ArgumentError check_same_grid(h, other(; start_time = t0 + 0.01))
     @test check_same_frequency_grid(0:0.5:4, LinRange(0, 4, 9)) === nothing
     @test_throws DimensionMismatch check_same_frequency_grid(0:0.5:4, 0:0.5:3.5)
     @test_throws ArgumentError check_same_frequency_grid(0:0.5:4, 0:0.25:2)
@@ -300,7 +304,7 @@ end
 
 @testitem "Identical coordinates at high rates" setup = [Common, Setup_series] begin
     gps = 1.2e9
-    fast = time_prototype(; nsamples = 4, epoch = gps, sampling_frequency = 1.0e6, channels = (:H1,))
+    fast = time_prototype(; nsamples = 4, start_time = gps, sampling_frequency = 1.0e6, channels = (:H1,))
     @test check_same_grid(fast, fast) === nothing
     @test nsamples(crop(fast; start = gps, stop = gps)) == 0
     err = try
@@ -312,10 +316,10 @@ end
 end
 
 @testitem "Axes and views" setup = [Common, Setup_series] begin
-    d = time_prototype(; epoch = 0, nsamples = 4, sampling_frequency = 4, channels = (:H1,))
+    d = time_prototype(; start_time = 0, nsamples = 4, sampling_frequency = 4, channels = (:H1,))
     @test_throws ArgumentError check_data(d, ZeroBasedVector(ones(4)))
     @test check_data(d, view(ones(8), 1:2:8)) === nothing
-    e = frequency_prototype(; frequencies = range(0.0; step = 0.5, length = 0), epoch = 0, channels = (:H1,))
+    e = frequency_prototype(; frequencies = range(0.0; step = 0.5, length = 0), start_time = 0, channels = (:H1,))
     @test frequency_spacing(e) == 0.5
     @test isempty(frequency_bins(e))
     @test_throws MethodError pad(e; after = 2)
@@ -324,7 +328,7 @@ end
 @testitem "Faithful dimensional reconstruction" setup = [Common, Setup_series] begin
     DD = DimensionalData
     L = DD.Lookups
-    x = TimeSeries(ones(8, 2); epoch = 1126259460.125, sampling_interval = 0.25, channels = (:H1, :L1))
+    x = TimeSeries(ones(8, 2); start_time = 1126259460.125, sampling_interval = 0.25, channels = (:H1, :L1))
     for s in (x, rfft(x))
         d = dims(s)
         l = lookup(s, 1)
@@ -370,14 +374,14 @@ end
 
 @testitem "Mixed labelled operations validate before mutation" setup = [Common, Setup_series] begin
     DD = DimensionalData
-    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); epoch = 1126259460.125, sampling_interval = 0.25, channels = (:H1, :L1))
+    x = TimeSeries(reshape(collect(1.0:16.0), 8, 2); start_time = 1126259460.125, sampling_interval = 0.25, channels = (:H1, :L1))
     labelled = DimArray(copy(parent(x)), dims(x))
     @test map(+, x, labelled) isa TimeSeries
     @test map(+, labelled, x) isa DimArray
     @test parent(map(+, labelled, x)) == 2 .* parent(x)
     @test parent(map(+, x, labelled, x)) == 3 .* parent(x)
     for other in (
-                TimeSeries(fill(-1.0, size(x)); grid_metadata(x)..., epoch = epoch(x) + 1),
+                TimeSeries(fill(-1.0, size(x)); grid_metadata(x)..., start_time = (epoch(x) - reference_time(x)) + 1),
                 TimeSeries(fill(-1.0, size(x)); grid_metadata(x)..., sampling_interval = 0.5),
                 TimeSeries(fill(-1.0, size(x)); grid_metadata(x)..., channels = (:L1, :H1)),
             ), source in (

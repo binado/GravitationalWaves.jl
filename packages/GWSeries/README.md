@@ -19,6 +19,18 @@ grid_metadata(y)                # canonical constructor keywords
 times(y)                        # Base range of sample times relative to reference_time(y)
 ```
 
+Positional constructors mirror TimeseriesBase's `(data, range, channels)` form:
+
+```julia
+t = range(0.0; step = 1 / 4096, length = 8192)
+TimeSeries(randn(8192), t, :H1)                         # univariate
+TimeSeries(randn(8192, 2), t, (:H1, :L1); reference_time = 1126259460)
+FrequencySeries(zeros(ComplexF64, 5), 0.0:0.5:2.0, :H1; time_samples = 8)
+```
+
+A `Symbol` gives a univariate series; a tuple or vector of names gives matrix storage. Passing a
+`TimeGrid` or `SpectralGrid` with plain names keeps the grid's reference.
+
 `grid_metadata(TimeSeries)` contains `start_time`, `reference_time`, `sampling_interval`, and `channels`.
 `grid_metadata(FrequencySeries)` contains `start_time`, `reference_time`, `frequency_spacing`, `minimum_frequency`, `channels`, and
 `time_samples`. A univariate series (a vector built with `TimeSeries(v; channel = :H1, ...)` or sliced with `x[Var = At(:H1)]`)
@@ -74,9 +86,10 @@ For algorithms that require native time and variable dimensions, use
 in place of `𝑡` and `Var`. Changes to the samples affect both arrays.
 Keep the GWSeries wrapper when combining signals that require GPS grid checks.
 
-The shared `duration` function uses the FFT duration `N * dt` on a GWSeries
-time series. On the native array it measures the span between the first and
-last samples, `(N - 1) * dt`. Spectral estimates use the native convention.
+`duration(x)` is TimeseriesBase's span `last(times(x)) - first(times(x))`, `(N - 1) * dt`, on
+a GWSeries series and on the native array alike, so TimeseriesTools spectral estimates need no
+adapters. The FFT period `N * dt = 1 / frequency_spacing(rfft(x))` is `GWSeries.fft_period(x)`.
+`samplingrate` and `samplingperiod` are re-exported from TimeseriesBase.
 
 ## Array operations and selection
 
@@ -134,9 +147,8 @@ Sample times are stored *relative* to a `reference_time` (default `0`), so the l
 offset never enters the grid arithmetic: one ulp near GPS 1.1e9 s is about 238 ns, but the
 relative coordinates of a few-second segment resolve to picoseconds. The absolute time of a
 sample is `reference_time(x) + t`, and `epoch(x) = reference_time(x) + start_time(x)` is the
-absolute time of the first sample (or the phase reference of a spectrum). The `epoch`
-constructor keyword remains as a compatibility spelling of the absolute start: it sets
-`start_time = epoch - reference_time` and takes precedence over `start_time`.
+absolute time of the first sample (or the phase reference of a spectrum). `epoch` is
+only an accessor; constructors take `start_time` and `reference_time`.
 
 References are labels, not measurements. Operands with different references throw (no
 tolerance), and `𝑡` selectors work on the relative values. Two named operations
@@ -258,9 +270,9 @@ Supply a uniform frequency range matching the rows, or specify `minimum_frequenc
 ```julia
 f = 20.0:0.25:512.0
 a = zeros(ComplexF64, length(f))
-h = FrequencySeries(a; frequencies = f, epoch = 0, channels = (:H1,))
+h = FrequencySeries(a; frequencies = f, start_time = 0, channels = (:H1,))
 h2 = FrequencySeries(a; minimum_frequency = 20, frequency_spacing = 0.25,
-                     epoch = 0, channels = (:H1,))
+                     start_time = 0, channels = (:H1,))
 minimum_frequency(h), maximum_frequency(h)  # (20.0, 512.0)
 full = pad(h; time_samples = 8192)           # DC through 1024 Hz
 ```
@@ -289,7 +301,7 @@ map to the following GWSeries conventions.
 
 | GWpy | GWSeries |
 |---|---|
-| `t0`, `dt`, `sample_rate` | `epoch`, `sampling_interval`, `sampling_frequency` |
+| `t0`, `dt`, `sample_rate` | `epoch` (or `start_time`), `sampling_interval`, `sampling_frequency` |
 | `f0`, `df`, `frequencies` | `minimum_frequency`, `frequency_spacing`, `frequencies` |
 | One `channel` per series | Ordered `channels`, one per column on a shared grid |
 | Physical units on quantities | Supply numeric coordinates in seconds and Hz |
@@ -301,7 +313,7 @@ inverse. GWpy permits explicit irregular coordinates. Keep those as labelled
 
 [GWpy 4.0.2's forward transform](https://github.com/gwpy/gwpy/blob/v4.0.2/gwpy/timeseries/timeseries.py#L177-L222)
 divides by the FFT length and doubles every bin after DC. For its `TimeSeries.fft()`
-output, multiply DC by the transform duration `1/df` and every positive frequency
+output, multiply DC by the FFT period `1/df` (`GWSeries.fft_period`) and every positive frequency
 by `1/(2df)` to obtain GWSeries coefficients. This conversion applies to FFT
 coefficients only. PSDs and ASDs have their own normalization.
 [GWpy's inverse](https://github.com/gwpy/gwpy/blob/v4.0.2/gwpy/frequencyseries/frequencyseries.py#L181-L219)

@@ -19,8 +19,8 @@ end
 
 """
     TimeSeries(array; start_time = 0, reference_time = 0, channels, sampling_interval | sampling_frequency)
-    TimeSeries(array; epoch, channels, sampling_interval | sampling_frequency)
     TimeSeries(vector; channel, start_time = 0, reference_time = 0, sampling_interval | sampling_frequency)
+    TimeSeries(array, t::AbstractRange, channel::Symbol | channels; reference_time = 0)
     TimeSeries(vector, grid::TimeGrid, channel::Symbol)
     TimeSeries(matrix, grid::TimeGrid, channels::ChannelNames)
 
@@ -33,8 +33,9 @@ sample sits at `start_time` and at absolute time `reference_time + start_time`. 
 exactly one of `sampling_interval` and `sampling_frequency`. The grid is immutable; only
 the samples can change.
 
-`epoch` is a compatibility keyword for the *absolute* start: it sets
-`start_time = epoch - reference_time` and takes precedence over `start_time`.
+The positional range form takes `start_time = first(t)` and `sampling_interval = step(t)`;
+a `Symbol` makes a univariate series and a tuple or vector of names a matrix series. The
+absolute start is [`epoch`](@ref) `= reference_time + start_time`.
 """
 struct TimeSeries{T, N, A <: AbstractVecOrMat{T}, D <: Union{TimeDims, TimeDims1}, R <: ChannelRefDims} <: AbstractSeries{T, N, D, A}
     data::A
@@ -52,6 +53,7 @@ end
     FrequencySeries(array; start_time = 0, reference_time = 0, frequency_spacing, channels, minimum_frequency = 0, time_samples = nothing)
     FrequencySeries(array; start_time = 0, reference_time = 0, frequencies, channels, time_samples = nothing)
     FrequencySeries(vector; channel, ...)
+    FrequencySeries(array, f::AbstractRange, channel::Symbol | channels; reference_time = 0, start_time = 0, time_samples = nothing)
 
 A vector with the `channel` keyword is a univariate spectrum, as for [`TimeSeries`](@ref).
 
@@ -63,8 +65,7 @@ the even/odd ambiguity of the inverse) and is `nothing` otherwise, in which case
 transforms need an explicit length.
 
 The phases refer to the time `start_time` relative to `reference_time` (the start of the
-transformed time series). `epoch` is accepted as in [`TimeSeries`](@ref), as the absolute
-phase reference.
+transformed time series).
 """
 struct FrequencySeries{T, N, A <: AbstractVecOrMat{T}, D <: Union{FrequencyDims, FrequencyDims1}, R <: ChannelRefDims} <: AbstractSeries{T, N, D, A}
     data::A
@@ -89,7 +90,7 @@ function TimeSeries(a::AbstractVector, grid::TimeGrid, names::ChannelNames{1})
     d = DD.format((𝑡(grid_lookup(grid)),), a)
     return TimeSeries(a, d, (Var(channel_lookup(names)),), Validated())
 end
-TimeSeries(a::AbstractVector, grid::TimeGrid, name::Symbol) = TimeSeries(a, grid, ChannelNames((name,)))
+TimeSeries(a::AbstractArray, grid::TimeGrid, name::Symbol) = TimeSeries(a, grid, ChannelNames((name,)))
 
 # Metadata of a univariate series names its `channel`; a matrix series lists `channels`.
 TimeSeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
@@ -106,11 +107,36 @@ function FrequencySeries(a::AbstractVector, grid::SpectralGrid, names::ChannelNa
     d = DD.format((𝑓(grid_lookup(grid)),), a)
     return FrequencySeries(a, d, (Var(channel_lookup(names)),), Validated())
 end
-FrequencySeries(a::AbstractVector, grid::SpectralGrid, name::Symbol) = FrequencySeries(a, grid, ChannelNames((name,)))
+FrequencySeries(a::AbstractArray, grid::SpectralGrid, name::Symbol) = FrequencySeries(a, grid, ChannelNames((name,)))
 
 spectral_grid(a, m) = SpectralGrid(m.frequency_spacing, size(a, 1), m.start_time, m.time_samples; minimum_frequency = m.minimum_frequency, reference = m.reference_time)
 FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), ChannelNames(m.channels))
 FrequencySeries(a::AbstractVector, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), m.channel)
+
+# Grids are ranges too; a grid with plain channel names must keep its reference.
+TimeSeries(a::AbstractArray, grid::TimeGrid, names) = TimeSeries(a, grid, ChannelNames(channel_order(names)))
+FrequencySeries(a::AbstractArray, grid::SpectralGrid, names) = FrequencySeries(a, grid, ChannelNames(channel_order(names)))
+
+function check_range_length(a, r)
+    length(r) == size(a, 1) || throw(DimensionMismatch("range length $(length(r)) does not match the number of rows $(size(a, 1))"))
+    return nothing
+end
+function TimeSeries(a::AbstractArray, t::AbstractRange, channel::Symbol; reference_time = 0.0)
+    check_range_length(a, t)
+    return TimeSeries(a; channel, start_time = first(t), sampling_interval = step(t), reference_time)
+end
+function TimeSeries(a::AbstractArray, t::AbstractRange, channels; reference_time = 0.0)
+    check_range_length(a, t)
+    return TimeSeries(a; channels, start_time = first(t), sampling_interval = step(t), reference_time)
+end
+function FrequencySeries(a::AbstractArray, f::AbstractRange, channel::Symbol; kwargs...)
+    check_range_length(a, f)
+    return FrequencySeries(a; channel, frequencies = f, kwargs...)
+end
+function FrequencySeries(a::AbstractArray, f::AbstractRange, channels; kwargs...)
+    check_range_length(a, f)
+    return FrequencySeries(a; channels, frequencies = f, kwargs...)
+end
 """Rebuild a series of the same kind from storage and validated [`grid_metadata`](@ref)."""
 reconstruct(::TimeSeries, a, m) = TimeSeries(a, m, Validated())
 reconstruct(::FrequencySeries, a, m) = FrequencySeries(a, m, Validated())
@@ -138,23 +164,20 @@ function univariate_metadata(m::NamedTuple, ::AbstractVector)
     return (; rest..., channel = only(m.channels))
 end
 
-"""
-Resolve `(start_time, reference_time)`. An explicit absolute `epoch` wins over `start_time`;
-the subtraction of the reference happens in the metadata precision.
-"""
-function start_and_reference(start_time, reference_time, epoch)
+"""Validate `(start_time, reference_time)` in the metadata precision."""
+function start_and_reference(start_time, reference_time)
     ref = metadata_value(reference_time)
     isfinite(ref) || throw(ArgumentError("reference time must be finite"))
-    t0 = metadata_value(epoch === nothing ? start_time : epoch - ref)
-    isfinite(t0) || throw(ArgumentError(epoch === nothing ? "start time must be finite" : "epoch must be finite"))
+    t0 = metadata_value(start_time)
+    isfinite(t0) || throw(ArgumentError("start time must be finite"))
     return t0, ref
 end
 
 """Validated `(start_time, reference_time, sampling_interval, channels)` keywords; exactly one of `sampling_interval` and `sampling_frequency` is required."""
-function time_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, epoch::Union{Nothing, Real} = nothing, channels, sampling_interval = nothing, sampling_frequency = nothing)
+function time_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, channels, sampling_interval = nothing, sampling_frequency = nothing)
     (sampling_interval === nothing) != (sampling_frequency === nothing) ||
         throw(ArgumentError("supply exactly one of sampling_interval and sampling_frequency"))
-    t0, ref = start_and_reference(start_time, reference_time, epoch)
+    t0, ref = start_and_reference(start_time, reference_time)
     spacing = if sampling_interval === nothing
         fs = metadata_value(sampling_frequency)
         isfinite(fs) && fs > 0 || throw(ArgumentError("sampling frequency must be finite and positive"))
@@ -176,9 +199,9 @@ function TimeSeries(a; channel = nothing, channels = nothing, kwargs...)
 end
 
 """Validated `(start_time, reference_time, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
-function frequency_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, epoch::Union{Nothing, Real} = nothing, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
+function frequency_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
     f0 = metadata_value(minimum_frequency)
-    t0, ref = start_and_reference(start_time, reference_time, epoch)
+    t0, ref = start_and_reference(start_time, reference_time)
     df = metadata_value(frequency_spacing)
     check_spectral_metadata(f0, df, t0, time_samples, ref)
     return (; start_time = t0, reference_time = ref, frequency_spacing = df, minimum_frequency = f0, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
@@ -337,7 +360,11 @@ nsamples(s::AbstractSeries) = size(s, 1)
 sampling_interval(s::TimeSeries) = step(times(s))
 Base.step(s::TimeSeries) = sampling_interval(s)
 sampling_frequency(s::TimeSeries) = inv(sampling_interval(s))
-duration(s::TimeSeries) = nsamples(s) * sampling_interval(s)
+"""
+FFT period `nsamples * sampling_interval`, the inverse of the frequency spacing of the
+transform. It exceeds [`duration`](@ref), the span `last(times) - first(times)`, by one sample.
+"""
+fft_period(s::TimeSeries) = nsamples(s) * sampling_interval(s)
 """Frequency of the first stored bin in Hz."""
 minimum_frequency(s::FrequencySeries) = first(frequencies(s))
 """Frequency of the last stored bin in Hz."""

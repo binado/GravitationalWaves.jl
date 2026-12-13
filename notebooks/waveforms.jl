@@ -37,7 +37,7 @@ frequency_grid = 5.0:0.25:2048.0
 # ╔═╡ 493f4649-c69d-4883-9d4c-2e46272ad545
 prototype = FrequencySeries(
     zeros(ComplexF64, length(frequency_grid));
-    epoch = 0.0, frequencies = frequency_grid, channels = (:prototype,)
+    start_time = 0.0, frequencies = frequency_grid, channels = (:prototype,)
 )
 
 # ╔═╡ 61d813ee-20a9-4c5a-ae2e-85a23bd0cf01

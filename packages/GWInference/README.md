@@ -34,7 +34,7 @@ fisher(ℓ, θ; parameters)
 `DetectorSignal` projects the same polarizations into every detector in tuple order.
 `network` must be a non-empty tuple. Use matching columns in the data and whitening factor, including a one-column
 matrix for a one-detector tuple. A FrequencySeries prototype supplies only the
-frequencies and epoch. Pass a `FrequencySeries` directly as observations to
+frequencies, `start_time` and `reference_time`. Pass a `FrequencySeries` directly as observations to
 `GaussianLikelihood` with a `DetectorSignal` model to check the frequency range,
 epoch and metric spacing before evaluation. Detector tuples are anonymous, so
 the caller still supplies columns in network order. See

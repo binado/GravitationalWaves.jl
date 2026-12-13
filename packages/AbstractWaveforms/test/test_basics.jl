@@ -2,7 +2,7 @@ using TestItems
 
 @testitem "kernels receive plain ranges from series prototypes" setup = [Common] begin
     probe = GridProbe(Ref{Any}(nothing))
-    fd = FrequencySeries(zeros(9, 1); epoch = 1126259460.0, frequency_spacing = 0.5, channels = (:H1,))
+    fd = FrequencySeries(zeros(9, 1); start_time = 1126259460.0, frequency_spacing = 0.5, channels = (:H1,))
     evaluated_fd = probe(fd, (;))
     @test probe.seen[] isa StepRangeLen
     @test probe.seen[] == frequencies(fd)
@@ -12,7 +12,7 @@ using TestItems
     @test frequencies(band) == 1.0:0.5:2.5
     @test minimum_frequency(band) == 1.0
     @test maximum_frequency(band) == 2.5
-    td = TimeSeries(zeros(8, 1); epoch = 1126259460.125, sampling_interval = 0.25, channels = (:H1,))
+    td = TimeSeries(zeros(8, 1); start_time = 1126259460.125, sampling_interval = 0.25, channels = (:H1,))
     evaluated_td = probe(td, (;))
     @test probe.seen[] isa StepRangeLen
     @test probe.seen[] == times(td)

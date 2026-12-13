@@ -38,7 +38,7 @@ function transform_dims(s::AbstractSeries, dims)
 end
 
 function fourier_metadata(s::TimeSeries)
-    return (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channel_metadata(s)..., time_samples = nsamples(s))
+    return (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = inv(fft_period(s)), minimum_frequency = zero(sampling_interval(s)), channel_metadata(s)..., time_samples = nsamples(s))
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).

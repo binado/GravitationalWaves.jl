@@ -1,7 +1,7 @@
 using TestItems
 
 @testitem "ArrayInterface storage traits" setup = [Common] begin
-    x = TimeSeries(ones(8); epoch = 0, sampling_frequency = 8, channels = (:H1,))
+    x = TimeSeries(ones(8); start_time = 0, sampling_frequency = 8, channels = (:H1,))
     @test ArrayInterface.parent_type(typeof(x)) === typeof(parent(x))
     @test ArrayInterface.can_setindex(x)
     @test ArrayInterface.fast_scalar_indexing(x)
@@ -9,7 +9,7 @@ using TestItems
 end
 
 @testitem "Static-array interoperability" setup = [Common] begin
-    s = TimeSeries(ones(2, 2); epoch = 0, sampling_interval = 1, channels = (:H1, :L1))
+    s = TimeSeries(ones(2, 2); start_time = 0, sampling_interval = 1, channels = (:H1, :L1))
     a = @SMatrix [1.0 0.0; 0.0 1.0]
     # DimensionalData's StaticArrays extension decides these: `+` and `-` return unlabelled
     # static arrays, and broadcasting a static matrix with any DimArray is unsupported upstream.

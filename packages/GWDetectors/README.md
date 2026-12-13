@@ -70,30 +70,31 @@ using FrequencyDomainWaveforms, GWDetectors, GWSeries
 f = 0.0:0.25:512.0
 p = (; mass_1=36.0, mass_2=29.0, luminosity_distance=500.0, theta_jn=0.4, phase=1.3)
 sky = (; ra=1.2, dec=-0.4, psi=0.7, geocent_time=1126259462.25)
-prototype = FrequencySeries(zeros(ComplexF64, length(f)); epoch=1126259460.0, frequencies=f, channels=(:H1,))
+prototype = FrequencySeries(zeros(ComplexF64, length(f)); start_time=1126259460.0, frequencies=f, channels=(:H1,))
 polarizations = hphc_fd(prototype, p, IMRPhenomD())
-strain = project_fd(polarizations, sky, detectors.H1; epoch=1126259460.0, channel=:H1)
+strain = project_fd(polarizations, sky, detectors.H1; start_time=1126259460.0, channel=:H1)
 ```
 
-The destination epoch is explicit. Output channels default to `(:strain,)`; supply
+The destination start is explicit: `start_time` relative to `reference_time` (default `0`), so the absolute
+GPS start is `reference_time + start_time` and the output series carries both. Output channels default to `(:strain,)`; supply
 `channel` for a detector label. The source epoch is peak-relative and is included
 in the projection phase, so FFT-converted TD waveforms retain their first-sample
-reference. Epoch subtraction precedes source-offset addition to retain GPS precision.
+reference. Subtracting the destination reference and start precedes source-offset addition to retain GPS precision.
 
 For repeated projections, use the two-column matrix from a frequency-domain generator directly.
 The mutating method fills a caller-owned strain vector.
 
 ```julia
 pol = hphc_fd(f, p, IMRPhenomD())
-h = project_fd(pol, sky, detectors.H1; frequencies = f, epoch = 1126259460.0)
-project_fd!(h, pol, sky, detectors.L1; frequencies = f, epoch = 1126259460.0)
+h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
+project_fd!(h, pol, sky, detectors.L1; frequencies = f, start_time = 1126259460.0)
 ```
 
 For separate polarization vectors, use
-`project_fd((;plus=hp,cross=hc), sky, detector; frequencies=f, epoch=start_time,
-reference_time=sky.geocent_time)`. This returns an ordinary vector. The phase kernel
+`project_fd((;plus=hp,cross=hc), sky, detector; frequencies=f, start_time=t0,
+reference_time=0.0, gmst_time=sky.geocent_time)`. This returns an ordinary vector. The phase kernel
 broadcasts over integer frequency-bin indices and preserves the existing LAL/bilby
-operation order. `reference_time` sets antenna factors; arrival delays use
+operation order. `gmst_time` sets antenna factors; arrival delays use
 `sky.geocent_time`. This is the fixed long-wavelength response.
 
 ## Custom geometry

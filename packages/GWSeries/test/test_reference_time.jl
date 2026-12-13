@@ -10,10 +10,10 @@ using TestItems
     @test first(times(x)) == 0
     @test last(times(x)) == 63 / 64
     # Default reference is zero, so absolute-start construction is unchanged.
-    y = TimeSeries(parent(x); epoch = t_ref + 0.5, sampling_frequency = 64, channels = (:H1, :L1))
+    y = TimeSeries(parent(x); start_time = t_ref + 0.5, sampling_frequency = 64, channels = (:H1, :L1))
     @test reference_time(y) == 0 && start_time(y) == t_ref + 0.5 && epoch(y) == t_ref + 0.5
-    # `epoch` is the absolute start: it wins over start_time and is relative to the reference.
-    z = TimeSeries(parent(x); epoch = t_ref + 0.5, reference_time = t_ref, sampling_frequency = 64, channels = (:H1, :L1))
+    # `epoch` is the absolute start, `reference_time + start_time`.
+    z = TimeSeries(parent(x); start_time = 0.5, reference_time = t_ref, sampling_frequency = 64, channels = (:H1, :L1))
     @test start_time(z) == 0.5 && reference_time(z) == t_ref && epoch(z) == t_ref + 0.5
     # grid_metadata round-trips the relative start without precision loss.
     raw, meta = flatten(z)
@@ -102,4 +102,39 @@ end
     @test reference_time(x[5:20, :]) == 100.0
     @test reference_time(pad(x; before = 4, after = 2)) == 100.0
     @test start_time(pad(x; before = 4)) == -4 / 32
+end
+
+@testitem "Positional range constructors" setup = [Common] begin
+    t = range(10.0; step = 0.25, length = 8)
+    v = collect(1.0:8.0)
+    u = TimeSeries(v, t, :H1)
+    @test ndims(u) == 1 && channels(u) == (:H1,)
+    @test times(u) == t && start_time(u) == 10 && sampling_interval(u) == 0.25
+    @test u == TimeSeries(v; channel = :H1, start_time = 10.0, sampling_interval = 0.25)
+    # A tuple or vector of names stores a one-column matrix, as for the `channels` keyword.
+    m1 = TimeSeries(v, t, (:H1,))
+    @test ndims(m1) == 2 && size(m1) == (8, 1)
+    @test TimeSeries(v, t, [:H1]) == m1
+    a = reshape(collect(1.0:16.0), 8, 2)
+    m = TimeSeries(a, t, (:H1, :L1); reference_time = 100.0)
+    @test size(m) == (8, 2) && reference_time(m) == 100 && start_time(m) == 10 && epoch(m) == 110
+    @test grid_metadata(m) == grid_metadata(TimeSeries(a; channels = (:H1, :L1), start_time = 10.0, reference_time = 100.0, sampling_interval = 0.25))
+    # A grid with plain names keeps its reference.
+    g = TimeGrid(10.0, 0.25, 8; reference = 100.0)
+    @test reference_time(TimeSeries(a, g, (:H1, :L1))) == 100
+    @test reference_time(TimeSeries(v, g, (:H1,))) == 100 && ndims(TimeSeries(v, g, (:H1,))) == 1
+    @test reference_time(TimeSeries(v, g, :H1)) == 100
+    @test_throws DimensionMismatch TimeSeries(v, t[1:4], :H1)
+    @test_throws DimensionMismatch TimeSeries(a, t[1:4], (:H1, :L1))
+    @test_throws ArgumentError TimeSeries(a, t, (:H1, :H1))
+
+    f = range(0.0; step = 0.5, length = 4)
+    h = FrequencySeries(complex.(ones(4, 2)), f, (:H1, :L1); reference_time = 5.0, start_time = 1.0, time_samples = 6)
+    @test frequencies(h) == f && time_samples(h) == 6 && reference_time(h) == 5 && start_time(h) == 1
+    hu = FrequencySeries(ones(4), f, :H1)
+    @test ndims(hu) == 1 && channels(hu) == (:H1,)
+    @test_throws DimensionMismatch FrequencySeries(ones(4), f[1:2], :H1)
+    sg = SpectralGrid(0.5, 4, 1.0, 6; reference = 5.0)
+    @test reference_time(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 5
+    @test time_samples(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
 end

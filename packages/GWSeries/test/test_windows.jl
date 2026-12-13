@@ -1,8 +1,8 @@
 using TestItems
 
 @testitem "Planck windows" setup = [Common] begin
-    domain(n; fs = 8, epoch = 0, channels = (:H1,)) =
-        TimeSeries(zeros(n, length(channels)); epoch, sampling_frequency = fs, channels)
+    domain(n; fs = 8, start_time = 0, channels = (:H1,)) =
+        TimeSeries(zeros(n, length(channels)); start_time, sampling_frequency = fs, channels)
     weights(td; kwargs...) = PlanckWindow(td; kwargs...).weights
     td = domain(17)
     window = PlanckWindow(td; start_width = 0.5, end_width = 0.5)
@@ -10,7 +10,7 @@ using TestItems
     @test nsamples(window) == nsamples(td)
     @test step(window) == step(td)
     @test check_compatible(td, window) === nothing
-    @test check_compatible(domain(17; epoch = 1126259460.125, channels = (:L1, :H1)), window) === nothing
+    @test check_compatible(domain(17; start_time = 1126259460.125, channels = (:L1, :H1)), window) === nothing
     @test check_compatible(domain(17; fs = nextfloat(8.0)), window) === nothing
     @test_throws DimensionMismatch check_compatible(domain(16), window)
     @test_throws ArgumentError check_compatible(domain(17; fs = 16), window)
@@ -23,7 +23,7 @@ using TestItems
     @test issorted(w[1:5]) && issorted(w[13:end]; rev = true)
     @test w == reverse(w)
     @test weights(td; start_width = 0.5, end_width = 0.5) !== w
-    @test weights(domain(17; epoch = 1126259460.125); start_width = 0.5, end_width = 0.5) == w
+    @test weights(domain(17; start_time = 1126259460.125); start_width = 0.5, end_width = 0.5) == w
     @test weights(domain(17; channels = (:L1, :H1)); start_width = 0.5, end_width = 0.5) == w
 
     asymmetric = weights(td; start_width = 0.5, end_width = 1)
@@ -57,7 +57,7 @@ using TestItems
         @test_throws ArgumentError weights(td; start_width = 0, end_width = invalid)
     end
     @test_throws ArgumentError weights(td; start_width = 1, end_width = nextfloat(1.0))
-    @test_throws ArgumentError weights(td; start_width = duration(td), end_width = 0)
+    @test_throws ArgumentError weights(td; start_width = GWSeries.fft_period(td), end_width = 0)
     for width in (nextfloat(0.0), 1 / 32, 3 / 16, 0.5, 1.0)
         samples = weights(td; start_width = width, end_width = width)
         @test all(x -> isfinite(x) && 0 <= x <= 1, samples)

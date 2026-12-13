@@ -88,7 +88,10 @@ function assemble_td(r, params, g)
 end
 
 """Sample polarizations at a time prototype's peak-relative coordinates, without detector placement."""
-function hphc_td(prototype::TimeSeries, params::NamedTuple, g::AbstractWaveformGenerator; kwargs...)
+hphc_td(prototype::TimeSeries, params::NamedTuple, g::AbstractWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
+# A univariate series is an `AbstractVector{<:Real}`, so spell out the case that would otherwise be ambiguous.
+hphc_td(prototype::TimeSeries, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
+function sample_prototype_td(prototype::TimeSeries, params::NamedTuple, g; kwargs...)
     data = hphc_td(times(prototype), params, g; kwargs...)
     return TimeSeries(data; epoch = epoch(prototype), sampling_interval = sampling_interval(prototype), channels = (:plus, :cross))
 end

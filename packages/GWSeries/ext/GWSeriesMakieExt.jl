@@ -12,6 +12,7 @@ function representation_function(representation, ::Type{T}) where {T}
     throw(ArgumentError("specify representation as :magnitude, :phase, :real, or :imaginary for frequency data"))
 end
 
+channel_samples(s::Union{TimeSeries, FrequencySeries}, i) = ndims(s) == 1 ? parent(s) : view(parent(s), :, i)
 plot_coordinates(s::TimeSeries) = range(zero(sampling_interval(s)); step = sampling_interval(s), length = size(s, 1))
 plot_coordinates(s::FrequencySeries) = frequencies(s)
 plot_transform(::TimeSeries, ::Nothing) = identity
@@ -28,7 +29,7 @@ function Makie.lines!(ax, s::Union{TimeSeries, FrequencySeries}; representation 
     xs = plot_coordinates(s)
     first_plot = nothing
     for (i, channel) in pairs(channels(s))
-        p = Makie.lines!(ax, xs, transform.(view(parent(s), :, i)); label = string(channel), kwargs...)
+        p = Makie.lines!(ax, xs, transform.(channel_samples(s, i)); label = string(channel), kwargs...)
         isnothing(first_plot) && (first_plot = p)
     end
     return first_plot

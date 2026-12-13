@@ -4,6 +4,14 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
 
 - Keep storage in `(sample, channel)` order; `flatten` must return parent storage
   and reconstructible `grid_metadata` keywords without losing metadata precision.
+- A series is a matrix, or a univariate vector (`AbstractSeries{T,N,D,A}`, `N` in 1:2).
+  A vector keeps only the grid dim; its single channel lives in a concrete `refdims`
+  field (`Tuple{ChannelDim}`), never in a hard-coded `DD.refdims`. Matrix series drop any
+  refdims passed to `rebuild`. `grid_metadata` of a vector names `channel` (a `Symbol`),
+  of a matrix `channels`, so `TimeSeries(flatten(s)...)` keeps the shape. The `channels`
+  keyword still stores a vector as one column; only `channel` or a positional name
+  gives a univariate series. Write shape-generic code with `Base.tail(size(s))` and
+  `trailing_colons`, not `size(s, 2)`.
 - Grid metadata lives only in the lookups (`TimeGrid`, `SpectralGrid`,
   `ChannelNames`); series structs hold just `data` and `dims`. `DD.rebuild` on a
   series is the single gate deciding whether a result stays a series: it must

@@ -1,11 +1,12 @@
 """
-    AbstractSeries{T,D,A} <: AbstractToolsArray{T,2,D,A}
+    AbstractSeries{T,N,D,A} <: AbstractToolsArray{T,N,D,A}
 
-Uniformly sampled `(sample, channel)` matrices whose grid metadata lives in the
+Uniformly sampled `(sample, channel)` matrices (`N = 2`) or univariate vectors (`N = 1`,
+whose single channel is kept in the reference dimensions), with grid metadata in the
 dimension lookups. Operations that keep a valid grid return a series; anything else
 returns a plain `DimArray`, keeping labels but no series guarantees.
 """
-abstract type AbstractSeries{T, D, A} <: AbstractToolsArray{T, 2, D, A} end
+abstract type AbstractSeries{T, N, D, A} <: AbstractToolsArray{T, N, D, A} end
 struct Validated end
 
 """Promote grid metadata to at least `Float64`; wider types such as `BigFloat` are preserved."""

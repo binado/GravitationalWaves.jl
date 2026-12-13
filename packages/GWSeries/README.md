@@ -21,7 +21,9 @@ times(y)                        # Base range of sample times relative to referen
 
 `grid_metadata(TimeSeries)` contains `start_time`, `reference_time`, `sampling_interval`, and `channels`.
 `grid_metadata(FrequencySeries)` contains `start_time`, `reference_time`, `frequency_spacing`, `minimum_frequency`, `channels`, and
-`time_samples`. (DimensionalData's own `metadata` is unused and returns `NoMetadata()`.)
+`time_samples`. A univariate series (a vector built with `TimeSeries(v; channel = :H1, ...)` or sliced with `x[Var = At(:H1)]`)
+reports `channel` (a `Symbol`) instead of `channels`, so `TimeSeries(flatten(s)...)` keeps the vector shape; the `channels` keyword
+still stores a vector as one column. (DimensionalData's own `metadata` is unused and returns `NoMetadata()`.)
 The grid lives in the dimension lookups: `lookup(x, 𝑡)` wraps a `TimeGrid` of
 sample times relative to a reference and `lookup(h, 𝑓)` a `SpectralGrid`, which also records
 the phase-reference time and original time length. `times(x)` and `frequencies(h)` return their raw Base
@@ -109,7 +111,7 @@ the series guarantees.
 
 ```julia
 2 .* x                          # TimeSeries, unchanged grid
-x[Var = At(:H1)]               # DimArray vector with GPS times
+x[Var = At(:H1)]               # univariate TimeSeries (vector); channel kept in refdims
 x[Var = At([:L1, :H1])]        # TimeSeries, channels in the requested order
 x[101:200, :]                   # copy, advanced epoch
 x[𝑡 = t0 .. t0 + 1]       # closed interval of absolute GPS times

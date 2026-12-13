@@ -118,7 +118,8 @@ end
     x = TimeSeries(a; epoch = 100, sampling_interval = 0.25, channels = (:H1, :L1, :V1))
     @test x[2, 3] == a[2, 3]
     @test parent(x[Var = At(:H1)]) == a[:, 1]
-    @test x[Var = At(:H1)] isa DimArray
+    # A column slice is a univariate series with its channel in the refdims.
+    @test x[Var = At(:H1)] isa TimeSeries{Float64, 1}
     @test lookup(x[Var = At(:H1)], 𝑡) == times(x)
     s = x[𝑡 = 2:8, Var = At([:V1, :H1])]
     @test s isa TimeSeries

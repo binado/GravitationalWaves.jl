@@ -38,7 +38,7 @@ function transform_dims(s::AbstractSeries, dims)
 end
 
 function fourier_metadata(s::TimeSeries)
-    return (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channels = channels(s), time_samples = nsamples(s))
+    return (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = inv(duration(s)), minimum_frequency = zero(sampling_interval(s)), channel_metadata(s)..., time_samples = nsamples(s))
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).
@@ -50,11 +50,11 @@ function inverse_length(s::FrequencySeries, n)
     return Int(n)
 end
 function inverse_metadata(s::FrequencySeries, n)
-    return (; start_time = start_time(s), reference_time = reference_time(s), sampling_interval = inv(n * frequency_spacing(s)), channels = channels(s))
+    return (; start_time = start_time(s), reference_time = reference_time(s), sampling_interval = inv(n * frequency_spacing(s)), channel_metadata(s)...)
 end
 
 # Array boundary for optional AD extensions. Metadata stays outside the primitive.
-function physical_rfft(a::AbstractMatrix{<:Real}, dt::Real)
+function physical_rfft(a::AbstractVecOrMat{<:Real}, dt::Real)
     require_backend(a, false)
     return AbstractFFTs.rfft(a, 1) .* dt
 end
@@ -134,7 +134,7 @@ function plan_to_frequencydomain(s::TimeSeries{<:Real}; kwargs...)
     input = copy(parent(s))
     require_backend(input, false)
     fft = AbstractFFTs.plan_rfft(input, 1; kwargs...)
-    shape = (nsamples(s) ÷ 2 + 1, size(s, 2))
+    shape = (nsamples(s) ÷ 2 + 1, Base.tail(size(s))...)
     work = similar(input, Complex{real(eltype(input))}, shape)
     return SeriesFFTPlan{Forward}(fft, input, work, grid_metadata(s), fourier_metadata(s), sampling_interval(s))
 end
@@ -147,11 +147,11 @@ function plan_to_timedomain(s::FrequencySeries; nsamples::Union{Nothing, Integer
     input = complex.(parent(s))
     require_backend(input, true)
     fft = AbstractFFTs.plan_irfft(input, nsamples, 1; kwargs...)
-    work = similar(input, real(eltype(input)), (nsamples, size(s, 2)))
+    work = similar(input, real(eltype(input)), (nsamples, Base.tail(size(s))...))
     return SeriesFFTPlan{Inverse}(fft, input, work, grid_metadata(s), inverse_metadata(s, nsamples), nsamples * frequency_spacing(s))
 end
 
-function transform_storage!(destination::AbstractMatrix, p::SeriesFFTPlan, input::AbstractMatrix)
+function transform_storage!(destination::AbstractVecOrMat, p::SeriesFFTPlan, input::AbstractVecOrMat)
     Base.mightalias(destination, input) && throw(ArgumentError("transform destination must not alias its input"))
     size(input) == size(p.input) && size(destination) == size(p.work) || throw(DimensionMismatch("transform storage does not match the prepared shapes"))
     copyto!(p.input, input)
@@ -159,7 +159,7 @@ function transform_storage!(destination::AbstractMatrix, p::SeriesFFTPlan, input
     destination .= p.work .* p.scale
     return destination
 end
-transform(p::SeriesFFTPlan, input::AbstractMatrix) = transform_storage!(similar(p.work), p, input)
+transform(p::SeriesFFTPlan, input::AbstractVecOrMat) = transform_storage!(similar(p.work), p, input)
 
 # The plan's metadata is already validated, so compare grids through the trusted constructor.
 function check_plan_series(::Type{S}, s::S, meta, role) where {S <: AbstractSeries}
@@ -168,14 +168,14 @@ function check_plan_series(::Type{S}, s::S, meta, role) where {S <: AbstractSeri
 end
 check_plan_series(::Type, s, meta, role) = throw(ArgumentError("series kind does not match transform $role"))
 check_plan_input(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(input_type(p), s, p.input_metadata, "input")
-check_plan_input(::SeriesFFTPlan, ::AbstractMatrix) = nothing
+check_plan_input(::SeriesFFTPlan, ::AbstractVecOrMat) = nothing
 check_plan_destination(p::SeriesFFTPlan, s::AbstractSeries) = check_plan_series(output_type(p), s, grid_metadata(p), "output")
-check_plan_destination(::SeriesFFTPlan, ::AbstractMatrix) = nothing
+check_plan_destination(::SeriesFFTPlan, ::AbstractVecOrMat) = nothing
 storage(s::AbstractSeries) = parent(s)
-storage(a::AbstractMatrix) = a
+storage(a::AbstractVecOrMat) = a
 
 """Apply the plan; series arguments are checked against the grids it was prepared for."""
-function transform!(destination::AbstractMatrix, p::SeriesFFTPlan, input::AbstractMatrix)
+function transform!(destination::AbstractVecOrMat, p::SeriesFFTPlan, input::AbstractVecOrMat)
     check_plan_input(p, input)
     check_plan_destination(p, destination)
     transform_storage!(storage(destination), p, storage(input))

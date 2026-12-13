@@ -1,6 +1,7 @@
 # Pinned LALDetectors.h constants (LAL 7.7.1 / lalsuite 7.26.16).
 # Keep published precision: do not renormalize the arm directions.
-# Additional geodetic sites are transcribed from data/geometry.toml;
+# Additional geodetic sites are transcribed from data/geometry.toml, with arm tilts in
+# radians (C1 and C2 reuse the LAL LHO and LLO arm altitudes);
 # arm lengths are nominal design metadata.
 """
     detectors
@@ -77,8 +78,8 @@ const detectors = (
         elevation = 142.554,
         xarm_azimuth = 5.65487724843714,
         yarm_azimuth = 4.084080921642243,
-        xarm_tilt = -1.0812314716104872e-5,
-        yarm_tilt = 2.181661564992912e-7,
+        xarm_tilt = -6.195e-4,
+        yarm_tilt = 1.25e-5,
         arm_lengths = (40000.0, 40000.0),
     ),
     C2 = Detector(;
@@ -87,8 +88,8 @@ const detectors = (
         elevation = -6.574,
         xarm_azimuth = 4.403177723455114,
         yarm_azimuth = 2.8323813966602174,
-        xarm_tilt = -5.447172595474303e-6,
-        yarm_tilt = -1.065872574192937e-5,
+        xarm_tilt = -3.121e-4,
+        yarm_tilt = -6.107e-4,
         arm_lengths = (40000.0, 40000.0),
     ),
 )

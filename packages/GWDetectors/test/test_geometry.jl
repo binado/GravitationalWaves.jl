@@ -57,3 +57,38 @@ end
     @test_throws UndefKeywordError Detector(; latitude = 0.0)
     @test_throws UndefKeywordError Detector(; elevation = Inf)
 end
+
+@testitem "arm tilts are radians" setup = [Common, Setup_geometry] begin
+    using LinearAlgebra: norm
+    # The LAL arm altitudes are in radians. A geodetic detector built from them reproduces the
+    # pinned Cartesian arms of the same site; degrees mistaken for radians are off by ~1e-3.
+    sites = (
+        H1 = (
+            latitude = 0.8107952638302022, longitude = -2.084056769166123, elevation = 142.554,
+            xarm_azimuth = 5.65487724843714, yarm_azimuth = 4.084080921642243,
+            xarm_tilt = -6.195e-4, yarm_tilt = 1.25e-5, atol = 1.0e-10,
+        ),
+        L1 = (
+            latitude = 0.533423135055784, longitude = -1.584309370782929, elevation = -6.574,
+            xarm_azimuth = 4.403177723455114, yarm_azimuth = 2.8323813966602174,
+            xarm_tilt = -3.121e-4, yarm_tilt = -6.107e-4, atol = 1.0e-10,
+        ),
+        K1 = (
+            latitude = 0.6355068496899493, longitude = 2.3964410153317584, elevation = 414.181,
+            xarm_azimuth = 1.0541131546659037, yarm_azimuth = 5.766505430436702,
+            xarm_tilt = 0.0031414, yarm_tilt = -0.003627, atol = 1.0e-6,
+        ),
+    )
+    for (name, site) in pairs(sites)
+        pinned = detectors[name]
+        geodetic = Detector(; site.latitude, site.longitude, site.elevation, site.xarm_azimuth, site.yarm_azimuth,
+            site.xarm_tilt, site.yarm_tilt, pinned.arm_lengths)
+        @test norm(geodetic.xarm - pinned.xarm) < site.atol
+        @test norm(geodetic.yarm - pinned.yarm) < site.atol
+    end
+    # CE shares the LIGO sites and arm altitudes, so its arms equal the LIGO ones.
+    for (ce, ligo) in ((:C1, :H1), (:C2, :L1))
+        @test norm(detectors[ce].xarm - detectors[ligo].xarm) < 1.0e-10
+        @test norm(detectors[ce].yarm - detectors[ligo].yarm) < 1.0e-10
+    end
+end

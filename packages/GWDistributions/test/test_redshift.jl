@@ -7,7 +7,7 @@ using TestItems
     using ForwardDiff
     using Random
 
-    const _RS_PARAMS = (H0 = 67.66, Ωm = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+    const _RS_PARAMS = (H0 = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
 end
 
 @testitem "madau_dickinson_rate" setup = [Common, Setup_redshift] begin
@@ -94,8 +94,8 @@ end
 end
 
 @testitem "RedshiftDistribution preserves AD" setup = [Common, Setup_redshift] begin
-    f = Ωm -> begin
-        p = (H0 = 67.66, Ωm = Ωm, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+    f = Ωₘ -> begin
+        p = (H0 = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
         d = madau_dickinson_redshift_distribution(; params = p, maximum_redshift = 2.0, n_grid = 51)
         total_merger_rate(d)
     end
@@ -110,7 +110,7 @@ end
     @test isfinite(ForwardDiff.derivative(h, 2.7))
     grad = ForwardDiff.gradient(
         v -> begin
-            p = merge(_RS_PARAMS, (Ωm = v[1], γ = v[2]))
+            p = merge(_RS_PARAMS, (Ωₘ = v[1], γ = v[2]))
             d = madau_dickinson_redshift_distribution(; params = p, maximum_redshift = 2.0, n_grid = 51)
             logpdf(d, 0.7) + quantile(d, 0.4)
         end, [0.31, 2.7]

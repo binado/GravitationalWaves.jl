@@ -7,7 +7,7 @@ using TestItems
     using QuadGK
     using Random
 
-    const _TD_PARAMS = (H0 = 67.66, Ωm = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+    const _TD_PARAMS = (H0 = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
     const _TD_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
     _td_ψ(z, p) = GWDistributions._madau_dickinson_source_frame(z, p)
 end
@@ -28,9 +28,9 @@ end
 
 @testitem "_redshift_at_lookback_time inverts lookback_time" setup = [Common, Setup_time_delayed] begin
     for c in (
-            cosmology((H0 = 67.66, Ωm = 0.30966)),
-            cosmology((H0 = 70.0, Ωm = 0.3, w0 = -0.9)),
-            cosmology((H0 = 70.0, Ωm = 0.3, w0 = -0.9, wa = 0.2)),
+            cosmology((H0 = 67.66, Ωₘ = 0.30966)),
+            cosmology((H0 = 70.0, Ωₘ = 0.3, w0 = -0.9)),
+            cosmology((H0 = 70.0, Ωₘ = 0.3, w0 = -0.9, wa = 0.2)),
         )
         for z in (0.0, 0.1, 1.0, 5.0, 19.0)
             t = lookback_time(c, z)
@@ -39,10 +39,10 @@ end
         @test GWDistributions._redshift_at_lookback_time(c, age(c, 0) + 1) == Inf
     end
     # The closed form is differentiable in the cosmology.
-    g = ForwardDiff.derivative(Ωm -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωm = Ωm)), 5.0), 0.3)
+    g = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωₘ = Ωₘ)), 5.0), 0.3)
     @test isfinite(g)
     # So is the Newton path.
-    gw = ForwardDiff.derivative(Ωm -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωm = Ωm, w0 = -0.9)), 5.0), 0.3)
+    gw = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωₘ = Ωₘ, w0 = -0.9)), 5.0), 0.3)
     @test isfinite(gw)
     @test gw ≈ g rtol = 0.2
 end
@@ -101,8 +101,8 @@ end
     @test isfinite(g)
     @test g ≈ ForwardDiff.derivative(f, -1.0 + 1.0e-4) rtol = 1.0e-2
 
-    h = Ωm -> time_delayed_merger_rate(
-        1.0, merge(_TD_PARAMS, (Ωm = Ωm,)); formation_rate = _td_ψ, delay = _TD_DELAY
+    h = Ωₘ -> time_delayed_merger_rate(
+        1.0, merge(_TD_PARAMS, (Ωₘ = Ωₘ,)); formation_rate = _td_ψ, delay = _TD_DELAY
     )
     @test isfinite(ForwardDiff.derivative(h, 0.31))
 end

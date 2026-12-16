@@ -22,7 +22,7 @@ Python/NumPyro `astrogwb.distributions` and built on [Distributions.jl](https://
 - the default BBH mass law (`DefaultBBHPrimaryMass` / `DefaultBBHMassPair` with `planck_taper`).
 
 Cosmology comes from [BackgroundCosmology.jl](https://github.com/binado/BackgroundCosmology.jl).
-`params` is a `NamedTuple` holding its keys (`H0`, `Ωm`, optionally `w0`, `wa`) next to the rate
+`params` is a `NamedTuple` holding its keys (`H0`, `Ωₘ`, optionally `w0`, `wa`) next to the rate
 parameters (`γ`, `κ`, `z_peak`, optional `local_merger_rate`) and the optional modified-propagation
 keys `xi_0`, `xi_n`, so a single tuple feeds both `cosmology(params)` and the distribution.
 
@@ -43,7 +43,7 @@ Pkg.add([
 using Distributions
 using GWDistributions
 
-params = (H0 = 67.66, Ωm = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)  # R₀ in Gpc⁻³ yr⁻¹
+params = (H0 = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)  # R₀ in Gpc⁻³ yr⁻¹
 
 d = madau_dickinson_redshift_distribution(; params)
 logpdf(d, 0.5)           # detector-frame density at z = 0.5

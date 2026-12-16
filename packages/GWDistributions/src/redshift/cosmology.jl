@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, FlatLCDM, lookback_time, age, E, H0, Ωm
+using BackgroundCosmology: AbstractCosmology, FlatLCDM, lookback_time, age, E, H0, Ωₘ
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,
@@ -19,14 +19,14 @@ at and beyond the age of the universe.
 
 For [`FlatLCDM`] this is the closed form
 
-    1 + z = [√(ΩΛ/Ωm) / sinh A]^(2/3),   A = asinh√(ΩΛ/Ωm) - (3√ΩΛ / 2) t / t_H.
+    1 + z = [√(ΩΛ/Ωₘ) / sinh A]^(2/3),   A = asinh√(ΩΛ/Ωₘ) - (3√ΩΛ / 2) t / t_H.
 
 Other models use a fixed number of Newton iterations (so `ForwardDiff` duals propagate) in
 `w = (1+z)^(-3/2)`, in which the cosmic age is nearly linear.
 """
 function _redshift_at_lookback_time(c::FlatLCDM, t::Real)
-    sqrt_ΩΛ = sqrt(1 - Ωm(c))
-    ratio = sqrt_ΩΛ / sqrt(Ωm(c))
+    sqrt_ΩΛ = sqrt(1 - Ωₘ(c))
+    ratio = sqrt_ΩΛ / sqrt(Ωₘ(c))
     angle = asinh(ratio) - 1.5 * sqrt_ΩΛ * t / _hubble_time_gyr(H0(c))
     angle > 0 || return oftype(angle, Inf)
     return (ratio / sinh(angle))^(2 / 3) - 1

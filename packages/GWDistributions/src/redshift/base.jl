@@ -72,7 +72,7 @@ Detector-frame redshift distribution induced by a source-frame merger-rate densi
 tabulated on a linear grid and wrapped in an [`InterpolatedDistribution`](@ref), which owns
 the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
-`params` is a `NamedTuple` holding the cosmology keys of BackgroundCosmology (`H0`, `Ωm`,
+`params` is a `NamedTuple` holding the cosmology keys of BackgroundCosmology (`H0`, `Ωₘ`,
 optionally `w0`, `wa`) plus whatever `source_frame_distribution(z, params)` reads; the
 modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
 present. Note that `minimum_redshift = 0` puts a zero-density node at the left edge, since

@@ -10,13 +10,13 @@ FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 
 [sources]
-BackgroundCosmology = {url = "https://github.com/binado/BackgroundCosmology.jl"}
+BackgroundCosmology = {url = "https://github.com/binado/BackgroundCosmology.jl", rev = "84f671b521a7301cc8122ba33e3efca1b4bbbb8c"}
 
 [compat]
 TestItems = "1"
 TestItemRunner = "1"
 Aqua = "0.8"
-BackgroundCosmology = "0.4"
+BackgroundCosmology = "0.5"
 Distributions = "0.25.125"
 FastGaussQuadrature = "1"
 ForwardDiff = "1"

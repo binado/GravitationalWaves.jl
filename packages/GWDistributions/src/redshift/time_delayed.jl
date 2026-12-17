@@ -1,4 +1,4 @@
-using BackgroundCosmology: cosmology, lookback_time
+using BackgroundCosmology: AbstractCosmology, cosmology, lookback_time
 using Distributions
 using FastGaussQuadrature: gausslegendre
 
@@ -25,7 +25,7 @@ end
 
 _source_frame(r::TimeDelayedMergerRate) = r.formation_rate
 
-function _delayed_integral(r::TimeDelayedMergerRate, c, t_cut, z, params)
+function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut, z, params)
     t_merger = lookback_time(c, z)
     # Clip into the support so `cdf` saturates at 0 and 1.
     available = clamp(t_cut - t_merger, minimum(r.delay), maximum(r.delay))
@@ -39,7 +39,7 @@ function _delayed_integral(r::TimeDelayedMergerRate, c, t_cut, z, params)
 end
 
 function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
-    c = cosmology(params)
+    c::AbstractCosmology = cosmology(params)
     t_cut = lookback_time(c, r.maximum_formation_redshift)
     local_rate = r.formation_rate(zero(float(z)), params)
     return _delayed_integral(r, c, t_cut, z, params) * local_rate /

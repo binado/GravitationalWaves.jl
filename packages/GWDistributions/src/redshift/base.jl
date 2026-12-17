@@ -1,4 +1,4 @@
-using BackgroundCosmology: cosmology, distance_and_volume_grid
+using BackgroundCosmology: cosmology, distance_and_volume_grid, solve
 using Distributions
 using Random
 
@@ -25,7 +25,7 @@ Detector-frame redshift density on `z_grid`,
 
 wrapped in an [`InterpolatedDistribution`](@ref). `differential_comoving_volume` is the
 all-sky element (the `4π` is already in the array) and is stored as given: this
-constructor does not call `distance_and_volume_grid` or read a cosmology. When `sf` is a
+constructor does not call `solve` or read a cosmology. When `sf` is a
 [`MadauDickinsonSourceFrame`](@ref), `ψ` is already in events s⁻¹ Mpc⁻³, so
 [`normalizer`](@ref) is the merger rate in events/sec.
 
@@ -72,11 +72,14 @@ Detector-frame redshift distribution induced by a source-frame merger-rate densi
 tabulated on a linear grid and wrapped in an [`InterpolatedDistribution`](@ref), which owns
 the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
-`params` is a `NamedTuple` holding the cosmology keys of BackgroundCosmology (`H0`, `Ωₘ`,
+`params` is a `NamedTuple` holding the cosmology keys of BackgroundCosmology (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus whatever `source_frame_distribution(z, params)` reads; the
 modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
-present. Note that `minimum_redshift = 0` puts a zero-density node at the left edge, since
-`dV_c/dz` vanishes at `z = 0`.
+present. Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
+`CosmologySolution` from `solve` on this redshift grid. Between nodes they are
+interpolated linearly, and outside the grid they are clamped. Note that
+`minimum_redshift = 0` puts a zero-density node at the left edge, since `dV_c/dz`
+vanishes at `z = 0`.
 """
 struct RedshiftDistribution{
         R, P <: NamedTuple, D <: InterpolatedDistribution, V <: AbstractVector,
@@ -96,7 +99,9 @@ function RedshiftDistribution(;
         n_grid::Integer = 1000
     )
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
-    grids = distance_and_volume_grid(cosmology(params), z)
+    # Grid-only: off-grid queries below interpolate these tabulated values.
+    sol = solve(cosmology(params); grid = z)
+    grids = distance_and_volume_grid(sol)
     dVc = grids.differential_comoving_volume
     rate = [source_frame_distribution(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc

@@ -7,7 +7,7 @@ using TestItems
     using QuadGK
     using Random
 
-    const _TD_PARAMS = (H0 = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+    const _TD_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
     const _TD_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
     _td_ψ(z, p) = GWDistributions._madau_dickinson_source_frame(z, p)
 end
@@ -28,9 +28,9 @@ end
 
 @testitem "_redshift_at_lookback_time inverts lookback_time" setup = [Common, Setup_time_delayed] begin
     for c in (
-            cosmology((H0 = 67.66, Ωₘ = 0.30966)),
-            cosmology((H0 = 70.0, Ωₘ = 0.3, w0 = -0.9)),
-            cosmology((H0 = 70.0, Ωₘ = 0.3, w0 = -0.9, wa = 0.2)),
+            cosmology((H₀ = 67.66, Ωₘ = 0.30966)),
+            cosmology((H₀ = 70.0, Ωₘ = 0.3, w0 = -0.9)),
+            cosmology((H₀ = 70.0, Ωₘ = 0.3, w0 = -0.9, wa = 0.2)),
         )
         for z in (0.0, 0.1, 1.0, 5.0, 19.0)
             t = lookback_time(c, z)
@@ -39,10 +39,10 @@ end
         @test GWDistributions._redshift_at_lookback_time(c, age(c, 0) + 1) == Inf
     end
     # The closed form is differentiable in the cosmology.
-    g = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωₘ = Ωₘ)), 5.0), 0.3)
+    g = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H₀ = 70.0, Ωₘ = Ωₘ)), 5.0), 0.3)
     @test isfinite(g)
     # So is the Newton path.
-    gw = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H0 = 70.0, Ωₘ = Ωₘ, w0 = -0.9)), 5.0), 0.3)
+    gw = ForwardDiff.derivative(Ωₘ -> GWDistributions._redshift_at_lookback_time(cosmology((H₀ = 70.0, Ωₘ = Ωₘ, w0 = -0.9)), 5.0), 0.3)
     @test isfinite(gw)
     @test gw ≈ g rtol = 0.2
 end

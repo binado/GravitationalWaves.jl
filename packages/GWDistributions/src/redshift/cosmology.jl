@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, FlatLCDM, lookback_time, age, E, H0, Ωₘ
+using BackgroundCosmology: AbstractCosmology, FlatLCDM, lookback_time, age, E, H₀, Ωₘ
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,
@@ -9,7 +9,7 @@ const _LAL_PC_SI = 3.085677581491367278913937957796471611e16
 const _METERS_PER_MPC = _LAL_PC_SI * 1.0e6
 const _SECONDS_PER_GYR = JULIAN_YEAR_SEC * 1.0e9
 
-_hubble_time_gyr(H0_km_s_mpc::Real) = _METERS_PER_MPC / (1000 * H0_km_s_mpc) / _SECONDS_PER_GYR
+_hubble_time_gyr(H₀_km_s_mpc::Real) = _METERS_PER_MPC / (1000 * H₀_km_s_mpc) / _SECONDS_PER_GYR
 
 """
     _redshift_at_lookback_time(c, t) -> Real
@@ -27,7 +27,7 @@ Other models use a fixed number of Newton iterations (so `ForwardDiff` duals pro
 function _redshift_at_lookback_time(c::FlatLCDM, t::Real)
     sqrt_ΩΛ = sqrt(1 - Ωₘ(c))
     ratio = sqrt_ΩΛ / sqrt(Ωₘ(c))
-    angle = asinh(ratio) - 1.5 * sqrt_ΩΛ * t / _hubble_time_gyr(H0(c))
+    angle = asinh(ratio) - 1.5 * sqrt_ΩΛ * t / _hubble_time_gyr(H₀(c))
     angle > 0 || return oftype(angle, Inf)
     return (ratio / sinh(angle))^(2 / 3) - 1
 end
@@ -38,7 +38,7 @@ function _redshift_at_lookback_time(c::AbstractCosmology, t::Real)
     age0 = age(c, 0)
     target = age0 - t
     target > 0 || return oftype(target, Inf)
-    t_H = _hubble_time_gyr(H0(c))
+    t_H = _hubble_time_gyr(H₀(c))
     # age(w) is concave and increasing in w, nearly linear for small w; start from the
     # linear guess through the origin and keep w inside (0, 1].
     w = clamp(target / age0, 1.0e-12, 1.0) * one(target)

@@ -7,7 +7,7 @@ using TestItems
     using ForwardDiff
     using Random
 
-    const _RS_PARAMS = (H0 = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+    const _RS_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
 end
 
 @testitem "madau_dickinson_rate" setup = [Common, Setup_redshift] begin
@@ -95,7 +95,7 @@ end
 
 @testitem "RedshiftDistribution preserves AD" setup = [Common, Setup_redshift] begin
     f = Ωₘ -> begin
-        p = (H0 = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+        p = (H₀ = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
         d = madau_dickinson_redshift_distribution(; params = p, maximum_redshift = 2.0, n_grid = 51)
         total_merger_rate(d)
     end

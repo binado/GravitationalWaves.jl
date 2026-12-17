@@ -8,7 +8,7 @@ GWDistributions provides Distributions.jl population models following astrogwb.d
 - Follow Distributions.jl naming, omitting a `Distribution` suffix where it does.
 - Keep BackgroundCosmology external via the `[sources]` URL in `Project.toml`;
   do not add other cosmology dependencies.
-- Preserve `params` as a NamedTuple combining BackgroundCosmology keys (`H0`, `Ωₘ`,
+- Preserve `params` as a NamedTuple combining BackgroundCosmology keys (`H₀`, `Ωₘ`,
   optional `w0`, `wa`) with model keys, so `cosmology(params)` constructs the model.
 - Use fixed-order Gauss–Legendre quadrature and fixed iteration counts so
   ForwardDiff duals propagate. Adaptive QuadGK is a test-only reference.

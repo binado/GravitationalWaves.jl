@@ -8,6 +8,7 @@ end
 AbstractWaveforms.approximant(::LALSamples) = "LALSimulation"
 AbstractWaveforms.minimum_frequency(::LALSamples) = 20.0
 AbstractWaveforms.maximum_frequency(::LALSamples) = nothing
+AbstractWaveforms.supports_time_domain(::LALSamples) = true
 AbstractWaveforms.hphc_td(t::AbstractVector, p::NamedTuple, g::LALSamples) = g.data
 
 function compare_lal(g, id, case)
@@ -21,7 +22,7 @@ function compare_lal(g, id, case)
     start = parse(Float64, first(lines))
     dt = 1 / 4096
     p = fd_parameters(case)
-    s = hphc_td(g, p; dt)
+    s = hphc(p, g; dt)
     @test abs(first(times(s)) - start) < dt
     @test abs(length(times(s)) - (length(lines) - 1)) <= 1
     # Skip the first sample because LAL rounds epochs and stops its frequency
@@ -29,7 +30,7 @@ function compare_lal(g, id, case)
     samples = permutedims(reduce(hcat, [parse.(Float64, split(line)) for line in lines[3:end]]))
     ref = LALSamples(samples[:, 1:2])
     t = range(start + dt; step = dt, length = size(ref.data, 1))
-    @test g(t, p) ≈ ref.data rtol = 2.0e-4
+    @test hphc(TimeGrid(t), p, g) ≈ ref.data rtol = 2.0e-4
     if g isa IMRPhenomTHM
         r = waveform_modes_td(g, p; times = t)
         for j in 1:2:length(r.mode_indices)

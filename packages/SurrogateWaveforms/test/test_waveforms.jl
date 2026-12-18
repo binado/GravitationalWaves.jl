@@ -171,12 +171,11 @@ end
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = ref["mks_f_ref"])
                 out = AbstractWaveforms.hphc(params, gen; dt = ref["mks_dt"])
                 grid = times(out)[2:(end - 1)]
-                explicit = AbstractWaveforms.hphc(TimeGrid(grid), params, gen)
-                series = TimeSeries(zeros(length(grid)); start_time = first(grid), sampling_interval = step(grid), channels = (:unused,))
-                sampled = AbstractWaveforms.hphc(series, params, gen)
-                @test explicit isa Matrix
+                explicit = AbstractWaveforms.hphc(grid, params, gen)
+                sampled = AbstractWaveforms.hphc(collect(grid), params, gen)
+                @test explicit isa TimeSeries
                 @test explicit ≈ parent(out)[2:(end - 1), :]
-                @test parent(sampled) == explicit
+                @test sampled ≈ explicit
                 @test times(sampled) == grid
                 @test channels(sampled) == (:plus, :cross)
                 irregular = collect(grid)[[1, 3, 8, 9]]
@@ -186,19 +185,19 @@ end
                     fallback = which(AbstractWaveforms.hphc_td!, Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveforms.AbstractWaveformGenerator})
                     @test which(AbstractWaveforms.hphc_td!, Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)}) === fallback
                     dest = fill(NaN, length(grid), 2)
-                    @test AbstractWaveforms.hphc!(dest, TimeGrid(grid), params, gen) === dest
+                    @test AbstractWaveforms.hphc!(dest, grid, params, gen) === dest
                     @test dest == explicit
                     sparse = fill(NaN, length(irregular), 2)
                     @test AbstractWaveforms.hphc_td!(sparse, irregular, params, gen) === sparse
                     @test sparse == SurrogateWaveforms.hphc_td(irregular, params, gen)
                     fill!(dest, NaN)
-                    @test AbstractWaveforms.hphc!(dest, series, params, gen) === dest
-                    @test dest == explicit
-                    target = TimeSeries(fill(NaN, length(grid), 2), TimeGrid(grid), (:plus, :cross))
+                    @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
+                    @test dest == parent(sampled)
+                    target = TimeSeries(fill(NaN, length(grid), 2), grid, (:plus, :cross))
                     @test AbstractWaveforms.hphc!(target, params, gen) === target
                     @test parent(target) == explicit
-                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid), 1), TimeGrid(grid), params, gen)
-                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid) - 1, 2), TimeGrid(grid), params, gen)
+                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid), 1), grid, params, gen)
+                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid) - 1, 2), grid, params, gen)
                 end
                 modes_si = SurrogateWaveforms.waveform_modes_td(gen, params; dt = ref["mks_dt"])
                 @test all(isapprox.(modes_si.t, times(out); rtol = 0, atol = 8eps(maximum(abs, modes_si.t))))
@@ -255,7 +254,7 @@ end
                         total_mass = p[1], luminosity_distance = 400.0, mass_ratio = p[2],
                         spin_1 = (p[3], p[4], p[5]), spin_2 = (p[6], 0.5, -0.3), inclination = p[7], phi_ref = p[8],
                     )
-                    out = AbstractWaveforms.hphc(TimeSeries(zeros(40, 1), TimeGrid(range(-0.4, 0.01; length = 40)), (:unused,)), params, gen)
+                    out = AbstractWaveforms.hphc(range(-0.4, 0.01; length = 40), params, gen)
                     return 1.0e21 * sum(out[Var = At(:plus)] .* range(1, 2; length = 40) .+ 2 .* out[Var = At(:cross)])
                 end
                 p0 = [60.0, 2.2, 0.3, 0.2, 0.4, -0.1, 0.7, 0.3]

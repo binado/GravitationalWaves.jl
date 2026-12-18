@@ -6,7 +6,7 @@ ForwardDiff and Mooncake.
 
 **Status: coorbital waveform and dynamics surrogates.** The package holds the kernels, the
 coorbital-frame waveform surrogate and the dynamics surrogate of NRSur7dq4 and NRSur7dq4v2; the
-inertial-frame assembly and the public waveform generator follow. The model is time-domain, so the first release returns time-domain modes on a
+`PrecessingGenerator` assembles them in the inertial frame. The model is time-domain, so the first release returns time-domain modes on a
 fixed time grid.
 
 ```julia
@@ -119,14 +119,11 @@ harmonic assembly separately from generation and compare the previous Wigner-D s
 For assembled strain use `times(h)`, `h[:, :plus]`, and `h[:, :cross]` from GWSeries.
 Lower-level `waveform_modes_td` and `inertial_modes` retain native irregular grids.
 
-`AbstractWaveforms.hphc(TimeGrid(times), params, generator)` returns an ordinary matrix with
-plus/cross columns on uniform peak-relative times. `AbstractWaveforms.hphc(series::TimeSeries, params, generator)`
-returns a TimeSeries on the series' peak-relative time grid with channels `(:plus, :cross)`.
-`AbstractWaveforms.hphc!` writes either result into an existing matrix or `(:plus, :cross)`
-TimeSeries; it evaluates once and copies, since there is no native in-place kernel.
-Irregular times, as supported by `waveform_modes_td`, use the qualified hook
-`SurrogateWaveforms.hphc_td(times, params, generator)`, which returns a matrix. To evaluate on a
-`SpectralGrid`, wrap the generator in `AbstractWaveforms.FourierTransformed`.
+`AbstractWaveforms.hphc(t, params, generator)` returns a TimeSeries with channels
+`(:plus, :cross)` on uniform peak-relative times. `AbstractWaveforms.hphc!` writes
+into an existing matrix or TimeSeries by evaluating once and copying.
+For irregular times use `SurrogateWaveforms.hphc_td(t, params, generator)`, which
+returns a matrix. For frequency output use `AbstractWaveforms.FourierTransformed`.
 Detector GPS arrival-time placement is separate from these calls.
 
 ## Local acceptance tests

@@ -21,24 +21,24 @@ end
             @test !supports_amplitude_phase(g)
             @test !supports_mode_array(g)
             @test is_differentiable(g)
-            h = @inferred hphc(SpectralGrid(f), binary, g)
+            h = @inferred hphc(f, binary, g)
             @test all(isfinite, h)
             cutoff = frequency_cutoff(binary)
             first_zero = findfirst(>(cutoff), f)
             @test all(iszero, h[first_zero:end, :])
             @test !any(iszero, h[21:(first_zero - 1), 1])
-            @test h[21:201, :] == hphc(SpectralGrid(20.0:1.0:200.0), binary, g)
+            @test h[21:201, :] == hphc(20.0:1.0:200.0, binary, g)
             buf = fill(complex(NaN, NaN), size(h))
             typed = CBCParameters(binary)
             @test validate_parameters(f, typed, g) === nothing
-            @test hphc!(buf, SpectralGrid(f), typed, g) === buf
+            @test hphc!(buf, f, typed, g) === buf
             @test buf ≈ h
             # Typed and named parameters, and other mass parameterizations, give the same strain.
-            @test hphc(SpectralGrid(f), typed, g) ≈ h rtol = 1.0e-10
+            @test hphc(f, typed, g) ≈ h rtol = 1.0e-10
             masses = (; mass_1 = binary.mass_1, mass_2 = binary.mass_2)
             chirp = merge(Base.structdiff(binary, masses), (; chirp_mass = 28.0, mass_ratio = 0.5))
             @test validate_parameters(f, chirp, g) === nothing
-            @test all(isfinite, hphc(SpectralGrid(f), chirp, g))
+            @test all(isfinite, hphc(f, chirp, g))
         end
     end
 
@@ -57,10 +57,10 @@ end
         0.08441098414730291 - 0.09485877518525442im -0.04637339167526857 - 0.08814812824953942im
         -0.03825130142666799 + 0.0029326201430521795im -0.01099247002151857 + 0.02440054610047511im
     ]
-    @test hphc(SpectralGrid(f), binary, IMRPhenomXP())[bins, :] * 1.0e23 ≈ xp rtol = 1.0e-8
+    @test hphc(f, binary, IMRPhenomXP())[bins, :] * 1.0e23 ≈ xp rtol = 1.0e-8
     # The XPHM samples differ from LAL by up to 5e-5 after scaling. LAL interpolates the
     # angles and modes with its own multibanding even when the thresholds are zero.
-    @test hphc(SpectralGrid(f), binary, IMRPhenomXPHM())[bins, :] * 1.0e23 ≈ xphm atol = 5.0e-5
+    @test hphc(f, binary, IMRPhenomXPHM())[bins, :] * 1.0e23 ≈ xphm atol = 5.0e-5
 end
 
 @testitem "PhenomXP reference samples from LAL" setup = [Common, PrecessingBBH] begin
@@ -108,7 +108,7 @@ end
     )
     for (expected, p, fref, fmax, bins) in cases
         f = 0.0:1.0:fmax
-        h = hphc(SpectralGrid(f), p, IMRPhenomXP(; reference_frequency = fref))
+        h = hphc(f, p, IMRPhenomXP(; reference_frequency = fref))
         # The equal-mass sample agrees to 1e-8 rather than 1e-10 because LAL's handling of
         # q = 1 amplifies the rounding of the mass round trip.
         @test norm(h[bins, :] * 1.0e23 - expected) / norm(expected) < 1.0e-7
@@ -117,12 +117,12 @@ end
     # The cutoff moves from 0.3 / M_sec to 0.33 / M_sec when the mass-weighted aligned spin exceeds 0.99.
     p = merge(binary, (; a_1 = 0.995, a_2 = 0.995, tilt_1 = 0.0, tilt_2 = 0.0))
     f = 0.0:1.0:1300.0
-    h = hphc(SpectralGrid(f), p, IMRPhenomXP())
+    h = hphc(f, p, IMRPhenomXP())
     @test !iszero(h[floor(Int, frequency_cutoff(p)) + 20, 1])  # above 0.3 / M_sec
     @test !iszero(h[floor(Int, frequency_cutoff(p, 0.33)) + 1, 1])
     @test all(iszero, h[(floor(Int, frequency_cutoff(p, 0.33)) + 3):end, :])
     below = merge(p, (; a_1 = 0.98, a_2 = 0.98))
-    @test all(iszero, hphc(SpectralGrid(f), below, IMRPhenomXP())[(floor(Int, frequency_cutoff(below)) + 3):end, :])
+    @test all(iszero, hphc(f, below, IMRPhenomXP())[(floor(Int, frequency_cutoff(below)) + 3):end, :])
 end
 
 @testitem "PhenomXP and XPHM validation" setup = [Common, PrecessingBBH] begin
@@ -171,10 +171,10 @@ end
     for (tilt_1, tilt_2) in ((0.0, 0.0), (Float64(π), 0.0), (0.0, Float64(π)), (Float64(π), Float64(π)))
         p = merge(binary, (; tilt_1, tilt_2))
         aligned = Base.structdiff(p, (; phi_jl = 0.0, phi_12 = 0.0))
-        reference = magnitude(hphc(SpectralGrid(f), aligned, IMRPhenomXAS()))
-        @test norm(magnitude(hphc(SpectralGrid(f), p, IMRPhenomXP())) - reference) / norm(reference) < 1.0e-4
-        @test all(isfinite, hphc(SpectralGrid(f), p, IMRPhenomXPHM()))
-        @test !iszero(hphc(SpectralGrid(f), p, IMRPhenomXPHM())[300, 1])
+        reference = magnitude(hphc(f, aligned, IMRPhenomXAS()))
+        @test norm(magnitude(hphc(f, p, IMRPhenomXP())) - reference) / norm(reference) < 1.0e-4
+        @test all(isfinite, hphc(f, p, IMRPhenomXPHM()))
+        @test !iszero(hphc(f, p, IMRPhenomXPHM())[300, 1])
     end
 
     # Degenerate configurations stay finite.
@@ -191,27 +191,27 @@ end
         )
         for g in (IMRPhenomXP(), IMRPhenomXPHM())
             @test validate_parameters(f, p, g) === nothing
-            h = hphc(SpectralGrid(f), p, g)
+            h = hphc(f, p, g)
             @test all(isfinite, h)
             @test !iszero(h[100, :])
         end
     end
 
     # reference_frequency = 0 selects the minimum frequency.
-    @test hphc(SpectralGrid(f), binary, IMRPhenomXP(; reference_frequency = 0.0)) == hphc(SpectralGrid(f), binary, IMRPhenomXP(; reference_frequency = 20.0))
-    @test hphc(SpectralGrid(f), binary, IMRPhenomXP(; reference_frequency = 30.0)) != hphc(SpectralGrid(f), binary, IMRPhenomXP(; reference_frequency = 50.0))
+    @test hphc(f, binary, IMRPhenomXP(; reference_frequency = 0.0)) == hphc(f, binary, IMRPhenomXP(; reference_frequency = 20.0))
+    @test hphc(f, binary, IMRPhenomXP(; reference_frequency = 30.0)) != hphc(f, binary, IMRPhenomXP(; reference_frequency = 50.0))
 
     # Grids outside the band give zeros, and so does the region above a lower maximum frequency.
     for G in (IMRPhenomXP, IMRPhenomXPHM)
-        @test all(iszero, hphc(SpectralGrid(0.0:1.0:10.0), binary, G()))
-        h = hphc(SpectralGrid(f), binary, G(; maximum_frequency = 300.0))
+        @test all(iszero, hphc(0.0:1.0:10.0, binary, G()))
+        h = hphc(f, binary, G(; maximum_frequency = 300.0))
         @test all(iszero, h[302:end, :])
         @test !iszero(h[301, 1])
         @test all(iszero, h[1:20, :])
         # Grids with a nonzero start and a fractional step evaluate each frequency directly.
-        coarse = hphc(SpectralGrid(10.0:0.25:300.0), binary, G())
+        coarse = hphc(10.0:0.25:300.0, binary, G())
         @test all(isfinite, coarse)
-        @test coarse[Int((40.0 - 10.0) / 0.25) + 1, :] == hphc(SpectralGrid(f), binary, G())[41, :]
+        @test coarse[Int((40.0 - 10.0) / 0.25) + 1, :] == hphc(f, binary, G())[41, :]
     end
 end
 
@@ -260,7 +260,7 @@ end
     using ForwardDiff
     f = 20.0:4.0:480.0
     function strain(x, g, p, keys)
-        return sum(abs2, hphc(SpectralGrid(f), merge(p, NamedTuple{keys}(Tuple(x))), g) * 1.0e23)
+        return sum(abs2, hphc(f, merge(p, NamedTuple{keys}(Tuple(x))), g) * 1.0e23)
     end
     function fd(x, i, g, p, keys)
         step = zeros(length(x))
@@ -286,7 +286,7 @@ end
     keys = (:mass_1, :mass_2, :a_1, :a_2, :tilt_1, :tilt_2, :phi_jl, :phi_12, :theta_jn, :phase, :luminosity_distance)
     function gradient(g, p)
         x = Float64[p[k] for k in keys]
-        loss(y) = sum(abs2, hphc(SpectralGrid(f), merge(p, NamedTuple{keys}(Tuple(y))), g) * 1.0e23)
+        loss(y) = sum(abs2, hphc(f, merge(p, NamedTuple{keys}(Tuple(y))), g) * 1.0e23)
         return ForwardDiff.gradient(loss, x)
     end
     singular = (
@@ -301,7 +301,7 @@ end
         grad = gradient(g, p)
         @test all(isfinite, grad)
         # The strain scales as 1 / distance, so this derivative is known exactly.
-        loss = sum(abs2, hphc(SpectralGrid(f), p, g) * 1.0e23)
+        loss = sum(abs2, hphc(f, p, g) * 1.0e23)
         @test grad[end] ≈ -2loss / p.luminosity_distance rtol = 1.0e-8
     end
 
@@ -310,14 +310,14 @@ end
         p = singular[name]
         grad = gradient(g, p)
         h = 1.0e-5 * max(abs(p[key]), 1.0)
-        loss(v) = sum(abs2, hphc(SpectralGrid(f), merge(p, NamedTuple{(key,)}((v,))), g) * 1.0e23)
+        loss(v) = sum(abs2, hphc(f, merge(p, NamedTuple{(key,)}((v,))), g) * 1.0e23)
         @test grad[i] ≈ (loss(p[key] + h) - loss(p[key] - h)) / 2h rtol = 1.0e-3
     end
 
     # Differentiated calls infer concrete types in the dual numbers.
     for g in (IMRPhenomXP(), IMRPhenomXPHM()), key in (:mass_1, :a_1, :tilt_1, :theta_jn)
         p = merge(binary, NamedTuple{(key,)}((ForwardDiff.Dual(Float64(binary[key]), 1.0),)))
-        T = Base.return_types(hphc, (typeof(SpectralGrid(f)), typeof(p), typeof(g)))[1]
+        T = Base.return_types(hphc, (typeof(f), typeof(p), typeof(g)))[1]
         @test isconcretetype(T)
     end
 end
@@ -341,8 +341,8 @@ end
     for G in (IMRPhenomXP, IMRPhenomXPHM), (p, fref) in cases
         g = G(; reference_frequency = fref)
         lal = LALWaveformGenerator(approximant(g); reference_frequency = fref, minimum_frequency = 20.0)
-        h = hphc(SpectralGrid(f), p, g)
-        ref = hphc(SpectralGrid(f), p, lal)
+        h = hphc(f, p, g)
+        ref = hphc(f, p, lal)
         # LAL interpolates angles and modes in XPHM by default.
         @test norm(h - ref) / norm(ref) < (g isa IMRPhenomXP ? 1.0e-7 : 2.0e-3)
     end

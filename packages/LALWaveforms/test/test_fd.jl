@@ -21,12 +21,12 @@ end
 
     @testset "shape and masking" begin
         s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
-        h = hphc(SpectralGrid(f), p, s)
+        h = hphc(f, p, s)
         @test h == LW.hphc_fd(f, p, s)
-        band = FrequencySeries(h[161:801, :]; frequencies = f[161:801], start_time = 0, channels = (:plus, :cross))
+        band = h[161:801, :]
         @test validate_parameters(frequencies(band), p, s) === nothing
-        @test parent(hphc(band, p, s)) == parent(band)
-        @test h[:, 1] isa Vector{ComplexF64} && h[:, 2] isa Vector{ComplexF64}
+        @test parent(hphc(frequencies(band), p, s)) == parent(band)
+        @test h[:, 1] isa FrequencySeries{ComplexF64, 1} && h[:, 2] isa FrequencySeries{ComplexF64, 1}
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
         @test all(iszero, h[:, 1][out]) && all(iszero, h[:, 2][out])
@@ -34,50 +34,47 @@ end
     end
 
     @testset "default maximum frequency is the end of the grid" begin
-        h = hphc(SpectralGrid(f), p, LALWaveformGenerator(:IMRPhenomD))
-        h2 = hphc(SpectralGrid(f), p, LALWaveformGenerator(:IMRPhenomD; maximum_frequency = last(f)))
+        h = hphc(f, p, LALWaveformGenerator(:IMRPhenomD))
+        h2 = hphc(f, p, LALWaveformGenerator(:IMRPhenomD; maximum_frequency = last(f)))
         @test h[:, 1] == h2[:, 1] && h[:, 2] == h2[:, 2]
     end
 
     @testset "errors" begin
         @test_throws LALError LALWaveformGenerator("NotAnApproximant")
         s = LALWaveformGenerator("IMRPhenomD")
-        grid = SpectralGrid(f)
-        @test_throws ArgumentError hphc(grid, merge(p, (spin = 1.0,)), s)
-        @test_throws ArgumentError hphc(grid, (mass_1 = 1.0,), s)
+        @test_throws ArgumentError hphc(f, merge(p, (spin = 1.0,)), s)
+        @test_throws ArgumentError hphc(f, (mass_1 = 1.0,), s)
         # A band misaligned with LAL's DC-origin grid.
-        @test_throws ArgumentError hphc(SpectralGrid(range(1.1, 1024; step = 0.25)), p, s)
-        # `SpectralGrid` rejects a negative step itself, so the backend check is reached through the hook.
-        @test_throws ArgumentError LW.hphc_fd(range(0, 1024; step = -0.25), p, s)
-        @test_throws LALError hphc(grid, merge(p, (mass_2 = -1.0,)), s)
-        @test_throws ArgumentError hphc(collect(f), p, s)
-        @test_throws ArgumentError hphc(TimeGrid(0.0:0.25:1.0), p, s)
+        @test_throws ArgumentError hphc(range(1.1, 1024; step = 0.25), p, s)
+        @test_throws ArgumentError hphc(range(0, 1024; step = -0.25), p, s)
+        @test_throws LALError hphc(f, merge(p, (mass_2 = -1.0,)), s)
+        @test hphc(collect(f), p, s) == hphc(f, p, s)
+        @test_throws ArgumentError hphc([0.0, 0.25, 1.0], p, s)
         @test validate_parameters(f, p, s) === nothing
         @test_throws ArgumentError validate_parameters(f, merge(p, (spin = 1.0,)), s)
         @test_throws ArgumentError validate_parameters(range(1.1, 1024; step = 0.25), p, s)
         # A failure must not poison the next call.
-        @test any(!iszero, hphc(grid, p, s)[:, 1])
+        @test any(!iszero, hphc(f, p, s)[:, 1])
     end
 
     @testset "mutating fallback" begin
         s = LALWaveformGenerator("IMRPhenomXPHM"; minimum_frequency = 30.0, maximum_frequency = 500.0)
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
-        grid = SpectralGrid(f)
         # No native in-place kernel: `hphc_fd!` resolves to the generic allocate-and-copy fallback.
         fallback = which(AbstractWaveforms.hphc_fd!, Tuple{AbstractMatrix, AbstractRange{Float64}, Any, AbstractWaveformGenerator})
         @test which(AbstractWaveforms.hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)}) === fallback
-        expected = hphc(grid, q, s)
+        expected = hphc(f, q, s)
         out = fill(complex(NaN, NaN), length(f), 2)
-        @test hphc!(out, grid, q, s) === out
+        @test hphc!(out, f, q, s) === out
         @test out == expected
         fill!(out, complex(NaN, NaN))
         @test AbstractWaveforms.hphc_fd!(out, f, q, s) === out
         @test out == expected
-        series = FrequencySeries(fill(complex(NaN, NaN), length(f), 2), grid, (:plus, :cross))
+        series = FrequencySeries(fill(complex(NaN, NaN), length(f), 2), f, (:plus, :cross))
         @test hphc!(series, q, s) === series
         @test parent(series) == expected
-        @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), grid, q, s)
-        @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), grid, q, s)
+        @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), f, q, s)
+        @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), f, q, s)
     end
 
     @testset "show" begin

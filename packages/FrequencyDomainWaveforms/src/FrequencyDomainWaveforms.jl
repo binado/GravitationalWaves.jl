@@ -3,9 +3,9 @@
 
 Pure-Julia frequency-domain compact-binary waveforms with the AbstractWaveforms
 interface. All models provide plus and cross polarizations through `hphc` and `hphc!` on
-a `SpectralGrid` or `FrequencySeries`, for bilby-style named tuples and typed `CBCParameters`;
+a uniform frequency range or vector, for bilby-style named tuples and typed `CBCParameters`;
 they implement the backend hooks `hphc_fd` and `hphc_fd!` natively. `FourierTransformed`
-evaluates them on time grids. The generators are
+evaluates them at uniform times. The generators are
 `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic
 amplitude and phase), and `IMRPhenomXP` and `IMRPhenomXPHM` (precessing spins). They are ports of
 LALSimulation. All support ForwardDiff. The four aligned generators also support Mooncake and
@@ -24,10 +24,13 @@ using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, Precess
 
 using AbstractWaveforms: AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator,
     hphc, hphc!, FourierTransformed, frequency_bounds, sylm_m2
+import AbstractWaveforms: domain, TimeDomain, FrequencyDomain
 import AbstractWaveforms: hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters,
     approximant, reference_frequency, minimum_frequency, maximum_frequency, spin_support, supports_mode_array,
-    is_differentiable, supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
+    is_differentiable, supports_tides, supports_amplitude_phase
+using AbstractWaveforms: supports_frequency_domain, supports_time_domain
 
+export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export hphc, hphc!, FourierTransformed, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency

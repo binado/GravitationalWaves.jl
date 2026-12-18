@@ -10,7 +10,7 @@ using TestItems
     # interface checks do not. The full LAL comparison is `just test-reference-waveforms`.
     lal_available() = try
         hphc(
-            SpectralGrid(range(0, 64; step = 1.0)),
+            range(0, 64; step = 1.0),
             (mass_1 = 30.0, mass_2 = 30.0, luminosity_distance = 100.0, theta_jn = 0.0, phase = 0.0),
             LALWaveformGenerator("TaylorF2"; minimum_frequency = 20.0),
         )
@@ -28,7 +28,7 @@ end
     )
     f = range(0, 512; step = 0.25)
     # Code written against the interface only.
-    strain_norm(g) = sqrt(sum(abs2, hphc(SpectralGrid(f), params, g)[:, 1]))
+    strain_norm(g) = sqrt(sum(abs2, hphc(f, params, g)[:, 1]))
 
     @test AbstractWaveformGenerator === LALWaveforms.AbstractWaveformGenerator
     @test FrequencyDomainWaveforms.hphc_fd === LALWaveforms.hphc_fd

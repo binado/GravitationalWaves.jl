@@ -1,6 +1,5 @@
 # Exercise the same real objective on native and compiled reverse mode.
 const ENZYME_GRID = 0.0:2.0:2048.0
-const ENZYME_SPECTRAL_GRID = SpectralGrid(ENZYME_GRID)
 
 function enzyme_cases(g)
     if g isa IMRPhenomXAS_NRTidalv3
@@ -25,7 +24,7 @@ end
 function enzyme_outputs(x, g)
     p = enzyme_parameters(x, g)
     a, phi = amplitude_phase_fd(ENZYME_GRID, p, g)
-    return hphc(ENZYME_SPECTRAL_GRID, p, g), a, phi
+    return parent(hphc(ENZYME_GRID, p, g)), a, phi
 end
 
 function enzyme_inplace(x, g)
@@ -35,7 +34,7 @@ function enzyme_inplace(x, g)
     h = zeros(typeof(complex(x[1])), n, 2)
     a = zeros(eltype(x), n)
     phi = similar(a)
-    hphc!(h, ENZYME_SPECTRAL_GRID, p, g)
+    hphc!(h, ENZYME_GRID, p, g)
     amplitude_phase_fd!(a, phi, ENZYME_GRID, p, g)
     return h, a, phi
 end

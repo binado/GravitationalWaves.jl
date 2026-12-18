@@ -63,15 +63,14 @@ The supplied catalog comments retain their original project context.
 
 ## Composition with waveform generators
 
-Use a series prototype to generate FrequencySeries polarizations with channels `(:plus, :cross)`:
+Pass frequencies to generate FrequencySeries polarizations with channels `(:plus, :cross)`:
 
 ```julia
 using FrequencyDomainWaveforms, GWDetectors, GWSeries
 f = 0.0:0.25:512.0
 p = (; mass_1=36.0, mass_2=29.0, luminosity_distance=500.0, theta_jn=0.4, phase=1.3)
 sky = (; ra=1.2, dec=-0.4, psi=0.7, geocent_time=1126259462.25)
-prototype = FrequencySeries(zeros(ComplexF64, length(f)); start_time=1126259460.0, frequencies=f, channels=(:H1,))
-polarizations = hphc(prototype, p, IMRPhenomD())
+polarizations = hphc(f, p, IMRPhenomD())
 strain = project_fd(polarizations, sky, detectors.H1; start_time=1126259460.0, channel=:H1)
 ```
 
@@ -85,9 +84,8 @@ For repeated projections, use the two-column matrix from a frequency-domain gene
 `hphc!` refills a caller-owned polarization matrix, and `project_fd!` fills a caller-owned strain vector.
 
 ```julia
-grid = SpectralGrid(f)
-pol = hphc(grid, p, IMRPhenomD())
-hphc!(pol, grid, p, IMRPhenomD())  # reuse the polarization buffer
+pol = parent(hphc(f, p, IMRPhenomD()))
+hphc!(pol, f, p, IMRPhenomD())  # reuse the polarization buffer
 h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
 project_fd!(h, pol, sky, detectors.L1; frequencies = f, start_time = 1126259460.0)
 ```

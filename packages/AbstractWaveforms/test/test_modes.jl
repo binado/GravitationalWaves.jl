@@ -3,32 +3,31 @@ using TestItems
 @testsnippet Setup_modes begin
     using AbstractWaveforms: mode_sum, sylm_m2
 
-    struct SyntheticModes{T, F} <: HigherModesWaveformGenerator
-        td::T
-        fd::F
+    struct SyntheticModes{D, T} <: HigherModesWaveformGenerator
+        data::T
         calls::Base.RefValue{Int}
     end
-    SyntheticModes(td, fd) = SyntheticModes(td, fd, Ref(0))
-    function AbstractWaveforms.waveform_modes_td(g::SyntheticModes, p; times = nothing, kwargs...)
+    SyntheticModes(d, data) = SyntheticModes{d, typeof(data)}(data, Ref(0))
+    AbstractWaveforms.domain(::SyntheticModes{D}) where {D} = D
+    function AbstractWaveforms.waveform_modes_td(g::SyntheticModes{TimeDomain}, p; times = nothing, kwargs...)
         g.calls[] += 1
-        times === nothing && return g.td
-        idx = [findfirst(==(ti), g.td.t) for ti in times]
-        return (; t = g.td.t[idx], mode_indices = g.td.mode_indices, modes = g.td.modes[idx, :])
+        td = g.data
+        times === nothing && return td
+        idx = [findfirst(==(ti), td.t) for ti in times]
+        return (; t = td.t[idx], mode_indices = td.mode_indices, modes = td.modes[idx, :])
     end
-    function AbstractWaveforms.waveform_modes_fd(f, p, g::SyntheticModes)
+    function AbstractWaveforms.waveform_modes_fd(f, p, g::SyntheticModes{FrequencyDomain})
         g.calls[] += 1
-        return g.fd
+        return g.data
     end
     AbstractWaveforms.mode_angles(p, ::SyntheticModes) = (p.theta_jn, get(p, :azimuth, 0.0))
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
-    AbstractWaveforms.supports_frequency_domain(g::SyntheticModes) = g.fd !== nothing
-    AbstractWaveforms.supports_time_domain(g::SyntheticModes) = g.td !== nothing
 
     struct QuadrupoleModes <: HigherModesWaveformGenerator end
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
-    AbstractWaveforms.supports_frequency_domain(::QuadrupoleModes) = true
+    AbstractWaveforms.domain(::QuadrupoleModes) = AbstractWaveforms.FrequencyDomain
     function AbstractWaveforms.waveform_modes_fd(f, p, ::QuadrupoleModes)
         a = amplitude_phase_fd(f, p, DummyQuadrupole())
         h = a.amplitude .* cis.(a.phase)
@@ -69,7 +68,7 @@ end
     t = collect(0.0:(n - 1))
     td = (; t, mode_indices = labels, modes)
     p = (; theta_jn = 0.9, azimuth = 0.37)
-    g = SyntheticModes(td, nothing)
+    g = SyntheticModes(TimeDomain, td)
     test_modes_td_contract(g; params = p, dt = 1.0)
     g.calls[] = 0
     out = hphc(p, g; dt = 1.0)
@@ -79,24 +78,19 @@ end
     evaluated = hphc_td(t, p, g)
     @test evaluated isa Matrix
     @test evaluated == parent(out)
-    @test_throws "TimeGrid(t)" hphc(t, p, g)
-    @test hphc(TimeGrid(0.0:(n - 1)), p, g) == evaluated
-    buffer = fill(NaN, n, 2)
-    @test hphc!(buffer, TimeGrid(0.0:(n - 1)), p, g) === buffer
-    @test buffer == evaluated
-    prototype = TimeSeries(zeros(n, 1); start_time = 0, sampling_interval = 1, channels = (:unused,))
-    sampled = hphc(prototype, p, g)
+    sampled = hphc(t, p, g)
     @test parent(sampled) == evaluated
     @test channels(sampled) == (:plus, :cross)
-    @test times(sampled) == times(prototype)
-    @test hphc(TimeGrid(times(prototype)), p, g) == evaluated
+    @test times(sampled) == t
+    buffer = fill(NaN, n, 2)
+    @test hphc!(buffer, t, p, g) === buffer
+    @test buffer == evaluated
     g.calls[] = 0
     single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
-    @test_throws "hphc(series" hphc_td(single, p, g)
-    @test_throws "hphc(series" hphc_td(single, p, FourierTransformed(g))
-    @test_throws ArgumentError hphc(prototype, p, g; times = reverse(t))
+    @test_throws "pass times(series)" hphc_td(single, p, g)
+    @test_throws ArgumentError hphc(t, p, g; times = reverse(t))
     @test_throws ArgumentError hphc(p, g; dt = 1.0, times = t)
-    @test_throws ArgumentError hphc!(buffer, TimeGrid(times(prototype)), p, g; times = t[1:3])
+    @test_throws ArgumentError hphc!(buffer, t, p, g; times = t[1:3])
     @test buffer == evaluated
     @test g.calls[] == 0
     @test out[:, 1] ≈ real.(direct)
@@ -108,24 +102,18 @@ end
     positive = hcat((dft(modes[:, j], f) for j in eachindex(labels))...)
     negative = hcat((dft(modes[:, j], -f) for j in eachindex(labels))...)
     fd = (; mode_indices = labels, positive, negative)
-    gfd = SyntheticModes(td, fd)
+    gfd = SyntheticModes(FrequencyDomain, fd)
     outfd = hphc_fd(f, p, gfd)
     @test gfd.calls[] == 1
-    @test_throws ArgumentError hphc(f, p, gfd)
-    @test_throws "SpectralGrid(f)" hphc(f, p, gfd)
-    @test hphc(SpectralGrid(step(f), length(f), 100.0, nothing), p, gfd) == outfd
-    @test hphc(TimeGrid(times(prototype)), p, gfd) == evaluated
+    polarizations = hphc(f, p, gfd)
+    @test parent(polarizations) == outfd
+    @test channels(polarizations) == (:plus, :cross)
+    @test frequencies(polarizations) == f
     buffer = fill(complex(NaN, NaN), length(f), 2)
-    @test hphc!(buffer, spectral_grid(f), p, gfd) === buffer
+    @test hphc!(buffer, f, p, gfd) === buffer
     @test buffer == outfd
-    fd_prototype = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channels = (:unused,))
-    @test parent(hphc(fd_prototype, p, gfd)) == outfd
-    univariate = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channel = :unused)
-    polarizations = hphc(univariate, p, gfd)
-    @test parent(polarizations) == outfd && channels(polarizations) == (:plus, :cross)
-    @test parent(hphc(prototype, p, gfd)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
-    reordered_out = hphc_fd(f, p, SyntheticModes(td, reordered))
+    reordered_out = hphc_fd(f, p, SyntheticModes(FrequencyDomain, reordered))
     @test outfd[:, 1] ≈ reordered_out[:, 1]
     @test outfd[:, 2] ≈ reordered_out[:, 2]
     @test isreal(outfd[:, 1][1]) && isreal(outfd[:, 2][1])

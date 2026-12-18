@@ -5,7 +5,6 @@ using ForwardDiff: ForwardDiff
 # Shared gradient checks for the default ForwardDiff tests and the opt-in integration suite.
 
 const AD_GRID = range(0, 256; step = 0.5)
-const AD_SPECTRAL_GRID = SpectralGrid(AD_GRID)
 const AD_X0 = [28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1]
 
 # (chirp_mass, mass_ratio, a_1, a_2, luminosity_distance, theta_jn, phase), spin 1 aligned
@@ -21,7 +20,7 @@ end
 # the overlap of the cross polarisation with a fixed template. Rescaled to order one.
 function ad_loss(generator, template)
     return function (x)
-        h = hphc(AD_SPECTRAL_GRID, ad_params(x), generator)
+        h = parent(hphc(AD_GRID, ad_params(x), generator))
         scale = 1.0e22
         return scale^2 * (sum(abs2, h[:, 1]) + sum(real, h[:, 2] .* conj(template)))
     end
@@ -33,7 +32,7 @@ function test_waveform_gradients(backends; generators = (TaylorF2, IMRPhenomD, I
         for G in generators
             @testset "$G" begin
                 generator = G(; minimum_frequency = 25.0)
-                template = 1.0e22 .* hphc(AD_SPECTRAL_GRID, ad_params(x_template), generator)[:, 2]
+                template = 1.0e22 .* parent(hphc(AD_GRID, ad_params(x_template), generator))[:, 2]
                 loss(x) = ad_loss(generator, template)(x)
                 fd = central_fdm(5, 1)
                 g_fd = grad(fd, loss, AD_X0)[1]
@@ -85,7 +84,7 @@ function test_waveform_gradients(backends; generators = (TaylorF2, IMRPhenomD, I
                                 luminosity_distance = 500.0, theta_jn = 0.4, phase = 0.2,
                                 tilt_1 = 0.0, tilt_2 = Float64(π),
                             )
-                            h = hphc(AD_SPECTRAL_GRID, p, generator)
+                            h = parent(hphc(AD_GRID, p, generator))
                             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
                         end
                         for mass in (30.0, 60.0), spins in ((0.0, 0.0), (0.3, 0.3), (0.6, 0.2))

@@ -3,7 +3,6 @@ using TestItems
 @testsnippet Setup_acceptance_reference begin
     using Test
     using FrequencyDomainWaveforms
-    using GWSeries: SpectralGrid
     using LALWaveforms: LALWaveformGenerator
     using AbstractWaveformsTests
     using AbstractWaveforms: approximant, reference_frequency, minimum_frequency, maximum_frequency
@@ -13,7 +12,7 @@ using TestItems
     # run it with `just test-reference-waveforms`.
     lal_available() = try
         hphc(
-            SpectralGrid(range(0, 64; step = 1.0)),
+            range(0, 64; step = 1.0),
             (mass_1 = 30.0, mass_2 = 30.0, luminosity_distance = 100.0, theta_jn = 0.0, phase = 0.0),
             LALWaveformGenerator("TaylorF2"; minimum_frequency = 20.0),
         )

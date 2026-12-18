@@ -50,7 +50,7 @@ end
 
             # Windowed polarizations compared through the physical rfft.
             test_reference(
-                native, reference, cases; grid = TIMES, parameters = surrogate_parameters, target_domain = :td,
+                native, reference, cases; grid = TIMES, parameters = surrogate_parameters,
                 prepare = h -> apply_window(WINDOW, h), max_mismatch = 1.0e-14, rtol = 1.0e-9,
             )
         end

@@ -12,8 +12,8 @@ p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
      luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 t = -0.5:1/4096:0.05
 validate_parameters(t, p, g)
-h = hphc(TimeGrid(t), p, g)             # real plus and cross columns
-hphc!(h, TimeGrid(t), p, g)             # overwrite a reused buffer
+h = hphc(t, p, g)             # real plus and cross columns
+hphc!(h, p, g)             # overwrite a reused buffer
 series = hphc(p, g; dt = 1/4096)        # model duration, TimeSeries
 r = waveform_modes_td(g, p; times = t)  # complex (2,2) and (2,-2)
 ```
@@ -23,19 +23,19 @@ Irregular times reach the qualified backend hook,
 
 Frequency-domain consumers wrap the model in `FourierTransformed`. It evaluates the
 model's own duration at `dt = 1/(N df)`, optionally applies a Planck taper
-`(start_width, end_width)` in seconds, zero-pads to the grid's `N` time samples and takes
+`(start_width, end_width)` in seconds, zero-pads to `N` time samples and takes
 the physical FFT through GWSeries. Phases refer to the peak at `t = 0`. Load an FFT
 backend such as FFTW:
 
 ```julia
 using FFTW
 w = FourierTransformed(g; taper = (0.2, 0.0))
-grid = SpectralGrid(20.0:0.25:1024.0; time_samples = 8192)  # band of a 2048 Hz, 4 s segment
-H = hphc(grid, p, w)                                         # complex plus and cross columns
+f = 20.0:0.25:1024.0  # band of a 2048 Hz, 4 s segment
+H = hphc(f, p, w; time_samples = 8192)                    # FrequencySeries of plus and cross
 ```
 
-The model span must fit in the `N` samples. On a `TimeGrid` the wrapper evaluates
-the model directly.
+The model span must fit in the `N` samples. `time_samples = N` is required, as a keyword
+or recorded in a `SpectralGrid`.
 
 Substitute `IMRPhenomTHM` with the same keywords to include the (2, ±1),
 (3, ±3), (4, ±4) and (5, ±5) harmonics. Read the column labels from

@@ -85,7 +85,7 @@ reference_frequency(g::XPGenerator) = g.reference_frequency
 minimum_frequency(g::XPGenerator) = g.minimum_frequency
 maximum_frequency(g::XPGenerator) = g.maximum_frequency
 spin_support(::XPGenerator) = :precessing
-supports_frequency_domain(::XPGenerator) = true
+domain(::XPGenerator) = FrequencyDomain
 # ForwardDiff only. Mooncake, Enzyme and Reactant are not verified for the precessing models.
 is_differentiable(::XPGenerator) = true
 

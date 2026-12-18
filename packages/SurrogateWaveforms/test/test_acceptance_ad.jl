@@ -127,7 +127,7 @@ end
                             total_mass = p[1], luminosity_distance = 400.0, mass_ratio = p[2],
                             spin_1 = (p[3], p[4], p[5]), spin_2 = (p[6], 0.5, -0.3), inclination = p[7], phi_ref = p[8],
                         )
-                        out = G.hphc_td(gen, params; dt = 1 / 1024)
+                        out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024)
                         n = length(out[Var = At(:plus)])
                         acc = zero(eltype(out[Var = At(:plus)]))
                         for k in 1:n

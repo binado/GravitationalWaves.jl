@@ -12,9 +12,10 @@ SurrogateWaveforms is a differentiable time-domain port of the NRSur7dq4 family 
   for mixed dual/float spin tuples. Preserve guarded zero-spin norms and use fixed
   `t_ref` for gradients because `t_ref_from_omega` is only C⁰.
 - Keep the shared TD contract: signed inertial modes exclude observer angles,
-  viewing angles are `(inclination, π/2 - phi_ref)`. Coordinate-first polarizations
-  return matrices; series prototypes and uniform `dt`/`times` conveniences return
-  TimeSeries. Lower-level modes may use native irregular grids.
+  viewing angles are `(inclination, π/2 - phi_ref)`. Callers use qualified
+  `AbstractWaveforms.hphc`: a `TimeGrid` returns a matrix; a `TimeSeries` or the
+  model span (`hphc(params, g; dt)`) returns a TimeSeries. Lower-level modes may use
+  native irregular grids.
 - Tests need model data and fixtures. Data download to Scratch on first use or
   come from `GWSURROGATES_DATA_DIR`. From the root, sync `python/surrogates` and run
   `uv run --project python/surrogates python python/generate_surrogates.py --data-dir DIR --download`

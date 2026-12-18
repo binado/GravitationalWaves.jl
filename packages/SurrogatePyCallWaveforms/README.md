@@ -46,10 +46,12 @@ g = SurrogatePyCallWaveforms.load_generator(path; model=:NRSur7dq4, ell_max=4, f
 The resulting generator accepts `total_mass`, `luminosity_distance`, `mass_ratio`, `spin_1`,
 `spin_2`, `inclination`, and `phi_ref` parameters, with optional `init_orbphase` and `init_quat`.
 `waveform_modes_td` returns the contract's ordered signed labels and `(sample, mode)` matrix in
-physical strain. `hphc_td` is inherited from `AbstractWaveforms` and uses the LAL sky-angle
-convention `(inclination, π/2 - phi_ref)`. Use `g(times, params)` for a plus/cross matrix
-or `g(prototype::TimeSeries, params)` for a TimeSeries. Python evaluation reports `false`
-from `is_differentiable`.
+physical strain. Polarizations come from `AbstractWaveforms`' shared assembly and use the LAL
+sky-angle convention `(inclination, π/2 - phi_ref)`. Use
+`AbstractWaveforms.hphc(TimeGrid(times), params, g)` for a plus/cross matrix,
+`AbstractWaveforms.hphc(series::TimeSeries, params, g)` for a TimeSeries, or
+`AbstractWaveforms.hphc(params, g; dt)` for the model's own span. Python evaluation reports
+`false` from `is_differentiable`.
 
 The adapter's own tests (`julia --project=packages/SurrogatePyCallWaveforms -e 'using Pkg; Pkg.test()'`,
 after the PyCall build above) check the contract, units and argument validation. The native

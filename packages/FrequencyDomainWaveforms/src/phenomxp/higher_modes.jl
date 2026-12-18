@@ -2,6 +2,11 @@
 # NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
 # This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
 # operation order when editing.
+
+# Copy of tuple `t` with entry `i` replaced by `x`. Stands in for `Base.setindex`, which is not
+# public API.
+_tuple_set(t::Tuple, x, i::Integer) = ntuple(j -> j == i ? x : t[j], Val(length(t)))
+
 const _QNM_FRING = (
     evaluate_QNMfit_fring21,
     evaluate_QNMfit_fring33,
@@ -652,8 +657,8 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
         insp_vals = xas_dphase.(Ref(phase_coeffs), 2 .* (f0, f1, f2))
         diff12 = (insp_vals[1] - insp_vals[2])
         diff23 = (insp_vals[2] - insp_vals[3])
-        all_vals_21hs = Base.setindex(all_vals, all_vals[3] + diff23, 2)
-        all_vals_21hs = Base.setindex(all_vals_21hs, all_vals_21hs[2] + diff12, 1)
+        all_vals_21hs = _tuple_set(all_vals, all_vals[3] + diff23, 2)
+        all_vals_21hs = _tuple_set(all_vals_21hs, all_vals_21hs[2] + diff12, 1)
         all_vals = all_vals_21hs
     end
     alpha2_22 = _xhm_rd_phase_alpha2_22fit(eta, STotR, dchi, delta)

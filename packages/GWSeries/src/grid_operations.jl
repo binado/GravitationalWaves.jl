@@ -71,7 +71,10 @@ end
 """Zero-pad time sample counts, shifting the origin when padding before."""
 function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
     before >= 0 && after >= 0 || throw(ArgumentError("padding counts must be nonnegative"))
-    n = Base.checked_add(Base.checked_add(nsamples(x), Int(before)), Int(after))
+    room = typemax(Int) - nsamples(x)
+    Int(before) <= room && Int(after) <= room - Int(before) ||
+        throw(OverflowError("padded length overflows Int"))
+    n = nsamples(x) + Int(before) + Int(after)
     origin = first(coordinates(x)) - before * step(coordinates(x))
     isfinite(origin) && isfinite(origin + max(n - 1, 0) * step(coordinates(x))) ||
         throw(ArgumentError("padded coordinates must be finite"))

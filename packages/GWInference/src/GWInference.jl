@@ -4,6 +4,7 @@ module GWInference
 using AbstractWaveforms: FrequencyDomain, domain, hphc
 import DimensionalData as DD
 using DifferentiationInterface: AutoForwardDiff, jacobian
+# fatou-ignore unused-import: loads ForwardDiff so DifferentiationInterface's AutoForwardDiff backend is available
 import ForwardDiff
 using GWDetectors: project_fd
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten

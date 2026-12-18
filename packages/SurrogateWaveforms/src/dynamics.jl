@@ -54,6 +54,10 @@ output_times(s::DynamicsSurrogate) = s.tds
 
 const State = SVector{11}
 
+# Copy of tuple `t` with entry `i` replaced by `x`. Stands in for `Base.setindex`, which is not
+# public API.
+_tuple_set(t::NTuple{N}, x, i::Integer) where {N} = ntuple(j -> j == i ? x : t[j], Val(N))
+
 # Common element type of a tuple or array. `eltype` of a tuple mixing, say, dual numbers and plain
 # floats is an abstract union, which would make the state type abstract and slow by orders of
 # magnitude, so promote the element types instead.
@@ -454,14 +458,14 @@ function dynamics(
             k4 = node_derivative(s, 2i + 2, q, yi + 2 * dt * k3, powers)
             ynext = yi + (dt / 3.0) * (k1 + 2 * k2 + 2 * k3 + k4)
             y[i + 2] = normalize_state(ynext, normA, normB)
-            k_ab4 = Base.setindex(k_ab4, k1, i + 1)
+            k_ab4 = _tuple_set(k_ab4, k1, i + 1)
         end
         dt_ab4 = (s.dt_ab4[1], s.dt_ab4[2], s.dt_ab4[3])
         integrate_forward!(s, q, y, normA, normB, 3, k_ab4, dt_ab4, powers)
     elseif i0 > 2
         k_ab4 = ntuple(_ -> zero(State{T}), 3)
         for i in 0:2
-            k_ab4 = Base.setindex(
+            k_ab4 = _tuple_set(
                 k_ab4,
                 rk4_step(s, q, y, i0 - i, -1, normA, normB, powers),
                 i + 1,
@@ -484,7 +488,7 @@ function dynamics(
     else
         k_ab4 = ntuple(_ -> zero(State{T}), 3)
         for i in 0:2
-            k_ab4 = Base.setindex(
+            k_ab4 = _tuple_set(
                 k_ab4,
                 rk4_step(s, q, y, i0 + i, 1, normA, normB, powers),
                 i + 1,

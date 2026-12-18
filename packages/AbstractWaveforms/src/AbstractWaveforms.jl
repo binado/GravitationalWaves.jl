@@ -1,3 +1,5 @@
+# fatou-ignore-file undefined-name: TimeDomain and FrequencyDomain are defined by the @enum on
+# WaveformDomain below, and Fatou does not model macro-generated names.
 """
     AbstractWaveforms
 

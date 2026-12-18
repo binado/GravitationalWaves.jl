@@ -2,7 +2,7 @@ module GWDetectors
 
 import TOML
 import GWSeries
-using GWSeries: FrequencySeries, channels, epoch, frequencies, grid_metadata
+using GWSeries: FrequencySeries, channels, frequencies, grid_metadata
 
 using LinearAlgebra: cross, dot
 using StaticArrays: @SMatrix, SVector

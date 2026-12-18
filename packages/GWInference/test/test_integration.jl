@@ -18,7 +18,7 @@ using TestItems
 end
 
 @testitem "TaylorF2 network with correlated noise" tags = [:integration] begin
-    using GWDetectors, GWSeries, FrequencyDomainWaveforms, GWMatchedFiltering
+    using AbstractWaveforms, GWDetectors, GWSeries, FrequencyDomainWaveforms, GWMatchedFiltering
     using DifferentiationInterface, ForwardDiff, LinearAlgebra
     import Mooncake
 
@@ -37,7 +37,7 @@ end
     band = prototype[21:101, :]
     @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
     @test DetectorSignal(g, (detectors.H1,), parent(grid); start_time = start_time(grid), reference_time = reference_time(grid))(θ) ≈ data[:, 1:1]
-    pol = g(grid, θ)
+    pol = hphc(grid, θ, g)
     for (i, d) in pairs(network)
         @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     end

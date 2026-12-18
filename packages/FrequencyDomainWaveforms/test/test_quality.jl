@@ -29,7 +29,7 @@ end
                     TaylorF2(), IMRPhenomD(), IMRPhenomXAS(),
                     IMRPhenomXAS_NRTidalv3(),
                 )
-                JET.@test_opt target_modules = (FrequencyDomainWaveforms, AbstractWaveforms) hphc_fd(f, params, generator)
+                JET.@test_opt target_modules = (FrequencyDomainWaveforms, AbstractWaveforms) hphc(SpectralGrid(f), params, generator)
                 JET.@test_opt target_modules = (FrequencyDomainWaveforms,) amplitude_phase_fd(f, params, generator)
             end
         end
@@ -42,6 +42,6 @@ end
         chirp_mass = 28.0, mass_ratio = 0.8, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
     )
     for generator in (TaylorF2(), IMRPhenomD(), IMRPhenomXAS(), IMRPhenomXAS_NRTidalv3())
-        @test (@inferred hphc_fd(f, params, generator)) isa Matrix
+        @test (@inferred hphc(SpectralGrid(f), params, generator)) isa Matrix
     end
 end

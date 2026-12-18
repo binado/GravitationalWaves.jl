@@ -36,6 +36,10 @@ end
     @test_throws ArgumentError validate_parameters(grid, merge(params, (lambda_1 = 1.0,)), g)
     h = @inferred hphc(TimeGrid(grid), params, g)
     @test h == hphc(TimeGrid(grid), CBCParameters(params), g)
+    # Evaluation ignores sky and time keys shared with detector projection; validation does not.
+    sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
+    @test @inferred(hphc(TimeGrid(grid), merge(params, sky), g)) == h
+    @test_throws ArgumentError validate_parameters(grid, merge(params, sky), g)
     @test size(h) == (length(grid), 2)
     @test hphc(TimeGrid(grid), merge(params, (luminosity_distance = 1000.0,)), g) ≈ h / 2
     @test iszero(AbstractWaveforms.hphc_td([-2.0, 1.0], params, g))

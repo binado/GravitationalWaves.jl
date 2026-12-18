@@ -33,8 +33,11 @@ fisher(ℓ, θ; parameters)
 
 `DetectorSignal` projects the same polarizations into every detector in tuple order.
 `network` must be a non-empty tuple. Use matching columns in the data and whitening factor, including a one-column
-matrix for a one-detector tuple. A FrequencySeries prototype supplies only the
-frequencies, `start_time` and `reference_time`. Pass a `FrequencySeries` directly as observations to
+matrix for a one-detector tuple. The model stores one `SpectralGrid`: the grid you pass,
+the grid of a FrequencySeries prototype (frequencies, `start_time`, `reference_time` and
+`time_samples`; its samples are ignored), or one built from a frequency range with
+`start_time` and `reference_time`. A time-domain model wrapped in `FourierTransformed`
+needs the recorded time length, so pass a grid or prototype with `time_samples`. Pass a `FrequencySeries` directly as observations to
 `GaussianLikelihood` with a `DetectorSignal` model to check the frequency range,
 epoch and metric spacing before evaluation. Detector tuples are anonymous, so
 the caller still supplies columns in network order. See

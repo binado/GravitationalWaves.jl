@@ -45,10 +45,11 @@ end
 @testitem "DetectorSignal validation and display" begin
     using GWDetectors, GWSeries, GWMatchedFiltering
     g = nothing
-    @test_throws ArgumentError DetectorSignal(g, (), 1.0:1.0:4.0, 0.0, 0.0)
-    @test_throws MethodError DetectorSignal(g, [detectors.H1], 1.0:1.0:4.0, 0.0, 0.0)
+    @test_throws ArgumentError DetectorSignal(g, (), SpectralGrid(1.0:1.0:4.0))
+    @test_throws MethodError DetectorSignal(g, [detectors.H1], SpectralGrid(1.0:1.0:4.0))
+    @test_throws MethodError DetectorSignal(g, [detectors.H1], 1.0:1.0:4.0; start_time = 0.0)
     model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; start_time = 0.0)
-    series = FrequencySeries(ones(4); frequencies = model.frequencies, start_time = 0, channels = (:H1,))
+    series = FrequencySeries(ones(4); frequencies = parent(model.grid), start_time = 0, channels = (:H1,))
     metric = NoiseMetric(ones(4), 1.0)
     @test GaussianLikelihood(model, series, metric).data === parent(series)
     @test_throws ArgumentError GaussianLikelihood(model, series, NoiseMetric(ones(4), 0.5))
@@ -58,15 +59,37 @@ end
     # GPS-scale references must not absorb a sub-microsecond start offset.
     gps = 1126259460.0
     gps_model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; start_time = 1.0e-7, reference_time = gps)
-    gps_data = FrequencySeries(ones(4); frequencies = gps_model.frequencies, start_time = 0.0, reference_time = gps, channels = (:H1,))
+    gps_data = FrequencySeries(ones(4); frequencies = parent(gps_model.grid), start_time = 0.0, reference_time = gps, channels = (:H1,))
     @test_throws ArgumentError GaussianLikelihood(gps_model, gps_data, metric)
     # Equal absolute epochs split differently between reference and start are accepted.
     split_model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; start_time = 0.0, reference_time = gps + 1)
-    split_data = FrequencySeries(ones(4); frequencies = split_model.frequencies, start_time = 1.0, reference_time = gps, channels = (:H1,))
+    split_data = FrequencySeries(ones(4); frequencies = parent(split_model.grid), start_time = 1.0, reference_time = gps, channels = (:H1,))
     @test GaussianLikelihood(split_model, split_data, metric).data === parent(split_data)
     shown = sprint(show, MIME("text/plain"), model)
     @test occursin("1 detector(s)", shown) && occursin("4 frequency bins", shown)
     ℓ = GaussianLikelihood(identity, ComplexF64[1, 2, 3], NoiseMetric([1.0, 1.0, 1.0], 0.5))
     @test occursin("(3,)", sprint(show, MIME("text/plain"), ℓ))
     @test !occursin("1.0 + 0.0im", sprint(show, MIME("text/plain"), ℓ))
+end
+
+@testitem "DetectorSignal stores one SpectralGrid" begin
+    using GWDetectors, GWSeries
+    g = nothing
+    network = (detectors.H1, detectors.L1)
+    gps = 1126259460.0
+    grid = SpectralGrid(20.0:0.25:256.0; start = 0.5, reference = gps, time_samples = 2048)
+    @test DetectorSignal(g, network, grid).grid === grid
+    # A range records no time length; its epoch comes from the keywords.
+    ranged = DetectorSignal(g, network, parent(grid); start_time = 0.5, reference_time = gps).grid
+    @test ranged isa SpectralGrid
+    @test parent(ranged) === parent(grid)
+    @test (start_time(ranged), reference_time(ranged), time_samples(ranged)) == (0.5, gps, nothing)
+    @test reference_time(DetectorSignal(g, network, parent(grid); start_time = 0.5).grid) == 0.0
+    # A series supplies its whole grid, including the recorded time length, also on a band.
+    series = FrequencySeries(zeros(ComplexF64, length(grid), 2), grid, (:H1, :L1))
+    @test DetectorSignal(g, network, series).grid == grid
+    band = DetectorSignal(g, network, series[21:101, :]).grid
+    @test band == grid[21:101]
+    @test time_samples(band) == 2048
+    @test (start_time(band), reference_time(band)) == (0.5, gps)
 end

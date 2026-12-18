@@ -79,6 +79,18 @@ function SpectralGrid(spacing::Real, len::Integer, start::Real, time_samples::Un
     time_samples === nothing || check_band(bins, time_samples)
     return SpectralGrid(bins, start, reference, Int(something(time_samples, 0)), Validated())
 end
+"""
+    SpectralGrid(f::AbstractRange{<:Real}; start = 0.0, reference = 0.0, time_samples = nothing)
+
+Wrap the uniform frequency range `f` itself (`parent(grid) === f`), recording the phase
+reference time `start` relative to `reference` and the original time length.
+"""
+function SpectralGrid(f::AbstractRange{<:Real}; start::Real = 0.0, reference::Real = 0.0, time_samples::Union{Nothing, Integer} = nothing)
+    check_spectral_metadata(first(f), step(f), start, time_samples, reference)
+    isempty(f) || isfinite(last(f)) || throw(ArgumentError("frequency coordinates must be finite"))
+    time_samples === nothing || check_band(f, time_samples)
+    return SpectralGrid(f, start, reference, Int(something(time_samples, 0)), Validated())
+end
 # Return the number of missing bins before a band on a real FFT grid.
 function check_band(bins, n)
     df = step(bins)

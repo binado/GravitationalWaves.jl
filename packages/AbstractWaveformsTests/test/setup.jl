@@ -25,13 +25,13 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::Shifted) = 20.0
     AbstractWaveforms.maximum_frequency(::Shifted) = nothing
     AbstractWaveforms.domain(::Shifted) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Shifted)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::Shifted)
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
         h = [lo <= fi <= hi ? shifted(fi, g.time, g.phase) : 0.0im for fi in f]
         return hcat(h, 0.5 .* h)
     end
-    AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::Shifted) = nothing
+    AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::Shifted) = nothing
 
     struct Pulse <: AbstractWaveformGenerator
         shift::Float64
@@ -55,13 +55,13 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
     AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Dummy)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::Dummy)
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)
         h = [f_min <= fi <= f_max ? complex(1.0, fi) : 0.0im for fi in f]
         return hcat(h, h)
     end
-    function AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::Dummy)
+    function AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::Dummy)
         foreach(k -> k in (:mass_1, :mass_2) || throw(ArgumentError("unknown parameter $k")), keys(params))
         return nothing
     end
@@ -72,14 +72,14 @@ using TestItems
     AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
-    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{Float64}, params::NamedTuple, g::DummyQuadrupole)
+    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::DummyQuadrupole)
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
         amplitude = [lo <= fi <= hi ? 2.0 : 0.0 for fi in f]
         phase = [lo <= fi <= hi ? 0.1 * fi - 2get(params, :phase, 0.0) : 0.0 for fi in f]
         return (; amplitude, phase)
     end
-    function AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::DummyQuadrupole)
+    function AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::DummyQuadrupole)
         check_frequency_grid(f)
         foreach(k -> k == :theta_jn || throw(ArgumentError("unknown parameter $k")), keys(params))
         return nothing

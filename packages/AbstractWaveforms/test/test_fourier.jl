@@ -39,7 +39,7 @@ using TestItems
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
     AbstractWaveforms.is_differentiable(::PulseTD) = true
-    function AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::PulseTD)
+    function AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::PulseTD)
         haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
         return nothing
     end
@@ -63,7 +63,7 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::PulseFD) = 0.0
     AbstractWaveforms.maximum_frequency(::PulseFD) = nothing
     AbstractWaveforms.domain(::PulseFD) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::PulseFD)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::PulseFD)
         g.calls[] += 1
         step(f) <= 2.0 || throw(ArgumentError("PulseFD needs a frequency spacing of at most 2 Hz"))
         return analytic_fd(f, params)

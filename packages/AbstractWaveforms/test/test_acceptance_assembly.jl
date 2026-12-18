@@ -27,7 +27,7 @@ using TestItems
     end
 
     struct ADQuadrupole <: AbstractWaveforms.AlignedSpinQuadrupolarWaveformGenerator end
-    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{Float64}, p, ::ADQuadrupole)
+    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{<:Real}, p, ::ADQuadrupole)
         n = length(f)
         amp = [p.x[1] * fi + p.x[2] for fi in f]
         phase = [p.x[3] * fi + p.x[4] for fi in f]

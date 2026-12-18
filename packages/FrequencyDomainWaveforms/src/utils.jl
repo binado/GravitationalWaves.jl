@@ -11,6 +11,15 @@ end
 # Lowest frequency at which the waveform is evaluated, given the generator's amplitude order.
 start_frequency(g, f_min) = g.pn_amplitude_order != 0 ? f_low_to_f_start(f_min, g.pn_amplitude_order) : f_min
 
+# Internal model arithmetic runs in at least Float64 precision (matching LAL constants,
+# spline/fit tables, collocation solves and unwrapped phases). No-op when already ≥ Float64.
+_promote_double(x) = oftype(zero(x) + 0.0, x)
+function promote_kernel_parameters(p::NamedTuple)
+    T = typeof(first(p))
+    K = typeof(zero(first(p)) + 0.0)
+    return K === T ? p : map(_promote_double, p)
+end
+
 # All parameters converted to one floating-point type, so the kernels are type stable and dual
 # numbers in any parameter propagate through all of them.
 function promote_parameters(params::NamedTuple)
@@ -27,7 +36,7 @@ end
 
 # One-based indices into the requested grid; no relationship between index and frequency
 # is assumed. Grid and generator validation runs separately on the host.
-function frequency_slice(f::AbstractRange{Float64}, f_start, f_min, f_max)
+function frequency_slice(f::AbstractRange{<:Real}, f_start, f_min, f_max)
     return (searchsortedfirst(f, max(f_start, f_min)), searchsortedlast(f, f_max))
 end
 function check_pn_orders(; pn_spin_order = 0, pn_phase_order = 0, pn_amplitude_order = 0)

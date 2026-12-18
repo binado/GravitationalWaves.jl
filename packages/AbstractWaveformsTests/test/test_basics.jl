@@ -6,6 +6,7 @@ end
 
 @testitem "contract on dummy generators" setup = [Common] begin
     test_generator_contract(DummyQuadrupole(); params = (; theta_jn = 0.4), f = 0:0.5:100)
+    test_generator_contract(DummyQuadrupole(); params = (; theta_jn = 0.4f0), f = 0.0f0:0.5f0:100.0f0)
     test_generator_contract(Dummy(nothing); params = (mass_1 = 30.0, mass_2 = 30.0), f = 0:0.5:100)
     test_generator_contract(Dummy(60.0); params = (mass_1 = 30.0, mass_2 = 30.0), f = 0:0.5:100)
 end
@@ -107,7 +108,7 @@ end
     AbstractWaveforms.minimum_frequency(::Parametrized) = 20.0
     AbstractWaveforms.maximum_frequency(::Parametrized) = nothing
     AbstractWaveforms.domain(::Parametrized) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, p::NamedTuple, g::Parametrized)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, p::NamedTuple, g::Parametrized)
         v = p.amplitude .* cis.(p.slope .* f)
         h = ifelse.(f .>= minimum_frequency(g), v, zero(eltype(v)))
         return hcat(h, 0.5 .* h)

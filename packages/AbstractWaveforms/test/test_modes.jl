@@ -142,4 +142,16 @@ end
             end
         end
     end
+
+    @testset "Float32 mode assembly preserves precision" begin
+        f32 = 0.0f0:1.0f0:4.0f0
+        pos32 = ComplexF32[1 + 2im 3 - 4im; 2 + 1im 1 + 0im; 0.5im 1.5; 0 0; 0 0]
+        neg32 = ComplexF32[1 + 2im 3 - 4im; 2 - 1im 1 - 0.5im; -0.5im 1.5; 0 0; 0 0]
+        g32 = SyntheticModes(FrequencyDomain, (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32))
+        h32 = hphc_fd(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
+        @test eltype(h32) === ComplexF32
+        s32 = hphc(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
+        @test eltype(s32) === ComplexF32
+        @test eltype(frequencies(s32)) === Float32
+    end
 end

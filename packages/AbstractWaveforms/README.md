@@ -130,7 +130,7 @@ The small committed `test/harmonics.csv` oracle is regenerated with
 
 Backends implement the public, unexported hooks with raw coordinates and import them qualified
 (`import AbstractWaveforms: hphc_fd, hphc_fd!, hphc_td, hphc_td!`):
-`hphc_fd(f::AbstractRange{Float64}, params, generator)`,
+`hphc_fd(f::AbstractRange{<:Real}, params, generator)`,
 `hphc_td(t::AbstractVector{<:Real}, params, generator; kwargs...)` (which may accept irregular
 times), the model-span `hphc_td(generator, params; dt, kwargs...)` returning a `TimeSeries`, and
 optionally the in-place `hphc_fd!`/`hphc_td!`, whose generic fallbacks check the shape,

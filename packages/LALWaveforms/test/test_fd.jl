@@ -61,7 +61,7 @@ end
         s = LALWaveformGenerator("IMRPhenomXPHM"; minimum_frequency = 30.0, maximum_frequency = 500.0)
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
         # No native in-place kernel: `hphc_fd!` resolves to the generic allocate-and-copy fallback.
-        fallback = which(AbstractWaveforms.hphc_fd!, Tuple{AbstractMatrix, AbstractRange{Float64}, Any, AbstractWaveformGenerator})
+        fallback = which(AbstractWaveforms.hphc_fd!, Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator})
         @test which(AbstractWaveforms.hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)}) === fallback
         expected = hphc(f, q, s)
         out = fill(complex(NaN, NaN), length(f), 2)
@@ -75,6 +75,25 @@ end
         @test parent(series) == expected
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), f, q, s)
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), f, q, s)
+    end
+
+    @testset "non-Float64 frequency ranges" begin
+        s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
+        f32 = 0.0f0:0.25f0:1024.0f0
+        @test validate_parameters(f32, p, s) === nothing
+        @test validate_parameters(1.0f0:0.1f0:10.0f0, p, s) === nothing
+        @test validate_parameters(0:1:1024, p, s) === nothing
+        @test validate_parameters(4:2:1024, p, s) === nothing
+        @test_throws ArgumentError validate_parameters(range(1.1f0, 1024.0f0; step = 0.25f0), p, s)
+        @test_throws ArgumentError validate_parameters(3:2:1025, p, s)
+        h32 = hphc(f32, p, s)
+        @test eltype(h32) === ComplexF64
+        @test eltype(frequencies(h32)) === Float32
+        @test parent(h32) == parent(hphc(f, p, s))
+        hi = hphc(0:1:1024, p, s)
+        @test eltype(hi) === ComplexF64
+        @test eltype(frequencies(hi)) === Int
+        @test parent(hi) == parent(hphc(0.0:1.0:1024.0, p, s))
     end
 
     @testset "show" begin

@@ -25,6 +25,10 @@ function test_generator_contract(g; params, f)
         @testset "parameter validation" begin
             @test validate_parameters(f, params, g) === nothing
             @test_throws ArgumentError validate_parameters(f, merge(params, (; not_a_parameter = 1.0)), g)
+            if eltype(f) !== Float32
+                f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
+                @test validate_parameters(f32, params, g) === nothing
+            end
         end
 
         if g isa AlignedSpinQuadrupolarWaveformGenerator
@@ -34,8 +38,7 @@ function test_generator_contract(g; params, f)
         @testset "output" begin
             h = test_frequency_output(g, params, f)
 
-            f_min = minimum_frequency(g)
-            f_max = something(maximum_frequency(g), Float64(last(f)))
+            f_min, f_max = frequency_bounds(g, f)
             outside = [!(f_min <= fi <= f_max) for fi in f]
             inside = .!outside
             @test any(outside) && any(inside)
@@ -56,10 +59,25 @@ function test_frequency_output(g, params, f)
     @test eltype(h) <: Complex
     @test channels(h) == (:plus, :cross)
     @test frequencies(h) == f
+    @test eltype(frequencies(h)) === eltype(f)
     @test epoch(h) == 0
     @test hphc(collect(f), params, g) ≈ h
     test_hphc_matrix!(==, parent(h), f, params, g)
     test_hphc_series!(==, parent(h), similar(h), params, g)
+    if eltype(f) !== Float32
+        f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
+        f32_as_f64 = range(Float64(first(f32)); step = Float64(step(f32)), length = length(f32))
+        h32 = hphc(f32, params, g)
+        @test h32 isa FrequencySeries
+        @test size(h32) == (length(f32), 2)
+        @test eltype(h32) <: Complex
+        @test frequencies(h32) == f32
+        @test eltype(frequencies(h32)) === Float32
+        @test hphc(collect(f32), params, g) ≈ h32
+        test_hphc_matrix!(==, parent(h32), f32, params, g)
+        test_hphc_series!(==, parent(h32), similar(h32), params, g)
+        @test parent(h32) ≈ parent(hphc(f32_as_f64, params, g))
+    end
     return h
 end
 
@@ -97,8 +115,7 @@ function test_amplitude_phase_fd_contract(g; params, f)
         @test all(>=(0), a.amplitude)
         iszero(first(f)) && @test iszero(a.amplitude[1]) && iszero(a.phase[1])
         @test all(iszero, a.phase[iszero.(a.amplitude)])
-        f_min = minimum_frequency(g)
-        f_max = something(maximum_frequency(g), Float64(last(f)))
+        f_min, f_max = frequency_bounds(g, f)
         outside = [!(f_min <= fi <= f_max) for fi in f]
         @test all(iszero, a.amplitude[outside]) && all(iszero, a.phase[outside])
         face = amplitude_phase_fd(f, merge(params, (; theta_jn = 0.0)), g)
@@ -109,6 +126,21 @@ function test_amplitude_phase_fd_contract(g; params, f)
         c = cos(params.theta_jn)
         @test h[:, 1] ≈ ((1 + c * c) / 2) .* strain
         @test h[:, 2] ≈ (-im * c) .* strain
+        if eltype(f) !== Float32
+            f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
+            f32_as_f64 = range(Float64(first(f32)); step = Float64(step(f32)), length = length(f32))
+            a32 = amplitude_phase_fd(f32, params, g)
+            a32_64 = amplitude_phase_fd(f32_as_f64, params, g)
+            @test a32.amplitude isa AbstractVector{<:Real} && a32.phase isa AbstractVector{<:Real}
+            @test length(a32.amplitude) == length(a32.phase) == length(f32)
+            @test all(isfinite, a32.amplitude) && all(isfinite, a32.phase)
+            @test all(>=(0), a32.amplitude)
+            f32_min, f32_max = frequency_bounds(g, f32)
+            outside32 = [!(f32_min <= fi <= f32_max) for fi in f32]
+            @test all(iszero, a32.amplitude[outside32]) && all(iszero, a32.phase[outside32])
+            @test a32.amplitude ≈ a32_64.amplitude
+            @test a32.phase ≈ a32_64.phase
+        end
     end
 end
 

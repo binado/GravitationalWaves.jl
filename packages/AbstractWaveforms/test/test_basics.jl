@@ -7,7 +7,7 @@ using TestItems
     for coords in (x, collect(x), 0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0))
         spectrum = hphc(coords, (;), fd)
         @test spectrum isa FrequencySeries
-        @test fd.seen[] isa AbstractRange{Float64}
+        @test fd.seen[] isa AbstractRange{eltype(coords)}
         @test frequencies(spectrum) == fd.seen[] == x
         @test channels(spectrum) == (:plus, :cross)
         @test size(spectrum) == (length(x), 2)
@@ -74,7 +74,7 @@ end
     @test hphc!(out, 0:0.5:4, (;), fd; time_samples = 32) === out
 end
 
-@testitem "time coordinates keep their number type" setup = [Common] begin
+@testitem "coordinates keep their number type" setup = [Common] begin
     using ForwardDiff
     out = zeros(Float32, 9, 2)
     for t in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0), TimeGrid(0.0f0:0.5f0:4.0f0))
@@ -86,18 +86,30 @@ end
         @test eltype(g.seen[]) === Float32
     end
 
-    # Frequency kernels are typed Float64.
-    fd = GridProbe(FrequencyDomain)
-    hphc(0.0f0:0.5f0:4.0f0, (;), fd)
-    @test eltype(fd.seen[]) === Float64
+    out_fd = zeros(ComplexF64, 9, 2)
+    for f in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0), SpectralGrid(0.0f0:0.5f0:4.0f0))
+        fd = GridProbe(FrequencyDomain)
+        @test eltype(frequencies(hphc(f, (;), fd))) === Float32
+        @test eltype(fd.seen[]) === Float32
+        fd.seen[] = nothing
+        hphc!(out_fd, f, (;), fd)
+        @test eltype(fd.seen[]) === Float32
+    end
+    let fd = GridProbe(FrequencyDomain)
+        @test eltype(frequencies(hphc(0:1:4, (;), fd))) === Int
+        @test eltype(fd.seen[]) === Int
+    end
 
-    # Differentiating with respect to the time origin.
+    # Differentiating with respect to the time or frequency origin.
     td = Counting(TimeDomain)
+    fd = Counting(FrequencyDomain)
     P = (; a = 2.0)
     shifted_range(t0) = parent(hphc(range(t0; step = 0.5, length = 5), P, td))[:, 1]
     shifted_vector(t0) = parent(hphc(collect(range(t0; step = 0.5, length = 5)), P, td))[:, 1]
-    for f in (shifted_range, shifted_vector)
-        @test ForwardDiff.derivative(f, 0.25) ≈ fill(2.0, 5)
+    shifted_fd_range(f0) = real.(parent(hphc(range(f0; step = 0.5, length = 5), P, fd))[:, 1])
+    shifted_fd_vector(f0) = real.(parent(hphc(collect(range(f0; step = 0.5, length = 5)), P, fd))[:, 1])
+    for fn in (shifted_range, shifted_vector, shifted_fd_range, shifted_fd_vector)
+        @test ForwardDiff.derivative(fn, 0.25) ≈ fill(2.0, 5)
     end
 end
 
@@ -123,6 +135,8 @@ end
 
 @testitem "check_frequency_grid" setup = [Common] begin
     @test check_frequency_grid(0:0.5:10) == 0:0.5:10
+    @test check_frequency_grid(0.0f0:0.5f0:10.0f0) == 0.0f0:0.5f0:10.0f0
+    @test check_frequency_grid(0:1:10) == 0:1:10
     @test_throws ArgumentError check_frequency_grid(1:0.5:10)
     @test_throws ArgumentError check_frequency_grid(0:-0.5:-10)
     @test_throws ArgumentError check_frequency_grid(range(0, 0; length = 1))
@@ -132,6 +146,8 @@ end
     f = 0:0.5:100
     @test frequency_bounds(Dummy(nothing), f) == (20.0, 100.0)
     @test frequency_bounds(Dummy(60.0), f) == (20.0, 60.0)
+    @test frequency_bounds(Dummy(nothing), 0.0f0:0.5f0:100.0f0) === (20.0, 100.0f0)
+    @test frequency_bounds(Dummy(nothing), 0:1:100) === (20.0, 100.0)
 end
 
 @testitem "show" setup = [Common] begin

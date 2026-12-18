@@ -2,16 +2,23 @@
 
 const AlignedBBHGenerator = Union{TaylorF2, IMRPhenomD, IMRPhenomXAS}
 
-prepare_parameters(params, ::AlignedBBHGenerator) = promote_parameters(aligned_parameters(params))
+function prepare_parameters(params, ::AlignedBBHGenerator)
+    T, p = promote_parameters(aligned_parameters(params))
+    return T, promote_kernel_parameters(p)
+end
 function prepare_parameters(params, ::IMRPhenomXAS_NRTidalv3)
     base = aligned_parameters(params)
-    return promote_parameters(merge(base, tidal_lambdas(params, base)))
+    T, p = promote_parameters(merge(base, tidal_lambdas(params, base)))
+    return T, promote_kernel_parameters(p)
 end
 
-function _amplitude_phase_fd(f::AbstractRange{Float64}, params, g)
+output_eltype(::Type{T}, f::AbstractRange{<:Real}) where {T} = typeof(zero(T) + zero(eltype(f)))
+
+function _amplitude_phase_fd(f::AbstractRange{<:Real}, params, g)
     T, p = prepare_parameters(params, g)
-    amplitude = zeros(T, length(f))
-    phase = zeros(T, length(f))
+    S = output_eltype(T, f)
+    amplitude = zeros(S, length(f))
+    phase = zeros(S, length(f))
     return write_amplitude_phase!(amplitude, phase, f, p, g)
 end
 
@@ -38,10 +45,11 @@ function write_amplitude_phase!(amplitude, phase, f, p, g)
     return (; amplitude, phase)
 end
 
-function _hphc_fd(f::AbstractRange{Float64}, params, g)
+function _hphc_fd(f::AbstractRange{<:Real}, params, g)
     T, p = prepare_parameters(params, g)
-    # `complex(zero(T))`, not `Complex{T}`: `T` may be a traced number type.
-    h = zeros(typeof(complex(zero(T))), length(f), 2)
+    S = output_eltype(T, f)
+    # `complex(zero(S))`, not `Complex{S}`: `S` may be a traced number type.
+    h = zeros(typeof(complex(zero(S))), length(f), 2)
     return write_polarizations!(h, f, p, g)
 end
 
@@ -73,56 +81,56 @@ function write_polarizations!(h, f, p, g)
 end
 
 function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters},
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedBBHParameters},
         g::AlignedBBHGenerator,
     )
     return _amplitude_phase_fd(f, params, g)
 end
 
 function amplitude_phase_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedTidalParameters},
         g::IMRPhenomXAS_NRTidalv3,
     )
     return _amplitude_phase_fd(f, params, g)
 end
 
 function hphc_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters},
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedBBHParameters},
         g::AlignedBBHGenerator,
     )
     return _hphc_fd(f, params, g)
 end
 
 function hphc_fd(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedTidalParameters},
         g::IMRPhenomXAS_NRTidalv3,
     )
     return _hphc_fd(f, params, g)
 end
 
 function amplitude_phase_fd!(
-        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{Float64},
+        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{<:Real},
         params::Union{NamedTuple, AlignedBBHParameters}, g::AlignedBBHGenerator,
     )
     return _amplitude_phase_fd!(amplitude, phase, f, params, g)
 end
 
 function amplitude_phase_fd!(
-        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{Float64},
+        amplitude::AbstractVector, phase::AbstractVector, f::AbstractRange{<:Real},
         params::Union{NamedTuple, AlignedTidalParameters}, g::IMRPhenomXAS_NRTidalv3,
     )
     return _amplitude_phase_fd!(amplitude, phase, f, params, g)
 end
 
 function hphc_fd!(
-        h::AbstractMatrix, f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedBBHParameters},
+        h::AbstractMatrix, f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedBBHParameters},
         g::AlignedBBHGenerator,
     )
     return _hphc_fd!(h, f, params, g)
 end
 
 function hphc_fd!(
-        h::AbstractMatrix, f::AbstractRange{Float64}, params::Union{NamedTuple, AlignedTidalParameters},
+        h::AbstractMatrix, f::AbstractRange{<:Real}, params::Union{NamedTuple, AlignedTidalParameters},
         g::IMRPhenomXAS_NRTidalv3,
     )
     return _hphc_fd!(h, f, params, g)

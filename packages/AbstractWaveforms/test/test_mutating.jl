@@ -133,13 +133,13 @@ end
     end
     InPlace() = InPlace(Ref(0), Ref(0))
     AbstractWaveforms.domain(::InPlace) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd!(out::AbstractMatrix, f::AbstractRange{Float64}, params::NamedTuple, g::InPlace)
+    function AbstractWaveforms.hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params::NamedTuple, g::InPlace)
         g.native[] += 1
         out[:, 1] .= complex.(params.a .* f, 1.0)
         out[:, 2] .= complex.(1.0, -params.a .* f)
         return out
     end
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::InPlace)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::InPlace)
         g.allocating[] += 1
         return hphc_fd!(Matrix{ComplexF64}(undef, length(f), 2), f, params, g)
     end

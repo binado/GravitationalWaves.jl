@@ -145,3 +145,70 @@ end
     @test hphc_td!(out, t, (; a = 2.0), TimeOnly()) === out
     @test out == hphc_td(t, (; a = 2.0), TimeOnly())
 end
+
+@testitem "native hphc_fd! writes in place" setup = [Common] begin
+    # Implements the mutating hook natively; the allocating hook is built on top of it.
+    struct InPlace <: AbstractWaveformGenerator
+        native::Base.RefValue{Int}
+        allocating::Base.RefValue{Int}
+    end
+    InPlace() = InPlace(Ref(0), Ref(0))
+    AbstractWaveforms.supports_frequency_domain(::InPlace) = true
+    function AbstractWaveforms.hphc_fd!(out::AbstractMatrix, f::AbstractRange{Float64}, params::NamedTuple, g::InPlace)
+        g.native[] += 1
+        out[:, 1] .= complex.(params.a .* f, 1.0)
+        out[:, 2] .= complex.(1.0, -params.a .* f)
+        return out
+    end
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::InPlace)
+        g.allocating[] += 1
+        return hphc_fd!(Matrix{ComplexF64}(undef, length(f), 2), f, params, g)
+    end
+
+    g = InPlace()
+    p = (; a = 1.5)
+    f = 0:0.5:4
+    n = length(f)
+    grid = SpectralGrid(f)
+    fallback = which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator})
+    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace}) != fallback
+    expected = hphc(grid, p, g)
+    @test g.allocating[] == 1 && g.native[] == 1
+
+    out = fill(complex(NaN, NaN), n, 2)
+    @test hphc!(out, grid, p, g) === out
+    @test out == expected
+    series = FrequencySeries(fill(complex(NaN, NaN), n, 2); frequency_spacing = 0.5, channels = (:plus, :cross))
+    storage = parent(series)
+    @test hphc!(series, p, g) === series
+    @test parent(series) === storage
+    @test parent(series) == expected
+    fill!(out, complex(NaN, NaN))
+    @test hphc!(out, series, p, g) === out
+    @test out == expected
+    # A wrapped frequency-domain generator keeps the native in-place hook on its own domain.
+    w = FourierTransformed(g)
+    fill!(out, complex(NaN, NaN))
+    @test hphc!(out, grid, p, w) === out
+    @test out == expected
+    fill!(out, complex(NaN, NaN))
+    @test hphc_fd!(out, f, p, w) === out
+    @test out == expected
+    # Every mutating call above ran the native kernel once and never the allocating hook.
+    @test g.allocating[] == 1
+    @test g.native[] == 6
+    @test_throws DimensionMismatch hphc!(zeros(ComplexF64, n + 1, 2), grid, p, g)
+    @test g.native[] == 6
+end
+
+@testitem "no method ambiguities between grid, series and coordinate methods" setup = [Common] begin
+    Aqua.test_ambiguities(AbstractWaveforms)
+    p = (; a = 1.5)
+    g = Counting()
+    # Grids are ranges and univariate series are vectors: the typed methods win, never the untyped one.
+    @test hphc(SpectralGrid(0:0.5:4), p, g) isa Matrix
+    @test hphc(TimeGrid(0:0.5:4), p, g) isa Matrix
+    @test hphc(FrequencySeries(zeros(9); frequency_spacing = 0.5, channel = :H1), p, g) isa FrequencySeries
+    @test hphc(TimeSeries(zeros(9); sampling_interval = 0.5, channel = :H1), p, g) isa TimeSeries
+    @test_throws "SpectralGrid(f)" hphc(collect(0:0.5:4), p, g)
+end

@@ -4,7 +4,7 @@ using TestItems
     using GWSeries
     using Test
     import AbstractWaveforms
-    using AbstractWaveforms: mode_sum, sylm_m2, HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc_fd, hphc_td
+    using AbstractWaveforms: mode_sum, sylm_m2, HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc, hphc_fd
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad
     using ForwardDiff: ForwardDiff
@@ -17,6 +17,7 @@ using TestItems
     ]
 
     struct ADModes <: HigherModesWaveformGenerator end
+    AbstractWaveforms.supports_time_domain(::ADModes) = true
     function AbstractWaveforms.waveform_modes_fd(f, p, ::ADModes)
         modes = complex.(p.x[1] .* collect(f), p.x[2] .* collect(f) .+ collect(f) .^ 2)
         return (; mode_indices = ((2, 0), (3, -1)), positive = hcat(modes, modes .* (1 + im)), negative = hcat(conj.(modes), modes .* 0.3))
@@ -69,8 +70,8 @@ end
         )
         check_gradients(
             x -> begin
-                h = hphc_td(ADModes(), (; x, theta_jn = x[5]); times = 0.0:1.0:1.0)
-                sum(h[Var = At(:plus)]) + 0.2 * sum(h[Var = At(:cross)])
+                h = hphc(TimeGrid(0.0:1.0:1.0), (; x, theta_jn = x[5]), ADModes())
+                sum(h[:, 1]) + 0.2 * sum(h[:, 2])
             end,
             [0.7, 0.2, 0.4, 0.3, theta],
         )

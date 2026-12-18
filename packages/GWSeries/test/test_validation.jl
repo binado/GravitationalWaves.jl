@@ -140,3 +140,12 @@ end
     @test_throws DimensionMismatch SpectralGrid(0.5:0.25:1.25; time_samples = 8)
     @test_throws ArgumentError SpectralGrid(0.1:0.25:1.1; time_samples = 8)
 end
+
+@testitem "SpectralGrid revalidates a grid with new records" setup = [Common] begin
+    g = SpectralGrid(0.0:0.25:1.0; time_samples = 8)
+    # Bins 0:4 need at least 8 samples.
+    @test_throws DimensionMismatch SpectralGrid(g; time_samples = 6)
+    @test_throws ArgumentError SpectralGrid(g; time_samples = 1)
+    @test_throws ArgumentError SpectralGrid(g; start = NaN)
+    @test_throws ArgumentError SpectralGrid(g; reference = Inf)
+end

@@ -91,6 +91,14 @@ function SpectralGrid(f::AbstractRange{<:Real}; start::Real = 0.0, reference::Re
     time_samples === nothing || check_band(f, time_samples)
     return SpectralGrid(f, start, reference, Int(something(time_samples, 0)), Validated())
 end
+"""
+    SpectralGrid(g::SpectralGrid; start = start_time(g), reference = reference_time(g), time_samples = time_samples(g))
+
+Rebuild `g` over the same range `parent(g)` instead of nesting grids, so `SpectralGrid(g) == g`.
+Each keyword replaces only its own record, and the result is validated again.
+"""
+SpectralGrid(g::SpectralGrid; start::Real = start_time(g), reference::Real = reference_time(g), time_samples::Union{Nothing, Integer} = GWSeries.time_samples(g)) =
+    SpectralGrid(parent(g); start, reference, time_samples)
 # Return the number of missing bins before a band on a real FFT grid.
 function check_band(bins, n)
     df = step(bins)

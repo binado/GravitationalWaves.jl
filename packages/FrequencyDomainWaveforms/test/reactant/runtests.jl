@@ -1,4 +1,5 @@
 using FrequencyDomainWaveforms
+using GWSeries: SpectralGrid
 using Reactant
 using Test
 import Enzyme
@@ -47,8 +48,8 @@ end
         luminosity_distance = 450.0, theta_jn = 0.7, phase = 1.1,
     )
     traced = Reactant.to_rarray(p; track_numbers = true)
-    h = @jit hphc_fd(f, traced, g)
-    @test Array(h) ≈ hphc_fd(f, p, g) rtol = 1.0e-9
+    h = @jit hphc(SpectralGrid(f), traced, g)
+    @test Array(h) ≈ hphc(SpectralGrid(f), p, g) rtol = 1.0e-9
 end
 
 # Compare each traced branch replacement with the native implementation on a sweep.

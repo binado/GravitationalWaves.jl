@@ -4,7 +4,7 @@ using TestItems
     using GWSeries
     using Test
     import AbstractWaveforms
-    using AbstractWaveforms: mode_sum, sylm_m2, HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td, hphc, hphc_fd
+    using AbstractWaveforms: mode_sum, sylm_m2, HigherModesWaveformGenerator, TimeDomain, FrequencyDomain, waveform_modes_fd, waveform_modes_td, hphc, hphc_fd
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad
     using ForwardDiff: ForwardDiff
@@ -16,13 +16,13 @@ using TestItems
         "Mooncake" => AutoMooncake(; config = nothing),
     ]
 
-    struct ADModes <: HigherModesWaveformGenerator end
-    AbstractWaveforms.supports_time_domain(::ADModes) = true
-    function AbstractWaveforms.waveform_modes_fd(f, p, ::ADModes)
+    struct ADModes{D} <: HigherModesWaveformGenerator end
+    AbstractWaveforms.domain(::ADModes{D}) where {D} = D
+    function AbstractWaveforms.waveform_modes_fd(f, p, ::ADModes{FrequencyDomain})
         modes = complex.(p.x[1] .* collect(f), p.x[2] .* collect(f) .+ collect(f) .^ 2)
         return (; mode_indices = ((2, 0), (3, -1)), positive = hcat(modes, modes .* (1 + im)), negative = hcat(conj.(modes), modes .* 0.3))
     end
-    function AbstractWaveforms.waveform_modes_td(::ADModes, p; kwargs...)
+    function AbstractWaveforms.waveform_modes_td(::ADModes{TimeDomain}, p; kwargs...)
         return (; t = [0.0, 1.0], mode_indices = ((2, 0), (3, -1)), modes = complex.(reshape(p.x[1:4], 2, 2), reshape(p.x[2:5], 2, 2)))
     end
 
@@ -63,14 +63,14 @@ end
     for theta in (0.0, 0.7, Float64(π))
         check_gradients(
             x -> begin
-                h = hphc_fd(0.0:1.0:4.0, (; x, theta_jn = x[3]), ADModes())
+                h = hphc_fd(0.0:1.0:4.0, (; x, theta_jn = x[3]), ADModes{FrequencyDomain}())
                 sum(real, h[:, 1]) + 0.2 * sum(imag, h[:, 2])
             end,
             [0.7, 0.2, theta],
         )
         check_gradients(
             x -> begin
-                h = hphc(TimeGrid(0.0:1.0:1.0), (; x, theta_jn = x[5]), ADModes())
+                h = hphc(0.0:1.0:1.0, (; x, theta_jn = x[5]), ADModes{TimeDomain}())
                 sum(h[:, 1]) + 0.2 * sum(h[:, 2])
             end,
             [0.7, 0.2, 0.4, 0.3, theta],

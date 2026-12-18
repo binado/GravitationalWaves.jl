@@ -48,8 +48,7 @@ The resulting generator accepts `total_mass`, `luminosity_distance`, `mass_ratio
 `waveform_modes_td` returns the contract's ordered signed labels and `(sample, mode)` matrix in
 physical strain. Polarizations come from `AbstractWaveforms`' shared assembly and use the LAL
 sky-angle convention `(inclination, π/2 - phi_ref)`. Use
-`AbstractWaveforms.hphc(TimeGrid(times), params, g)` for a plus/cross matrix,
-`AbstractWaveforms.hphc(series::TimeSeries, params, g)` for a TimeSeries, or
+`AbstractWaveforms.hphc(t, params, g)` for a TimeSeries at uniform times, or
 `AbstractWaveforms.hphc(params, g; dt)` for the model's own span. Python evaluation reports
 `false` from `is_differentiable`.
 

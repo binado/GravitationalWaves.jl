@@ -37,7 +37,7 @@ matrix for a one-detector tuple. The model stores one `SpectralGrid`: the grid y
 the grid of a FrequencySeries prototype (frequencies, `start_time`, `reference_time` and
 `time_samples`; its samples are ignored), or one built from a frequency range with
 `start_time` and `reference_time`. A time-domain model wrapped in `FourierTransformed`
-needs the recorded time length, so pass a grid or prototype with `time_samples`. Pass a `FrequencySeries` directly as observations to
+assumes the last bin is Nyquist for an even FFT unless the grid or prototype records `time_samples`. Pass a `FrequencySeries` directly as observations to
 `GaussianLikelihood` with a `DetectorSignal` model to check the frequency range,
 epoch and metric spacing before evaluation. Detector tuples are anonymous, so
 the caller still supplies columns in network order. See

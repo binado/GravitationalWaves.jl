@@ -10,23 +10,20 @@ the libraries are configured. Creating an `LALWaveformGenerator` loads them.
 
 ```julia
 using LALWaveforms
-using GWSeries: SpectralGrid
 
 generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
-grid = SpectralGrid(0.0:0.25:1024.0)  # A band such as 20.0:0.25:1024.0 also works when aligned with DC.
+f = 0.0:0.25:1024.0  # A band such as 20.0:0.25:1024.0 also works when aligned with DC.
 params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3)
-h = hphc(grid, params, generator)  # (length(grid), 2) plus/cross matrix
-hphc!(h, grid, params, generator)  # overwrites h
+h = hphc(f, params, generator)  # FrequencySeries
+hphc!(h, params, generator)  # overwrites h
 ```
 
-`SpectralGrid` comes from GWSeries. `hphc!` has no native in-place kernel here: it evaluates
-LAL once and copies into the destination. A `FrequencySeries` argument returns a series with
-channels `(:plus, :cross)`. LAL models are frequency-domain only; wrap a generator in
-`FourierTransformed` to evaluate it on a `TimeGrid` (this needs an FFT backend such as FFTW).
-
-`supports_frequency_domain(generator)` describes the adapter's available output, including
-approximants LAL itself evaluates through its time-domain pipeline.
+`hphc` accepts uniform frequencies and returns a `FrequencySeries` with channels
+`(:plus, :cross)`. `hphc!` evaluates LAL once and copies into the destination.
+`domain(generator) == FrequencyDomain` even for approximants that LAL evaluates
+through its time-domain pipeline. Load an FFT backend such as FFTW and use
+`FourierTransformed(generator)` for time output.
 
 See the [LAL library setup](../../README.md#pointing-the-package-at-lal) for
 using libraries from a Python `lalsuite` wheel.

@@ -1,7 +1,7 @@
 """Frequency-domain detector signals, fixed-noise likelihoods and Fisher information."""
 module GWInference
 
-using AbstractWaveforms: hphc
+using AbstractWaveforms: hphc, domain, FrequencyDomain
 import DimensionalData as DD
 using DifferentiationInterface: AutoForwardDiff, jacobian
 import ForwardDiff
@@ -22,8 +22,8 @@ Generate polarizations once and project them in the order of the detector tuple
 `network`. The model stores one `SpectralGrid`: the grid itself, the grid of a
 FrequencySeries prototype, or `SpectralGrid(frequencies; start = start_time, reference = reference_time)`
 for a frequency range (absolute start `reference_time + start_time`). Polarizations are
-evaluated with `hphc(grid, θ, generator)`, so a `FourierTransformed` time-domain generator
-needs a grid that records its time length (`time_samples`), which a range does not.
+evaluated on the frequencies with the recorded FFT length when available.
+Wrap a time-domain generator in `FourierTransformed` for frequency output.
 The same named tuple supplies waveform and sky parameters.
 The result is a plain (frequency, detector) matrix, including for one detector.
 `network` must be a non-empty tuple.
@@ -45,7 +45,8 @@ DetectorSignal(g, network::Tuple, s::FrequencySeries) =
 
 function (model::DetectorSignal)(θ)
     grid = model.grid
-    pol = hphc(grid, θ, model.generator)
+    domain(model.generator) == FrequencyDomain || throw(ArgumentError("DetectorSignal needs frequency output. Wrap a time-domain generator in FourierTransformed."))
+    pol = parent(hphc(parent(grid), θ, model.generator; time_samples = time_samples(grid)))
     strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     return reduce(hcat, strains)
 end

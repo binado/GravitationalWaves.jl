@@ -3,67 +3,55 @@
 The interface shared by the gravitational-wave waveform backends. A concrete
 `AbstractWaveformGenerator` holds the model configuration and can be reused across parameter draws.
 
-```julia
-hphc(grid::SpectralGrid, params, generator) -> Matrix          # columns: plus, cross
-hphc(grid::TimeGrid, params, generator; kwargs...) -> Matrix
-hphc(series::FrequencySeries, params, generator) -> FrequencySeries
-hphc(series::TimeSeries, params, generator; kwargs...) -> TimeSeries
-hphc(params, generator; dt, kwargs...) -> TimeSeries            # the model's own span
-hphc!(out, grid_or_series, params, generator) -> out            # out: (length(grid), 2) matrix
-hphc!(out::FrequencySeries, params, generator) -> out           # or out::TimeSeries
-```
-
-The argument type names the domain: a `SpectralGrid` or `FrequencySeries` selects the frequency
-domain, a `TimeGrid` or `TimeSeries` the time domain (peak-relative times), and no grid lets the
-model choose its own time span at sampling interval `dt`. Untyped coordinate vectors are
-rejected; wrap them as `SpectralGrid(f)` or `TimeGrid(t)`. Series results have channels
-`(:plus, :cross)`: FD output keeps the band and any recorded FFT length with epoch zero, TD
-output keeps the series' times, start and reference. Input samples and channels are ignored.
-Keyword arguments are forwarded on TD paths only.
-
-A bare generator is evaluated only in a domain it natively supports
-(`supports_frequency_domain`, `supports_time_domain`); anything else throws `ArgumentError`.
-Nothing is ever Fourier transformed implicitly. Each backend defines its supported grids and
-parameter representations; FD backends use uniform frequency grids and accept `NamedTuple`s
-with bilby's parameter names.
-
-`hphc!` writes into a one-based `(length(grid), 2)` destination (else `DimensionMismatch`),
-returns it and overwrites every row. A series destination supplies its own grid and needs
-channels `(:plus, :cross)`; an FD destination also needs `start_time == 0` and
-`reference_time == 0` (else `ArgumentError`). Native FD backends write in place; other
-generators evaluate once, allocate and copy.
-
-### Transforming between domains: `FourierTransformed`
-
-The opt-in wrapper `FourierTransformed(generator; taper = nothing)` evaluates a single-domain
-generator natively and transforms to the domain of the output grid; the grid alone fixes the
-direction. All FFTs run through GWSeries' physical `rfft`/`irfft`, so load an AbstractFFTs
-backend (for example `using FFTW`); AbstractWaveforms has no FFT dependency.
+Pass a range or a uniformly spaced vector to `hphc`. The generator determines
+the units and the result. Both series have channels `(:plus, :cross)`.
 
 ```julia
-w = FourierTransformed(IMRPhenomT(minimum_frequency = 15.0); taper = (0.2, 0.0))
-sgrid = SpectralGrid(0.0:0.125:1024.0; time_samples = 131072)  # band of a 16384 Hz, 8 s segment
-H = hphc(sgrid, p, w)                             # TD → FD, (8193, 2) matrix
-hphc!(H, sgrid, p2, w) === H
+using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms
 
-v = FourierTransformed(IMRPhenomD())
-h = hphc(TimeGrid(-6.0, 1 / 4096, 32768), p, v)  # FD → TD on peak-relative times
+g = IMRPhenomD()
+domain(g) == FrequencyDomain
+f = 0.0:0.25:1024.0                 # Hz
+H = hphc(f, params, g)              # FrequencySeries, referenced to merger
+hphc!(H, params, g)                 # reuse the series and its coordinates
+
+model = IMRPhenomT()
+domain(model) == TimeDomain
+t = -0.5:1/4096:0.05                # seconds relative to peak
+h = hphc(t, params, model)          # TimeSeries
+span = hphc(params, model; dt = 1/4096)
 ```
 
-- TD → FD: the model's own span is evaluated at `dt = 1/(N df)` with `N = time_samples(grid)`,
-  optionally Planck-tapered (`taper = (start_width, end_width)` in seconds), zero-padded to `N`
-  samples and transformed. Phases are referenced to merger at `t = 0`, the grid's band is sliced
-  out (it may start above DC) and bins outside the generator's frequency bounds are zero. The
-  grid must record `time_samples`, and the model must fit in `N` samples.
-- FD → TD: the spectrum is evaluated on the DC-based grid dual to the `N` requested times,
-  shifted to the first time and inverted, so samples land exactly on the times. Content longer
-  than `N dt` wraps around. No keyword arguments and no taper.
-- On the inner generator's own domain the wrapper evaluates natively. `hphc(params, w; dt)`
-  works for a TD inner generator only. The backend hooks forward to the inner generator in its
-  own domain and throw `ArgumentError` otherwise: hooks never transform.
-- The wrapper forwards the accessors, `validate_parameters` and `is_differentiable`, supports
-  both domains, and offers no mode or amplitude/phase APIs. It refuses generators that support
-  both domains or neither (so wrappers do not nest).
+Use `parent(h)` for the sample matrix. To reuse a plain matrix, call
+`hphc!(out, t, params, model)` with a one-based `(length(t), 2)` destination.
+A series destination supplies its own coordinates and must match the generator's
+domain. Frequency destinations require zero start and reference times.
+Native in-place kernels write directly. Other generators evaluate once and copy.
+
+### Transforming between domains
+
+`FourierTransformed(g)` reverses `domain(g)`. Call `g` directly for its native
+output. All transforms use GWSeries and require a loaded AbstractFFTs backend.
+
+```julia
+using FFTW
+
+w = FourierTransformed(model; taper = (0.2, 0.0))
+H = hphc(f, params, w)
+band = hphc(20.0:0.25:512.0, params, w; time_samples = 8192)
+h = hphc(t, params, FourierTransformed(g))
+```
+
+For time to frequency, the last frequency defaults to Nyquist for an even FFT.
+Supply `time_samples = N` for an odd length or a band ending below Nyquist.
+The model span must fit in `N` samples at `dt = 1/(N * step(f))`. The wrapper
+optionally applies a Planck taper (start and end widths in seconds), zero-pads,
+transforms and references the phase to merger at zero. Bins outside the model
+bounds are zero.
+
+For frequency to time, the wrapper evaluates the dual spectrum from DC, shifts
+to the first requested time and inverts. Content longer than `length(t) * step(t)`
+wraps around. Both directions require explicit coordinates.
 
 `validate_parameters(f, params, generator)` checks FD inputs where supported and returns `nothing`
 on success. Run it on the host before evaluating a native FD waveform. The generic fallback
@@ -145,16 +133,16 @@ times), the model-span `hphc_td(generator, params; dt, kwargs...)` returning a `
 optionally the in-place `hphc_fd!`/`hphc_td!`, whose generic fallbacks check the shape,
 evaluate once and `copyto!`. Hooks never wrap series and never transform.
 
-| Old call | Replacement |
+Define `AbstractWaveforms.domain(::MyGenerator) = FrequencyDomain` or
+`TimeDomain` for the implemented hook. Aligned-spin quadrupole generators
+inherit `FrequencyDomain`.
+
+| Previous input | Current call |
 | --- | --- |
-| `g(f, p)`, `hphc_fd(f, p, g)` | `hphc(SpectralGrid(f), p, g)` |
-| `g(t, p)`, `hphc_td(t, p, g)` with uniform `t` | `hphc(TimeGrid(t), p, g)` |
-| `hphc_td(t, p, g)` with irregular `t` | `AbstractWaveforms.hphc_td(t, p, g)` |
-| `g(grid, p)` | `hphc(grid, p, g)` |
-| `g(series, p)`, `hphc_fd(series, p, g)`, `hphc_td(series, p, g)` | `hphc(series, p, g)` |
-| `hphc_td(g, p; dt)` | `hphc(p, g; dt)` |
-| `hphc_td(g, p; times = t)` | `hphc(TimeGrid(t), p, g)`, or `hphc(series, p, g)` for a `TimeSeries` on `t` |
-| `hphc_fd!(out, f, p, g)` | `hphc!(out, SpectralGrid(f), p, g)` |
+| `SpectralGrid(f)` or `TimeGrid(t)` | `hphc(f, p, g)` or `hphc(t, p, g)` |
+| Frequency series prototype | `hphc(frequencies(s), p, g; time_samples = time_samples(s))` |
+| Time series prototype | `hphc(times(s), p, g)` |
+| Irregular times supported by a backend | `AbstractWaveforms.hphc_td(t, p, g)` |
 
 Do not pass absolute detector GPS times as peak-relative waveform coordinates; detector
 projection applies arrival-time placement separately. Use `h[:, :plus]` on series, `h[:, 1]`

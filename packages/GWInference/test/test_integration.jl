@@ -37,7 +37,7 @@ end
     band = prototype[21:101, :]
     @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
     @test DetectorSignal(g, (detectors.H1,), parent(grid); start_time = start_time(grid), reference_time = reference_time(grid))(θ) ≈ data[:, 1:1]
-    pol = hphc(grid, θ, g)
+    pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
     for (i, d) in pairs(network)
         @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     end
@@ -69,14 +69,15 @@ end
     data = model(θ)
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
-    pol = hphc(grid, θ, g)
+    pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
     for (i, d) in pairs(network)
         @test data[:, i] == project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     end
-    # A series prototype keeps the recorded length the transform needs; a bare range has none.
+    # The band ends at Nyquist, so the inferred even length matches the prototype.
     prototype = FrequencySeries(data, grid, (:H1, :L1))
     @test DetectorSignal(g, network, prototype)(θ) == data
-    @test_throws ArgumentError DetectorSignal(g, network, parent(grid); start_time = 0.0, reference_time = reference_time(grid))(θ)
+    @test DetectorSignal(g, network, parent(grid); start_time = 0.0, reference_time = reference_time(grid))(θ) == data
+    @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)
 
     metric = NoiseMetric(fill(1.0e23, length(grid), 2), step(grid))
     ℓ = GaussianLikelihood(model, prototype, metric)

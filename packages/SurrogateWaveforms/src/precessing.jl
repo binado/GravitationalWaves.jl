@@ -282,8 +282,8 @@ Specify the grid with the step `dt` (s) or the array `times` (s); the default is
 Modes exclude `inclination` and `phi_ref`. The source frame is the LAL source frame at the
 reference epoch, with optional `init_orbphase` and `init_quat` fixing the initial frame.
 Polarizations use shared assembly at `(inclination, π/2 - phi_ref)` through
-`AbstractWaveforms.hphc`: a `TimeGrid` returns a plus/cross matrix, and a `TimeSeries` or the
-model span `hphc(params, generator; dt)` returns a TimeSeries. The hook
+`AbstractWaveforms.hphc`. Both uniform times and the model span
+`hphc(params, generator; dt)` give a TimeSeries. The hook
 `hphc_td(times, params, generator)` returns a matrix on irregular times.
 """
 function waveform_modes_td(g::PrecessingGenerator, params::NamedTuple; dt = nothing, times = nothing)
@@ -308,6 +308,6 @@ AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
-AbstractWaveforms.supports_time_domain(::PrecessingGenerator) = true
+AbstractWaveforms.domain(::PrecessingGenerator) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true
 AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (params.inclination, oftype(float(params.phi_ref), π) / 2 - params.phi_ref)

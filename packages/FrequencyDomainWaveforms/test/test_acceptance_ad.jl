@@ -26,7 +26,7 @@ end
                 mass_1 = x[1], mass_2 = x[2], a_1 = x[3], a_2 = x[4],
                 luminosity_distance = 500.0, theta_jn = 0.4, phase = 0.2,
             )
-            h = hphc(AD_SPECTRAL_GRID, p, generator)
+            h = parent(hphc(AD_GRID, p, generator))
             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
         end
         # Cross component ordering, spline segments, waveform regions and cutoff bins.
@@ -59,7 +59,7 @@ end
     p = default_cases()["bbh_aligned"]
     x, scales = scaled_coordinates(p)
     # 1 s at 512 Hz, peak-relative.
-    grid = TimeGrid(-0.75, 1 / 512, 512)
+    grid = range(-0.75; step = 1 / 512, length = 512)
     test_waveform_jacobian(
         w, x, fd_adapter(p, scales); grid,
         backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)), rtol = 1.0e-8, fd_rtol = 1.0e-5,

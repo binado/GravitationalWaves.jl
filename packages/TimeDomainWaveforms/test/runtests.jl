@@ -34,14 +34,14 @@ end
     @test is_differentiable(g)
     @test validate_parameters(grid, params, g) === nothing
     @test_throws ArgumentError validate_parameters(grid, merge(params, (lambda_1 = 1.0,)), g)
-    h = @inferred hphc(TimeGrid(grid), params, g)
-    @test h == hphc(TimeGrid(grid), CBCParameters(params), g)
+    h = @inferred hphc(grid, params, g)
+    @test h == hphc(grid, CBCParameters(params), g)
     # Evaluation ignores sky and time keys shared with detector projection; validation does not.
     sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
-    @test @inferred(hphc(TimeGrid(grid), merge(params, sky), g)) == h
+    @test @inferred(hphc(grid, merge(params, sky), g)) == h
     @test_throws ArgumentError validate_parameters(grid, merge(params, sky), g)
     @test size(h) == (length(grid), 2)
-    @test hphc(TimeGrid(grid), merge(params, (luminosity_distance = 1000.0,)), g) ≈ h / 2
+    @test hphc(grid, merge(params, (luminosity_distance = 1000.0,)), g) ≈ h / 2
     @test iszero(AbstractWaveforms.hphc_td([-2.0, 1.0], params, g))
     r = waveform_modes_td(g, params; times = grid)
     @test r.mode_indices == ((2, 2), (2, -2))
@@ -49,9 +49,9 @@ end
     s = hphc(params, g; dt = 1 / 4096)
     @test channels(s) == (:plus, :cross)
     @test parent(hphc(CBCParameters(params), g; dt = 1 / 4096)) == parent(s)
-    @test parent(s) ≈ hphc(TimeGrid(times(s)), params, g)
-    @test parent(hphc(s, params, g)) ≈ parent(s)
-    @test parent(hphc(s, CBCParameters(params), g)) ≈ parent(s)
+    @test parent(s) ≈ hphc(times(s), params, g)
+    @test parent(hphc(collect(times(s)), params, g)) ≈ parent(s)
+    @test parent(hphc(collect(times(s)), CBCParameters(params), g)) ≈ parent(s)
 end
 
 const higher = IMRPhenomTHM(reference_frequency = 30.0)
@@ -71,27 +71,26 @@ end
 
 @testset "In-place evaluation reaches the generic fallback" begin
     fallback = which(AbstractWaveforms.hphc_td!, Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator})
-    tgrid = TimeGrid(grid)
     for g in (generator, higher)
         @test which(AbstractWaveforms.hphc_td!, Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(g)}) == fallback
-        expected = hphc(tgrid, params, g)
+        expected = hphc(grid, params, g)
         out = fill(NaN, size(expected))
-        @test hphc!(out, tgrid, params, g) === out
+        @test hphc!(out, grid, params, g) === out
         @test out == expected
-        series = TimeSeries(fill(NaN, size(expected)), tgrid, (:plus, :cross))
+        series = TimeSeries(fill(NaN, size(expected)), grid, (:plus, :cross))
         @test hphc!(series, params, g) === series
         @test parent(series) == expected
-        @test_throws DimensionMismatch hphc!(zeros(length(grid) - 1, 2), tgrid, params, g)
+        @test_throws DimensionMismatch hphc!(zeros(length(grid) - 1, 2), grid, params, g)
     end
 end
 
 # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
-const spectral = SpectralGrid(16.0:0.25:1024.0; time_samples = 8192)
+const spectral = 16.0:0.25:1024.0
 
 # TD → FD spelled out with GWSeries: model span, optional Planck taper, zero padding,
 # physical rfft, band slice, phases referenced to merger and zeros outside the support.
 function explicit_band(w, grid, params)
-    f, n = parent(grid), time_samples(grid)
+    f, n = grid, 8192
     ht = hphc(params, w.generator; dt = inv(n * step(f)))
     if w.taper !== nothing
         ht = apply_window(PlanckWindow(ht; start_width = w.taper[1], end_width = w.taper[2]), ht)
@@ -110,13 +109,11 @@ end
         h = hphc(spectral, params, w)
         @test h ≈ explicit_band(w, spectral, params)
         @test hphc(spectral, CBCParameters(params), w) == h
-        # The inner domain stays native.
-        @test hphc(TimeGrid(grid), params, w) == hphc(TimeGrid(grid), params, g)
-        @test parent(hphc(params, w; dt = 1 / 4096)) == parent(hphc(params, g; dt = 1 / 4096))
+        @test domain(w) == FrequencyDomain
+        @test_throws ArgumentError hphc(params, w; dt = 1 / 4096)
     end
-    @test_throws ArgumentError hphc(SpectralGrid(parent(spectral)), params, FourierTransformed(generator))
     # The model span (about 0.8 s here) must fit in the segment.
-    @test_throws ArgumentError hphc(SpectralGrid(16.0:2.0:1024.0; time_samples = 1024), params, FourierTransformed(generator))
+    @test_throws ArgumentError hphc(16.0:2.0:1024.0, params, FourierTransformed(generator))
 end
 
 binary_parameters(x) = (; mass_1 = x[1], mass_2 = x[2], chi_1 = x[3], chi_2 = x[4], theta_jn = x[5], phase = x[6], luminosity_distance = x[7])
@@ -137,7 +134,7 @@ if "integration" in ARGS
     end
     @testset "transformed Jacobians" begin
         x = collect(values(params))
-        band = SpectralGrid(20.0:0.25:256.0; time_samples = 2048)
+        band = 20.0:0.25:256.0
         backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
         for taper in (nothing, (0.2, 0.0))
             w = FourierTransformed(generator; taper)

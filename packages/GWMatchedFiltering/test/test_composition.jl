@@ -7,12 +7,11 @@ using TestItems
     using GWSeries
 
     f = 0.0:0.25:512.0
-    grid = SpectralGrid(f)
     g = IMRPhenomD(; minimum_frequency = 20.0)
     p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
     sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
     t0 = 1126259460.0
-    pol = hphc(grid, p, g)
+    pol = parent(hphc(f, p, g))
     h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = t0)
 
     S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
@@ -25,7 +24,7 @@ using TestItems
 
     fill!(pol, ComplexF64(NaN, NaN))
     out = fill(ComplexF64(NaN, NaN), size(h))
-    @test hphc!(pol, grid, p, g) === pol
+    @test hphc!(pol, f, p, g) === pol
     project_fd!(out, pol, sky, detectors.H1; frequencies = f, start_time = t0)
     @test out == h
     noise_buf = fill(ComplexF64(NaN, NaN), size(noise))

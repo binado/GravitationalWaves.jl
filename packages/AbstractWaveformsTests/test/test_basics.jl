@@ -10,9 +10,8 @@ end
     test_generator_contract(Dummy(60.0); params = (mass_1 = 30.0, mass_2 = 30.0), f = 0:0.5:100)
 end
 
-@testitem "Fourier-transformed contract on a two-domain generator" setup = [Common] begin
-    test_fourier_transformed_contract(BothDomains(); params = (;), grid = SpectralGrid(0:0.5:100; time_samples = 401))
-    test_fourier_transformed_contract(BothDomains(); params = (;), grid = TimeGrid(-1.0, 0.01, 200))
+@testitem "Fourier-transformed contract" setup = [Common] begin
+    test_fourier_transformed_contract(FourierTransformed(Shifted(0.0, 0.0)); params = (;), grid = -1.0:0.001:1.0)
 end
 
 @testitem "cases" setup = [Common] begin
@@ -73,12 +72,12 @@ end
     t = range(-0.5, 0.5; step = 1 / 2048)
     test_reference(
         Pulse(10 / 2048, 0.02), Pulse(0.0, 0.02), case; grid = t, parameters = identity,
-        target_domain = :td, max_mismatch = 1.0e-8,
+        max_mismatch = 1.0e-8,
     )
     @testset "different pulses are told apart" begin
         evaluate = AbstractWaveformsTests.evaluate_polarizations
-        wide, f = evaluate(Pulse(0.0, 0.03), (;), t, :td, identity)
-        narrow, _ = evaluate(Pulse(0.0, 0.02), (;), t, :td, identity)
+        wide, f = evaluate(Pulse(0.0, 0.03), (;), t, identity)
+        narrow, _ = evaluate(Pulse(0.0, 0.02), (;), t, identity)
         @test mismatch(wide, narrow, flat_whitening(f), f) > 1.0e-3
     end
 end
@@ -107,13 +106,13 @@ end
     AbstractWaveforms.reference_frequency(::Parametrized) = 50.0
     AbstractWaveforms.minimum_frequency(::Parametrized) = 20.0
     AbstractWaveforms.maximum_frequency(::Parametrized) = nothing
-    AbstractWaveforms.supports_frequency_domain(::Parametrized) = true
+    AbstractWaveforms.domain(::Parametrized) = AbstractWaveforms.FrequencyDomain
     function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, p::NamedTuple, g::Parametrized)
         v = p.amplitude .* cis.(p.slope .* f)
         h = ifelse.(f .>= minimum_frequency(g), v, zero(eltype(v)))
         return hcat(h, 0.5 .* h)
     end
-    grid = SpectralGrid(0.0:2.0:200.0)
+    grid = 0.0:2.0:200.0
     test_waveform_jacobian(
         Parametrized(), [1.5, 0.02], z -> (; amplitude = z[1], slope = z[2]);
         grid, backends = (AutoForwardDiff(),), rtol = 1.0e-8,

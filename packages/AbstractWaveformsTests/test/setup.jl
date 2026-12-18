@@ -24,7 +24,7 @@ using TestItems
     AbstractWaveforms.reference_frequency(::Shifted) = 50.0
     AbstractWaveforms.minimum_frequency(::Shifted) = 20.0
     AbstractWaveforms.maximum_frequency(::Shifted) = nothing
-    AbstractWaveforms.supports_frequency_domain(::Shifted) = true
+    AbstractWaveforms.domain(::Shifted) = AbstractWaveforms.FrequencyDomain
     function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Shifted)
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
@@ -41,27 +41,9 @@ using TestItems
     AbstractWaveforms.reference_frequency(::Pulse) = 0.0
     AbstractWaveforms.minimum_frequency(::Pulse) = 0.0
     AbstractWaveforms.maximum_frequency(::Pulse) = nothing
-    AbstractWaveforms.supports_time_domain(::Pulse) = true
+    AbstractWaveforms.domain(::Pulse) = AbstractWaveforms.TimeDomain
     function AbstractWaveforms.hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::Pulse)
         w = [exp(-((ti - g.shift) / g.width)^2) * cos(2π * 100 * (ti - g.shift)) for ti in t]
-        return hcat(w, 0.5 .* w)
-    end
-
-    # Stands in for a Fourier-transformed wrapper: both domains, no modes or amplitude/phase.
-    struct BothDomains <: AbstractWaveformGenerator end
-    AbstractWaveforms.approximant(::BothDomains) = "BothDomains"
-    AbstractWaveforms.reference_frequency(::BothDomains) = 50.0
-    AbstractWaveforms.minimum_frequency(::BothDomains) = 20.0
-    AbstractWaveforms.maximum_frequency(::BothDomains) = 60.0
-    AbstractWaveforms.supports_frequency_domain(::BothDomains) = true
-    AbstractWaveforms.supports_time_domain(::BothDomains) = true
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::BothDomains)
-        lo, hi = frequency_bounds(g, f)
-        h = [lo <= fi <= hi ? cis(0.1 * fi) : 0.0im for fi in f]
-        return hcat(h, -im .* h)
-    end
-    function AbstractWaveforms.hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, ::BothDomains)
-        w = [exp(-(ti / 0.1)^2) * cos(2π * 40 * ti) for ti in t]
         return hcat(w, 0.5 .* w)
     end
 
@@ -72,7 +54,7 @@ using TestItems
     AbstractWaveforms.reference_frequency(::Dummy) = 50.0
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
-    AbstractWaveforms.supports_frequency_domain(::Dummy) = true
+    AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
     function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Dummy)
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)

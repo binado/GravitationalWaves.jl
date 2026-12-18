@@ -37,8 +37,8 @@ function waveform_modes_td end
 Time-domain polarizations in seconds and physical strain. The first form samples the
 peak-relative times `t`, which may be irregular, and returns a `(length(t), 2)` plus/cross
 matrix. The second uses the model's own span with sampling interval `dt` and returns a
-`TimeSeries` with channels `(:plus, :cross)`. Callers use [`hphc`](@ref) on a `TimeGrid`,
-a `TimeSeries` or no grid.
+`TimeSeries` with channels `(:plus, :cross)`. Callers use [`hphc`](@ref) with a uniform
+range or vector of times, or supply `dt` for the model span.
 
 Higher-mode generators evaluate [`waveform_modes_td`](@ref) once and assemble
 H = Σ ₋₂Yₗₘ hₗₘ, hplus = real(H), hcross = -imag(H), with angles from [`mode_angles`](@ref).
@@ -97,7 +97,7 @@ end
 """Evaluate plus/cross columns at backend-supported, peak-relative time coordinates."""
 function hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...)
     t isa Union{TimeSeries, FrequencySeries} &&
-        throw(ArgumentError("hphc_td expects raw time coordinates; use hphc(series, params, generator) for a series"))
+        throw(ArgumentError("hphc_td expects raw time coordinates; pass times(series)"))
     haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
     r = waveform_modes_td(g, params; times = t, kwargs...)
     return assemble_td(r, params, g)

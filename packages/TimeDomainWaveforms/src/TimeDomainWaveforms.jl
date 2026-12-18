@@ -4,9 +4,11 @@ using StaticArrays: SVector, SMatrix, @SMatrix
 using LinearAlgebra: lu, dot
 using GWParameterConversion: CBCParameters, AlignedSpins, NoTides, QuasiCircular, MTSUN_SI, PC_SI, CBC_KEYS
 using AbstractWaveforms: HigherModesWaveformGenerator, hphc, hphc!, FourierTransformed
+import AbstractWaveforms: domain, TimeDomain, FrequencyDomain
 import AbstractWaveforms: waveform_modes_td, hphc_td, mode_angles, approximant, minimum_frequency,
-    maximum_frequency, reference_frequency, supports_time_domain, is_differentiable, validate_parameters
+    maximum_frequency, reference_frequency, is_differentiable, validate_parameters
 
+export domain, TimeDomain, FrequencyDomain
 export IMRPhenomT, IMRPhenomTHM, waveform_modes_td, hphc, hphc!, FourierTransformed, validate_parameters
 
 include("fits.jl")
@@ -20,7 +22,7 @@ include("higher_modes.jl")
     IMRPhenomT(; minimum_frequency=20.0, reference_frequency=minimum_frequency)
 
 Aligned-spin, quasi-circular black-hole waveform with the (2, ±2) modes.
-Frequencies are in Hz. Evaluate with `hphc(TimeGrid(t), params, g)` on increasing,
+Frequencies are in Hz. Evaluate with `hphc(t, params, g)` on increasing,
 peak-relative times `t` in seconds, or `hphc(params, g; dt)` for the model's own duration.
 The reference frequency fixes the orbital phase and must be at or below peak.
 """
@@ -55,7 +57,7 @@ approximant(::IMRPhenomT) = "IMRPhenomT"
 minimum_frequency(g::PhenomTGenerator) = g.minimum_frequency
 maximum_frequency(::PhenomTGenerator) = nothing
 reference_frequency(g::PhenomTGenerator) = g.reference_frequency
-supports_time_domain(::PhenomTGenerator) = true
+domain(::PhenomTGenerator) = TimeDomain
 is_differentiable(::PhenomTGenerator) = true
 mode_angles(p, ::PhenomTGenerator) = (p.theta_jn, pi / 2 - p.phase)
 

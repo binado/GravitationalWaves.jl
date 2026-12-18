@@ -12,17 +12,10 @@ end
 
 # FD generators are evaluated on `grid` (frequencies); TD generators on a time grid, then
 # `prepare(::TimeSeries)` (window, padding, ...) and the physical rfft bring them to FD.
-function evaluate_polarizations(g, params, grid, domain::Symbol, prepare)
-    if domain === :fd
-        return hphc(SpectralGrid(grid), params, g), grid
-    elseif domain === :td
-        prototype = TimeSeries(
-            zeros(length(grid), 2); start_time = first(grid), sampling_interval = step(grid), channels = (:plus, :cross),
-        )
-        spectrum = to_frequencydomain(prepare(hphc(prototype, params, g)))
-        return parent(spectrum), frequencies(spectrum)
-    end
-    throw(ArgumentError("domain must be :fd or :td"))
+function evaluate_polarizations(g, params, grid, prepare)
+    h = hphc(grid, params, g)
+    spectrum = domain(g) == FrequencyDomain ? h : to_frequencydomain(prepare(h))
+    return parent(spectrum), frequencies(spectrum)
 end
 
 # Intersection of the two generators' supported bands, clipped to the grid.
@@ -42,7 +35,7 @@ end
 
 """
     test_reference(target, reference, cases = applicable_cases(target, reference); grid, max_mismatch,
-        parameters = fd_parameters, target_domain = :fd, reference_domain = target_domain,
+        parameters = fd_parameters,
         prepare = identity, whitening = nothing, maximize = :time_phase, max_shift = 0.05,
         rtol = nothing, exact_support = false)
 
@@ -51,7 +44,7 @@ PyCall `gwsurrogate` adapter) on every case, requiring `mismatch <= max_mismatch
 
 `cases` are `(id, case)` pairs and `parameters` maps a case to the generators' parameter `NamedTuple`.
 `grid` is the frequency grid for FD generators, or the time grid (a uniform range) for TD generators;
-a `:td` side goes through `prepare` and the physical rfft, and both sides must end on the same
+a time-domain result goes through `prepare` and the physical rfft, and both sides must end on the same
 frequency grid. `whitening` is `nothing` (flat PSD over the generators' common band), a
 whitening-factor array `W` on that grid, or a function of the frequency grid returning one.
 
@@ -61,8 +54,7 @@ ports meant to reproduce the reference bit-for-bit-ish, since mismatch is quadra
 """
 function test_reference(
         target, reference, cases = applicable_cases(target, reference);
-        grid, max_mismatch, parameters = fd_parameters, target_domain::Symbol = :fd,
-        reference_domain::Symbol = target_domain, prepare = identity, whitening = nothing,
+        grid, max_mismatch, parameters = fd_parameters, prepare = identity, whitening = nothing,
         maximize::Symbol = :time_phase, max_shift = 0.05, rtol = nothing, exact_support::Bool = false,
     )
     isempty(cases) && throw(ArgumentError("no cases are supported by both generators"))
@@ -70,8 +62,8 @@ function test_reference(
         for (id, case) in cases
             @testset "$id" begin
                 params = parameters(case)
-                h_target, f_target = evaluate_polarizations(target, params, grid, target_domain, prepare)
-                h_reference, f_reference = evaluate_polarizations(reference, params, grid, reference_domain, prepare)
+                h_target, f_target = evaluate_polarizations(target, params, grid, prepare)
+                h_reference, f_reference = evaluate_polarizations(reference, params, grid, prepare)
                 @test size(h_target) == size(h_reference)
                 @test all(isfinite, h_target) && all(isfinite, h_reference)
                 @test collect(f_target) ≈ collect(f_reference)

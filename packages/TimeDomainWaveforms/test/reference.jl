@@ -8,7 +8,7 @@ end
 AbstractWaveforms.approximant(::LALSamples) = "LALSimulation"
 AbstractWaveforms.minimum_frequency(::LALSamples) = 20.0
 AbstractWaveforms.maximum_frequency(::LALSamples) = nothing
-AbstractWaveforms.supports_time_domain(::LALSamples) = true
+AbstractWaveforms.domain(::LALSamples) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.hphc_td(t::AbstractVector, p::NamedTuple, g::LALSamples) = g.data
 
 function compare_lal(g, id, case)
@@ -30,7 +30,7 @@ function compare_lal(g, id, case)
     samples = permutedims(reduce(hcat, [parse.(Float64, split(line)) for line in lines[3:end]]))
     ref = LALSamples(samples[:, 1:2])
     t = range(start + dt; step = dt, length = size(ref.data, 1))
-    @test hphc(TimeGrid(t), p, g) ≈ ref.data rtol = 2.0e-4
+    @test hphc(t, p, g) ≈ ref.data rtol = 2.0e-4
     if g isa IMRPhenomTHM
         r = waveform_modes_td(g, p; times = t)
         for j in 1:2:length(r.mode_indices)
@@ -38,7 +38,7 @@ function compare_lal(g, id, case)
             @test r.modes[:, j] ≈ expected rtol = 6.0e-4
         end
     end
-    return test_reference(g, ref, [(id, case)]; grid = t, target_domain = :td, max_mismatch = 2.0e-8, rtol = 5.0e-4)
+    return test_reference(g, ref, [(id, case)]; grid = t, max_mismatch = 2.0e-8, rtol = 5.0e-4)
 end
 
 const BBH_IDS = ("bbh_equal", "bbh_unequal", "bbh_aligned", "bbh_antialigned", "bbh_high_spin", "bbh_high_ratio")

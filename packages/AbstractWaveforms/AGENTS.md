@@ -5,18 +5,16 @@ AbstractWaveforms owns the shared frequency- and time-domain waveform-generator 
 - Define shared generics, capability queries, validation/grid helpers, and default
   assembly here; keep backend model physics and restrictions in their packages.
   Frequency-domain support is backend-specific; do not impose FD-only scope on TD generators.
-- Callers use only `hphc`, `hphc!` and `FourierTransformed`; the argument type
-  (`SpectralGrid`/`FrequencySeries`, `TimeGrid`/`TimeSeries`, or no grid for the
-  model span) names the domain. Grids return `(sample, 2)` plus/cross matrices;
-  series return series with `(:plus, :cross)` channels: FD output uses epoch zero,
-  TD output preserves the series' times, start and reference.
+- `domain(g)` determines the units and result of `hphc(x, params, g)`. Accept
+  uniform ranges and vectors and return a `FrequencySeries` or `TimeSeries`
+  with channels `(:plus, :cross)`. A series destination supplies its own
+  coordinates for `hphc!`. Keep the native model-span form for TD generators.
 - Backend hooks (`hphc_fd`, `hphc_td`, `hphc_fd!`, `hphc_td!`) are public, unexported
   and take raw coordinates; they never wrap series and never transform. Mutating
   calls check the destination explicitly, evaluate once and return it.
-- Never FFT implicitly: a bare generator evaluates only its native domains, else
-  `ArgumentError`. `FourierTransformed(g)` is the opt-in; it wraps exactly one
-  single-domain generator and runs every FFT through GWSeries (no FFTW dependency
-  here). Lower-level mode APIs may retain native irregular grids.
+- `FourierTransformed(g)` always reverses the output domain. Run FFTs through
+  GWSeries. Keep explicit `time_samples` for odd lengths and truncated bands.
+  Lower-level modes may retain native irregular sampling.
 - Preserve ordered, unique signed mode labels and `(sample, mode)` storage.
   FD modes provide both positive and negative frequency branches; assembly must
   not infer symmetry between signed modes. Modes exclude observer inclination.

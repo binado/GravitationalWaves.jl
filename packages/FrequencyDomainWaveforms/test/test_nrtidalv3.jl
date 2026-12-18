@@ -18,9 +18,9 @@ end
 
     quiet = merge(bns, (; lambda_1 = 0.0, lambda_2 = 0.0))
     loud = merge(bns, (; lambda_1 = 1500.0, lambda_2 = 1200.0))
-    h_quiet = hphc(SpectralGrid(f), quiet, generator)
-    h_ref = hphc(SpectralGrid(f), bns, generator)
-    h_loud = hphc(SpectralGrid(f), loud, generator)
+    h_quiet = hphc(f, quiet, generator)
+    h_ref = hphc(f, bns, generator)
+    h_loud = hphc(f, loud, generator)
     band = 20 .<= f .<= 1024
     @test maximum(abs, h_ref[band, 1] .- h_quiet[band, 1]) > 1.0e-25
     @test maximum(abs, h_loud[band, 1] .- h_ref[band, 1]) > maximum(abs, h_ref[band, 1] .- h_quiet[band, 1])
@@ -53,7 +53,7 @@ end
             mass_1 = 1.4, mass_2 = 1.2, luminosity_distance = 100.0, theta_jn = 0.2, phase = 0.3,
             a_1 = x[3], a_2 = x[4], lambda_1 = x[1], lambda_2 = x[2],
         )
-        h = hphc(SpectralGrid(ad_f), params, ad_generator)
+        h = hphc(ad_f, params, ad_generator)
         # Early-inspiral |h|^2 is ~1e-45; scale it into an O(1) loss so the
         # finite-difference comparison is not absorbed by an absolute tolerance.
         return 1.0e48 * sum(abs2, h[:, 1])
@@ -86,7 +86,7 @@ end
             mass_1 = 1.4, mass_2 = 1.4, luminosity_distance = 100.0, theta_jn = 0.3,
             phase = 0.2, lambda_1 = x[1], lambda_2 = x[2],
         )
-        h = hphc(SpectralGrid(taper_f), params, taper_generator)
+        h = hphc(taper_f, params, taper_generator)
         return 1.0e46 * sum(abs2, h[:, 1])
     end
     taper_x0 = [800.0, 800.0]
@@ -154,7 +154,7 @@ end
         generator = IMRPhenomXAS_NRTidalv3(;
             reference_frequency = case.fref, minimum_frequency = 20.0, maximum_frequency = 2048.0,
         )
-        waveforms[string(name)] = hphc(SpectralGrid(f), case.params, generator)
+        waveforms[string(name)] = hphc(f, case.params, generator)
     end
     for sample in samples
         name, frequency, hpr, hpi, hcr, hci = sample

@@ -32,7 +32,7 @@ end
         @test W3[:, :, 2] ≈ inv(L)
         @test W3[:, :, 3] ≈ inv(sqrt(3) * L)
         @test iszero(W3[:, :, 1]) && iszero(W3[:, :, 4])
-        @test W3[1, 2, 2] == 0  # lower triangular
+        @test W3[1, 2, 2] == 0 # lower triangular
         for k in 2:3
             @test W3[:, :, k] * S3[:, :, k] * W3[:, :, k]' ≈ I atol = 1.0e-14
         end
@@ -44,7 +44,8 @@ end
         bad[:, :, 2] = ComplexF64[1 NaN; NaN 1]
         @test_throws ArgumentError whitening_factor(bad)
         @test_throws DimensionMismatch whitening_factor(zeros(2, 3, 4))
-        @test whitening_factor(reshape(S[:, 2], 1, 1, :)) ≈ reshape(whitening_factor(S[:, 2:2]), 1, 1, :)
+        @test whitening_factor(reshape(S[:, 2], 1, 1, :)) ≈
+            reshape(whitening_factor(S[:, 2:2]), 1, 1, :)
     end
 
     @testset "GaussianNoise and sampling" begin
@@ -82,9 +83,16 @@ end
             @test rand(Xoshiro(5), noise) == reference
             @test whitening_factor(noise) == W_expected
         end
-        @test rand(Xoshiro(5), GaussianNoise(Sv, df)) == rand(Xoshiro(5), GaussianNoise(reshape(Sv, :, 1), df))[:, 1]
-        @test_throws DimensionMismatch rand!(GaussianNoise(Sv, df), zeros(ComplexF64, length(Sv), 1))
-        @test_throws DimensionMismatch rand!(GaussianNoise(Sd, df), zeros(ComplexF64, size(Sd, 1)))
+        @test rand(Xoshiro(5), GaussianNoise(Sv, df)) ==
+            rand(Xoshiro(5), GaussianNoise(reshape(Sv, :, 1), df))[:, 1]
+        @test_throws DimensionMismatch rand!(
+            GaussianNoise(Sv, df),
+            zeros(ComplexF64, length(Sv), 1),
+        )
+        @test_throws DimensionMismatch rand!(
+            GaussianNoise(Sd, df),
+            zeros(ComplexF64, size(Sd, 1)),
+        )
         @test_throws DimensionMismatch rand!(GaussianNoise(Sd, df), zeros(ComplexF64, 3, 2))
         @test_throws ArgumentError GaussianNoise([-1.0], df)
         for bad_df in (0.0, -0.25, Inf, NaN)
@@ -181,8 +189,11 @@ end
     end
 end
 
-@testitem "Noise and matched-filtering normalization contract" setup = [Common, Setup_arrays] begin
-    using GWMatchedFiltering: whiten, complex_inner_product, noise_weighted_inner_product, optimal_snr_squared
+@testitem "Noise and matched-filtering normalization contract" setup = [
+    Common,
+    Setup_arrays,
+] begin
+    using GWMatchedFiltering: whiten, complex_inner_product, optimal_snr_squared
     rng = Xoshiro(11)
     df = 0.25
     draws = 20_000
@@ -196,10 +207,7 @@ end
     Sb[:, :, 2] = S0
     Sb[:, :, 3] = 2S0
     Wb = whitening_factor(Sb)
-    cases = (
-        (GaussianNoise(Sd, df), Wd, 4),
-        (GaussianNoise(Sb, df), Wb, 4),
-    )
+    cases = ((GaussianNoise(Sd, df), Wd, 4), (GaussianNoise(Sb, df), Wb, 4))
     for (noise, W, nactive) in cases
         energy = 0.0
         buf = Array{eltype(noise)}(undef, size(noise))
@@ -216,7 +224,11 @@ end
     # ⟨n, n⟩ = 4df Σ |W n|² has mean 2 per active complex component (chi-squared, 2 dof).
     for (noise, W, nactive) in cases
         buf = Array{eltype(noise)}(undef, size(noise))
-        mean_snr2 = sum(optimal_snr_squared(rand!(rng, noise, buf), W, df) for _ in 1:draws) / draws
+        mean_snr2 = sum(
+            optimal_snr_squared(rand!(rng, noise, buf), W, df)
+            for _ in 1:draws
+        ) /
+            draws
         @test mean_snr2 ≈ 2nactive rtol = 0.01
     end
     # The matched-filter statistic ⟨h, n⟩/√⟨h, h⟩ has E|ρ|² = 2 (unit variance in Re and Im).
@@ -224,7 +236,10 @@ end
     h = ones(ComplexF64, size(noise_b))
     norm = sqrt(optimal_snr_squared(h, Wb, df))
     buf_b = Array{eltype(noise_b)}(undef, size(noise_b))
-    rho = [complex_inner_product(h, rand!(rng, noise_b, buf_b), Wb, df) / norm for _ in 1:draws]
+    rho = [
+        complex_inner_product(h, rand!(rng, noise_b, buf_b), Wb, df) / norm
+        for _ in 1:draws
+    ]
     @test sum(abs2, rho) / draws ≈ 2 rtol = 0.03
     @test abs(sum(rho) / draws) < 0.05
 
@@ -241,11 +256,18 @@ end
             energy_v += sum(abs2, white_v)
         end
         @test energy_v / draws ≈ 2 / (2df) rtol = 0.03
-        mean_snr2_v = sum(optimal_snr_squared(rand!(rng_v, noise_v, buf_v), Wv, df) for _ in 1:draws) / draws
+        mean_snr2_v = sum(
+            optimal_snr_squared(rand!(rng_v, noise_v, buf_v), Wv, df)
+            for _ in 1:draws
+        ) /
+            draws
         @test mean_snr2_v ≈ 4 rtol = 0.03
         hv = ones(ComplexF64, size(noise_v))
         norm_v = sqrt(optimal_snr_squared(hv, Wv, df))
-        rho_v = [complex_inner_product(hv, rand!(rng_v, noise_v, buf_v), Wv, df) / norm_v for _ in 1:draws]
+        rho_v = [
+            complex_inner_product(hv, rand!(rng_v, noise_v, buf_v), Wv, df) / norm_v
+            for _ in 1:draws
+        ]
         @test sum(abs2, rho_v) / draws ≈ 2 rtol = 0.03
         @test abs(sum(rho_v) / draws) < 0.05
     end

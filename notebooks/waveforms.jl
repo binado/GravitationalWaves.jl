@@ -41,7 +41,15 @@ begin
 end
 
 # ╔═╡ 46a7670e-2380-4b30-99f6-041dfe14e123
-lines(waveform; representation = :real, axis = (; title = "IMRPhenomXAS polarizations", ylabel = "Strain magnitude (1/Hz)", xscale = log10))
+lines(
+    waveform;
+    representation = :real,
+    axis = (;
+        title = "IMRPhenomXAS polarizations",
+        ylabel = "Strain magnitude (1/Hz)",
+        xscale = log10,
+    ),
+)
 
 # ╔═╡ Cell order:
 # ╠═28a57670-87d2-417a-8336-27ea28b1ec7e

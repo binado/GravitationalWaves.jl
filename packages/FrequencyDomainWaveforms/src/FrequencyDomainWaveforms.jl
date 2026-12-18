@@ -17,32 +17,86 @@ module FrequencyDomainWaveforms
 using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
-using GWParameterConversion: MSUN_SI, MTSUN_SI, PC_SI, MASS_KEYS, convert_parameters,
-    is_aligned, aligned_spins_to_lal_frame, spins_to_lal_frame
-using GWParameterConversion: CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins,
-    AbstractTides, NoTides, Tides, AbstractOrbit, QuasiCircular, Eccentric
+using GWParameterConversion:
+    MASS_KEYS,
+    MSUN_SI,
+    MTSUN_SI,
+    PC_SI,
+    aligned_spins_to_lal_frame,
+    convert_parameters,
+    is_aligned,
+    spins_to_lal_frame
+using GWParameterConversion:
+    AbstractOrbit,
+    AbstractSpins,
+    AbstractTides,
+    AlignedSpins,
+    CBCParameters,
+    Eccentric,
+    NoTides,
+    PrecessingSpins,
+    QuasiCircular,
+    Tides
 
-using AbstractWaveforms: AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator,
-    hphc, hphc!, FourierTransformed, frequency_bounds, sylm_m2
-import AbstractWaveforms: domain, TimeDomain, FrequencyDomain
-import AbstractWaveforms: hphc_fd, hphc_fd!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters,
-    approximant, reference_frequency, minimum_frequency, maximum_frequency, spin_support, supports_mode_array,
-    is_differentiable, supports_tides, supports_amplitude_phase
+using AbstractWaveforms:
+    AbstractWaveformGenerator,
+    AlignedSpinQuadrupolarWaveformGenerator,
+    FourierTransformed,
+    frequency_bounds,
+    hphc,
+    hphc!,
+    sylm_m2
+import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
+import AbstractWaveforms:
+    amplitude_phase_fd,
+    amplitude_phase_fd!,
+    approximant,
+    hphc_fd,
+    hphc_fd!,
+    is_differentiable,
+    maximum_frequency,
+    minimum_frequency,
+    reference_frequency,
+    spin_support,
+    supports_amplitude_phase,
+    supports_mode_array,
+    supports_tides,
+    validate_parameters
 using AbstractWaveforms: supports_frequency_domain, supports_time_domain
 
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
-export hphc, hphc!, FourierTransformed, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
+export hphc,
+    hphc!,
+    FourierTransformed,
+    amplitude_phase_fd,
+    amplitude_phase_fd!,
+    validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
-export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
+export supports_frequency_domain,
+    supports_time_domain,
+    supports_tides,
+    supports_amplitude_phase
 export IMRPhenomXP, IMRPhenomXPHM
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
-export CBCParameters, AbstractSpins, AlignedSpins, PrecessingSpins, AbstractTides, NoTides, Tides,
-    AbstractOrbit, QuasiCircular, Eccentric
+export CBCParameters,
+    AbstractSpins,
+    AlignedSpins,
+    PrecessingSpins,
+    AbstractTides,
+    NoTides,
+    Tides,
+    AbstractOrbit,
+    QuasiCircular,
+    Eccentric
 
 # Building blocks for later interfaces: one-frequency evaluation of the models.
-public taylorf2_pn_phasing, taylorf2_phasing, phenomd_model, phenomd_amplitude, phenomd_phase
+public taylorf2_pn_phasing,
+    taylorf2_phasing,
+    phenomd_model,
+    phenomd_amplitude,
+    phenomd_phase
 
 include("constants.jl")
 include("utils.jl")

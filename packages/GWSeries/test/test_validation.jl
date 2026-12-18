@@ -36,7 +36,11 @@ end
     # A vector cannot hold two channels, and a 3-D array no channel layout: no recursion.
     @test_throws DimensionMismatch TimeSeries(zeros(4), g, names)
     @test_throws DimensionMismatch TimeSeries(zeros(4, 1, 1), g, names)
-    @test_throws DimensionMismatch TimeSeries(zeros(4), g, GWSeries.ChannelNames((:a, :b, :c)))
+    @test_throws DimensionMismatch TimeSeries(
+        zeros(4),
+        g,
+        GWSeries.ChannelNames((:a, :b, :c)),
+    )
     f = SpectralGrid(0.25, 3, 0.0, 4)
     @test_throws DimensionMismatch FrequencySeries(zeros(ComplexF64, 3), f, names)
     @test_throws ArgumentError TimeSeries(["a", "b", "c", "d"], g, (:a,))
@@ -44,7 +48,8 @@ end
     for names in ((:H1,), [:H1])
         @test TimeSeries(zeros(4), g, names) isa TimeSeries{Float64, 2}
         @test TimeSeries(zeros(4), 0.0:0.5:1.5, names) isa TimeSeries{Float64, 2}
-        @test FrequencySeries(zeros(ComplexF64, 3), f, names) isa FrequencySeries{ComplexF64, 2}
+        @test FrequencySeries(zeros(ComplexF64, 3), f, names) isa
+            FrequencySeries{ComplexF64, 2}
     end
     @test TimeSeries(zeros(4), g, :H1) isa TimeSeries{Float64, 1}
     @test TimeSeries(zeros(4), 0.0:0.5:1.5, :H1) isa TimeSeries{Float64, 1}
@@ -63,18 +68,43 @@ end
 end
 
 @testitem "The removed epoch keyword names its replacement" setup = [Common] begin
-    @test_throws "start_time" TimeSeries(zeros(4); epoch = 1.0, sampling_interval = 0.5, channel = :H1)
-    @test_throws ArgumentError TimeSeries(zeros(4, 2); epoch = 1.0, sampling_interval = 0.5, channels = (:H1, :L1))
-    @test_throws "start_time" FrequencySeries(zeros(ComplexF64, 3); epoch = 1.0, frequency_spacing = 0.25, channel = :H1)
+    @test_throws "start_time" TimeSeries(
+        zeros(4);
+        epoch = 1.0,
+        sampling_interval = 0.5,
+        channel = :H1,
+    )
+    @test_throws ArgumentError TimeSeries(
+        zeros(4, 2);
+        epoch = 1.0,
+        sampling_interval = 0.5,
+        channels = (:H1, :L1),
+    )
+    @test_throws "start_time" FrequencySeries(
+        zeros(ComplexF64, 3);
+        epoch = 1.0,
+        frequency_spacing = 0.25,
+        channel = :H1,
+    )
 end
 
 @testitem "Singleton broadcasting still checks the labels" setup = [Common] begin
-    mk(n; ref = 0.0, dt = 0.5) = TimeSeries(ones(n, 1); reference_time = ref, sampling_interval = dt, channels = (:H1,))
+    mk(n; ref = 0.0, dt = 0.5) = TimeSeries(
+        ones(n, 1);
+        reference_time = ref,
+        sampling_interval = dt,
+        channels = (:H1,),
+    )
     @test mk(1) .+ mk(4) isa TimeSeries
     @test_throws "reference times differ" mk(1; ref = 3.0) .+ mk(4)
     @test_throws "spacings differ" mk(1; dt = 0.25) .+ mk(4)
-    spectrum(n; start = 0.0, df = 0.25, ref = 0.0) =
-        FrequencySeries(ones(ComplexF64, n, 1); frequency_spacing = df, start_time = start, reference_time = ref, channels = (:H1,))
+    spectrum(n; start = 0.0, df = 0.25, ref = 0.0) = FrequencySeries(
+        ones(ComplexF64, n, 1);
+        frequency_spacing = df,
+        start_time = start,
+        reference_time = ref,
+        channels = (:H1,),
+    )
     @test spectrum(1) .+ spectrum(5) isa FrequencySeries
     @test_throws "reference times differ" spectrum(1; ref = 3.0) .+ spectrum(5)
     @test_throws "spacings differ" spectrum(1; df = 0.5) .+ spectrum(5)
@@ -82,13 +112,29 @@ end
 end
 
 @testitem "Spectra with and without a recorded length combine" setup = [Common] begin
-    x = TimeSeries(randn(MersenneTwister(2), 16); channel = :H1, sampling_interval = 0.125, start_time = 4.0)
+    x = TimeSeries(
+        randn(MersenneTwister(2), 16);
+        channel = :H1,
+        sampling_interval = 0.125,
+        start_time = 4.0,
+    )
     h = rfft(x)
-    plain = FrequencySeries(ones(ComplexF64, length(h)); frequencies = frequencies(h), start_time = 4.0, channel = :H1)
+    plain = FrequencySeries(
+        ones(ComplexF64, length(h));
+        frequencies = frequencies(h),
+        start_time = 4.0,
+        channel = :H1,
+    )
     @test time_samples(h) == 16 && time_samples(plain) === nothing
     @test h .* plain isa FrequencySeries
     @test time_samples(h .* plain) == 16
-    @test_throws "epochs differ" h .* FrequencySeries(ones(ComplexF64, length(h)); frequencies = frequencies(h), start_time = 5.0, channel = :H1)
+    @test_throws "epochs differ" h .*
+        FrequencySeries(
+            ones(ComplexF64, length(h));
+            frequencies = frequencies(h),
+            start_time = 5.0,
+            channel = :H1,
+        )
 end
 
 @testitem "Plans reject series of the other dimensionality" setup = [Common] begin
@@ -102,7 +148,13 @@ end
 
 @testitem "Reference alignment preserves the absolute start" setup = [Common] begin
     t_ref = 1126259460.0
-    x = TimeSeries(randn(MersenneTwister(4), 64); channel = :H1, sampling_frequency = 64, reference_time = t_ref, start_time = 0.3)
+    x = TimeSeries(
+        randn(MersenneTwister(4), 64);
+        channel = :H1,
+        sampling_frequency = 64,
+        reference_time = t_ref,
+        start_time = 0.3,
+    )
     y = reference_time(x, t_ref + 0.3)
     @test reference_time(y) == t_ref + 0.3
     # The absolute start moves by no more than the grid tolerance.

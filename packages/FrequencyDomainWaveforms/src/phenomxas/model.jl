@@ -16,7 +16,8 @@ function xas_regular_isco_radius(a)
     # Regular implicit ISCO equation removes sign(a)*sqrt(a^2) at a=0.
     value = 6 - 4sqrt(2 / 3) * a - (7 / 18) * a * a
     for _ in 1:3
-        value -= (value * value - 6value + 8a * sqrt(value) - 3a * a) / (2value - 6 + 4a / sqrt(value))
+        value -= (value * value - 6value + 8a * sqrt(value) - 3a * a) /
+            (2value - 6 + 4a / sqrt(value))
     end
     return value
 end
@@ -59,8 +60,15 @@ function xas_inspiral_phase(coefficients::NamedTuple, f, f13 = cbrt(f))
     f103 = f3 * f13
     f113 = f3 * f23
     logf = log(f)
-    phi = pn[1] + pn[2] * f13 + pn[3] * f23 + pn[4] * f + pn[5] * f43 +
-        pn[6] * f53 + pn[7] * f2 + pn[8] * f73 + pn[9] * f83
+    phi = pn[1] +
+        pn[2] * f13 +
+        pn[3] * f23 +
+        pn[4] * f +
+        pn[5] * f43 +
+        pn[6] * f53 +
+        pn[7] * f2 +
+        pn[8] * f73 +
+        pn[9] * f83
     phi += (logs[1] * f53 + logs[2] * f2 + logs[3] * f83) * logf
     phi += sigma[1] * f83 + sigma[2] * f3 + sigma[3] * f103 + sigma[4] * f113
     return XAS_PHASE_PREFAC * phi / f53
@@ -79,13 +87,22 @@ function xas_rd_phase(coefficients::NamedTuple, f, f13 = cbrt(f))
     f23 = f13 * f13
     invf = inv(f)
     invf3 = invf * invf * invf
-    return c[1] * f + 1.5c[2] * f23 - c[3] * invf - (c[4] / 3) * invf3 +
-        coefficients.c_l / coefficients.fdamp * atan((f - coefficients.f_rd) / coefficients.fdamp)
+    return c[1] * f +
+        1.5c[2] * f23 -
+        c[3] * invf -
+        (c[4] / 3) * invf3 +
+        coefficients.c_l /
+            coefficients.fdamp *
+            atan((f - coefficients.f_rd) / coefficients.fdamp)
 end
 
 function xas_drd_phase(coefficients::NamedTuple, f)
     c = coefficients.c
-    return c[1] + c[2] * f^(-1 / 3) + c[3] / f^2 + c[4] / f^4 + coefficients.c_l / (coefficients.fdamp^2 + (f - coefficients.f_rd)^2)
+    return c[1] +
+        c[2] * f^(-1 / 3) +
+        c[3] / f^2 +
+        c[4] / f^4 +
+        coefficients.c_l / (coefficients.fdamp^2 + (f - coefficients.f_rd)^2)
 end
 
 function xas_int_phase(coefficients::NamedTuple, f)
@@ -93,13 +110,24 @@ function xas_int_phase(coefficients::NamedTuple, f)
     invf = inv(f)
     invf2 = invf * invf
     invf3 = invf2 * invf
-    return b[1] * f + b[2] * log(f) - b[3] * invf - 0.5 * b[4] * invf2 - (b[5] / 3) * invf3 +
-        2coefficients.c_l / coefficients.fdamp * atan((f - coefficients.f_rd) / (2coefficients.fdamp))
+    return b[1] * f +
+        b[2] * log(f) -
+        b[3] * invf -
+        0.5 * b[4] * invf2 -
+        (b[5] / 3) * invf3 +
+        2coefficients.c_l /
+            coefficients.fdamp *
+            atan((f - coefficients.f_rd) / (2coefficients.fdamp))
 end
 
 function xas_dint_phase(coefficients::NamedTuple, f)
     b = coefficients.b
-    return b[1] + b[2] / f + b[3] / f^2 + b[4] / f^3 + b[5] / f^4 + 4coefficients.c_l / (4coefficients.fdamp^2 + (f - coefficients.f_rd)^2)
+    return b[1] +
+        b[2] / f +
+        b[3] / f^2 +
+        b[4] / f^3 +
+        b[5] / f^4 +
+        4coefficients.c_l / (4coefficients.fdamp^2 + (f - coefficients.f_rd)^2)
 end
 
 function xas_phase_coefficients(r, chi1, chi2)
@@ -107,8 +135,15 @@ function xas_phase_coefficients(r, chi1, chi2)
     cp = ntuple(i -> 0.0026 + XAS_G4[i] * (1.02r.f_meco - 0.0026), Val(4))
     cv = ntuple(i -> xas_phase_cv(i, r, r.S), Val(4))
     rhs = (cv[1] + cv[3], cv[2] + cv[3], cv[3], cv[4] + cv[3])
-    insc = xas_solve(ntuple(i -> (one(cp[i]), cp[i]^(1 / 3), cp[i]^(2 / 3), cp[i]), Val(4)), rhs)
-    ins = (; pn = pn[1:9], logs = pn[10:12], sigma = ntuple(i -> -5 / (i + 2) * insc[i], Val(4)))
+    insc = xas_solve(
+        ntuple(i -> (one(cp[i]), cp[i]^(1 / 3), cp[i]^(2 / 3), cp[i]), Val(4)),
+        rhs,
+    )
+    ins = (;
+        pn = pn[1:9],
+        logs = pn[10:12],
+        sigma = ntuple(i -> -5 / (i + 2) * insc[i], Val(4)),
+    )
     fm = 0.6 * (0.5r.f_rd + r.f_isco)
     f1 = r.f_meco - 0.03 * (fm - r.f_meco)
     f2 = fm + 0.015 * (fm - r.f_meco)
@@ -119,26 +154,46 @@ function xas_phase_coefficients(r, chi1, chi2)
     rdc = xas_solve(
         ntuple(
             i -> (
-                one(rdcp[i]), rdcp[i]^(-1 / 3), rdcp[i]^-2,
-                rdcp[i]^-4, -XAS_DPHASE0 / (r.fdamp^2 + (rdcp[i] - r.f_rd)^2),
-            ), Val(5)
-        ), rdvalues
+                one(rdcp[i]),
+                rdcp[i]^(-1 / 3),
+                rdcp[i]^-2,
+                rdcp[i]^-4,
+                -XAS_DPHASE0 / (r.fdamp^2 + (rdcp[i] - r.f_rd)^2),
+            ),
+            Val(5),
+        ),
+        rdvalues,
     )
     c_l = -XAS_DPHASE0 * rdc[5]
     rd = (; c = rdc[1:4], c_l, f_rd = r.f_rd, fdamp = r.fdamp)
     vi = ntuple(i -> xas_phase_cv(i + 4, r, r.s_tot_r), Val(4))
     intvalues = (
-        xas_dinspiral_phase(ins, f1), 0.75 * (vi[1] + v[4]) + 0.25vi[3],
-        vi[2] + v[4], vi[4] + vi[2] + v[4], rdvalues[1],
+        xas_dinspiral_phase(ins, f1),
+        0.75 * (vi[1] + v[4]) + 0.25vi[3],
+        vi[2] + v[4],
+        vi[4] + vi[2] + v[4],
+        rdvalues[1],
     )
     icp = ntuple(i -> f1 + XAS_G5[i] * (f2 - f1), Val(5))
     irhs = ntuple(i -> intvalues[i] - 4c_l / (4r.fdamp^2 + (icp[i] - r.f_rd)^2), Val(5))
-    bc = xas_solve(ntuple(i -> ntuple(j -> (r.f_rd / icp[i])^(j - 1), Val(5)), Val(5)), irhs)
-    int = (; b = ntuple(i -> bc[i] * r.f_rd^(i - 1), Val(5)), c_l, f_rd = r.f_rd, fdamp = r.fdamp)
+    bc = xas_solve(
+        ntuple(i -> ntuple(j -> (r.f_rd / icp[i])^(j - 1), Val(5)), Val(5)),
+        irhs,
+    )
+    int = (;
+        b = ntuple(i -> bc[i] * r.f_rd^(i - 1), Val(5)),
+        c_l,
+        f_rd = r.f_rd,
+        fdamp = r.fdamp,
+    )
     alpha1 = xas_dinspiral_phase(ins, f1) - xas_dint_phase(int, f1)
     alpha0 = xas_inspiral_phase(ins, f1) - xas_int_phase(int, f1) - alpha1 * f1
     beta1 = xas_dint_phase(int, f2) + alpha1 - xas_drd_phase(rd, f2)
-    beta0 = xas_int_phase(int, f2) + alpha0 + alpha1 * f2 - xas_rd_phase(rd, f2) - beta1 * f2
+    beta0 = xas_int_phase(int, f2) +
+        alpha0 +
+        alpha1 * f2 -
+        xas_rd_phase(rd, f2) -
+        beta1 * f2
     return (; ins, int, rd, f1, f2, alpha0, alpha1, beta0, beta1, eta = r.eta)
 end
 
@@ -173,8 +228,16 @@ function xas_inspiral_amp(coefficients::NamedTuple, f, f13 = cbrt(f))
     f73 = f2 * f13
     f83 = f2 * f23
     f3 = f2 * f
-    return pn[1] + pn[2] * f13 + pn[3] * f23 + pn[4] * f + pn[5] * f43 +
-        pn[6] * f53 + pn[7] * f2 + rho[1] * f73 + rho[2] * f83 + rho[3] * f3
+    return pn[1] +
+        pn[2] * f13 +
+        pn[3] * f23 +
+        pn[4] * f +
+        pn[5] * f43 +
+        pn[6] * f53 +
+        pn[7] * f2 +
+        rho[1] * f73 +
+        rho[2] * f83 +
+        rho[3] * f3
 end
 
 function xas_dinspiral_amp(coefficients::NamedTuple, f)
@@ -182,8 +245,16 @@ function xas_dinspiral_amp(coefficients::NamedTuple, f)
         sum(ntuple(i -> coefficients.rho[i] * ((i + 6) / 3) * f^((i + 3) / 3), Val(3)))
 end
 
-xas_rd_amp(coefficients::NamedTuple, f) = exp(-(f - coefficients.f_rd) * coefficients.gamma_r) * coefficients.gamma_d13 / ((f - coefficients.f_rd)^2 + coefficients.gamma_d2)
-xas_drd_amp(coefficients::NamedTuple, f) = xas_rd_amp(coefficients, f) * (-coefficients.gamma_r - 2(f - coefficients.f_rd) / ((f - coefficients.f_rd)^2 + coefficients.gamma_d2))
+xas_rd_amp(coefficients::NamedTuple, f) = exp(
+    -(f - coefficients.f_rd) * coefficients.gamma_r,
+) *
+    coefficients.gamma_d13 /
+    ((f - coefficients.f_rd)^2 + coefficients.gamma_d2)
+xas_drd_amp(coefficients::NamedTuple, f) = xas_rd_amp(coefficients, f) *
+    (
+        -coefficients.gamma_r -
+            2(f - coefficients.f_rd) / ((f - coefficients.f_rd)^2 + coefficients.gamma_d2)
+    )
 
 xas_peak_shift(gamma2) = gamma2 <= 1 ? (sqrt(1 - gamma2^2) - 1) / gamma2 : -inv(gamma2)
 
@@ -198,8 +269,16 @@ function xas_amplitude_coefficients(r, chi1, chi2)
     shift = xas_peak_shift(gamma2)
     f4 = abs(r.f_rd + r.fdamp * gamma3 * shift)
     vrd = xas_amp_cv(7, r, r.s_tot_r)
-    gamma1 = vrd / (r.fdamp * gamma3) * ((f4 - r.f_rd)^2 + (r.fdamp * gamma3)^2) * exp((f4 - r.f_rd) * gamma2 / (r.fdamp * gamma3))
-    rd = (; f_rd = r.f_rd, gamma_r = gamma2 / (r.fdamp * gamma3), gamma_d2 = (gamma3 * r.fdamp)^2, gamma_d13 = r.fdamp * gamma1 * gamma3)
+    gamma1 = vrd /
+        (r.fdamp * gamma3) *
+        ((f4 - r.f_rd)^2 + (r.fdamp * gamma3)^2) *
+        exp((f4 - r.f_rd) * gamma2 / (r.fdamp * gamma3))
+    rd = (;
+        f_rd = r.f_rd,
+        gamma_r = gamma2 / (r.fdamp * gamma3),
+        gamma_d2 = (gamma3 * r.fdamp)^2,
+        gamma_d13 = r.fdamp * gamma1 * gamma3,
+    )
     a1, a4 = xas_inspiral_amp(ins, f1), xas_rd_amp(rd, f4)
     v1, v4 = f1^(7 / 6) / a1, f4^(7 / 6) / a4
     v2 = inv(xas_amp_cv(4, r, r.s_tot_r))
@@ -209,10 +288,13 @@ function xas_amplitude_coefficients(r, chi1, chi2)
     # Reciprocal amplitude quartic in t=(f-f1)/width, with endpoint slopes.
     delta = xas_solve(
         (
-            (1.0, 0.0, 0.0, 0.0, 0.0), (1.0, 0.5, 0.25, 0.125, 0.0625),
-            (1.0, 1.0, 1.0, 1.0, 1.0), (0.0, 1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 2.0, 3.0, 4.0),
+            (1.0, 0.0, 0.0, 0.0, 0.0),
+            (1.0, 0.5, 0.25, 0.125, 0.0625),
+            (1.0, 1.0, 1.0, 1.0, 1.0),
+            (0.0, 1.0, 0.0, 0.0, 0.0),
+            (0.0, 1.0, 2.0, 3.0, 4.0),
         ),
-        (v1, v2, v4, d1 * width, d4 * width)
+        (v1, v2, v4, d1 * width, d4 * width),
     )
     return (; ins, rd, f1, f4, width, delta)
 end
@@ -242,7 +324,11 @@ function phenomxas_model(r::NamedTuple, M, chi1, chi2, fref, phase)
     linb -= xas_dphase(phase_coefficients, r.f_rd - r.fdamp) + 2Float64(π) * (500 + psi4)
     Mfref = M_sec * fref
     # ChooseFDWaveform's polarization convention includes the additional π.
-    phiref = -phenomxas_phase(phase_coefficients, Mfref) - linb * Mfref + 2phase + PI_4 - Float64(π)
+    phiref = -phenomxas_phase(phase_coefficients, Mfref) -
+        linb * Mfref +
+        2phase +
+        PI_4 -
+        Float64(π)
     return (; r, amplitude, phase = phase_coefficients, M_sec, linb, phiref)
 end
 
@@ -253,7 +339,12 @@ struct PhenomXASKernel{M, T, C}
 end
 
 (k::PhenomXASKernel)(f, i) = k(f[i])
-(k::PhenomXASKernel)(frequency) = phenomxas_amplitude_phase(frequency, k.model, k.norm, k.cutoff)
+(k::PhenomXASKernel)(frequency) = phenomxas_amplitude_phase(
+    frequency,
+    k.model,
+    k.norm,
+    k.cutoff,
+)
 
 # IMRPhenomXAS kernel preparation: zero outside `[f_start, f_max]` and above the inclusive
 # cutoff `0.3 / M_sec`. Inputs are trusted; run `validate_parameters` on the host first.
@@ -282,12 +373,17 @@ function phenomxas_sample(frequency, model, norm)
 end
 
 function check_waveform_inputs(g::IMRPhenomXAS, delta_f, params::NamedTuple, f_start, f_max)
-    (delta_f > 0 && f_start > 0 && f_max > f_start && g.reference_frequency >= 0) || throw(ArgumentError("invalid frequency bounds for IMRPhenomXAS"))
+    (delta_f > 0 && f_start > 0 && f_max > f_start && g.reference_frequency >= 0) ||
+        throw(ArgumentError("invalid frequency bounds for IMRPhenomXAS"))
     check_phenom_parameters(params)
-    params.mass_1 >= params.mass_2 || throw(ArgumentError("IMRPhenomXAS requires mass_1 ≥ mass_2"))
-    params.mass_1 / params.mass_2 <= 1000 || throw(ArgumentError("IMRPhenomXAS requires mass ratio <= 1000"))
+    params.mass_1 >= params.mass_2 ||
+        throw(ArgumentError("IMRPhenomXAS requires mass_1 ≥ mass_2"))
+    params.mass_1 / params.mass_2 <= 1000 ||
+        throw(ArgumentError("IMRPhenomXAS requires mass ratio <= 1000"))
     r = xas_remnant(params.mass_1, params.mass_2, params.chi_1, params.chi_2)
-    (abs(r.a) < 1 && 0 < r.Erad < 1 && r.f_meco <= r.f_isco) || throw(ArgumentError("invalid remnant or MECO/ISCO frequencies"))
-    0.3 / ((params.mass_1 + params.mass_2) * MTSUN_SI) > f_start || throw(ArgumentError("XAS cutoff must exceed the starting frequency"))
+    (abs(r.a) < 1 && 0 < r.Erad < 1 && r.f_meco <= r.f_isco) ||
+        throw(ArgumentError("invalid remnant or MECO/ISCO frequencies"))
+    0.3 / ((params.mass_1 + params.mass_2) * MTSUN_SI) > f_start ||
+        throw(ArgumentError("XAS cutoff must exceed the starting frequency"))
     return nothing
 end

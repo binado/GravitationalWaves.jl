@@ -8,7 +8,13 @@ using TestItems
 
     f = 0.0:0.25:512.0
     g = IMRPhenomD(; minimum_frequency = 20.0)
-    p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+    p = (;
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
     sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
     t0 = 1126259460.0
     pol = parent(hphc(f, p, g))
@@ -20,7 +26,8 @@ using TestItems
     n = rand(Xoshiro(42), noise)
     data = h + n
     @test check_template(h, metric) === nothing
-    @test log_likelihood_ratio(h, data, metric) ≈ real(dot(h, metric, data)) - optimal_snr_squared(h, metric) / 2
+    @test log_likelihood_ratio(h, data, metric) ≈
+        real(dot(h, metric, data)) - optimal_snr_squared(h, metric) / 2
 
     fill!(pol, ComplexF64(NaN, NaN))
     out = fill(ComplexF64(NaN, NaN), size(h))

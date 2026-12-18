@@ -107,15 +107,18 @@ end
 
 function load_library!(dir::AbstractString)
     paths = find_libraries(dir)
-    paths === nothing && throw(
-        LALError(:libdir, 0, "no liblal / liblalsimulation found in \"$dir\"; $SETUP_HELP")
-    )
+    paths === nothing &&
+        throw(LALError(
+            :libdir,
+            0,
+            "no liblal / liblalsimulation found in \"$dir\"; $SETUP_HELP",
+        ))
     # liblalsimulation resolves its liblal dependency through the global namespace.
     liblal = dlopen(paths[1], RTLD_GLOBAL)
     libsim = dlopen(paths[2], RTLD_GLOBAL)
     ptrs = (
         (dlsym(liblal, s) for s in LIBLAL_SYMBOLS)...,
-        (dlsym(libsim, s) for s in LIBSIM_SYMBOLS)...,
+        (dlsym(libsim, s) for s in LIBSIM_SYMBOLS)...
     )
     fns = LALFunctions(ptrs...)
     STATE[] = fns
@@ -159,9 +162,8 @@ the next Julia session.
 """
 function set_libdir!(path::AbstractString)
     dir = abspath(path)
-    find_libraries(dir) === nothing && throw(
-        ArgumentError("no liblal / liblalsimulation found in \"$dir\"")
-    )
+    find_libraries(dir) === nothing &&
+        throw(ArgumentError("no liblal / liblalsimulation found in \"$dir\""))
     @set_preferences!(LIBDIR_PREF => dir)
     lock(LOAD_LOCK) do
         if STATE[] === nothing

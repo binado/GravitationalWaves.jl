@@ -10,7 +10,12 @@ end
     @testset "discovery" begin
         # macOS wheel: lal/.dylibs
         mktempdir() do dir
-            for n in ("liblal.20.dylib", "liblalsimulation.37.dylib", "liblalburst.8.dylib", "libgsl.28.dylib")
+            for n in (
+                    "liblal.20.dylib",
+                    "liblalsimulation.37.dylib",
+                    "liblalburst.8.dylib",
+                    "libgsl.28.dylib",
+                )
                 touch(joinpath(dir, n))
             end
             lal, sim = LW.find_libraries(dir)
@@ -20,8 +25,10 @@ end
         # Linux auditwheel: lalsuite.libs, hash-suffixed names
         mktempdir() do dir
             for n in (
-                    "liblal-9eb973fe.so.20.5.1", "liblalsimulation-23824854.so.37.2.1",
-                    "liblalburst-6637ed4a.so.8.0.1", "liblalframe-d713deed.so.14.0.4",
+                    "liblal-9eb973fe.so.20.5.1",
+                    "liblalsimulation-23824854.so.37.2.1",
+                    "liblalburst-6637ed4a.so.8.0.1",
+                    "liblalframe-d713deed.so.14.0.4",
                 )
                 touch(joinpath(dir, n))
             end
@@ -47,11 +54,13 @@ end
     @testset "load" begin
         fns = LW.lal()
         approx = ccall(
-            fns.XLALSimInspiralGetApproximantFromString, Cint, (Cstring,), "IMRPhenomD"
+            fns.XLALSimInspiralGetApproximantFromString,
+            Cint,
+            (Cstring,),
+            "IMRPhenomD",
         )
         @test approx >= 0
-        @test ccall(
-            fns.XLALSimInspiralImplementedFDApproximants, Cint, (Cint,), approx
-        ) != 0
+        @test ccall(fns.XLALSimInspiralImplementedFDApproximants, Cint, (Cint,), approx) !=
+            0
     end
 end

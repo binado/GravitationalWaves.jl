@@ -6,10 +6,20 @@ using GWSeries
 using ForwardDiff
 using AbstractWaveformsTests
 using ADTypes: AutoForwardDiff, AutoMooncake
+# fatou-ignore unused-import: registers the FFT backend used below
 using FFTW: FFTW
+# fatou-ignore unused-import: registers the Mooncake backend used below
 using Mooncake: Mooncake
 
-const params = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15, theta_jn = 0.7, phase = 0.4, luminosity_distance = 500.0)
+const params = (
+    mass_1 = 40.0,
+    mass_2 = 25.0,
+    chi_1 = 0.3,
+    chi_2 = -0.15,
+    theta_jn = 0.7,
+    phase = 0.4,
+    luminosity_distance = 500.0,
+)
 const grid = -0.15:(1 / 4096):0.05
 const generator = IMRPhenomT(reference_frequency = 30.0)
 
@@ -24,7 +34,8 @@ const generator = IMRPhenomT(reference_frequency = 30.0)
     f = td.frequency(early, model.ph) / (2pi * model.seconds)
     below = IMRPhenomT(reference_frequency = f - 1.0e-9)
     above = IMRPhenomT(reference_frequency = f + 1.0e-9)
-    @test AbstractWaveforms.hphc_td([0.0], p, below) ≈ AbstractWaveforms.hphc_td([0.0], p, above) rtol = 1.0e-6
+    @test AbstractWaveforms.hphc_td([0.0], p, below) ≈
+        AbstractWaveforms.hphc_td([0.0], p, above) rtol = 1.0e-6
 end
 
 @testset "IMRPhenomT interface" begin
@@ -33,10 +44,18 @@ end
     @test supports_time_domain(g) && !supports_frequency_domain(g)
     @test is_differentiable(g)
     @test validate_parameters(grid, params, g) === nothing
-    @test_throws ArgumentError validate_parameters(grid, merge(params, (lambda_1 = 1.0,)), g)
+    @test_throws ArgumentError validate_parameters(
+        grid,
+        merge(params, (lambda_1 = 1.0,)),
+        g,
+    )
     grid32 = range(Float32(first(grid)); step = Float32(step(grid)), length = length(grid))
     @test validate_parameters(grid32, params, g) === nothing
-    @test_throws ArgumentError validate_parameters(grid32, merge(params, (lambda_1 = 1.0,)), g)
+    @test_throws ArgumentError validate_parameters(
+        grid32,
+        merge(params, (lambda_1 = 1.0,)),
+        g,
+    )
     h = @inferred hphc(grid, params, g)
     @test h == hphc(grid, CBCParameters(params), g)
     # Evaluation ignores sky and time keys shared with detector projection; validation does not.
@@ -62,7 +81,11 @@ const higher = IMRPhenomTHM(reference_frequency = 30.0)
     test_modes_td_contract(higher; params, times = grid)
     r = @inferred waveform_modes_td(higher, params; times = grid)
     @test r.modes[:, 1:2] == waveform_modes_td(generator, params; times = grid).modes
-    equal = waveform_modes_td(higher, fd_parameters(default_cases()["bbh_equal"]); times = grid)
+    equal = waveform_modes_td(
+        higher,
+        fd_parameters(default_cases()["bbh_equal"]);
+        times = grid,
+    )
     for (j, (l, m)) in pairs(r.mode_indices)
         m < 0 && continue
         @test r.modes[:, j + 1] == (-1)^l * conj.(r.modes[:, j])
@@ -73,9 +96,16 @@ const higher = IMRPhenomTHM(reference_frequency = 30.0)
 end
 
 @testset "In-place evaluation reaches the generic fallback" begin
-    fallback = which(AbstractWaveforms.hphc_td!, Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator})
+    fallback = which(
+        AbstractWaveforms.hphc_td!,
+        Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
+    )
     for g in (generator, higher)
-        @test which(AbstractWaveforms.hphc_td!, Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(g)}) == fallback
+        @test which(
+            AbstractWaveforms.hphc_td!,
+            Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(g)},
+        ) ==
+            fallback
         expected = hphc(grid, params, g)
         out = fill(NaN, size(expected))
         @test hphc!(out, grid, params, g) === out
@@ -96,13 +126,18 @@ function explicit_band(w, grid, params)
     f, n = grid, 8192
     ht = hphc(params, w.generator; dt = inv(n * step(f)))
     if w.taper !== nothing
-        ht = apply_window(PlanckWindow(ht; start_width = w.taper[1], end_width = w.taper[2]), ht)
+        ht = apply_window(
+            PlanckWindow(ht; start_width = w.taper[1], end_width = w.taper[2]),
+            ht,
+        )
     end
     spectrum = to_frequencydomain(pad(ht; after = n - nsamples(ht)))
     rows = round(Int, first(f) / step(f)) .+ eachindex(f)
     @test frequencies(spectrum)[rows] ≈ f
     lo, hi = AbstractWaveforms.frequency_bounds(w, f)
-    return parent(spectrum)[rows, :] .* cis.(-2π .* f .* start_time(ht)) .* (lo .<= f .<= hi)
+    return parent(spectrum)[rows, :] .*
+        cis.(-2π .* f .* start_time(ht)) .*
+        (lo .<= f .<= hi)
 end
 
 @testset "FourierTransformed PhenomT" begin
@@ -116,13 +151,31 @@ end
         @test_throws ArgumentError hphc(params, w; dt = 1 / 4096)
     end
     # The model span (about 0.8 s here) must fit in the segment.
-    @test_throws ArgumentError hphc(16.0:2.0:1024.0, params, FourierTransformed(generator); time_samples = 1024)
+    @test_throws ArgumentError hphc(
+        16.0:2.0:1024.0,
+        params,
+        FourierTransformed(generator);
+        time_samples = 1024,
+    )
 end
 
-binary_parameters(x) = (; mass_1 = x[1], mass_2 = x[2], chi_1 = x[3], chi_2 = x[4], theta_jn = x[5], phase = x[6], luminosity_distance = x[7])
+binary_parameters(x) = (;
+    mass_1 = x[1],
+    mass_2 = x[2],
+    chi_1 = x[3],
+    chi_2 = x[4],
+    theta_jn = x[5],
+    phase = x[6],
+    luminosity_distance = x[7],
+)
 
 function strain(x, g = generator)
-    return vec(AbstractWaveforms.hphc_td([-0.12, -0.04, -0.01, 0.003], binary_parameters(x), g)) * 1.0e21
+    return vec(AbstractWaveforms.hphc_td(
+        [-0.12, -0.04, -0.01, 0.003],
+        binary_parameters(x),
+        g,
+    )) *
+        1.0e21
 end
 
 higher_sum(x) = sum(strain(x, higher))
@@ -131,9 +184,24 @@ strain_sum(x) = sum(strain(x))
 if "integration" in ARGS
     @testset "fixed-time derivatives" begin
         x = collect(values(params))
-        test_gradients(higher_sum, x; backends = (AutoForwardDiff(),), rtol = 1.0e-6, fd_rtol = 3.0e-5)
-        test_gradients(strain_sum, x; backends = (AutoForwardDiff(),), rtol = 1.0e-6, fd_rtol = 3.0e-5)
-        @test all(isfinite, ForwardDiff.jacobian(strain, [30.0, 30.0, 0.0, 0.0, 0.7, 0.4, 500.0]))
+        test_gradients(
+            higher_sum,
+            x;
+            backends = (AutoForwardDiff(),),
+            rtol = 1.0e-6,
+            fd_rtol = 3.0e-5,
+        )
+        test_gradients(
+            strain_sum,
+            x;
+            backends = (AutoForwardDiff(),),
+            rtol = 1.0e-6,
+            fd_rtol = 3.0e-5,
+        )
+        @test all(
+            isfinite,
+            ForwardDiff.jacobian(strain, [30.0, 30.0, 0.0, 0.0, 0.7, 0.4, 500.0]),
+        )
     end
     @testset "transformed Jacobians" begin
         x = collect(values(params))
@@ -141,7 +209,15 @@ if "integration" in ARGS
         backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
         for taper in (nothing, (0.2, 0.0))
             w = FourierTransformed(generator; taper)
-            test_waveform_jacobian(w, x, binary_parameters; grid = band, backends, rtol = 1.0e-6, fd_rtol = 1.0e-4)
+            test_waveform_jacobian(
+                w,
+                x,
+                binary_parameters;
+                grid = band,
+                backends,
+                rtol = 1.0e-6,
+                fd_rtol = 1.0e-4,
+            )
         end
     end
     include("reference.jl")

@@ -43,7 +43,13 @@ end
 
     @testset "argument checks" begin
         @test_throws ArgumentError SurrogateWaveforms.wigner_D(6, 1.0, 0.0, 0.0, 0.0)
-        @test_throws ArgumentError SurrogateWaveforms.wigner_D_element(2, 3, 0, 1.0 + 0im, 0.0im)
+        @test_throws ArgumentError SurrogateWaveforms.wigner_D_element(
+            2,
+            3,
+            0,
+            1.0 + 0im,
+            0.0im,
+        )
     end
 
     @testset "ForwardDiff agrees with finite differences" begin
@@ -54,7 +60,10 @@ end
         function objective(q)
             n = sqrt(sum(abs2, q))
             w, x, y, z = (q[1] / n, q[2] / n, q[3] / n, q[4] / n)
-            sum(real(sum(weights[l - 1] .* SurrogateWaveforms.wigner_D(l, w, x, y, z))) for l in 2:5)
+            sum(
+                real(sum(weights[l - 1] .* SurrogateWaveforms.wigner_D(l, w, x, y, z)))
+                for l in 2:5
+            )
         end
         points = Dict(
             "generic" => [0.3, -0.2, 0.7, 0.4],

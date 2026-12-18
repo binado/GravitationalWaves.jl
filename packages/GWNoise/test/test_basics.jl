@@ -15,7 +15,7 @@ using TestItems
     @test_throws ArgumentError psd(1, curve; outside = :invalid)
     @test_throws ArgumentError TabulatedPSD([1, 1], [2, 3])
     @test_throws ArgumentError TabulatedPSD([1, 2], [2, -3])
-    asd_curve = TabulatedPSD(joinpath(@__DIR__, "data", "asd.csv"), ','; kind = :asd)
+    asd_curve = TabulatedPSD(joinpath((@__DIR__), "data", "asd.csv"), ','; kind = :asd)
     @test psd.([1, 2, 3], asd_curve) == [4, 10, 16]
     @test asd.([1, 3], asd_curve) == [2, 4]
     table = [1 2; 3 4]
@@ -33,14 +33,18 @@ using TestItems
 end
 
 @testitem "Reading files" setup = [Common] begin
-    path = joinpath(@__DIR__, "data", "psd.csv")
+    path = joinpath((@__DIR__), "data", "psd.csv")
     curve = TabulatedPSD(path, ',')
     @test curve.frequencies == [0, 2, 4]
     @test curve.values == [2, 6, 10]
     open(path) do io
         @test TabulatedPSD(io, ',').values == curve.values
     end
-    loglog = TabulatedPSD(IOBuffer("1,1\n10,100\n100,10000\n"), ','; interpolation = :loglog)
+    loglog = TabulatedPSD(
+        IOBuffer("1,1\n10,100\n100,10000\n"),
+        ',';
+        interpolation = :loglog,
+    )
     @test psd(2, loglog) ≈ 4
     tabs = TabulatedPSD(IOBuffer("1\t2\n3\t4\n"), '\t')
     @test psd.([1, 3], tabs) == [2, 4]

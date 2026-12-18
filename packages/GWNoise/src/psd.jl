@@ -29,13 +29,17 @@ struct TabulatedPSD
             throw(ArgumentError("interpolation must be :linear or :loglog"))
         f, s = collect(Float64, frequencies), collect(Float64, values)
         all(isfinite, f) && all(>=(0), f) && all(>(0), diff(f)) ||
-            throw(ArgumentError("frequencies must be finite, nonnegative and strictly increasing"))
+            throw(ArgumentError(
+                "frequencies must be finite, nonnegative and strictly increasing",
+            ))
         all(isfinite, s) && all(>=(0), s) ||
             throw(ArgumentError("densities must be finite and nonnegative"))
         kind === :asd && (s .^= 2)
         if interpolation === :loglog
             first(f) > 0 && all(>(0), s) ||
-                throw(ArgumentError("loglog interpolation requires positive frequencies and densities"))
+                throw(ArgumentError(
+                    "loglog interpolation requires positive frequencies and densities",
+                ))
         end
         return new(f, s, interpolation)
     end
@@ -44,14 +48,17 @@ end
 Base.broadcastable(curve::TabulatedPSD) = Ref(curve)
 
 function TabulatedPSD(table::AbstractMatrix; kind = :psd, interpolation = :linear)
-    size(table, 2) == 2 || throw(ArgumentError("expected two columns: frequency and density"))
+    size(table, 2) == 2 ||
+        throw(ArgumentError("expected two columns: frequency and density"))
     return TabulatedPSD(table[:, 1], table[:, 2]; kind, interpolation)
 end
 
 function TabulatedPSD(
-        source::Union{AbstractString, IO}, delim::AbstractChar;
-        kind = :psd, interpolation = :linear
-    )
+    source::Union{AbstractString, IO},
+    delim::AbstractChar;
+    kind = :psd,
+    interpolation = :linear,
+)
     table = readdlm(source, delim, Float64; comments = true)::Matrix{Float64}
     return TabulatedPSD(table; kind, interpolation)
 end
@@ -65,7 +72,8 @@ Frequencies outside the table throw by default. Use `outside=:zero` to mark
 inactive bins for whitening, or `outside=:inf` for zero inverse-variance weight.
 """
 function psd(f::Real, curve::TabulatedPSD; outside = :error)
-    outside in (:error, :zero, :inf) || throw(ArgumentError("outside must be :error, :zero or :inf"))
+    outside in (:error, :zero, :inf) ||
+        throw(ArgumentError("outside must be :error, :zero or :inf"))
     x, y = curve.frequencies, curve.values
     if !(first(x) <= f <= last(x))
         outside === :zero && return 0.0

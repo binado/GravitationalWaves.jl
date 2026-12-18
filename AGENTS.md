@@ -37,7 +37,8 @@ just resolve                # resolve the shared workspace manifest
 just update                 # update workspace dependencies
 just test-pkg <Package>     # test one package
 just test                   # test all workspace members
-just fmt                    # format with Runic
+just fmt                    # format with Fatou
+just lint                   # lint with Fatou
 ```
 
 Use dependency-changing recipes only when needed by the task. Preserve unrelated

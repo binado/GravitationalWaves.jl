@@ -4,7 +4,12 @@ using TestItems
 @testsnippet Common begin
     using Test
     using GWSeries
-    using GWSeries: check_data, check_same_grid, check_same_frequency_grid, check_compatible, check_fourier_domain
+    using GWSeries:
+        check_data,
+        check_same_grid,
+        check_same_frequency_grid,
+        check_compatible,
+        check_fourier_domain
     using DimensionalData
     using AbstractFFTs
     using FFTW

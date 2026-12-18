@@ -81,7 +81,13 @@ increasing, and outside `[xs[1], xs[end]]` the result is `left`/`right` when giv
 the clamped end value otherwise. Generic in the element types, so `ForwardDiff.Dual`s in
 `xq` or `ys` pass through.
 """
-function _interp(xq::Real, xs::AbstractVector, ys::AbstractVector; left = nothing, right = nothing)
+function _interp(
+    xq::Real,
+    xs::AbstractVector,
+    ys::AbstractVector;
+    left = nothing,
+    right = nothing,
+)
     n = length(xs)
     length(ys) == n || throw(ArgumentError("xs and ys must have the same length"))
     xq < first(xs) && return isnothing(left) ? first(ys) : oftype(first(ys) * one(xq), left)

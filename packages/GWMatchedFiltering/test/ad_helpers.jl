@@ -15,6 +15,10 @@ function statistics_loss(x)
     h = ad_signal(x)
     rho = matched_filter_snr(h, AD_DATA, AD_METRIC)
     overlap = dot(h, AD_METRIC, AD_DATA)
-    return real(rho) + imag(rho) + real(overlap) + imag(overlap) +
-        optimal_snr(h, AD_BLOCKS, AD_DF) + residual_squared(AD_DATA, h, AD_BLOCKS, AD_DF)
+    return real(rho) +
+        imag(rho) +
+        real(overlap) +
+        imag(overlap) +
+        optimal_snr(h, AD_BLOCKS, AD_DF) +
+        residual_squared(AD_DATA, h, AD_BLOCKS, AD_DF)
 end

@@ -7,7 +7,13 @@ using TestItems
 end
 
 @testitem "ForwardDiff" tags = [:ad] setup = [Common, Setup_ad] begin
-    for loss in (geometry_loss, antenna_loss, timing_loss, projection_loss, projection_matrix_loss)
+    for loss in (
+            geometry_loss,
+            antenna_loss,
+            timing_loss,
+            projection_loss,
+            projection_matrix_loss,
+        )
         actual = ForwardDiff.gradient(loss, AD_INPUT)
         expected = map(eachindex(AD_INPUT)) do i
             # Binary steps preserve the epoch difference exactly in Float64.
@@ -24,5 +30,6 @@ end
         @test actual ≈ expected rtol = 2.0e-6 atol = 5.0e-7
         @test actual[6:11] ≈ expected[6:11] rtol = 1.0e-6 atol = 5.0e-7
     end
-    @test ForwardDiff.derivative(greenwich_mean_sidereal_time, 1126259462.25) ≈ 2π / 86164.0905 rtol = 1.0e-8
+    @test ForwardDiff.derivative(greenwich_mean_sidereal_time, 1126259462.25) ≈
+        2π / 86164.0905 rtol = 1.0e-8
 end

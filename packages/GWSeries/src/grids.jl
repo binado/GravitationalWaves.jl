@@ -28,8 +28,11 @@ struct TimeGrid{T <: Real, R <: AbstractRange{T}, S <: Real} <: AbstractRange{T}
 end
 # The lookup built from a grid declares it forward-ordered and regular, so enforce that here.
 function check_time_grid(times)
-    isfinite(step(times)) && step(times) > 0 || throw(ArgumentError("time step must be finite and positive"))
-    isempty(times) || isfinite(first(times)) && isfinite(last(times)) || throw(ArgumentError("time coordinates must be finite"))
+    isfinite(step(times)) && step(times) > 0 ||
+        throw(ArgumentError("time step must be finite and positive"))
+    isempty(times) ||
+        isfinite(first(times)) && isfinite(last(times)) ||
+        throw(ArgumentError("time coordinates must be finite"))
     return nothing
 end
 TimeGrid(times::AbstractRange; reference::Real = 0.0) = TimeGrid(times, reference)
@@ -53,31 +56,67 @@ original time length (`nothing` when unknown). That time is `start`, relative to
 exactly as for a [`TimeGrid`](@ref); the absolute phase reference is `reference + start`.
 Contiguous bands retain these records.
 """
-struct SpectralGrid{T <: Real, E <: Real, F <: Real, R <: AbstractRange{T}} <: AbstractRange{T}
+struct SpectralGrid{T <: Real, E <: Real, F <: Real, R <: AbstractRange{T}} <:
+    AbstractRange{T}
     bins::R
     start::E
     reference::F
     # Zero marks an unrecorded length (recorded lengths are at least two). A `Nothing`-typed
     # field nested in the dims makes Mooncake's rule compilation segfault on Julia 1.12.
     recorded_samples::Int
-    SpectralGrid(bins::AbstractRange{T}, start::E, reference::F, recorded_samples::Int, ::Validated) where {T <: Real, E <: Real, F <: Real} =
-        new{T, E, F, typeof(bins)}(bins, start, reference, recorded_samples)
+    SpectralGrid(
+        bins::AbstractRange{T},
+        start::E,
+        reference::F,
+        recorded_samples::Int,
+        ::Validated,
+    ) where {T <: Real, E <: Real, F <: Real} = new{T, E, F, typeof(bins)}(
+        bins,
+        start,
+        reference,
+        recorded_samples,
+    )
 end
-function check_spectral_metadata(minimum_frequency, spacing, start, time_samples, reference = 0.0)
+function check_spectral_metadata(
+    minimum_frequency,
+    spacing,
+    start,
+    time_samples,
+    reference = 0.0,
+)
     isfinite(start) || throw(ArgumentError("start time must be finite"))
     isfinite(reference) || throw(ArgumentError("reference time must be finite"))
-    time_samples === nothing || time_samples >= 2 || throw(ArgumentError("time_samples must be at least two"))
-    isfinite(minimum_frequency) && minimum_frequency >= 0 || throw(ArgumentError("minimum frequency must be finite and nonnegative"))
-    isfinite(spacing) && spacing > 0 || throw(ArgumentError("frequency spacing must be finite and positive"))
+    time_samples === nothing ||
+        time_samples >= 2 ||
+        throw(ArgumentError("time_samples must be at least two"))
+    isfinite(minimum_frequency) && minimum_frequency >= 0 ||
+        throw(ArgumentError("minimum frequency must be finite and nonnegative"))
+    isfinite(spacing) && spacing > 0 ||
+        throw(ArgumentError("frequency spacing must be finite and positive"))
     return nothing
 end
 
-function SpectralGrid(spacing::Real, len::Integer, start::Real, time_samples::Union{Nothing, Integer}; minimum_frequency::Real = zero(spacing), reference::Real = 0.0)
+function SpectralGrid(
+    spacing::Real,
+    len::Integer,
+    start::Real,
+    time_samples::Union{Nothing, Integer};
+    minimum_frequency::Real = zero(spacing),
+    reference::Real = 0.0,
+)
     check_spectral_metadata(minimum_frequency, spacing, start, time_samples, reference)
     bins = range(minimum_frequency; step = spacing, length = Int(len))
-    isempty(bins) || isfinite(last(bins)) || throw(ArgumentError("frequency coordinates must be finite"))
+    isempty(bins) ||
+        isfinite(last(bins)) ||
+        throw(ArgumentError("frequency coordinates must be finite"))
     time_samples === nothing || check_band(bins, time_samples)
-    return SpectralGrid(bins, start, reference, Int(something(time_samples, 0)), Validated())
+    return SpectralGrid(
+        bins,
+        start,
+        reference,
+        Int(something(time_samples, 0)),
+        Validated(),
+    )
 end
 """
     SpectralGrid(f::AbstractRange{<:Real}; start = 0.0, reference = 0.0, time_samples = nothing)
@@ -85,9 +124,16 @@ end
 Wrap the uniform frequency range `f` itself (`parent(grid) === f`), recording the phase
 reference time `start` relative to `reference` and the original time length.
 """
-function SpectralGrid(f::AbstractRange{<:Real}; start::Real = 0.0, reference::Real = 0.0, time_samples::Union{Nothing, Integer} = nothing)
+function SpectralGrid(
+    f::AbstractRange{<:Real};
+    start::Real = 0.0,
+    reference::Real = 0.0,
+    time_samples::Union{Nothing, Integer} = nothing,
+)
     check_spectral_metadata(first(f), step(f), start, time_samples, reference)
-    isempty(f) || isfinite(last(f)) || throw(ArgumentError("frequency coordinates must be finite"))
+    isempty(f) ||
+        isfinite(last(f)) ||
+        throw(ArgumentError("frequency coordinates must be finite"))
     time_samples === nothing || check_band(f, time_samples)
     return SpectralGrid(f, start, reference, Int(something(time_samples, 0)), Validated())
 end
@@ -97,14 +143,19 @@ end
 Rebuild `g` over the same range `parent(g)` instead of nesting grids, so `SpectralGrid(g) == g`.
 Each keyword replaces only its own record, and the result is validated again.
 """
-SpectralGrid(g::SpectralGrid; start::Real = start_time(g), reference::Real = reference_time(g), time_samples::Union{Nothing, Integer} = GWSeries.time_samples(g)) =
-    SpectralGrid(parent(g); start, reference, time_samples)
+SpectralGrid(
+    g::SpectralGrid;
+    start::Real = start_time(g),
+    reference::Real = reference_time(g),
+    time_samples::Union{Nothing, Integer} = GWSeries.time_samples(g),
+) = SpectralGrid(parent(g); start, reference, time_samples)
 # Return the number of missing bins before a band on a real FFT grid.
 function check_band(bins, n)
     df = step(bins)
     offset = round(Int, first(bins) / df)
     check_coordinate(first(bins), offset * df, df, "frequency origin and nearest FFT bin")
-    offset + length(bins) <= n ÷ 2 + 1 || throw(DimensionMismatch("frequency band exceeds the spectrum of $n samples"))
+    offset + length(bins) <= n ÷ 2 + 1 ||
+        throw(DimensionMismatch("frequency band exceeds the spectrum of $n samples"))
     return offset
 end
 Base.parent(g::SpectralGrid) = g.bins
@@ -137,11 +188,16 @@ end
 # when their values are. Hashing stays that of the values, which is consistent with `==`
 # since equal grids have equal values. Against a plain range only the values are compared.
 Base.:(==)(a::TimeGrid, b::TimeGrid) = a.reference == b.reference && parent(a) == parent(b)
-Base.isequal(a::TimeGrid, b::TimeGrid) = isequal(a.reference, b.reference) && isequal(parent(a), parent(b))
-Base.:(==)(a::SpectralGrid, b::SpectralGrid) =
-    a.reference == b.reference && a.start == b.start && a.recorded_samples == b.recorded_samples && parent(a) == parent(b)
-Base.isequal(a::SpectralGrid, b::SpectralGrid) =
-    isequal(a.reference, b.reference) && isequal(a.start, b.start) && a.recorded_samples == b.recorded_samples && isequal(parent(a), parent(b))
+Base.isequal(a::TimeGrid, b::TimeGrid) = isequal(a.reference, b.reference) &&
+    isequal(parent(a), parent(b))
+Base.:(==)(a::SpectralGrid, b::SpectralGrid) = a.reference == b.reference &&
+    a.start == b.start &&
+    a.recorded_samples == b.recorded_samples &&
+    parent(a) == parent(b)
+Base.isequal(a::SpectralGrid, b::SpectralGrid) = isequal(a.reference, b.reference) &&
+    isequal(a.start, b.start) &&
+    a.recorded_samples == b.recorded_samples &&
+    isequal(parent(a), parent(b))
 function Base.getindex(g::SpectralGrid, r::AbstractRange{<:Integer})
     bins = parent(g)[r]
     step(r) == 1 || return bins
@@ -165,5 +221,7 @@ Base.size(::ChannelNames{N}) where {N} = (N,)
 Base.Tuple(c::ChannelNames) = c.names
 Base.getindex(c::ChannelNames, i::Integer) = c.names[i]
 Base.getindex(c::ChannelNames, ::Colon) = c
-Base.getindex(c::ChannelNames, i::AbstractVector{<:Integer}) = ChannelNames(Tuple(collect(c.names)[i]))
+Base.getindex(c::ChannelNames, i::AbstractVector{<:Integer}) = ChannelNames(Tuple(collect(
+    c.names,
+)[i]))
 Base.view(c::ChannelNames, i::Union{Colon, AbstractVector{<:Integer}}) = c[i]

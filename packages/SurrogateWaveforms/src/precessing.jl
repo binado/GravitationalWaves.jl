@@ -52,7 +52,11 @@ end
 # Same, but reuses `h` for the result when its element type can hold it (otherwise it allocates), so
 # `h` must not be used afterwards. Use the returned array.
 function rotate_modes!(h::AbstractMatrix, quat, ell_max::Integer)
-    promote_type(eltype(h), eltype(quat)) === eltype(h) || return rotate_modes(h, quat, ell_max)
+    promote_type(eltype(h), eltype(quat)) === eltype(h) || return rotate_modes(
+        h,
+        quat,
+        ell_max,
+    )
     return rotate_into!(h, h, quat, ell_max)
 end
 
@@ -69,7 +73,8 @@ function advance_wigner!(D, prev, n, a, b)
         v = conj(b) / SPIN_ROOTS[n - i]
         D[i + 1, 1] = SPIN_ROOTS[n] * u * prev[i + 1, 1]
         for j in 1:(n - 1)
-            D[i + 1, j + 1] = SPIN_ROOTS[n - j] * u * prev[i + 1, j + 1] + SPIN_ROOTS[j] * v * prev[i + 1, j]
+            D[i + 1, j + 1] = SPIN_ROOTS[n - j] * u * prev[i + 1, j + 1] +
+                SPIN_ROOTS[j] * v * prev[i + 1, j]
         end
         D[i + 1, n + 1] = SPIN_ROOTS[n] * v * prev[i + 1, n]
         if 2i < n
@@ -132,14 +137,26 @@ start time, or the explicit `times` (which must not start before the `f_low` sta
 `init_quat` give the orbital phase and the coprecessing-to-inertial rotation at the reference epoch.
 """
 function inertial_modes(
-        s::PrecessingSurrogate, q, chiA0, chiB0;
-        ell_max::Integer = SurrogateWaveforms.ell_max(s), f_ref = nothing, f_low = nothing, t_ref = nothing,
-        dt = nothing, times = nothing, init_orbphase = 0.0, init_quat = (1.0, 0.0, 0.0, 0.0),
-    )
-    2 <= ell_max <= SurrogateWaveforms.ell_max(s) || throw(ArgumentError("ell_max must be in 2:$(SurrogateWaveforms.ell_max(s))"))
-    (dt === nothing || times === nothing) || throw(ArgumentError("specify at most one of dt and times"))
+    s::PrecessingSurrogate,
+    q,
+    chiA0,
+    chiB0;
+    ell_max::Integer = SurrogateWaveforms.ell_max(s),
+    f_ref = nothing,
+    f_low = nothing,
+    t_ref = nothing,
+    dt = nothing,
+    times = nothing,
+    init_orbphase = 0.0,
+    init_quat = (1.0, 0.0, 0.0, 0.0),
+)
+    2 <= ell_max <= SurrogateWaveforms.ell_max(s) ||
+        throw(ArgumentError("ell_max must be in 2:$(SurrogateWaveforms.ell_max(s))"))
+    (dt === nothing || times === nothing) ||
+        throw(ArgumentError("specify at most one of dt and times"))
     use_f_ref = f_ref !== nothing && f_ref != 0
-    (t_ref === nothing || !use_f_ref) || throw(ArgumentError("specify at most one of t_ref and f_ref"))
+    (t_ref === nothing || !use_f_ref) ||
+        throw(ArgumentError("specify at most one of t_ref and f_ref"))
     dyn = s.dynamics
     coorb = s.coorbital
     t_coorb = coorb.t
@@ -220,9 +237,13 @@ function inertial_modes(
         nt = ceil(Int, (t_coorb[end] - t0) / dt)
         t0 .+ dt .* (0:(nt - 1))
     end
-    t_out[end] <= t_coorb[end] + 0.01 || throw(ArgumentError("times extend beyond the end of the model"))
-    t_out[1] >= t_coorb[1] || throw(ArgumentError("times start before the start of the model"))
-    t_low === nothing || t_out[1] >= t_low || throw(ArgumentError("times start before the f_low start time"))
+    t_out[end] <= t_coorb[end] + 0.01 ||
+        throw(ArgumentError("times extend beyond the end of the model"))
+    t_out[1] >= t_coorb[1] ||
+        throw(ArgumentError("times start before the start of the model"))
+    t_low === nothing ||
+        t_out[1] >= t_low ||
+        throw(ArgumentError("times start before the f_low start time"))
     return (t = t_out, modes = spline_columns(t_out, t_coorb, h))
 end
 
@@ -263,9 +284,13 @@ struct PrecessingGenerator{S <: PrecessingSurrogate} <: HigherModesWaveformGener
 end
 
 function PrecessingGenerator(
-        surrogate::PrecessingSurrogate; ell_max::Integer = SurrogateWaveforms.ell_max(surrogate), f_ref::Real, f_low::Real = 0.0,
-    )
-    2 <= ell_max <= SurrogateWaveforms.ell_max(surrogate) || throw(ArgumentError("ell_max out of range"))
+    surrogate::PrecessingSurrogate;
+    ell_max::Integer = SurrogateWaveforms.ell_max(surrogate),
+    f_ref::Real,
+    f_low::Real = 0.0,
+)
+    2 <= ell_max <= SurrogateWaveforms.ell_max(surrogate) ||
+        throw(ArgumentError("ell_max out of range"))
     f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
     return PrecessingGenerator(surrogate, Int(ell_max), Float64(f_ref), Float64(f_low))
 end
@@ -286,15 +311,30 @@ Polarizations use shared assembly at `(inclination, π/2 - phi_ref)` through
 `hphc(params, generator; dt)` give a TimeSeries. The hook
 `hphc_td(times, params, generator)` returns a matrix on irregular times.
 """
-function waveform_modes_td(g::PrecessingGenerator, params::NamedTuple; dt = nothing, times = nothing)
+function waveform_modes_td(
+    g::PrecessingGenerator,
+    params::NamedTuple;
+    dt = nothing,
+    times = nothing,
+)
     M = params.total_mass
     t_scale = MSUN_IN_SECONDS * M
-    amp_scale = M * MSUN_IN_SECONDS * SPEED_OF_LIGHT / (1.0e6 * params.luminosity_distance * PARSEC)
+    amp_scale = M *
+        MSUN_IN_SECONDS *
+        SPEED_OF_LIGHT /
+        (1.0e6 * params.luminosity_distance * PARSEC)
     r = inertial_modes(
-        g.surrogate, params.mass_ratio, params.spin_1, params.spin_2;
-        ell_max = g.ell_max, f_ref = g.f_ref * t_scale, f_low = g.f_low * t_scale,
-        dt = dt === nothing ? nothing : dt / t_scale, times = times === nothing ? nothing : times ./ t_scale,
-        init_orbphase = get(params, :init_orbphase, 0.0), init_quat = get(params, :init_quat, (1.0, 0.0, 0.0, 0.0)),
+        g.surrogate,
+        params.mass_ratio,
+        params.spin_1,
+        params.spin_2;
+        ell_max = g.ell_max,
+        f_ref = g.f_ref * t_scale,
+        f_low = g.f_low * t_scale,
+        dt = dt === nothing ? nothing : dt / t_scale,
+        times = times === nothing ? nothing : times ./ t_scale,
+        init_orbphase = get(params, :init_orbphase, 0.0),
+        init_quat = get(params, :init_quat, (1.0, 0.0, 0.0, 0.0)),
     )
     mode_indices = Tuple((l, m) for l in 2:g.ell_max for m in (-l):l)
     # inertial_modes returns a fresh owned matrix; scale it without another mode-sized buffer.
@@ -302,12 +342,19 @@ function waveform_modes_td(g::PrecessingGenerator, params::NamedTuple; dt = noth
     return (; t = r.t .* t_scale, mode_indices, modes = r.modes)
 end
 
-AbstractWaveforms.approximant(::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4Params}}) = "NRSur7dq4"
-AbstractWaveforms.approximant(::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4v2Params}}) = "NRSur7dq4v2"
+AbstractWaveforms.approximant(
+    ::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4Params}},
+) = "NRSur7dq4"
+AbstractWaveforms.approximant(
+    ::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4v2Params}},
+) = "NRSur7dq4v2"
 AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
 AbstractWaveforms.domain(::PrecessingGenerator) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true
-AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (params.inclination, oftype(float(params.phi_ref), π) / 2 - params.phi_ref)
+AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (
+    params.inclination,
+    oftype(float(params.phi_ref), π) / 2 - params.phi_ref,
+)

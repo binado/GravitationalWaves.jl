@@ -146,14 +146,14 @@ class SelectionTests(unittest.TestCase):
 
 class StatusTests(unittest.TestCase):
     @staticmethod
-    def needs(packages, test="success", changes="success", formatting="success"):
+    def needs(packages, test="success", changes="success", fatou="success"):
         return {
             "changes": {
                 "result": changes,
                 "outputs": {"packages": json.dumps(packages)},
             },
             "test": {"result": test},
-            "format": {"result": formatting},
+            "fatou": {"result": fatou},
         }
 
     def test_success(self):
@@ -163,7 +163,7 @@ class StatusTests(unittest.TestCase):
 
     def test_unsuccessful_dependencies(self):
         for result in ("failure", "cancelled", "skipped"):
-            for field in ("changes", "formatting", "test"):
+            for field in ("changes", "fatou", "test"):
                 with (
                     self.subTest(result=result, field=field),
                     self.assertRaises(ValueError),

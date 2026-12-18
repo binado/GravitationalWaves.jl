@@ -2,10 +2,23 @@
 # NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
 # This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
 # operation order when editing.
-const _QNM_FRING =
-    (evaluate_QNMfit_fring21, evaluate_QNMfit_fring33, evaluate_QNMfit_fring32, evaluate_QNMfit_fring44)
-const _QNM_FDAMP =
-    (evaluate_QNMfit_fdamp21, evaluate_QNMfit_fdamp33, evaluate_QNMfit_fdamp32, evaluate_QNMfit_fdamp44)
+
+# Copy of tuple `t` with entry `i` replaced by `x`. Stands in for `Base.setindex`, which is not
+# public API.
+_tuple_set(t::Tuple, x, i::Integer) = ntuple(j -> j == i ? x : t[j], Val(length(t)))
+
+const _QNM_FRING = (
+    evaluate_QNMfit_fring21,
+    evaluate_QNMfit_fring33,
+    evaluate_QNMfit_fring32,
+    evaluate_QNMfit_fring44,
+)
+const _QNM_FDAMP = (
+    evaluate_QNMfit_fdamp21,
+    evaluate_QNMfit_fdamp33,
+    evaluate_QNMfit_fdamp32,
+    evaluate_QNMfit_fdamp44,
+)
 
 # Position of the (ell, emm) mode in the QNM fit tables and the amplitude prefactors.
 function xhm_mode_index(ell, emm)
@@ -13,7 +26,9 @@ function xhm_mode_index(ell, emm)
     (ell, emm) == (3, 3) && return 1
     (ell, emm) == (3, 2) && return 2
     (ell, emm) == (4, 4) && return 3
-    throw(ArgumentError("unsupported higher mode (ell, emm) = ($ell, $emm); expected (2,1), (3,3), (3,2) or (4,4)"))
+    throw(ArgumentError(
+        "unsupported higher mode (ell, emm) = ($ell, $emm); expected (2,1), (3,3), (3,2) or (4,4)",
+    ))
 end
 
 function xhm_set_waveform_variables(ell, emm, pWF22)
@@ -57,7 +72,13 @@ end
 
 function xhm_slope(fun, f, coeffs)
     h = 1.0e-6
-    return (fun(f - 2h, coeffs) - 8fun(f - h, coeffs) + 8fun(f + h, coeffs) - fun(f + 2h, coeffs)) / (12h)
+    return (
+        fun(f - 2h, coeffs) -
+            8fun(f - h, coeffs) +
+            8fun(f + h, coeffs) -
+            fun(f + 2h, coeffs)
+    ) /
+        (12h)
 end
 
 function xhm_inspiral_strain(f, coeffs)
@@ -113,8 +134,12 @@ function _xhm_get_spheroidal_coeffs(pWFHM, pWF22, t0, phifRef)
     fDAMP32 = pWFHM.fDAMP
     fRING22 = pWF22.fRING22
     fDAMP22 = pWF22.fDAMP22
-    f_collocpts =
-        (fRING22, (fRING32 - (1.5 * fDAMP32)), (fRING32 - (0.5 * fDAMP32)), (fRING32 + (0.5 * fDAMP32)))
+    f_collocpts = (
+        fRING22,
+        (fRING32 - (1.5 * fDAMP32)),
+        (fRING32 - (0.5 * fDAMP32)),
+        (fRING32 + (0.5 * fDAMP32)),
+    )
     vals = _xhm_rd_phase_32_collocpts(eta, STotR, dchi, delta, chi1L, chi2L)
 
     A = xhm_spheroidal_row.(f_collocpts, fRING32, fDAMP32)
@@ -126,14 +151,36 @@ function _xhm_get_spheroidal_coeffs(pWFHM, pWF22, t0, phifRef)
     frefTS = (fRING22 + fDAMP22)
     tshift = _xhm_rd_phase_32_spheroidal_time_shift(eta, STotR, dchi, delta)
     dphi22_frefTS = (xas_dphase(phase_coeffs, frefTS) + t0)
-    dphi32_frefTS =
-        _xhm_rd_phase_spheroidal_deriv(frefTS, alpha0_S, alphaL_S, alpha2_S, alpha4_S, fRING32, fDAMP32)
+    dphi32_frefTS = _xhm_rd_phase_spheroidal_deriv(
+        frefTS,
+        alpha0_S,
+        alphaL_S,
+        alpha2_S,
+        alpha4_S,
+        fRING32,
+        fDAMP32,
+    )
     alpha0_S = (((alpha0_S + dphi22_frefTS) + tshift) - dphi32_frefTS)
     frefPS = fRING22
     phi22_frefPS = ((phenomxas_phase(phase_coeffs, frefPS) + (t0 * frefPS)) + phifRef)
-    phishift = _xhm_rd_phase_32_spheroidal_phase_shift(eta, STotR, dchi, delta, chi1L, chi2L)
-    phi32_frefPS =
-        _xhm_rd_phase_spheroidal_int(frefPS, alpha0_S, alphaL_S, alpha2_S, alpha4_S, 0.0, fRING32, fDAMP32)
+    phishift = _xhm_rd_phase_32_spheroidal_phase_shift(
+        eta,
+        STotR,
+        dchi,
+        delta,
+        chi1L,
+        chi2L,
+    )
+    phi32_frefPS = _xhm_rd_phase_spheroidal_int(
+        frefPS,
+        alpha0_S,
+        alphaL_S,
+        alpha2_S,
+        alpha4_S,
+        0.0,
+        fRING32,
+        fDAMP32,
+    )
     phi0_S = ((phi22_frefPS - phi32_frefPS) + phishift)
     return (alpha0_S, alphaL_S, alpha2_S, alpha4_S, phi0_S)
 end
@@ -174,7 +221,16 @@ function xhm_mixed_ringdown(Mf, rd)
     else
         rdaux_falloff_amp * exp(-rdaux_falloff_slope * (Mf - fAmpRDfalloff32))
     end
-    philm = _xhm_rd_phase_spheroidal_int(Mf, alpha0_S, alphaL_S, alpha2_S, alpha4_S, phi0_S, fRING32, fDAMP32)
+    philm = _xhm_rd_phase_spheroidal_int(
+        Mf,
+        alpha0_S,
+        alphaL_S,
+        alpha2_S,
+        alpha4_S,
+        phi0_S,
+        fRING32,
+        fDAMP32,
+    )
     return ((conj(mu322) * wf22R) + ((conj(mu323) * amplm) * exp((1im * philm))))
 end
 
@@ -201,8 +257,20 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     amp_coeffs_22 = pWF22.amplitude
     chiPN = pWF22.chiPN
     dchi_half = (dchi * 0.5)
-    (alambda32, lambda32, sigma32) = _xhm_rd_amp_fit_coeffs(32, eta, STotR, dchi_half, delta, chiPN)
-    (alpha0_S, alphaL_S, alpha2_S, alpha4_S, phi0_S) = _xhm_get_spheroidal_coeffs(pWFHM, pWF22, t0, phifRef)
+    (alambda32, lambda32, sigma32) = _xhm_rd_amp_fit_coeffs(
+        32,
+        eta,
+        STotR,
+        dchi_half,
+        delta,
+        chiPN,
+    )
+    (alpha0_S, alphaL_S, alpha2_S, alpha4_S, phi0_S) = _xhm_get_spheroidal_coeffs(
+        pWFHM,
+        pWF22,
+        t0,
+        phifRef,
+    )
     (mu322, mu323) = _xhm_qnm_mu_l3m2(afinal)
 
     fIN = _xhm_fAmpMatchIN(pWFHM, pWF22)
@@ -210,7 +278,13 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     fRDAux32 = (fRING32 - fDAMP32)
     fAmpRDfalloff32 = (fRING32 + (2.0 * fDAMP32))
 
-    lorentz = (; alambda = alambda32, lambda_ = lambda32, sigma = sigma32, fRING = fRING32, fDAMP = fDAMP32)
+    lorentz = (;
+        alambda = alambda32,
+        lambda_ = lambda32,
+        sigma = sigma32,
+        fRING = fRING32,
+        fDAMP = fDAMP32,
+    )
     (rdaux1_32, rdaux2_32) = _xhm_rd_amp_rdaux_pts(eta, STotR, dchi_half, delta, chiPN)
     faux_mid32 = (0.5 * (fIM + fRDAux32))
     lor_fRDAux32 = xhm_lorentz(fRDAux32, lorentz)
@@ -254,9 +328,25 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
         rdaux_falloff_amp = rdaux_falloff_amp32,
         rdaux_falloff_slope = rdaux_falloff_slope32,
     )
-    rho1, rho2, rho3 = xhm_rho(modeTag, eta, chiPN, dchi_half, delta, fIN, PNgf, pn_coeffs, ampNorm)
-    (int1_32, int2_32, int3_32, int4_32) =
-        _xhm_inter_amp_colloc_pts(modeTag, eta, STotR, dchi_half, delta, chiPN)
+    rho1, rho2, rho3 = xhm_rho(
+        modeTag,
+        eta,
+        chiPN,
+        dchi_half,
+        delta,
+        fIN,
+        PNgf,
+        pn_coeffs,
+        ampNorm,
+    )
+    (int1_32, int2_32, int3_32, int4_32) = _xhm_inter_amp_colloc_pts(
+        modeTag,
+        eta,
+        STotR,
+        dchi_half,
+        delta,
+        chiPN,
+    )
     int1_32 = abs(int1_32)
     int2_32 = abs(int2_32)
     int3_32 = abs(int3_32)
@@ -277,7 +367,16 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     rdF_IM_32_s = ((abs(rdF_IM_32) < _AMP_EPS) ? _AMP_EPS : rdF_IM_32)
 
     freqs_b_32 = (fIN, fIN, f_int1_32, f_int2_32, f_int3_32, f_int4_32, fIM, fIM)
-    vals_b_32 = (inspF_IN_32_s, d_inspF_IN_32, int1_32, int2_32, int3_32, int4_32, rdF_IM_32_s, d_rdF_IM_32)
+    vals_b_32 = (
+        inspF_IN_32_s,
+        d_inspF_IN_32,
+        int1_32,
+        int2_32,
+        int3_32,
+        int4_32,
+        rdF_IM_32_s,
+        d_rdF_IM_32,
+    )
     use_deriv_32 = (false, true, false, false, false, false, false, true)
 
     A_mat_32 = xhm_rows(freqs_b_32, use_deriv_32)
@@ -293,7 +392,9 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     all_freqs = (f0, f1_ph, f2_ph, f3_ph, fEnd, fEnd)
     psi4tostrain = pWF22.psi4
     DeltaT = ((-2.0 * Float64(π)) * (500.0 + psi4tostrain))
-    all_vals = (_xhm_inter_phase_colloc_pts(2, eta, STotR, dchi, delta, chi1L, chi2L) .+ DeltaT)
+    all_vals = (
+        _xhm_inter_phase_colloc_pts(2, eta, STotR, dchi, delta, chi1L, chi2L) .+ DeltaT
+    )
     fcutRD = fMatchIM
     # Phase differences of ratios avoid crossing the branch cut. A fourth-order,
     # five-point stencil (wider than a three-point central difference) stabilizes the
@@ -324,35 +425,91 @@ function xhm_32_coefficients(pWFHM, pWF22, t0, phifRef)
     c2_ph = coeffs_ph[4]
     c4_ph = coeffs_ph[5]
     c3_ph = coeffs_ph[6]
-    inter_dphi_fcutRD =
-        _xhm_inter_phase_ansatz_deriv_6(fcutRD, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
+    inter_dphi_fcutRD = _xhm_inter_phase_ansatz_deriv_6(
+        fcutRD,
+        c0_ph,
+        cL_ph,
+        c1_ph,
+        c2_ph,
+        c4_ph,
+        c3_ph,
+        fRING32,
+        fDAMP32,
+    )
     c0_ph = ((eta <= etaEMR) ? ((c0_ph + dphi0RD) - inter_dphi_fcutRD) : c0_ph)
     LambdaPN = _xhm_insp_phase_LambdaPN(modeTag, eta)
     ins_phi_fIN = xhm_inspiral_phase(fMatchIN, phase_coeffs.ins, emm, eta, LambdaPN)
-    ins_dphi_fIN = (xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN)
-    inter_phi_fIN =
-        _xhm_inter_phase_ansatz_int_6(fMatchIN, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
-    inter_dphi_fIN =
-        _xhm_inter_phase_ansatz_deriv_6(fMatchIN, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
+    ins_dphi_fIN = (
+        xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN
+    )
+    inter_phi_fIN = _xhm_inter_phase_ansatz_int_6(
+        fMatchIN,
+        c0_ph,
+        cL_ph,
+        c1_ph,
+        c2_ph,
+        c4_ph,
+        c3_ph,
+        fRING32,
+        fDAMP32,
+    )
+    inter_dphi_fIN = _xhm_inter_phase_ansatz_deriv_6(
+        fMatchIN,
+        c0_ph,
+        cL_ph,
+        c1_ph,
+        c2_ph,
+        c4_ph,
+        c3_ph,
+        fRING32,
+        fDAMP32,
+    )
     C1INSP = (inter_dphi_fIN - ins_dphi_fIN)
     CINSP = ((inter_phi_fIN - ins_phi_fIN) - (C1INSP * fMatchIN))
     falign = ((eta > etaEMR) ? ((0.6 * m_over_2) * fMECO) : (m_over_2 * fMECO))
     two_over_m = (1.0 / m_over_2)
-    phi_22_at_falign = ((1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign)))
-    phi_ins_falign_with_C1 = ((xhm_inspiral_phase(falign, phase_coeffs.ins, emm, eta, LambdaPN) + (C1INSP * falign)) + CINSP)
+    phi_22_at_falign = (
+        (1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign))
+    )
+    phi_ins_falign_with_C1 = (
+        (
+            xhm_inspiral_phase(falign, phase_coeffs.ins, emm, eta, LambdaPN) +
+                (C1INSP * falign)
+        ) +
+            CINSP
+    )
     deltaphiLM = mod(
         (
             (
                 ((m_over_2 * phi_22_at_falign) + (t0 * falign)) -
                     (((3.0 * Float64(π)) / 4.0) * (1.0 - m_over_2))
-            ) - phi_ins_falign_with_C1
+            ) -
+                phi_ins_falign_with_C1
         ),
         (2.0 * Float64(π)),
     )
-    inter_phi_fIM =
-        _xhm_inter_phase_ansatz_int_6(fMatchIM, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
-    inter_dphi_fIM =
-        _xhm_inter_phase_ansatz_deriv_6(fMatchIM, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
+    inter_phi_fIM = _xhm_inter_phase_ansatz_int_6(
+        fMatchIM,
+        c0_ph,
+        cL_ph,
+        c1_ph,
+        c2_ph,
+        c4_ph,
+        c3_ph,
+        fRING32,
+        fDAMP32,
+    )
+    inter_dphi_fIM = _xhm_inter_phase_ansatz_deriv_6(
+        fMatchIM,
+        c0_ph,
+        cL_ph,
+        c1_ph,
+        c2_ph,
+        c4_ph,
+        c3_ph,
+        fRING32,
+        fDAMP32,
+    )
     C1RD = (inter_dphi_fIM - dphi0RD)
     CRD = ((inter_phi_fIM - phi0RD) - (C1RD * fMatchIM))
 
@@ -430,7 +587,17 @@ function xhm_32(Mf, k)
     ph = if Mf < fMatchIN
         xas_inspiral_phase(phase_coeffs.ins, Mf) / eta + (LambdaPN + C1INSP) * Mf + CINSP
     else
-        _xhm_inter_phase_ansatz_int_6(Mf, c0_ph, cL_ph, c1_ph, c2_ph, c4_ph, c3_ph, fRING32, fDAMP32)
+        _xhm_inter_phase_ansatz_int_6(
+            Mf,
+            c0_ph,
+            cL_ph,
+            c1_ph,
+            c2_ph,
+            c4_ph,
+            c3_ph,
+            fRING32,
+            fDAMP32,
+        )
     end
     return amp * Mf^(-7 / 6) * cis(ph + deltaphiLM)
 end
@@ -482,14 +649,16 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     all_freqs = (f0, f1, f2, f3, f4, f5)
     psi4tostrain = pWF22.psi4
     DeltaT = ((-2.0 * Float64(π)) * (500.0 + psi4tostrain))
-    all_vals = (_xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, chi2L) .+ DeltaT)
+    all_vals = (
+        _xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, chi2L) .+
+            DeltaT
+    )
     if pWFHM.modeTag == 21 && STotR >= 0.8
-
         insp_vals = xas_dphase.(Ref(phase_coeffs), 2 .* (f0, f1, f2))
         diff12 = (insp_vals[1] - insp_vals[2])
         diff23 = (insp_vals[2] - insp_vals[3])
-        all_vals_21hs = Base.setindex(all_vals, all_vals[3] + diff23, 2)
-        all_vals_21hs = Base.setindex(all_vals_21hs, all_vals_21hs[2] + diff12, 1)
+        all_vals_21hs = _tuple_set(all_vals, all_vals[3] + diff23, 2)
+        all_vals_21hs = _tuple_set(all_vals_21hs, all_vals_21hs[2] + diff12, 1)
         all_vals = all_vals_21hs
     end
     alpha2_22 = _xhm_rd_phase_alpha2_22fit(eta, STotR, dchi, delta)
@@ -509,7 +678,13 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     cond_21_hs = (cond_21_hispin & !cond_emr_or_hispin)
     i2 = (cond_emr_or_hispin ? 3 : 2)
     i3 = ((cond_emr_or_hispin | cond_21_hs) ? 4 : 3)
-    freqs_5 = (all_freqs[1], all_freqs[2], all_freqs[i2 + 1], all_freqs[i3 + 1], all_freqs[6])
+    freqs_5 = (
+        all_freqs[1],
+        all_freqs[2],
+        all_freqs[i2 + 1],
+        all_freqs[i3 + 1],
+        all_freqs[6],
+    )
     vals_5 = (all_vals[1], all_vals[2], all_vals[i2 + 1], all_vals[i3 + 1], all_vals[6])
 
     A = xhm_phase_row.(freqs_5, fRING, fDAMP)
@@ -517,50 +692,91 @@ function xhm_get_phase_coefficients(pWFHM, pWF22, t0)
     (c0, cL, c1, c2, c4) = (coeffs[1], coeffs[2], coeffs[3], coeffs[4], coeffs[5])
     LambdaPN = _xhm_insp_phase_LambdaPN(modeTag, eta)
     ins_phi_fIN = xhm_inspiral_phase(fMatchIN, phase_coeffs.ins, emm, eta, LambdaPN)
-    ins_dphi_fIN = (xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN)
+    ins_dphi_fIN = (
+        xas_dinspiral_phase(phase_coeffs.ins, 2 * fMatchIN / emm) / eta + LambdaPN
+    )
     inter_phi_fIN = _xhm_inter_phase_ansatz_int(fMatchIN, c0, c1, c2, c4, cL, fRING, fDAMP)
-    inter_dphi_fIN = _xhm_inter_phase_ansatz_deriv(fMatchIN, c0, c1, c2, c4, cL, fRING, fDAMP)
+    inter_dphi_fIN = _xhm_inter_phase_ansatz_deriv(
+        fMatchIN,
+        c0,
+        c1,
+        c2,
+        c4,
+        cL,
+        fRING,
+        fDAMP,
+    )
     C1INSP = (inter_dphi_fIN - ins_dphi_fIN)
     CINSP = ((inter_phi_fIN - ins_phi_fIN) - (C1INSP * fMatchIN))
     inter_phi_fIM = _xhm_inter_phase_ansatz_int(fMatchIM, c0, c1, c2, c4, cL, fRING, fDAMP)
-    inter_dphi_fIM = _xhm_inter_phase_ansatz_deriv(fMatchIM, c0, c1, c2, c4, cL, fRING, fDAMP)
+    inter_dphi_fIM = _xhm_inter_phase_ansatz_deriv(
+        fMatchIM,
+        c0,
+        c1,
+        c2,
+        c4,
+        cL,
+        fRING,
+        fDAMP,
+    )
     C1RD = (inter_dphi_fIM - dphi0RD)
     CRD = ((inter_phi_fIM - phi0RD) - (C1RD * fMatchIM))
     falign = ((eta > etaEMR) ? ((0.6 * m_over_2) * fMECO) : (m_over_2 * fMECO))
     two_over_m = (1.0 / m_over_2)
-    phi_22_at_falign = ((1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign)))
+    phi_22_at_falign = (
+        (1.0 / eta) * xas_inspiral_phase(phase_coeffs.ins, (two_over_m * falign))
+    )
     phi_ins_falign = xhm_inspiral_phase(falign, phase_coeffs.ins, emm, eta, LambdaPN)
     phi_ins_falign_with_C1 = ((phi_ins_falign + (C1INSP * falign)) + CINSP)
     deltaphiLM = (
-        (((m_over_2 * phi_22_at_falign) + (t0 * falign)) - (((3.0 * Float64(π)) / 4.0) * (1.0 - m_over_2))) - phi_ins_falign_with_C1
+        (
+            ((m_over_2 * phi_22_at_falign) + (t0 * falign)) -
+                (((3.0 * Float64(π)) / 4.0) * (1.0 - m_over_2))
+        ) -
+            phi_ins_falign_with_C1
     )
     if (modeTag == 21)
         ff = 0.008
         delta_mass = pWF22.delta
         pn_sign = (
             (
-                (((((-16.0 * delta_mass) * eta) * ff) * (Float64(π)^1.5)) / (3.0 * sqrt(5.0))) + (
+                (
+                    ((((-16.0 * delta_mass) * eta) * ff) * (Float64(π)^1.5)) /
+                        (3.0 * sqrt(5.0))
+                ) +
                     (
                         (
                             (
                                 (
-                                    (4.0 * (2.0^(1.0 / 3.0))) *
-                                        ((chi1L - chi2L) + (delta_mass * (chi1L + chi2L)))
-                                ) * eta
-                            ) * (ff^(4.0 / 3.0))
-                        ) * (Float64(π)^(11.0 / 6.0))
-                    ) / sqrt(5.0)
-                )
-            ) + (
+                                    (
+                                        (4.0 * (2.0^(1.0 / 3.0))) *
+                                            (
+                                                (chi1L - chi2L) +
+                                                    (delta_mass * (chi1L + chi2L))
+                                            )
+                                    ) *
+                                        eta
+                                ) *
+                                    (ff^(4.0 / 3.0))
+                            ) *
+                                (Float64(π)^(11.0 / 6.0))
+                        ) /
+                            sqrt(5.0)
+                    )
+            ) +
                 (
                     (
                         (
-                            ((2.0 * (2.0^(2.0 / 3.0))) * eta) *
-                                ((306.0 * delta_mass) - ((360.0 * delta_mass) * eta))
-                        ) * (ff^(5.0 / 3.0))
-                    ) * (Float64(π)^(13.0 / 6.0))
-                ) / (189.0 * sqrt(5.0))
-            )
+                            (
+                                ((2.0 * (2.0^(2.0 / 3.0))) * eta) *
+                                    ((306.0 * delta_mass) - ((360.0 * delta_mass) * eta))
+                            ) *
+                                (ff^(5.0 / 3.0))
+                        ) *
+                            (Float64(π)^(13.0 / 6.0))
+                    ) /
+                        (189.0 * sqrt(5.0))
+                )
         )
         deltaphiLM = ((pn_sign >= 0.0) ? (deltaphiLM + Float64(π)) : deltaphiLM)
     end
@@ -602,10 +818,15 @@ function xhm_phase(Mf, pPhase, pWFHM, pWF22)
         (
             (
                 (
-                    ((m_over_2 / eta) * xas_inspiral_phase(phase_coeffs.ins, ((2.0 * Mf) / emm))) +
+                    (
+                        (m_over_2 / eta) *
+                            xas_inspiral_phase(phase_coeffs.ins, ((2.0 * Mf) / emm))
+                    ) +
                         (LambdaPN * Mf)
-                ) + (pPhase.ins_C1INSP * Mf)
-            ) + pPhase.ins_CINSP
+                ) +
+                    (pPhase.ins_C1INSP * Mf)
+            ) +
+                pPhase.ins_CINSP
         )
     elseif Mf < fMatchIM
         _xhm_inter_phase_ansatz_int(
@@ -620,7 +841,15 @@ function xhm_phase(Mf, pPhase, pWFHM, pWF22)
         )
     else
         (
-            _xhm_rd_phase_ansatz_int(Mf, pPhase.rd_C1RD, pPhase.rd_alpha2, pPhase.rd_alphaL, fRING, fDAMP) + pPhase.rd_CRD
+            _xhm_rd_phase_ansatz_int(
+                Mf,
+                pPhase.rd_C1RD,
+                pPhase.rd_alpha2,
+                pPhase.rd_alphaL,
+                fRING,
+                fDAMP,
+            ) +
+                pPhase.rd_CRD
         )
     end
     return (phi + pPhase.deltaphiLM)
@@ -644,14 +873,32 @@ function xhm_get_amp_coefficients(pWFHM, pWF22)
     fIM = _xhm_fAmpMatchIM(pWFHM, pWF22)
     fRING = pWFHM.fRING
     fDAMP = pWFHM.fDAMP
-    rho1, rho2, rho3 = xhm_rho(modeTag, eta, chiPN, dchi_half, delta, fIN, PNgf, pn_coeffs, ampNorm)
-    (rdcp1_raw, rdcp2_raw, rdcp3_raw) = _xhm_rd_amp_colloc_pts(modeTag, eta, STotR, dchi_half, delta, chiPN)
+    rho1, rho2, rho3 = xhm_rho(
+        modeTag,
+        eta,
+        chiPN,
+        dchi_half,
+        delta,
+        fIN,
+        PNgf,
+        pn_coeffs,
+        ampNorm,
+    )
+    (rdcp1_raw, rdcp2_raw, rdcp3_raw) = _xhm_rd_amp_colloc_pts(
+        modeTag,
+        eta,
+        STotR,
+        dchi_half,
+        delta,
+        chiPN,
+    )
     rdcp1 = abs(rdcp1_raw)
     rdcp2 = abs(rdcp2_raw)
     rdcp3 = abs(rdcp3_raw)
     rdcp3 = (
         (rdcp3 >= ((rdcp2^2) / ((rdcp1 > 0) ? rdcp1 : 1.0e-30))) ?
-            ((0.5 * (rdcp2^2)) / ((rdcp1 > 0) ? rdcp1 : 1.0e-30)) : rdcp3
+            ((0.5 * (rdcp2^2)) / ((rdcp1 > 0) ? rdcp1 : 1.0e-30)) :
+            rdcp3
     )
     rdcp3 = ((rdcp3 > rdcp2) ? (0.5 * rdcp2) : rdcp3)
     rdcp3 = (((rdcp1 < rdcp2) & (rdcp3 > rdcp1)) ? rdcp1 : rdcp3)
@@ -673,7 +920,14 @@ function xhm_get_amp_coefficients(pWFHM, pWF22)
     f_int2 = (fIN + (2.0 * deltaf))
     f_int3 = (fIN + (3.0 * deltaf))
     f_int4 = (fIN + (4.0 * deltaf))
-    (int1, int2, int3, int4) = _xhm_inter_amp_colloc_pts(modeTag, eta, STotR, dchi_half, delta, chiPN)
+    (int1, int2, int3, int4) = _xhm_inter_amp_colloc_pts(
+        modeTag,
+        eta,
+        STotR,
+        dchi_half,
+        delta,
+        chiPN,
+    )
     int1 = abs(int1)
     int2 = abs(int2)
     int3 = abs(int3)
@@ -688,12 +942,10 @@ function xhm_get_amp_coefficients(pWFHM, pWF22)
     inspF_IN_s = ((abs(inspF_IN) < 1.0e-15) ? 1.0e-15 : inspF_IN)
     rdF_IM_s = ((abs(rdF_IM) < 1.0e-15) ? 1.0e-15 : rdF_IM)
     if (modeTag == 21)
-
         freqs_b = (fIN, f_int1, f_int3, fIM, fIM)
         vals_b = (inspF_IN_s, int1, int3, rdF_IM_s, d_rdF_IM)
         use_deriv = (false, false, false, false, true)
     else
-
         freqs_b = (fIN, fIN, f_int1, f_int2, f_int3, f_int4, fIM, fIM)
         vals_b = (inspF_IN_s, d_inspF_IN, int1, int2, int3, int4, rdF_IM_s, d_rdF_IM)
         use_deriv = (false, true, false, false, false, false, false, true)
@@ -701,7 +953,21 @@ function xhm_get_amp_coefficients(pWFHM, pWF22)
 
     A_mat = xhm_rows(freqs_b, use_deriv)
     inter_c = xas_solve(A_mat, vals_b)
-    return (; PNgf, pn_coeffs, rho1, rho2, rho3, fIN, inter_c, fIM, rd, ampNorm, fallamp, slope, ffall)
+    return (;
+        PNgf,
+        pn_coeffs,
+        rho1,
+        rho2,
+        rho3,
+        fIN,
+        inter_c,
+        fIM,
+        rd,
+        ampNorm,
+        fallamp,
+        slope,
+        ffall,
+    )
 end
 
 function xhm_lorentz(f, rd)
@@ -715,9 +981,25 @@ function xhm_decay(f, rd)
 end
 
 function xhm_amp(f, k)
-    (; PNgf, pn_coeffs, rho1, rho2, rho3, fIN, inter_c, fIM, rd, ampNorm, fallamp, slope, ffall) = k
+    (;
+        PNgf,
+        pn_coeffs,
+        rho1,
+        rho2,
+        rho3,
+        fIN,
+        inter_c,
+        fIM,
+        rd,
+        ampNorm,
+        fallamp,
+        slope,
+        ffall,
+    ) = k
     if f < fIN
-        return ampNorm * f^(-7 / 6) * _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
+        return ampNorm *
+            f^(-7 / 6) *
+            _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
     elseif f < fIM
         return f^(-7 / 6) * evalpoly((f - fIN) / (fIM - fIN), inter_c)
     elseif f < ffall

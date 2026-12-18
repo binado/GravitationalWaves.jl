@@ -19,32 +19,41 @@ const MASS_CONVERSIONS = (
     Conversion((:mass_1, :mass_2), (:mass_ratio,), mass_ratio),
     Conversion((:mass_1, :mass_2), (:symmetric_mass_ratio,), symmetric_mass_ratio),
     Conversion(
-        (:chirp_mass, :mass_ratio), (:mass_1, :mass_2),
+        (:chirp_mass, :mass_ratio),
+        (:mass_1, :mass_2),
         chirp_mass_and_mass_ratio_to_component_masses,
     ),
     Conversion(
-        (:total_mass, :mass_ratio), (:mass_1, :mass_2),
+        (:total_mass, :mass_ratio),
+        (:mass_1, :mass_2),
         total_mass_and_mass_ratio_to_component_masses,
     ),
-    Conversion((:symmetric_mass_ratio,), (:mass_ratio,), symmetric_mass_ratio_to_mass_ratio),
     Conversion(
-        (:chirp_mass, :total_mass), (:symmetric_mass_ratio,),
+        (:symmetric_mass_ratio,),
+        (:mass_ratio,),
+        symmetric_mass_ratio_to_mass_ratio,
+    ),
+    Conversion(
+        (:chirp_mass, :total_mass),
+        (:symmetric_mass_ratio,),
         chirp_mass_and_total_mass_to_symmetric_mass_ratio,
     ),
     Conversion(
-        (:chirp_mass, :mass_ratio), (:total_mass,), chirp_mass_and_mass_ratio_to_total_mass
+        (:chirp_mass, :mass_ratio),
+        (:total_mass,),
+        chirp_mass_and_mass_ratio_to_total_mass,
     ),
     Conversion((:mass_1, :chirp_mass), (:mass_ratio,), mass_1_and_chirp_mass_to_mass_ratio),
     Conversion((:mass_2, :chirp_mass), (:mass_ratio,), mass_2_and_chirp_mass_to_mass_ratio),
     # Source <-> detector frame (the redshift is an input; deriving it needs a cosmology).
     (
         Conversion((name, :redshift), (Symbol(name, :_source),), detector_to_source_mass)
-            for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
+        for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
     )...,
     (
         Conversion((Symbol(name, :_source), :redshift), (name,), source_to_detector_mass)
-            for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
-    )...,
+        for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
+    )...
 )
 
 const SPIN_CONVERSIONS = (
@@ -54,7 +63,9 @@ const SPIN_CONVERSIONS = (
     Conversion((:a_2, :tilt_2), (:chi_2_in_plane,), (a, tilt) -> a * sin(tilt)),
     Conversion((:spin_1z, :spin_2z, :mass_ratio), (:chi_eff,), effective_spin),
     Conversion(
-        (:chi_1_in_plane, :chi_2_in_plane, :mass_ratio), (:chi_p,), effective_precessing_spin
+        (:chi_1_in_plane, :chi_2_in_plane, :mass_ratio),
+        (:chi_p,),
+        effective_precessing_spin,
     ),
 )
 
@@ -65,9 +76,10 @@ const REGISTRY = (MASS_CONVERSIONS..., SPIN_CONVERSIONS...)
 
 Every parameter name that takes part in a mass conversion.
 """
-const MASS_KEYS = Tuple(
-    unique(Iterators.flatten((Iterators.flatten((c.needs, c.gives)) for c in MASS_CONVERSIONS)))
-)
+const MASS_KEYS = Tuple(unique(Iterators.flatten((
+    Iterators.flatten((c.needs, c.gives))
+    for c in MASS_CONVERSIONS
+))))
 
 """
     InconsistentParametersError(key, given, derived, from)
@@ -84,8 +96,15 @@ end
 
 function Base.showerror(io::IO, e::InconsistentParametersError)
     return print(
-        io, "InconsistentParametersError: `", e.key, " = ", e.given, "` disagrees with the value ",
-        e.derived, " implied by ", join(e.from, ", ")
+        io,
+        "InconsistentParametersError: `",
+        e.key,
+        " = ",
+        e.given,
+        "` disagrees with the value ",
+        e.derived,
+        " implied by ",
+        join(e.from, ", "),
     )
 end
 
@@ -116,8 +135,9 @@ function _plan(keys::Tuple, targets::Tuple)
         end
     end
     unreachable = filter(!in(available), collect(targets))
-    isempty(unreachable) ||
-        return "cannot derive $(join(unreachable, ", ")) from the keys ($(join(keys, ", ")))"
+    isempty(
+        unreachable,
+    ) || return "cannot derive $(join(unreachable, ", ")) from the keys ($(join(keys, ", ")))"
 
     given = Set{Symbol}(keys)
     needed = Set{Symbol}(filter(!in(given), collect(targets)))
@@ -145,18 +165,22 @@ end
         checks = [
             :(
                 _check(
-                    getfield(nt, $(QuoteNode(c.gives[j]))), vals[$j], $(QuoteNode(c.gives[j])),
-                    $(QuoteNode(c.needs)), rtol
+                    getfield(nt, $(QuoteNode(c.gives[j]))),
+                    vals[$j],
+                    $(QuoteNode(c.gives[j])),
+                    $(QuoteNode(c.needs)),
+                    rtol,
                 )
             )
-                for j in present
+            for j in present
         ]
         push!(
-            body, :(
+            body,
+            :(
                 let vals = _tuple($(c.f)($(args...)))
                     $(checks...)
                 end
-            )
+            ),
         )
     end
 
@@ -170,11 +194,12 @@ end
         names = Expr(:tuple, (QuoteNode(c.gives[j]) for j in js)...)
         values = Expr(:tuple, (:(vals[$j]) for j in js)...)
         push!(
-            body, :(
+            body,
+            :(
                 let vals = _tuple($(c.f)($(args...)))
                     acc = merge(acc, NamedTuple{$names}($values))
                 end
-            )
+            ),
         )
         union!(available, c.gives)
     end
@@ -203,8 +228,10 @@ inputs. Supplied keys still win. Keep `targets`, `check_consistency`, and `rtol`
 compile-time configuration when tracing.
 """
 @inline function convert_parameters(
-        nt::NamedTuple, targets::Tuple{Vararg{Symbol}}; rtol::Number = 1.0e-12,
-        check_consistency::Bool = true
-    )
+    nt::NamedTuple,
+    targets::Tuple{Vararg{Symbol}};
+    rtol::Number = 1.0e-12,
+    check_consistency::Bool = true,
+)
     return _convert(nt, Val(targets), Val(check_consistency), rtol)
 end

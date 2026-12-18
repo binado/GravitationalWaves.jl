@@ -27,7 +27,10 @@ end
     @test_throws ArgumentError PowerLawDelay(-1.0, 13.0, 0.02)
 end
 
-@testitem "PowerLawDelay matches the closed forms away from α = -1" setup = [Common, Setup_delay] begin
+@testitem "PowerLawDelay matches the closed forms away from α = -1" setup = [
+    Common,
+    Setup_delay,
+] begin
     low, high = 0.02, 13.0
     for α in (-2.5, -0.5, 0.7)
         d = PowerLawDelay(α, low, high)
@@ -45,7 +48,10 @@ end
     @test quantile(d, 0.5) ≈ low * (high / low)^0.5
 end
 
-@testitem "PowerLawDelay is smooth through α = -1 under AD" setup = [Common, Setup_delay] begin
+@testitem "PowerLawDelay is smooth through α = -1 under AD" setup = [
+    Common,
+    Setup_delay,
+] begin
     t, q = 1.0, 0.4
     dcdf = α -> ForwardDiff.derivative(a -> cdf(PowerLawDelay(a, 0.02, 13.0), t), α)
     dq = α -> ForwardDiff.derivative(a -> quantile(PowerLawDelay(a, 0.02, 13.0), q), α)
@@ -58,6 +64,10 @@ end
         @test f(-1.0 + 1.0e-9) ≈ centre rtol = 1.0e-3
     end
     # And the derivative agrees with a central finite difference.
-    fd = (cdf(PowerLawDelay(-1.0 + 1.0e-6, 0.02, 13.0), t) - cdf(PowerLawDelay(-1.0 - 1.0e-6, 0.02, 13.0), t)) / 2.0e-6
+    fd = (
+        cdf(PowerLawDelay(-1.0 + 1.0e-6, 0.02, 13.0), t) -
+            cdf(PowerLawDelay(-1.0 - 1.0e-6, 0.02, 13.0), t)
+    ) /
+        2.0e-6
     @test dcdf(-1.0) ≈ fd rtol = 1.0e-6
 end

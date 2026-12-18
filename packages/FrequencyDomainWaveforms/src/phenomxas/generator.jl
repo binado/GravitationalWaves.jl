@@ -15,13 +15,17 @@ struct IMRPhenomXAS <: AlignedSpinQuadrupolarWaveformGenerator
 end
 
 function IMRPhenomXAS(;
-        reference_frequency::Real = 50.0, minimum_frequency::Real = 20.0,
-        maximum_frequency::Union{Nothing, Real} = nothing, pn_amplitude_order::Integer = 0,
-    )
+    reference_frequency::Real = 50.0,
+    minimum_frequency::Real = 20.0,
+    maximum_frequency::Union{Nothing, Real} = nothing,
+    pn_amplitude_order::Integer = 0,
+)
     check_pn_orders(; pn_amplitude_order)
     return IMRPhenomXAS(
-        Float64(reference_frequency), Float64(minimum_frequency),
-        maximum_or_nothing(maximum_frequency), Int(pn_amplitude_order)
+        Float64(reference_frequency),
+        Float64(minimum_frequency),
+        maximum_or_nothing(maximum_frequency),
+        Int(pn_amplitude_order),
     )
 end
 
@@ -55,13 +59,17 @@ struct IMRPhenomXAS_NRTidalv3 <: AlignedSpinQuadrupolarWaveformGenerator
 end
 
 function IMRPhenomXAS_NRTidalv3(;
-        reference_frequency::Real = 50.0, minimum_frequency::Real = 20.0,
-        maximum_frequency::Union{Nothing, Real} = nothing, pn_amplitude_order::Integer = 0,
-    )
+    reference_frequency::Real = 50.0,
+    minimum_frequency::Real = 20.0,
+    maximum_frequency::Union{Nothing, Real} = nothing,
+    pn_amplitude_order::Integer = 0,
+)
     check_pn_orders(; pn_amplitude_order)
     return IMRPhenomXAS_NRTidalv3(
-        Float64(reference_frequency), Float64(minimum_frequency),
-        maximum_or_nothing(maximum_frequency), Int(pn_amplitude_order),
+        Float64(reference_frequency),
+        Float64(minimum_frequency),
+        maximum_or_nothing(maximum_frequency),
+        Int(pn_amplitude_order),
     )
 end
 

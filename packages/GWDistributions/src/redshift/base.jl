@@ -32,21 +32,23 @@ constructor does not call `solve` or read a cosmology. When `sf` is a
 [`RedshiftDistribution`](@ref) is the other constructor: it rebuilds the volume from a
 cosmology `params` `NamedTuple`, and its normalizer is the raw Gpc⁻³ yr⁻¹ integral.
 """
-struct RedshiftInterpolatedDistribution{D <: InterpolatedDistribution} <: ContinuousUnivariateDistribution
+struct RedshiftInterpolatedDistribution{D <: InterpolatedDistribution} <:
+    ContinuousUnivariateDistribution
     dist::D
 end
 
 function RedshiftInterpolatedDistribution(
-        sf::AbstractSourceFrame,
-        differential_comoving_volume::AbstractVector{<:Real},
-        z_grid::AbstractVector{<:Real},
-    )
-    length(differential_comoving_volume) == length(z_grid) || throw(
-        DimensionMismatch(
-            "differential_comoving_volume and z_grid must have the same length"
-        )
-    )
-    y = differential_comoving_volume .* source_frame_distribution.(Ref(sf), z_grid) ./ (1 .+ z_grid)
+    sf::AbstractSourceFrame,
+    differential_comoving_volume::AbstractVector{<:Real},
+    z_grid::AbstractVector{<:Real},
+)
+    length(differential_comoving_volume) == length(z_grid) ||
+        throw(DimensionMismatch(
+            "differential_comoving_volume and z_grid must have the same length",
+        ))
+    y = differential_comoving_volume .*
+        source_frame_distribution.(Ref(sf), z_grid) ./
+        (1 .+ z_grid)
     return RedshiftInterpolatedDistribution(InterpolatedDistribution(z_grid, y))
 end
 
@@ -82,8 +84,12 @@ interpolated linearly, and outside the grid they are clamped. Note that
 vanishes at `z = 0`.
 """
 struct RedshiftDistribution{
-        R, P <: NamedTuple, D <: InterpolatedDistribution, V <: AbstractVector,
-    } <: ContinuousUnivariateDistribution
+    R,
+    P <: NamedTuple,
+    D <: InterpolatedDistribution,
+    V <: AbstractVector,
+} <:
+    ContinuousUnivariateDistribution
     merger_rate_fn::R
     params::P
     dist::D
@@ -92,12 +98,12 @@ struct RedshiftDistribution{
 end
 
 function RedshiftDistribution(;
-        params::NamedTuple,
-        source_frame_distribution,
-        minimum_redshift::Real = 0.0,
-        maximum_redshift::Real = 10.0,
-        n_grid::Integer = 1000
-    )
+    params::NamedTuple,
+    source_frame_distribution,
+    minimum_redshift::Real = 0.0,
+    maximum_redshift::Real = 10.0,
+    n_grid::Integer = 1000,
+)
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     # Grid-only: off-grid queries below interpolate these tabulated values.
     sol = solve(cosmology(params); grid = z)
@@ -106,8 +112,11 @@ function RedshiftDistribution(;
     rate = [source_frame_distribution(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc
     return RedshiftDistribution(
-        source_frame_distribution, params, InterpolatedDistribution(z, y),
-        grids.luminosity_distance, dVc
+        source_frame_distribution,
+        params,
+        InterpolatedDistribution(z, y),
+        grids.luminosity_distance,
+        dVc,
     )
 end
 
@@ -140,7 +149,9 @@ _source_frame(f) = f
 The supplied source-frame rate shape `ψ(z)` evaluated with `params` (the formation rate
 for a time-delayed distribution).
 """
-source_frame_distribution(d::RedshiftDistribution, z::Real, params) = _source_frame(d.merger_rate_fn)(z, params)
+source_frame_distribution(d::RedshiftDistribution, z::Real, params) = _source_frame(
+    d.merger_rate_fn,
+)(z, params)
 
 """Redshift grid the table was built on (the interpolant abscissa)."""
 redshift_grid(d::RedshiftDistribution) = d.dist.x
@@ -157,7 +168,11 @@ Gpc⁻³ yr⁻¹.
 total_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC
 
 """Luminosity distance in Mpc at `z`, clamped outside the grid."""
-luminosity_distance(d::RedshiftDistribution, z::Real) = _interp(z, d.dist.x, d.luminosity_distance_grid)
+luminosity_distance(d::RedshiftDistribution, z::Real) = _interp(
+    z,
+    d.dist.x,
+    d.luminosity_distance_grid,
+)
 
 """
     distance_ratio(d, z)
@@ -173,7 +188,12 @@ function distance_ratio(d::RedshiftDistribution, z::Real)
 end
 
 """Gravitational-wave luminosity distance in Mpc: [`luminosity_distance`](@ref) times [`distance_ratio`](@ref)."""
-gw_luminosity_distance(d::RedshiftDistribution, z::Real) = luminosity_distance(d, z) * distance_ratio(d, z)
+gw_luminosity_distance(d::RedshiftDistribution, z::Real) = luminosity_distance(d, z) *
+    distance_ratio(d, z)
 
 """All-sky `dV_c/dz` in Mpc³ at `z`, clamped outside the grid."""
-differential_comoving_volume(d::RedshiftDistribution, z::Real) = _interp(z, d.dist.x, d.differential_comoving_volume_grid)
+differential_comoving_volume(d::RedshiftDistribution, z::Real) = _interp(
+    z,
+    d.dist.x,
+    d.differential_comoving_volume_grid,
+)

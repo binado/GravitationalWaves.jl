@@ -14,12 +14,14 @@ end
         u = @. sin(2t) + 0.1t^2
         ref = DataInterpolations.CubicSpline(u, t)
         s = SurrogateWaveforms.NaturalCubicSpline(t, u)
-        @test maximum(abs(SurrogateWaveforms.spline_eval(s, x) - ref(x)) for x in xs) < 1.0e-13
+        @test maximum(abs(SurrogateWaveforms.spline_eval(s, x) - ref(x)) for x in xs) <
+            1.0e-13
 
         uc = complex.(u, cos.(3t))
         refc = DataInterpolations.CubicSpline(uc, t)
         sc = SurrogateWaveforms.NaturalCubicSpline(t, uc)
-        @test maximum(abs(SurrogateWaveforms.spline_eval(sc, x) - refc(x)) for x in xs) < 1.0e-13
+        @test maximum(abs(SurrogateWaveforms.spline_eval(sc, x) - refc(x)) for x in xs) <
+            1.0e-13
     end
 
     @testset "interpolates the knots and is natural" begin
@@ -33,8 +35,14 @@ end
         s = SurrogateWaveforms.NaturalCubicSpline(t, 2 .* t .+ 1)
         @test all(x -> SurrogateWaveforms.spline_eval(s, x) ≈ 2x + 1, xs)
         @test_throws DimensionMismatch SurrogateWaveforms.NaturalCubicSpline(t, zeros(3))
-        @test_throws ArgumentError SurrogateWaveforms.NaturalCubicSpline([0.0, 1.0], [0.0, 1.0])
-        @test_throws ArgumentError SurrogateWaveforms.NaturalCubicSpline([0.0, 1.0, 1.0], zeros(3))
+        @test_throws ArgumentError SurrogateWaveforms.NaturalCubicSpline(
+            [0.0, 1.0],
+            [0.0, 1.0],
+        )
+        @test_throws ArgumentError SurrogateWaveforms.NaturalCubicSpline(
+            [0.0, 1.0, 1.0],
+            zeros(3),
+        )
     end
 
     @testset "ForwardDiff agrees with finite differences" begin
@@ -42,7 +50,10 @@ end
         fdm = central_fdm(5, 1)
         x0 = 1.234
         # Gradient with respect to the data values.
-        f_u(u) = SurrogateWaveforms.spline_eval(SurrogateWaveforms.NaturalCubicSpline(t, u), x0)
+        f_u(u) = SurrogateWaveforms.spline_eval(
+            SurrogateWaveforms.NaturalCubicSpline(t, u),
+            x0,
+        )
         @test ForwardDiff.gradient(f_u, u0) ≈ grad(fdm, f_u, u0)[1] atol = 1.0e-8
         # Derivative with respect to the evaluation point, away from knots.
         s = SurrogateWaveforms.NaturalCubicSpline(t, u0)
@@ -51,7 +62,10 @@ end
             @test ForwardDiff.derivative(f_x, x) ≈ fdm(f_x, x) atol = 1.0e-8
         end
         # Gradient with respect to the knot positions.
-        f_t(t) = SurrogateWaveforms.spline_eval(SurrogateWaveforms.NaturalCubicSpline(t, u0), x0)
+        f_t(t) = SurrogateWaveforms.spline_eval(
+            SurrogateWaveforms.NaturalCubicSpline(t, u0),
+            x0,
+        )
         @test ForwardDiff.gradient(f_t, t) ≈ grad(fdm, f_t, t)[1] atol = 1.0e-7
     end
 end

@@ -5,7 +5,9 @@ function check_pointwise(actual, expected; rtol, exact_support = false)
     @test all(isfinite, actual)
     @test all(isfinite, expected)
     peak = maximum(abs, expected)
-    @test iszero(peak) ? all(iszero, actual) : maximum(abs, actual .- expected) <= rtol * peak
+    @test iszero(peak) ?
+        all(iszero, actual) :
+        maximum(abs, actual .- expected) <= rtol * peak
     exact_support && @test iszero.(actual) == iszero.(expected)
     return nothing
 end
@@ -53,25 +55,50 @@ reference peak; `exact_support` also requires identical zero patterns. This keep
 ports meant to reproduce the reference bit-for-bit-ish, since mismatch is quadratic in the error.
 """
 function test_reference(
-        target, reference, cases = applicable_cases(target, reference);
-        grid, max_mismatch, parameters = fd_parameters, prepare = identity, whitening = nothing,
-        maximize::Symbol = :time_phase, max_shift = 0.05, rtol = nothing, exact_support::Bool = false,
-    )
+    target,
+    reference,
+    cases = applicable_cases(target, reference);
+    grid,
+    max_mismatch,
+    parameters = fd_parameters,
+    prepare = identity,
+    whitening = nothing,
+    maximize::Symbol = :time_phase,
+    max_shift = 0.05,
+    rtol = nothing,
+    exact_support::Bool = false,
+)
     isempty(cases) && throw(ArgumentError("no cases are supported by both generators"))
     return @testset "reference: $(approximant(target)) vs $(approximant(reference))" begin
         for (id, case) in cases
             @testset "$id" begin
                 params = parameters(case)
                 h_target, f_target = evaluate_polarizations(target, params, grid, prepare)
-                h_reference, f_reference = evaluate_polarizations(reference, params, grid, prepare)
+                h_reference, f_reference = evaluate_polarizations(
+                    reference,
+                    params,
+                    grid,
+                    prepare,
+                )
                 @test size(h_target) == size(h_reference)
                 @test all(isfinite, h_target) && all(isfinite, h_reference)
                 @test collect(f_target) ≈ collect(f_reference)
-                W = resolve_whitening(whitening, f_target, size(h_target, 2), (target, reference))
-                @test mismatch(h_target, h_reference, W, f_target; maximize, max_shift) <= max_mismatch
+                W = resolve_whitening(
+                    whitening,
+                    f_target,
+                    size(h_target, 2),
+                    (target, reference),
+                )
+                @test mismatch(h_target, h_reference, W, f_target; maximize, max_shift) <=
+                    max_mismatch
                 if rtol !== nothing
                     for channel in axes(h_target, 2)
-                        check_pointwise(h_target[:, channel], h_reference[:, channel]; rtol, exact_support)
+                        check_pointwise(
+                            h_target[:, channel],
+                            h_reference[:, channel];
+                            rtol,
+                            exact_support,
+                        )
                     end
                 end
             end

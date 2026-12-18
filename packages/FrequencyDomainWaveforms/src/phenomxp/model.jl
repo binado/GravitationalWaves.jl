@@ -11,14 +11,31 @@ function xp_precession(p, fref, r)
     v = cbrt(π * M * MTSUN_SI * fref)
     lc = xp_l_coefficients(r.eta, r.eta^2, s1z, s2z, r.delta, π^2)
     L = XLALSimIMRPhenomXLPNAnsatz(v, r.eta / v, lc...)
-    frame = compute_thetaJN_kappa_and_zeta(x1, x2, s1x, s1y, s1z, s2x, s2y, s2z, L, phase, iota)
+    frame = compute_thetaJN_kappa_and_zeta(
+        x1,
+        x2,
+        s1x,
+        s1y,
+        s1z,
+        s2x,
+        s2y,
+        s2z,
+        L,
+        phase,
+        iota,
+    )
     (; thetaJN, phiJ_Sf, kappa, zeta_polarization) = frame
     msa = xp_initialize_msa_system(mass_1, mass_2, s1x, s1y, s1z, s2x, s2y, s2z, fref)
     α, ϵ, _ = xp_phi_zeta_costhetal_msa(v, msa)
     Lfinal = r.a - x1^2 * s1z - x2^2 * s2z
-    a = copysign(min(1, sqrt(msa.SAv2 + Lfinal^2 + 2Lfinal * (msa.S1L_pav + msa.S2L_pav))), r.a)
+    a = copysign(
+        min(1, sqrt(msa.SAv2 + Lfinal^2 + 2Lfinal * (msa.S1L_pav + msa.S2L_pav))),
+        r.a,
+    )
     f_rd, fdamp = xas_ringdown(a, r.Erad)
-    return merge(r, (; a, f_rd, fdamp)), thetaJN, zeta_polarization,
+    return merge(r, (; a, f_rd, fdamp)),
+        thetaJN,
+        zeta_polarization,
         (; msa, alpha = π - kappa - α, epsilon = phiJ_Sf - π - ϵ)
 end
 
@@ -39,8 +56,11 @@ end
 function xp_twist(Y, m, angles, h)
     α, ϵ, b = angles
     l = length(Y) ÷ 2
-    m == l || m == l - 1 ||
-        throw(ArgumentError("xp_twist supports m = l and m = l - 1 only, got l = $l and m = $m"))
+    m == l ||
+        m == l - 1 ||
+        throw(ArgumentError(
+            "xp_twist supports m = l and m = l - 1 only, got l = $l and m = $m",
+        ))
     c, s = safe_sqrt((1 + b) / 2), safe_sqrt((1 - b) / 2)
     a = zero(h)
     d = zero(h)
@@ -50,7 +70,11 @@ function xp_twist(Y, m, angles, h)
         if m == l
             w *= c^j * s^k
         else
-            w *= ((k == 0 ? zero(c) : k * c^(j + 1) * s^(k - 1)) - (j == 0 ? zero(c) : j * c^(j - 1) * s^(k + 1))) / sqrt(2l)
+            w *= (
+                (k == 0 ? zero(c) : k * c^(j + 1) * s^(k - 1)) -
+                    (j == 0 ? zero(c) : j * c^(j - 1) * s^(k + 1))
+            ) /
+                sqrt(2l)
         end
         term = cis((j - l) * α) * w
         a += term * Y[k + 1] * (isodd(j - l - m) ? -1 : 1)
@@ -71,9 +95,19 @@ function xp_kernel(p, fref, g)
     model = phenomxas_model(r, mass_1 + mass_2, s1z, s2z, fref, π / 2)
     scale = phenom_amplitude_scale(mass_1, mass_2, p.luminosity_distance) / sqrt(5 / (16π))
     ampNorm = sqrt(2r.eta / 3) * Float64(π)^(-1 / 6)
-    cutoff = ((mass_1 * s1z + mass_2 * s2z) / (mass_1 + mass_2) > 0.99 ? 0.33 : 0.3) / model.M_sec
+    cutoff = ((mass_1 * s1z + mass_2 * s2z) / (mass_1 + mass_2) > 0.99 ? 0.33 : 0.3) /
+        model.M_sec
     hm = g isa IMRPhenomXP ? nothing : xhm_setup(model, s1z, s2z, ampNorm, θ)
-    return (; model, prec, scale, ampNorm, cutoff, hm, Y2 = xp_harmonics(Val(2), θ), rotation = sincos(2ζ))
+    return (;
+        model,
+        prec,
+        scale,
+        ampNorm,
+        cutoff,
+        hm,
+        Y2 = xp_harmonics(Val(2), θ),
+        rotation = sincos(2ζ),
+    )
 end
 
 function xhm_setup(model, chi1L, chi2L, ampNorm, θ)
@@ -96,7 +130,12 @@ function xhm_setup(model, chi1L, chi2L, ampNorm, θ)
         phase_coeffs = model.phase,
         model.amplitude,
     )
-    mix = xhm_32_coefficients(xhm_set_waveform_variables(3, 2, p), p, model.linb, model.phiref)
+    mix = xhm_32_coefficients(
+        xhm_set_waveform_variables(3, 2, p),
+        p,
+        model.linb,
+        model.phiref,
+    )
     modes = (;
         m21 = xhm_mode_setup((2, 1), p, model.linb),
         m33 = xhm_mode_setup((3, 3), p, model.linb),
@@ -107,7 +146,11 @@ end
 
 function xhm_mode_setup((l, m), p, linb)
     wf = xhm_set_waveform_variables(l, m, p)
-    return (; wf, phase = xhm_get_phase_coefficients(wf, p, linb), amp = xhm_get_amp_coefficients(wf, p))
+    return (;
+        wf,
+        phase = xhm_get_phase_coefficients(wf, p, linb),
+        amp = xhm_get_amp_coefficients(wf, p),
+    )
 end
 
 function xp_sample(k, f)

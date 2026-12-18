@@ -17,7 +17,15 @@ function enzyme_cases(g)
 end
 
 function enzyme_parameters(x, g)
-    p = (; mass_1 = x[1], mass_2 = x[2], a_1 = x[3], a_2 = x[4], luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
+    p = (;
+        mass_1 = x[1],
+        mass_2 = x[2],
+        a_1 = x[3],
+        a_2 = x[4],
+        luminosity_distance = x[5],
+        theta_jn = x[6],
+        phase = x[7],
+    )
     return g isa IMRPhenomXAS_NRTidalv3 ? merge(p, (; lambda_1 = x[8], lambda_2 = x[9])) : p
 end
 
@@ -46,7 +54,13 @@ function enzyme_loss(x, g, outputs)
 end
 
 function reverse_gradient(x, g, outputs)
-    return Enzyme.gradient(Enzyme.Reverse, enzyme_loss, x, Enzyme.Const(g), Enzyme.Const(outputs))[1]
+    return Enzyme.gradient(
+        Enzyme.Reverse,
+        enzyme_loss,
+        x,
+        Enzyme.Const(g),
+        Enzyme.Const(outputs),
+    )[1]
 end
 
 # Direction with distinct entries, so per-component sign errors cannot cancel.

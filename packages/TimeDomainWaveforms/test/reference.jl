@@ -12,11 +12,18 @@ AbstractWaveforms.domain(::LALSamples) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.hphc_td(t::AbstractVector, p::NamedTuple, g::LALSamples) = g.data
 
 function compare_lal(g, id, case)
-    project = joinpath(@__DIR__, "../../../python")
-    script = joinpath(@__DIR__, "reference.py")
+    project = joinpath((@__DIR__), "../../../python")
+    script = joinpath((@__DIR__), "reference.py")
     args = [
-        case.mass_1_msun, case.mass_2_msun, case.spin_1z, case.spin_2z,
-        minimum_frequency(g), reference_frequency(g), case.distance_mpc, case.inclination_rad, case.phase_rad,
+        case.mass_1_msun,
+        case.mass_2_msun,
+        case.spin_1z,
+        case.spin_2z,
+        minimum_frequency(g),
+        reference_frequency(g),
+        case.distance_mpc,
+        case.inclination_rad,
+        case.phase_rad,
     ]
     lines = readlines(`uv run --project $project python $script $(approximant(g)) $args`)
     start = parse(Float64, first(lines))
@@ -27,7 +34,10 @@ function compare_lal(g, id, case)
     @test abs(length(times(s)) - (length(lines) - 1)) <= 1
     # Skip the first sample because LAL rounds epochs and stops its frequency
     # inversion at finite tolerance. Keep the original phase and time origin.
-    samples = permutedims(reduce(hcat, [parse.(Float64, split(line)) for line in lines[3:end]]))
+    samples = permutedims(reduce(
+        hcat,
+        [parse.(Float64, split(line)) for line in lines[3:end]],
+    ))
     ref = LALSamples(samples[:, 1:2])
     t = range(start + dt; step = dt, length = size(ref.data, 1))
     @test hphc(t, p, g) ≈ ref.data rtol = 2.0e-4
@@ -38,10 +48,24 @@ function compare_lal(g, id, case)
             @test r.modes[:, j] ≈ expected rtol = 6.0e-4
         end
     end
-    return test_reference(g, ref, [(id, case)]; grid = t, max_mismatch = 2.0e-8, rtol = 5.0e-4)
+    return test_reference(
+        g,
+        ref,
+        [(id, case)];
+        grid = t,
+        max_mismatch = 2.0e-8,
+        rtol = 5.0e-4,
+    )
 end
 
-const BBH_IDS = ("bbh_equal", "bbh_unequal", "bbh_aligned", "bbh_antialigned", "bbh_high_spin", "bbh_high_ratio")
+const BBH_IDS = (
+    "bbh_equal",
+    "bbh_unequal",
+    "bbh_aligned",
+    "bbh_antialigned",
+    "bbh_high_spin",
+    "bbh_high_ratio",
+)
 @testset "LALSimulation polarizations" begin
     for g in (generator, higher), (id, case) in applicable_cases(g; ids = BBH_IDS)
         @testset "$(approximant(g)) $id" begin

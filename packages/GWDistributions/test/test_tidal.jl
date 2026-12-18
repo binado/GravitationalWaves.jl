@@ -22,7 +22,10 @@ end
     end
     samples = rand(MersenneTwister(9), d, 1000)
     @test all(s -> insupport(d, s), samples)
-    @test ForwardDiff.derivative(λ -> logpdf(UniformTidal(; lambda_max = λ), 10.0), 2000.0) ≈
+    @test ForwardDiff.derivative(
+        λ -> logpdf(UniformTidal(; lambda_max = λ), 10.0),
+        2000.0,
+    ) ≈
         -1 / 2000.0
     @test_throws ArgumentError UniformTidal(; lambda_max = -1.0)
 end

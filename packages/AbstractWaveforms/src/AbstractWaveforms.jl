@@ -1,3 +1,5 @@
+# fatou-ignore-file undefined-name: TimeDomain and FrequencyDomain are defined by the @enum on
+# WaveformDomain below, and Fatou does not model macro-generated names.
 """
     AbstractWaveforms
 
@@ -10,17 +12,41 @@ provides. Uses the MIT GWSeries types, so generic code can depend on it alone.
 """
 module AbstractWaveforms
 
-import GWSeries: minimum_frequency, maximum_frequency
-using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, start_time, reference_time
-using GWSeries: PlanckWindow, apply_window, pad, to_frequencydomain, to_timedomain, nsamples, time_samples
+import GWSeries: maximum_frequency, minimum_frequency
+using GWSeries:
+    FrequencySeries,
+    SpectralGrid,
+    TimeGrid,
+    TimeSeries,
+    channels,
+    frequencies,
+    reference_time,
+    start_time,
+    times
+using GWSeries:
+    PlanckWindow,
+    apply_window,
+    nsamples,
+    pad,
+    time_samples,
+    to_frequencydomain,
+    to_timedomain
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td
 export domain, WaveformDomain, TimeDomain, FrequencyDomain
-export hphc, hphc!, FourierTransformed, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
+export hphc,
+    hphc!,
+    FourierTransformed,
+    amplitude_phase_fd,
+    amplitude_phase_fd!,
+    validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
-export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
+export supports_frequency_domain,
+    supports_time_domain,
+    supports_tides,
+    supports_amplitude_phase
 
 # Backend hooks: implemented by backends, called qualified.
 public hphc_fd, hphc_td, hphc_fd!, hphc_td!
@@ -124,7 +150,12 @@ plus and cross columns and zeros outside waveform support. Use an element type t
 represent the complex polarizations. Native backends write in place; the generic fallback
 checks the shape, evaluates [`hphc_fd`](@ref) once and copies the result with `copyto!`.
 """
-function hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params, g::AbstractWaveformGenerator)
+function hphc_fd!(
+    out::AbstractMatrix,
+    f::AbstractRange{<:Real},
+    params,
+    g::AbstractWaveformGenerator,
+)
     check_destination(out, length(f))
     copyto!(out, hphc_fd(f, params, g))
     return out
@@ -133,9 +164,13 @@ end
 # Explicit, never by broadcasting: a destination must be exactly a one-based (n, 2) matrix.
 function check_destination(out::AbstractMatrix, n::Integer)
     out isa Union{TimeSeries, FrequencySeries} &&
-        throw(ArgumentError("a series destination supplies its own grid; use hphc!(out, params, generator)"))
+        throw(ArgumentError(
+            "a series destination supplies its own grid; use hphc!(out, params, generator)",
+        ))
     axes(out) == (Base.OneTo(n), Base.OneTo(2)) ||
-        throw(DimensionMismatch("polarization destination must be a one-based ($n, 2) matrix, got axes $(axes(out))"))
+        throw(DimensionMismatch(
+            "polarization destination must be a one-based ($n, 2) matrix, got axes $(axes(out))",
+        ))
     return out
 end
 
@@ -156,7 +191,11 @@ function assemble_hphc(amplitude, phase, theta_jn)
     return h
 end
 
-function hphc_fd(f::AbstractRange{<:Real}, params, g::AlignedSpinQuadrupolarWaveformGenerator)
+function hphc_fd(
+    f::AbstractRange{<:Real},
+    params,
+    g::AlignedSpinQuadrupolarWaveformGenerator,
+)
     a = amplitude_phase_fd(f, params, g)
     return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
 end
@@ -172,8 +211,11 @@ Meant to run once on the host, before compiling `hphc_fd` or sampling with it, f
 whose `hphc_fd` does not check parameter values. The fallback accepts everything.
 """
 validate_parameters(f::AbstractRange{<:Real}, params, ::AbstractWaveformGenerator) = nothing
-validate_parameters(f::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator) =
-    validate_parameters(coordinates(f), params, g)
+validate_parameters(
+    f::AbstractVector{<:Real},
+    params,
+    g::AbstractWaveformGenerator,
+) = validate_parameters(coordinates(f), params, g)
 
 """
     approximant(generator) -> String
@@ -274,10 +316,14 @@ Require a nonnegative uniform grid with positive spacing and at least two points
 By default the grid must start at DC.
 """
 function check_frequency_grid(f::AbstractRange{<:Real}; require_dc = true)
-    isfinite(first(f)) && first(f) >= 0 || throw(ArgumentError("invalid starting frequency"))
-    require_dc && !iszero(first(f)) && throw(ArgumentError("frequency grid must start at 0, got $(first(f))"))
+    isfinite(first(f)) && first(f) >= 0 ||
+        throw(ArgumentError("invalid starting frequency"))
+    require_dc &&
+        !iszero(first(f)) &&
+        throw(ArgumentError("frequency grid must start at 0, got $(first(f))"))
     df = step(f)
-    isfinite(df) && df > 0 || throw(ArgumentError("frequency grid must have a positive step, got $df"))
+    isfinite(df) && df > 0 ||
+        throw(ArgumentError("frequency grid must have a positive step, got $df"))
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
     return f
 end
@@ -293,10 +339,17 @@ end
 
 function Base.show(io::IO, g::AbstractWaveformGenerator)
     return print(
-        io, nameof(typeof(g)), "(", repr(approximant(g)),
-        "; reference_frequency=", reference_frequency(g),
-        ", minimum_frequency=", minimum_frequency(g),
-        ", maximum_frequency=", maximum_frequency(g), ")"
+        io,
+        nameof(typeof(g)),
+        "(",
+        repr(approximant(g)),
+        "; reference_frequency=",
+        reference_frequency(g),
+        ", minimum_frequency=",
+        minimum_frequency(g),
+        ", maximum_frequency=",
+        maximum_frequency(g),
+        ")",
     )
 end
 
@@ -307,14 +360,16 @@ coordinates(x::AbstractVector{<:Real}) = uniform_range(x, first(x), last(x))
 
 # The range from `lo` to `hi` that `x` samples, or an error if `x` is not uniformly spaced.
 function uniform_range(x, lo, hi)
-    x isa Union{TimeSeries, FrequencySeries} && throw(ArgumentError("pass times(series) or frequencies(series)"))
+    x isa Union{TimeSeries, FrequencySeries} &&
+        throw(ArgumentError("pass times(series) or frequencies(series)"))
     length(x) >= 2 || throw(ArgumentError("a coordinate vector needs at least two samples"))
     r = range(lo, hi; length = length(x))
     # Allow rounding at the input precision while rejecting discrepancies on the scale of a bin.
     scale = max(abs(float(first(x))), abs(float(last(x))))
     tol = min(abs(step(r)) / 4, 4 * eps(scale))
     for (sample, bin) in zip(x, r)
-        abs(sample - bin) <= tol || throw(ArgumentError("waveform coordinates must be uniformly spaced"))
+        abs(sample - bin) <= tol ||
+            throw(ArgumentError("waveform coordinates must be uniformly spaced"))
     end
     return r
 end
@@ -349,14 +404,20 @@ end
 check_grid(::AbstractVector, g) = nothing
 function check_grid(::TimeGrid, g)
     domain(g) == TimeDomain ||
-        throw(ArgumentError("a TimeGrid holds times, but the generator evaluates frequencies"))
+        throw(ArgumentError(
+            "a TimeGrid holds times, but the generator evaluates frequencies",
+        ))
     return nothing
 end
 function check_grid(grid::SpectralGrid, g)
     domain(g) == FrequencyDomain ||
-        throw(ArgumentError("a SpectralGrid holds frequencies, but the generator evaluates times"))
+        throw(ArgumentError(
+            "a SpectralGrid holds frequencies, but the generator evaluates times",
+        ))
     iszero(start_time(grid)) && iszero(reference_time(grid)) ||
-        throw(ArgumentError("frequency-domain polarizations are referenced to merger; the grid needs start_time = 0 and reference_time = 0, got $(start_time(grid)) and $(reference_time(grid))"))
+        throw(ArgumentError(
+            "frequency-domain polarizations are referenced to merger; the grid needs start_time = 0 and reference_time = 0, got $(start_time(grid)) and $(reference_time(grid))",
+        ))
     return nothing
 end
 
@@ -376,7 +437,8 @@ function time_waveform(grid, params, g; kwargs...)
 end
 
 function hphc(params, g::AbstractWaveformGenerator; dt, kwargs...)
-    domain(g) == TimeDomain || throw(ArgumentError("a frequency-domain generator needs explicit frequencies"))
+    domain(g) == TimeDomain ||
+        throw(ArgumentError("a frequency-domain generator needs explicit frequencies"))
     return hphc_td(g, params; dt, kwargs...)
 end
 
@@ -390,7 +452,13 @@ domain and polarization channels. A typed grid passed as `x` must match the
 generator's domain, as for `hphc`. Frequency destinations must have zero start
 and reference times. Transforms allocate a temporary result.
 """
-function hphc!(out::AbstractMatrix, x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
+function hphc!(
+    out::AbstractMatrix,
+    x::AbstractVector{<:Real},
+    params,
+    g::AbstractWaveformGenerator;
+    kwargs...,
+)
     check_destination(out, length(x))
     check_grid(x, g)
     if domain(g) == FrequencyDomain
@@ -411,14 +479,16 @@ function check_frequencies(f; time_samples = nothing)
 end
 
 function hphc!(out::FrequencySeries, params, g::AbstractWaveformGenerator)
-    domain(g) == FrequencyDomain || throw(ArgumentError("expected a time-domain destination"))
+    domain(g) == FrequencyDomain ||
+        throw(ArgumentError("expected a time-domain destination"))
     check_spectral_destination(out)
     hphc!(parent(out), frequencies(out), params, g)
     return out
 end
 
 function hphc!(out::TimeSeries, params, g::AbstractWaveformGenerator; kwargs...)
-    domain(g) == TimeDomain || throw(ArgumentError("expected a frequency-domain destination"))
+    domain(g) == TimeDomain ||
+        throw(ArgumentError("expected a frequency-domain destination"))
     check_polarization_channels(out)
     hphc!(parent(out), times(out), params, g; kwargs...)
     return out
@@ -426,14 +496,18 @@ end
 
 function check_polarization_channels(out)
     channels(out) == (:plus, :cross) ||
-        throw(ArgumentError("polarization destination needs channels (:plus, :cross), got $(channels(out))"))
+        throw(ArgumentError(
+            "polarization destination needs channels (:plus, :cross), got $(channels(out))",
+        ))
     return out
 end
 
 function check_spectral_destination(out::FrequencySeries)
     check_polarization_channels(out)
     iszero(start_time(out)) && iszero(reference_time(out)) ||
-        throw(ArgumentError("frequency-domain polarizations are referenced to merger; the destination needs start_time = 0 and reference_time = 0, got $(start_time(out)) and $(reference_time(out))"))
+        throw(ArgumentError(
+            "frequency-domain polarizations are referenced to merger; the destination needs start_time = 0 and reference_time = 0, got $(start_time(out)) and $(reference_time(out))",
+        ))
     return out
 end
 

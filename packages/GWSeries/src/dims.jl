@@ -5,10 +5,19 @@ const TimeGridDim = 𝑡{<:Sampled{<:Any, <:TimeGrid}}
 const SpectralGridDim = 𝑓{<:Sampled{<:Any, <:SpectralGrid}}
 const ChannelDim = Var{<:Categorical{Symbol, <:ChannelNames}}
 
-grid_lookup(g::Union{TimeGrid, SpectralGrid}) =
-    Sampled(g; order = ForwardOrdered(), span = Regular(step(g)), sampling = Points(), metadata = NoMetadata())
+grid_lookup(g::Union{TimeGrid, SpectralGrid}) = Sampled(
+    g;
+    order = ForwardOrdered(),
+    span = Regular(step(g)),
+    sampling = Points(),
+    metadata = NoMetadata(),
+)
 # Unordered: channel order is a label, not a sort order, so swapped channels report a value mismatch.
-channel_lookup(c::ChannelNames) = Categorical(c; order = Unordered(), metadata = NoMetadata())
+channel_lookup(c::ChannelNames) = Categorical(
+    c;
+    order = Unordered(),
+    metadata = NoMetadata(),
+)
 
 function check_grid(a::TimeGrid, b::TimeGrid)
     check_reference(a.reference, b.reference)
@@ -25,7 +34,10 @@ function check_grid(a::SpectralGrid, b::SpectralGrid)
 end
 function check_spectral_epoch(a::SpectralGrid, b::SpectralGrid)
     ta, tb = time_samples(a), time_samples(b)
-    ta === nothing || tb === nothing || ta == tb || throw(ArgumentError("original time lengths differ: $ta vs $tb"))
+    ta === nothing ||
+        tb === nothing ||
+        ta == tb ||
+        throw(ArgumentError("original time lengths differ: $ta vs $tb"))
     epoch_spacing = inv(something(ta, tb, max(2 * last(a) / step(a), 1)) * step(a))
     check_coordinate(a.start, b.start, epoch_spacing, "epochs", EPOCH_HINT)
     return nothing

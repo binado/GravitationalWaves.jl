@@ -27,7 +27,10 @@ mass_ratio(mass_1::Number, mass_2::Number) = mass_2 / mass_1
 
 `m₁m₂ / (m₁+m₂)²`, clamped to its maximum 1/4 as bilby does to absorb rounding.
 """
-symmetric_mass_ratio(mass_1::Number, mass_2::Number) = min((mass_1 * mass_2) / (mass_1 + mass_2)^2, 1 / 4)
+symmetric_mass_ratio(mass_1::Number, mass_2::Number) = min(
+    (mass_1 * mass_2) / (mass_1 + mass_2)^2,
+    1 / 4,
+)
 
 """
     reduced_mass(mass_1, mass_2)
@@ -39,7 +42,10 @@ reduced_mass(mass_1::Number, mass_2::Number) = mass_1 * mass_2 / (mass_1 + mass_
 
 Note the argument order is the reverse of bilby's signature, which is keyword-called.
 """
-function total_mass_and_mass_ratio_to_component_masses(total_mass::Number, mass_ratio::Number)
+function total_mass_and_mass_ratio_to_component_masses(
+    total_mass::Number,
+    mass_ratio::Number,
+)
     mass_1 = total_mass / (1 + mass_ratio)
     mass_2 = mass_1 * mass_ratio
     return mass_1, mass_2
@@ -55,7 +61,10 @@ end
 """
     chirp_mass_and_mass_ratio_to_component_masses(chirp_mass, mass_ratio) -> (mass_1, mass_2)
 """
-function chirp_mass_and_mass_ratio_to_component_masses(chirp_mass::Number, mass_ratio::Number)
+function chirp_mass_and_mass_ratio_to_component_masses(
+    chirp_mass::Number,
+    mass_ratio::Number,
+)
     total = chirp_mass_and_mass_ratio_to_total_mass(chirp_mass, mass_ratio)
     return total_mass_and_mass_ratio_to_component_masses(total, mass_ratio)
 end
@@ -63,7 +72,10 @@ end
 """
     chirp_mass_and_total_mass_to_symmetric_mass_ratio(chirp_mass, total_mass)
 """
-function chirp_mass_and_total_mass_to_symmetric_mass_ratio(chirp_mass::Number, total_mass::Number)
+function chirp_mass_and_total_mass_to_symmetric_mass_ratio(
+    chirp_mass::Number,
+    total_mass::Number,
+)
     return (chirp_mass / total_mass)^(5 / 3)
 end
 
@@ -102,11 +114,13 @@ end
 
 `mass_source * (1 + redshift)`.
 """
-source_to_detector_mass(mass_source::Number, redshift::Number) = mass_source * (1 + redshift)
+source_to_detector_mass(mass_source::Number, redshift::Number) = mass_source *
+    (1 + redshift)
 
 """
     detector_to_source_mass(mass_detector, redshift)
 
 `mass_detector / (1 + redshift)`.
 """
-detector_to_source_mass(mass_detector::Number, redshift::Number) = mass_detector / (1 + redshift)
+detector_to_source_mass(mass_detector::Number, redshift::Number) = mass_detector /
+    (1 + redshift)

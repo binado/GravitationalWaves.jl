@@ -76,7 +76,7 @@ def select_matrix(event, changed_files, changed_count=0):
 
 
 def check_status(needs):
-    for job in ("changes", "format"):
+    for job in ("changes", "fatou"):
         if needs[job]["result"] != "success":
             raise ValueError(f"{job} did not succeed: {needs[job]['result']}")
     packages = json.loads(needs["changes"]["outputs"]["packages"])

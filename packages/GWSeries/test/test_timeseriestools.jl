@@ -2,7 +2,12 @@ using TestItems
 
 @testitem "TimeseriesBase coordinates and physical spectra" setup = [Common] begin
     import TimeseriesBase as TB
-    x = TimeSeries(randn(257, 2); start_time = 1126259460.125, sampling_frequency = 128, channels = (:H1, :L1))
+    x = TimeSeries(
+        randn(257, 2);
+        start_time = 1126259460.125,
+        sampling_frequency = 128,
+        channels = (:H1, :L1),
+    )
     @test x isa TB.MultivariateRegular
     @test TB.times(x) === times(x)
     @test TB.samplingrate(x) == 128
@@ -29,8 +34,14 @@ end
 
 @testitem "TimeseriesTools multichannel analysis" setup = [Common] begin
     import TimeseriesTools as TT
+    # fatou-ignore unused-import: loading DSP registers the filter methods used below
     import DSP
-    x = TimeSeries(randn(MersenneTwister(42), 256, 2); start_time = 1126259460.125, sampling_frequency = 128, channels = (:L1, :H1))
+    x = TimeSeries(
+        randn(MersenneTwister(42), 256, 2);
+        start_time = 1126259460.125,
+        sampling_frequency = 128,
+        channels = (:L1, :H1),
+    )
     native = TT.Timeseries(x)
     filtered = TT.bandpass(x, [10.0, 30.0])
     @test grid_metadata(filtered) == grid_metadata(x)

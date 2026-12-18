@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, FlatLCDM, age, E, H₀, Ωₘ, lookback_time
+using BackgroundCosmology: AbstractCosmology, E, FlatLCDM, H₀, age, Ωₘ
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,
@@ -9,7 +9,9 @@ const _LAL_PC_SI = 3.085677581491367278913937957796471611e16
 const _METERS_PER_MPC = _LAL_PC_SI * 1.0e6
 const _SECONDS_PER_GYR = JULIAN_YEAR_SEC * 1.0e9
 
-_hubble_time_gyr(H₀_km_s_mpc::Real) = _METERS_PER_MPC / (1000 * H₀_km_s_mpc) / _SECONDS_PER_GYR
+_hubble_time_gyr(H₀_km_s_mpc::Real) = _METERS_PER_MPC /
+    (1000 * H₀_km_s_mpc) /
+    _SECONDS_PER_GYR
 
 """
     _redshift_at_lookback_time(c, t) -> Real

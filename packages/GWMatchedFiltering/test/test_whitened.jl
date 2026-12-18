@@ -23,14 +23,19 @@ end
     @test matched_filter_snr(h, im .* h, W, df) ≈ im * sqrt(6)
     @test optimal_snr(zero(h), W, df) == 0
     @test_throws DomainError check_template(zero(h), W, df)
-    @test_throws DimensionMismatch check_template(ComplexF64[1 1; 1 1; 1 1; 1 1; 1 1], W, df)
+    @test_throws DimensionMismatch check_template(
+        ComplexF64[1 1; 1 1; 1 1; 1 1; 1 1],
+        W,
+        df,
+    )
     @test check_template(h, W, df) === nothing
     @test isnan(matched_filter_snr(zero(h), d, W, df))
     @test residual_squared(d, h, W, df) ≈ 6
     stats = likelihood_statistics(h, d, W, df)
     @test stats.h_inner_d ≈ 12 && stats.h_inner_h ≈ 6
     @test log_likelihood_ratio(h, d, W, df) ≈ 9
-    @test log_likelihood_ratio(h, d, W, df) ≈ (optimal_snr_squared(d, W, df) - residual_squared(d, h, W, df)) / 2
+    @test log_likelihood_ratio(h, d, W, df) ≈
+        (optimal_snr_squared(d, W, df) - residual_squared(d, h, W, df)) / 2
 
     # Zero weights mark inactive bins.
     W0 = copy(W)
@@ -92,7 +97,7 @@ end
     h = randn(rng, ComplexF64, nf, 2)
     d = randn(rng, ComplexF64, nf, 2)
     Wd = whitening_diagonal(1 .+ rand(rng, nf, 2))
-    @test GWMatchedFiltering.whitened_contraction(h, d, Wd) ≈ sum(conj.(h) .* Wd .^ 2 .* d)
+    @test GWMatchedFiltering.whitened_contraction(h, d, Wd) ≈ sum(conj.(h) .* Wd.^2 .* d)
     S0 = ComplexF64[2 0.3 + 0.4im; 0.3 - 0.4im 1]
     Wb = whitening_blocks(repeat(S0, 1, 1, nf))
     Wb[:, :, [1, nf]] .= 0
@@ -101,8 +106,10 @@ end
     @test GWMatchedFiltering.whitened_contraction(h, d, Wb) ≈ oracle
     @test dot(h, NoiseMetric(Wb, 0.5), d) ≈ 2oracle
     # Views take the same kernels as arrays.
-    @test complex_inner_product(view(h, :, :), view(d, :, :), Wb, 0.25) ≈ complex_inner_product(h, d, Wb, 0.25)
-    @test optimal_snr_squared(h .* 1.0e-22, Wd, 0.25) ≈ 1.0e-44 * optimal_snr_squared(h, Wd, 0.25)
+    @test complex_inner_product(view(h, :, :), view(d, :, :), Wb, 0.25) ≈
+        complex_inner_product(h, d, Wb, 0.25)
+    @test optimal_snr_squared(h .* 1.0e-22, Wd, 0.25) ≈
+        1.0e-44 * optimal_snr_squared(h, Wd, 0.25)
     @test GWMatchedFiltering.filter_structure(Wd) isa GWMatchedFiltering.DiagonalFilter
     @test GWMatchedFiltering.filter_structure(Wb) isa GWMatchedFiltering.BlockFilter
 end
@@ -161,7 +168,11 @@ end
     # Shape and rank mismatches throw DimensionMismatch without mutating out.
     @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(d)), d, Wd)
     @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(d)), d, Wb)
-    @test_throws DimensionMismatch whiten!(Vector{ComplexF64}(undef, length(data_view)), data_view, weights_view)
+    @test_throws DimensionMismatch whiten!(
+        Vector{ComplexF64}(undef, length(data_view)),
+        data_view,
+        weights_view,
+    )
     @test_throws DimensionMismatch whiten!(similar(d, nf, 1), d1, Wd[:, 1])
     for W in (Wd, Wb)
         for bad_out in (
@@ -184,5 +195,6 @@ end
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wd)
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wb)
     # Whitened Euclidean sums reproduce the inner product.
-    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈ complex_inner_product(d, d, Wb, 0.5)
+    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈
+        complex_inner_product(d, d, Wb, 0.5)
 end

@@ -13,7 +13,7 @@ function test_compiled(g)
     for outputs in (enzyme_outputs, enzyme_inplace)
         # Allow scalar reads of the short parameter vector during tracing.
         forward = @allowscalar @compile outputs(x0, g)
-        reverse = @allowscalar @compile reverse_gradient(x0, g, outputs)
+        reverse_compiled = @allowscalar @compile reverse_gradient(x0, g, outputs)
         for x in cases
             input = Reactant.to_rarray(x)
             expected = enzyme_outputs(x, g)
@@ -23,7 +23,7 @@ function test_compiled(g)
                 @test all(iszero, host[iszero.(reference)])
             end
             ref = ForwardDiff.gradient(y -> enzyme_loss(y, g, enzyme_outputs), x)
-            actual = Array(reverse(input, g, outputs))
+            actual = Array(reverse_compiled(input, g, outputs))
             @test all(isfinite, actual)
             @test all(isapprox.(actual, ref; rtol = 1.0e-6, atol = 1.0e-9))
         end
@@ -43,8 +43,13 @@ end
     f = 17.5:1.0:1024.5
     g = IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = 500.0)
     p = (;
-        chirp_mass = 28.0, mass_ratio = 0.8, a_1 = 0.3, a_2 = 0.2,
-        luminosity_distance = 450.0, theta_jn = 0.7, phase = 1.1,
+        chirp_mass = 28.0,
+        mass_ratio = 0.8,
+        a_1 = 0.3,
+        a_2 = 0.2,
+        luminosity_distance = 450.0,
+        theta_jn = 0.7,
+        phase = 1.1,
     )
     traced = Reactant.to_rarray(p; track_numbers = true)
     h = @jit hphc(f, traced, g)
@@ -72,8 +77,17 @@ taper(x) = (
 )
 
 @testset "Traced branch replacements" begin
-    @testset "xas_isco" test_scalar(isco, [-0.9, -0.3, -1.0e-3, -5.0e-5, 0.0, 5.0e-5, 1.0e-3, 0.3, 0.9])
+    @testset "xas_isco" test_scalar(
+        isco,
+        [-0.9, -0.3, -1.0e-3, -5.0e-5, 0.0, 5.0e-5, 1.0e-3, 0.3, 0.9],
+    )
     @testset "xas_peak_shift" test_scalar(peak_shift, [-0.9, -0.2, 0.2, 0.9, 1.0, 1.5, 4.0])
-    @testset "tidal_quadrupole_octupole" test_scalar(quadrupole_octupole, [0.0, 0.5, 0.999, 1.0, 1.001, 50.0, 500.0])
-    @testset "planck_taper" test_scalar(taper, [0.5, 1.0, 1.001, 1.25, 1.5, 1.999, 2.0, 2.5])
+    @testset "tidal_quadrupole_octupole" test_scalar(
+        quadrupole_octupole,
+        [0.0, 0.5, 0.999, 1.0, 1.001, 50.0, 500.0],
+    )
+    @testset "planck_taper" test_scalar(
+        taper,
+        [0.5, 1.0, 1.001, 1.25, 1.5, 1.999, 2.0, 2.5],
+    )
 end

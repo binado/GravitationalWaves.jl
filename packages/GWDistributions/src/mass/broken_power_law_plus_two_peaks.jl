@@ -26,39 +26,47 @@ at or above `low + δ`. `δ == 0` is treated as a hard step to one at `low`.
 """
 planck_taper(m::Real, low::Real, δ::Real) = exp(_log_planck_taper(m, low, δ))
 
-struct DefaultBBHPrimaryMass{T <: Real, B, G, N <: Real} <:
-    ContinuousUnivariateDistribution
+struct DefaultBBHPrimaryMass{T <: Real, B, G, N <: Real} <: ContinuousUnivariateDistribution
     m1_low::T
     δm1::T
     λ0::T
     λ1::T
     λ2::T
     m_high::T
-    broken::B   # untapered broken power law (weight λ0)
-    peak1::G    # truncated Gaussian peak (weight λ1)
-    peak2::G    # truncated Gaussian peak (weight λ2)
+    broken::B # untapered broken power law (weight λ0)
+    peak1::G  # truncated Gaussian peak (weight λ1)
+    peak2::G  # truncated Gaussian peak (weight λ2)
     log_taper_norm::N
 end
 
 function DefaultBBHPrimaryMass(;
-        α1::Real,
-        α2::Real,
-        m_break::Real,
-        μ1::Real,
-        σ1::Real,
-        μ2::Real,
-        σ2::Real,
-        m1_low::Real,
-        δm1::Real,
-        λ0::Real,
-        λ1::Real,
-        m_high::Real = DEFAULT_BBH_M_HIGH
-    )
+    α1::Real,
+    α2::Real,
+    m_break::Real,
+    μ1::Real,
+    σ1::Real,
+    μ2::Real,
+    σ2::Real,
+    m1_low::Real,
+    δm1::Real,
+    λ0::Real,
+    λ1::Real,
+    m_high::Real = DEFAULT_BBH_M_HIGH,
+)
     T = promote_type(
         Float64,
-        typeof(α1), typeof(α2), typeof(m_break), typeof(μ1), typeof(σ1),
-        typeof(μ2), typeof(σ2), typeof(m1_low), typeof(δm1), typeof(λ0),
-        typeof(λ1), typeof(m_high)
+        typeof(α1),
+        typeof(α2),
+        typeof(m_break),
+        typeof(μ1),
+        typeof(σ1),
+        typeof(μ2),
+        typeof(σ2),
+        typeof(m1_low),
+        typeof(δm1),
+        typeof(λ0),
+        typeof(λ1),
+        typeof(m_high),
     )
     α1 = T(α1)
     α2 = T(α2)
@@ -74,30 +82,55 @@ function DefaultBBHPrimaryMass(;
     λ2 = one(T) - λ0 - λ1
     m_high = T(m_high)
     _validate_primary_parameters(m1_low, m_break, m_high, σ1, σ2, δm1, λ0, λ1, λ2)
-    broken, peak1,
-        peak2 = _primary_components(
-        α1, α2, m_break, μ1, σ1, μ2, σ2, m1_low, m_high
+    broken, peak1, peak2 = _primary_components(
+        α1,
+        α2,
+        m_break,
+        μ1,
+        σ1,
+        μ2,
+        σ2,
+        m1_low,
+        m_high,
     )
     primary = DefaultBBHPrimaryMass{T, typeof(broken), typeof(peak1), T}(
-        m1_low, δm1, λ0, λ1, λ2, m_high, broken, peak1, peak2, zero(T)
+        m1_low,
+        δm1,
+        λ0,
+        λ1,
+        λ2,
+        m_high,
+        broken,
+        peak1,
+        peak2,
+        zero(T),
     )
     log_taper_norm = log(_primary_taper_normalizer(primary))
     return DefaultBBHPrimaryMass{T, typeof(broken), typeof(peak1), T}(
-        m1_low, δm1, λ0, λ1, λ2, m_high, broken, peak1, peak2, log_taper_norm
+        m1_low,
+        δm1,
+        λ0,
+        λ1,
+        λ2,
+        m_high,
+        broken,
+        peak1,
+        peak2,
+        log_taper_norm,
     )
 end
 
 function _validate_primary_parameters(
-        m1_low::Real,
-        m_break::Real,
-        m_high::Real,
-        σ1::Real,
-        σ2::Real,
-        δm1::Real,
-        λ0::Real,
-        λ1::Real,
-        λ2::Real
-    )
+    m1_low::Real,
+    m_break::Real,
+    m_high::Real,
+    σ1::Real,
+    σ2::Real,
+    δm1::Real,
+    λ0::Real,
+    λ1::Real,
+    λ2::Real,
+)
     0 < m1_low < m_break < m_high ||
         throw(ArgumentError("mass bounds must satisfy 0 < m1_low < m_break < m_high"))
     σ1 > 0 || throw(ArgumentError("σ1 must be positive"))
@@ -106,8 +139,7 @@ function _validate_primary_parameters(
     λ0 >= 0 || throw(ArgumentError("λ0 must be non-negative"))
     λ1 >= 0 || throw(ArgumentError("λ1 must be non-negative"))
     λ2 >= 0 || throw(ArgumentError("1 - λ0 - λ1 must be non-negative"))
-    λ0 + λ1 + λ2 > 0 ||
-        throw(ArgumentError("at least one mixture weight must be positive"))
+    λ0 + λ1 + λ2 > 0 || throw(ArgumentError("at least one mixture weight must be positive"))
     return nothing
 end
 
@@ -121,16 +153,16 @@ function Distributions.insupport(d::DefaultBBHPrimaryMass, value::Real)
 end
 
 function _primary_components(
-        α1::Real,
-        α2::Real,
-        m_break::Real,
-        μ1::Real,
-        σ1::Real,
-        μ2::Real,
-        σ2::Real,
-        m1_low::Real,
-        m_high::Real
-    )
+    α1::Real,
+    α2::Real,
+    m_break::Real,
+    μ1::Real,
+    σ1::Real,
+    μ2::Real,
+    σ2::Real,
+    m1_low::Real,
+    m_high::Real,
+)
     broken = BrokenPowerLaw(α1, α2, m_break, m1_low, m_high)
     peak1 = truncated(Normal(μ1, σ1), m1_low, m_high)
     peak2 = truncated(Normal(μ2, σ2), m1_low, m_high)
@@ -151,7 +183,7 @@ end
     return _logsumexp3(
         log(d.λ0) + logpdf(d.broken, m),
         log(d.λ1) + logpdf(d.peak1, m),
-        log(d.λ2) + logpdf(d.peak2, m)
+        log(d.λ2) + logpdf(d.peak2, m),
     )
 end
 
@@ -218,27 +250,42 @@ struct DefaultBBHMassPair{P <: DefaultBBHPrimaryMass, T <: Real} <:
 end
 
 function DefaultBBHMassPair(;
-        α1::Real,
-        α2::Real,
-        m_break::Real,
-        μ1::Real,
-        σ1::Real,
-        μ2::Real,
-        σ2::Real,
-        m1_low::Real,
-        δm1::Real,
-        λ0::Real,
-        λ1::Real,
-        βq::Real,
-        m2_low::Real,
-        δm2::Real,
-        m_high::Real = DEFAULT_BBH_M_HIGH
-    )
+    α1::Real,
+    α2::Real,
+    m_break::Real,
+    μ1::Real,
+    σ1::Real,
+    μ2::Real,
+    σ2::Real,
+    m1_low::Real,
+    δm1::Real,
+    λ0::Real,
+    λ1::Real,
+    βq::Real,
+    m2_low::Real,
+    δm2::Real,
+    m_high::Real = DEFAULT_BBH_M_HIGH,
+)
     primary = DefaultBBHPrimaryMass(;
-        α1, α2, m_break, μ1, σ1, μ2, σ2, m1_low, δm1, λ0, λ1, m_high
+        α1,
+        α2,
+        m_break,
+        μ1,
+        σ1,
+        μ2,
+        σ2,
+        m1_low,
+        δm1,
+        λ0,
+        λ1,
+        m_high,
     )
     T = promote_type(
-        Float64, typeof(primary.m1_low), typeof(βq), typeof(m2_low), typeof(δm2)
+        Float64,
+        typeof(primary.m1_low),
+        typeof(βq),
+        typeof(m2_low),
+        typeof(δm2),
     )
     d = DefaultBBHMassPair(primary, T(βq), T(m2_low), T(δm2))
     _validate_mass_pair(d)
@@ -276,12 +323,12 @@ end
 @inline _gauss_rule(::Val{N}) where {N} = gausslegendre(N)
 
 function _q_planck_taper_band_integral(
-        q_low::Real,
-        δq::Real,
-        βq::Real,
-        h::Real,
-        order::Val{N} = Val(16)
-    ) where {N}
+    q_low::Real,
+    δq::Real,
+    βq::Real,
+    h::Real,
+    order::Val{N} = Val(16),
+) where {N}
     T = promote_type(typeof(q_low), typeof(δq), typeof(βq), typeof(h))
     h > 0 || return zero(T)
     x, w = _gauss_rule(order)
@@ -343,7 +390,6 @@ function Random.rand(rng::AbstractRNG, d::DefaultBBHPrimaryMass)
         m1 < d.m_high || continue
         rand(rng) <= planck_taper(m1, d.m1_low, d.δm1) && return m1
     end
-    return
 end
 
 function _rand_q_power(rng::AbstractRNG, βq::Real, q_low::Real)
@@ -362,7 +408,6 @@ function _rand_q(rng::AbstractRNG, d::DefaultBBHMassPair, m1::Real)
         q = _rand_q_power(rng, d.βq, q_low)
         rand(rng) <= planck_taper(q * m1, d.m2_low, d.δm2) && return q
     end
-    return
 end
 
 function Random.rand(rng::AbstractRNG, d::DefaultBBHMassPair)
@@ -372,10 +417,10 @@ function Random.rand(rng::AbstractRNG, d::DefaultBBHMassPair)
 end
 
 function Distributions._rand!(
-        rng::AbstractRNG,
-        d::DefaultBBHMassPair,
-        x::AbstractVector{<:Real}
-    )
+    rng::AbstractRNG,
+    d::DefaultBBHMassPair,
+    x::AbstractVector{<:Real},
+)
     length(x) == 2 || throw(ArgumentError("DEFAULT BBH mass pair expects length-2 output"))
     sample = rand(rng, d)
     x[1] = sample[1]

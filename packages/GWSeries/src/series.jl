@@ -7,13 +7,17 @@ const ChannelRefDims = Union{Tuple{}, Tuple{ChannelDim}}
 
 function check_dims(a::AbstractMatrix, grid, names::ChannelNames)
     Base.require_one_based_indexing(a)
-    size(a) == (length(grid), length(names)) || throw(DimensionMismatch("storage size $(size(a)) does not match the grid and channels"))
+    size(a) == (length(grid), length(names)) ||
+        throw(DimensionMismatch(
+            "storage size $(size(a)) does not match the grid and channels",
+        ))
     allunique(names) || throw(ArgumentError("channel names must be unique"))
     return nothing
 end
 function check_dims(a::AbstractVector, grid, ::ChannelNames{1})
     Base.require_one_based_indexing(a)
-    size(a) == (length(grid),) || throw(DimensionMismatch("storage size $(size(a)) does not match the grid"))
+    size(a) == (length(grid),) ||
+        throw(DimensionMismatch("storage size $(size(a)) does not match the grid"))
     return nothing
 end
 
@@ -38,14 +42,26 @@ the range needs at least two samples; a `Symbol` makes a univariate series and a
 vector of names a matrix series, also when the range is a [`TimeGrid`](@ref). The
 absolute start is [`epoch`](@ref) `= reference_time + start_time`.
 """
-struct TimeSeries{T, N, A <: AbstractVecOrMat{T}, D <: Union{TimeDims, TimeDims1}, R <: ChannelRefDims} <: AbstractSeries{T, N, D, A}
+struct TimeSeries{
+    T,
+    N,
+    A <: AbstractVecOrMat{T},
+    D <: Union{TimeDims, TimeDims1},
+    R <: ChannelRefDims,
+} <:
+    AbstractSeries{T, N, D, A}
     data::A
     dims::D
     refdims::R
     function TimeSeries(a::AbstractMatrix{T}, d::TimeDims, ::Validated) where {T}
         return new{T, 2, typeof(a), typeof(d), Tuple{}}(a, d, ())
     end
-    function TimeSeries(a::AbstractVector{T}, d::TimeDims1, r::Tuple{ChannelDim}, ::Validated) where {T}
+    function TimeSeries(
+        a::AbstractVector{T},
+        d::TimeDims1,
+        r::Tuple{ChannelDim},
+        ::Validated,
+    ) where {T}
         return new{T, 1, typeof(a), typeof(d), typeof(r)}(a, d, r)
     end
 end
@@ -68,14 +84,26 @@ transforms need an explicit length.
 The phases refer to the time `start_time` relative to `reference_time` (the start of the
 transformed time series).
 """
-struct FrequencySeries{T, N, A <: AbstractVecOrMat{T}, D <: Union{FrequencyDims, FrequencyDims1}, R <: ChannelRefDims} <: AbstractSeries{T, N, D, A}
+struct FrequencySeries{
+    T,
+    N,
+    A <: AbstractVecOrMat{T},
+    D <: Union{FrequencyDims, FrequencyDims1},
+    R <: ChannelRefDims,
+} <:
+    AbstractSeries{T, N, D, A}
     data::A
     dims::D
     refdims::R
     function FrequencySeries(a::AbstractMatrix{T}, d::FrequencyDims, ::Validated) where {T}
         return new{T, 2, typeof(a), typeof(d), Tuple{}}(a, d, ())
     end
-    function FrequencySeries(a::AbstractVector{T}, d::FrequencyDims1, r::Tuple{ChannelDim}, ::Validated) where {T}
+    function FrequencySeries(
+        a::AbstractVector{T},
+        d::FrequencyDims1,
+        r::Tuple{ChannelDim},
+        ::Validated,
+    ) where {T}
         return new{T, 1, typeof(a), typeof(d), typeof(r)}(a, d, r)
     end
 end
@@ -91,13 +119,23 @@ function TimeSeries(a::AbstractVector, grid::TimeGrid, names::ChannelNames{1})
     d = DD.format((𝑡(grid_lookup(grid)),), a)
     return TimeSeries(a, d, (Var(channel_lookup(names)),), Validated())
 end
-TimeSeries(a::AbstractArray, grid::TimeGrid, name::Symbol) = TimeSeries(a, grid, ChannelNames((name,)))
+TimeSeries(a::AbstractArray, grid::TimeGrid, name::Symbol) = TimeSeries(
+    a,
+    grid,
+    ChannelNames((name,)),
+)
 
 # Metadata of a univariate series names its `channel`; a matrix series lists `channels`.
-TimeSeries(a::AbstractMatrix, m::NamedTuple, ::Validated) =
-    TimeSeries(a, TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time), ChannelNames(m.channels))
-TimeSeries(a::AbstractVector, m::NamedTuple, ::Validated) =
-    TimeSeries(a, TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time), m.channel)
+TimeSeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = TimeSeries(
+    a,
+    TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time),
+    ChannelNames(m.channels),
+)
+TimeSeries(a::AbstractVector, m::NamedTuple, ::Validated) = TimeSeries(
+    a,
+    TimeGrid(m.start_time, m.sampling_interval, size(a, 1); reference = m.reference_time),
+    m.channel,
+)
 function FrequencySeries(a::AbstractMatrix, grid::SpectralGrid, names::ChannelNames)
     check_dims(a, grid, names)
     d = DD.format((𝑓(grid_lookup(grid)), Var(channel_lookup(names))), a)
@@ -108,35 +146,90 @@ function FrequencySeries(a::AbstractVector, grid::SpectralGrid, names::ChannelNa
     d = DD.format((𝑓(grid_lookup(grid)),), a)
     return FrequencySeries(a, d, (Var(channel_lookup(names)),), Validated())
 end
-FrequencySeries(a::AbstractArray, grid::SpectralGrid, name::Symbol) = FrequencySeries(a, grid, ChannelNames((name,)))
+FrequencySeries(a::AbstractArray, grid::SpectralGrid, name::Symbol) = FrequencySeries(
+    a,
+    grid,
+    ChannelNames((name,)),
+)
 
-spectral_grid(a, m) = SpectralGrid(m.frequency_spacing, size(a, 1), m.start_time, m.time_samples; minimum_frequency = m.minimum_frequency, reference = m.reference_time)
-FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), ChannelNames(m.channels))
-FrequencySeries(a::AbstractVector, m::NamedTuple, ::Validated) = FrequencySeries(a, spectral_grid(a, m), m.channel)
+spectral_grid(a, m) = SpectralGrid(
+    m.frequency_spacing,
+    size(a, 1),
+    m.start_time,
+    m.time_samples;
+    minimum_frequency = m.minimum_frequency,
+    reference = m.reference_time,
+)
+FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = FrequencySeries(
+    a,
+    spectral_grid(a, m),
+    ChannelNames(m.channels),
+)
+FrequencySeries(a::AbstractVector, m::NamedTuple, ::Validated) = FrequencySeries(
+    a,
+    spectral_grid(a, m),
+    m.channel,
+)
 
 # Grids are ranges too; a grid with plain channel names must keep its reference. As for the
 # range forms below, a tuple or vector of names always gives a matrix series.
-TimeSeries(a::AbstractArray, grid::TimeGrid, names) = TimeSeries(matrix_storage(a), grid, ChannelNames(channel_order(names)))
-FrequencySeries(a::AbstractArray, grid::SpectralGrid, names) = FrequencySeries(matrix_storage(a), grid, ChannelNames(channel_order(names)))
+TimeSeries(a::AbstractArray, grid::TimeGrid, names) = TimeSeries(
+    matrix_storage(a),
+    grid,
+    ChannelNames(channel_order(names)),
+)
+FrequencySeries(a::AbstractArray, grid::SpectralGrid, names) = FrequencySeries(
+    matrix_storage(a),
+    grid,
+    ChannelNames(channel_order(names)),
+)
 # `ChannelNames` is a vector of names too, so it would match the methods above and recurse
 # forever; reaching these means no method above fits the storage and the channels.
-TimeSeries(a::AbstractArray, ::TimeGrid, names::ChannelNames) = throw(storage_channels_mismatch(a, names))
-FrequencySeries(a::AbstractArray, ::SpectralGrid, names::ChannelNames) = throw(storage_channels_mismatch(a, names))
-storage_channels_mismatch(a, names) =
-    DimensionMismatch("storage of size $(size(a)) cannot hold the $(length(names)) channel(s) $(Tuple(names)); use a vector for one channel and a matrix with one column per channel")
+TimeSeries(a::AbstractArray, ::TimeGrid, names::ChannelNames) = throw(
+    storage_channels_mismatch(a, names),
+)
+FrequencySeries(a::AbstractArray, ::SpectralGrid, names::ChannelNames) = throw(
+    storage_channels_mismatch(a, names),
+)
+storage_channels_mismatch(a, names) = DimensionMismatch(
+    "storage of size $(size(a)) cannot hold the $(length(names)) channel(s) $(Tuple(names)); use a vector for one channel and a matrix with one column per channel",
+)
 
 function check_range_length(a, r, spacing = "sampling_interval")
-    length(r) == size(a, 1) || throw(DimensionMismatch("range length $(length(r)) does not match the number of rows $(size(a, 1))"))
-    length(r) >= 2 || throw(ArgumentError("a range of $(length(r)) sample(s) has no spacing; use the keyword form with `$spacing`"))
+    length(r) == size(a, 1) ||
+        throw(DimensionMismatch(
+            "range length $(length(r)) does not match the number of rows $(size(a, 1))",
+        ))
+    length(r) >= 2 ||
+        throw(ArgumentError(
+            "a range of $(length(r)) sample(s) has no spacing; use the keyword form with `$spacing`",
+        ))
     return nothing
 end
-function TimeSeries(a::AbstractArray, t::AbstractRange, channel::Symbol; reference_time = 0.0)
+function TimeSeries(
+    a::AbstractArray,
+    t::AbstractRange,
+    channel::Symbol;
+    reference_time = 0.0,
+)
     check_range_length(a, t)
-    return TimeSeries(a; channel, start_time = first(t), sampling_interval = step(t), reference_time)
+    return TimeSeries(
+        a;
+        channel,
+        start_time = first(t),
+        sampling_interval = step(t),
+        reference_time,
+    )
 end
 function TimeSeries(a::AbstractArray, t::AbstractRange, channels; reference_time = 0.0)
     check_range_length(a, t)
-    return TimeSeries(a; channels, start_time = first(t), sampling_interval = step(t), reference_time)
+    return TimeSeries(
+        a;
+        channels,
+        start_time = first(t),
+        sampling_interval = step(t),
+        reference_time,
+    )
 end
 function FrequencySeries(a::AbstractArray, f::AbstractRange, channel::Symbol; kwargs...)
     check_range_length(a, f, "frequency_spacing")
@@ -154,7 +247,9 @@ matrix_storage(a::AbstractMatrix{<:Number}) = a
 matrix_storage(a::AbstractVector{<:Number}) = reshape(a, :, 1)
 matrix_storage(a) = throw(ArgumentError("samples must be a numeric vector or matrix"))
 vector_storage(a::AbstractVector{<:Number}) = a
-vector_storage(a) = throw(ArgumentError("a univariate series (`channel` keyword) needs a numeric vector; use `channels` for matrices"))
+vector_storage(a) = throw(ArgumentError(
+    "a univariate series (`channel` keyword) needs a numeric vector; use `channels` for matrices",
+))
 
 """
 Resolve the `channel` (univariate) and `channels` keywords into `(storage, channels)`: a
@@ -183,25 +278,42 @@ function start_and_reference(start_time, reference_time)
 end
 
 """Validated `(start_time, reference_time, sampling_interval, channels)` keywords; exactly one of `sampling_interval` and `sampling_frequency` is required."""
-function time_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, channels, sampling_interval = nothing, sampling_frequency = nothing)
+function time_metadata(;
+    start_time::Real = 0.0,
+    reference_time::Real = 0.0,
+    channels,
+    sampling_interval = nothing,
+    sampling_frequency = nothing,
+)
     (sampling_interval === nothing) != (sampling_frequency === nothing) ||
-        throw(ArgumentError("supply exactly one of sampling_interval and sampling_frequency"))
+        throw(ArgumentError(
+            "supply exactly one of sampling_interval and sampling_frequency",
+        ))
     t0, ref = start_and_reference(start_time, reference_time)
     spacing = if sampling_interval === nothing
         fs = metadata_value(sampling_frequency)
-        isfinite(fs) && fs > 0 || throw(ArgumentError("sampling frequency must be finite and positive"))
+        isfinite(fs) && fs > 0 ||
+            throw(ArgumentError("sampling frequency must be finite and positive"))
         inv(fs)
     else
         metadata_value(sampling_interval)
     end
-    isfinite(spacing) && spacing > 0 || throw(ArgumentError("sampling interval must be finite and positive"))
-    return (; start_time = t0, reference_time = ref, sampling_interval = spacing, channels = channel_order(channels))
+    isfinite(spacing) && spacing > 0 ||
+        throw(ArgumentError("sampling interval must be finite and positive"))
+    return (;
+        start_time = t0,
+        reference_time = ref,
+        sampling_interval = spacing,
+        channels = channel_order(channels),
+    )
 end
 
 # The absolute `epoch` keyword of GWSeries 0.2 would otherwise fail inside the metadata helpers.
 function check_keywords(kwargs)
     haskey(kwargs, :epoch) &&
-        throw(ArgumentError("the `epoch` keyword was removed in GWSeries 0.3; use `start_time` and `reference_time` (see the migration guide in the GWSeries README)"))
+        throw(ArgumentError(
+            "the `epoch` keyword was removed in GWSeries 0.3; use `start_time` and `reference_time` (see the migration guide in the GWSeries README)",
+        ))
     return nothing
 end
 
@@ -216,24 +328,50 @@ function TimeSeries(a; channel = nothing, channels = nothing, kwargs...)
 end
 
 """Validated `(start_time, reference_time, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
-function frequency_metadata(; start_time::Real = 0.0, reference_time::Real = 0.0, channels, frequency_spacing::Real, minimum_frequency::Real = 0, time_samples::Union{Nothing, Integer} = nothing)
+function frequency_metadata(;
+    start_time::Real = 0.0,
+    reference_time::Real = 0.0,
+    channels,
+    frequency_spacing::Real,
+    minimum_frequency::Real = 0,
+    time_samples::Union{Nothing, Integer} = nothing,
+)
     f0 = metadata_value(minimum_frequency)
     t0, ref = start_and_reference(start_time, reference_time)
     df = metadata_value(frequency_spacing)
     check_spectral_metadata(f0, df, t0, time_samples, ref)
-    return (; start_time = t0, reference_time = ref, frequency_spacing = df, minimum_frequency = f0, channels = channel_order(channels), time_samples = time_samples === nothing ? nothing : Int(time_samples))
+    return (;
+        start_time = t0,
+        reference_time = ref,
+        frequency_spacing = df,
+        minimum_frequency = f0,
+        channels = channel_order(channels),
+        time_samples = time_samples === nothing ? nothing : Int(time_samples),
+    )
 end
 
-function FrequencySeries(a; frequencies::Union{Nothing, AbstractRange} = nothing, channel = nothing, channels = nothing, kwargs...)
+function FrequencySeries(
+    a;
+    frequencies::Union{Nothing, AbstractRange} = nothing,
+    channel = nothing,
+    channels = nothing,
+    kwargs...,
+)
     check_keywords(kwargs)
     data, names = series_storage(a, channel, channels)
     m = if frequencies === nothing
         frequency_metadata(; kwargs..., channels = names)
     else
-        length(frequencies) == size(data, 1) || throw(DimensionMismatch("frequency range must match the number of rows"))
+        length(frequencies) == size(data, 1) ||
+            throw(DimensionMismatch("frequency range must match the number of rows"))
         (haskey(kwargs, :frequency_spacing) || haskey(kwargs, :minimum_frequency)) &&
             throw(ArgumentError("supply frequencies or the origin and spacing separately"))
-        frequency_metadata(; minimum_frequency = first(frequencies), frequency_spacing = step(frequencies), kwargs..., channels = names)
+        frequency_metadata(;
+            minimum_frequency = first(frequencies),
+            frequency_spacing = step(frequencies),
+            kwargs...,
+            channels = names,
+        )
     end
     check_storage(data, m.channels)
     return FrequencySeries(data, univariate_metadata(m, data), Validated())
@@ -241,7 +379,8 @@ end
 
 function check_storage(a, names)
     Base.require_one_based_indexing(a)
-    length(names) == size(a, 2) || throw(DimensionMismatch("channel count does not match storage"))
+    length(names) == size(a, 2) ||
+        throw(DimensionMismatch("channel count does not match storage"))
     return nothing
 end
 
@@ -252,25 +391,61 @@ DD.metadata(::AbstractSeries) = NoMetadata()
 
 # Every DD result path (broadcast, similar, slicing, reductions, products) rebuilds from the
 # source array, so this one method decides whether a result is still a series.
-DD.rebuild(::AbstractSeries, data, dims::Tuple, refdims, name, metadata) =
-    rebuild_series(data, dims, refdims, name, metadata)
-DD.rebuild(A::AbstractSeries; data = parent(A), dims = DD.dims(A), refdims = DD.refdims(A), name = NoName(), metadata = NoMetadata(), kw...) =
-    rebuild_series(data, dims, refdims, name, metadata)
+DD.rebuild(::AbstractSeries, data, dims::Tuple, refdims, name, metadata) = rebuild_series(
+    data,
+    dims,
+    refdims,
+    name,
+    metadata,
+)
+DD.rebuild(
+    A::AbstractSeries;
+    data = parent(A),
+    dims = DD.dims(A),
+    refdims = DD.refdims(A),
+    name = NoName(),
+    metadata = NoMetadata(),
+    kw...,
+) = rebuild_series(data, dims, refdims, name, metadata)
 function canonical_dims(d::Union{TimeDims, TimeDims1, FrequencyDims, FrequencyDims1})
     l = lookup(first(d))
-    return DD.order(l) isa ForwardOrdered && DD.span(l) isa Regular &&
-        isequal(step(DD.span(l)), step(parent(l))) && DD.sampling(l) isa Points &&
+    return DD.order(l) isa ForwardOrdered &&
+        DD.span(l) isa Regular &&
+        isequal(step(DD.span(l)), step(parent(l))) &&
+        DD.sampling(l) isa Points &&
         (length(d) == 1 || allunique(parent(lookup(last(d)))))
 end
 canonical_dims(d) = false
 # Matrix series carry no refdims (any supplied ones are dropped); a vector series needs its channel there.
 valid_series(::AbstractMatrix, ::Union{TimeDims, FrequencyDims}, refdims) = true
-valid_series(::AbstractVector, ::Union{TimeDims1, FrequencyDims1}, refdims::Tuple{ChannelDim}) = length(only(refdims)) == 1
+valid_series(
+    ::AbstractVector,
+    ::Union{TimeDims1, FrequencyDims1},
+    refdims::Tuple{ChannelDim},
+) = length(only(refdims)) == 1
 valid_series(data, dims, refdims) = false
-series_from_dims(data::AbstractMatrix, dims::TimeDims, refdims) = TimeSeries(data, dims, Validated())
-series_from_dims(data::AbstractMatrix, dims::FrequencyDims, refdims) = FrequencySeries(data, dims, Validated())
-series_from_dims(data::AbstractVector, dims::TimeDims1, refdims) = TimeSeries(data, dims, refdims, Validated())
-series_from_dims(data::AbstractVector, dims::FrequencyDims1, refdims) = FrequencySeries(data, dims, refdims, Validated())
+series_from_dims(data::AbstractMatrix, dims::TimeDims, refdims) = TimeSeries(
+    data,
+    dims,
+    Validated(),
+)
+series_from_dims(data::AbstractMatrix, dims::FrequencyDims, refdims) = FrequencySeries(
+    data,
+    dims,
+    Validated(),
+)
+series_from_dims(data::AbstractVector, dims::TimeDims1, refdims) = TimeSeries(
+    data,
+    dims,
+    refdims,
+    Validated(),
+)
+series_from_dims(data::AbstractVector, dims::FrequencyDims1, refdims) = FrequencySeries(
+    data,
+    dims,
+    refdims,
+    Validated(),
+)
 
 function rebuild_series(data, dims, refdims, name, metadata)
     # Validate shape/axes without reformatting or replacing supplied lookup properties.
@@ -287,9 +462,17 @@ end
 dimarray(s::AbstractSeries) = DimArray(parent(s), dims(s))
 # DimensionalData keeps the source dims for these, which would mislabel reordered samples.
 for S in (:Real, :(Tuple{Vararg{Integer}}), :Any)
-    @eval Base.circshift(s::AbstractSeries, shifts::$S) = DimArray(circshift(parent(s), shifts), dims(s))
+    @eval Base.circshift(s::AbstractSeries, shifts::$S) = DimArray(
+        circshift(parent(s), shifts),
+        dims(s),
+    )
 end
-Base.diff(s::AbstractSeries; dims) = dimarray(invoke(diff, Tuple{AbstractDimArray}, s; dims))
+Base.diff(s::AbstractSeries; dims) = dimarray(invoke(
+    diff,
+    Tuple{AbstractDimArray},
+    s;
+    dims,
+))
 # Accumulating across channels mixes them; only accumulation along samples stays a series.
 function Base.cumsum(s::AbstractSeries; dims)
     out = invoke(cumsum, Tuple{AbstractDimArray}, s; dims)
@@ -308,7 +491,12 @@ function check_labelled_operands(a::AbstractDimArray, bs::AbstractDimArray...)
     return nothing
 end
 check_labelled_dimension(a, b) = nothing
-check_labelled_dimension(a::𝑡, b::𝑡) = check_labelled_coordinates(a, b, "epochs", EPOCH_HINT)
+check_labelled_dimension(a::𝑡, b::𝑡) = check_labelled_coordinates(
+    a,
+    b,
+    "epochs",
+    EPOCH_HINT,
+)
 check_labelled_dimension(a::𝑓, b::𝑓) = check_labelled_coordinates(a, b, "origins", "")
 function check_labelled_coordinates(a, b, origin, hint)
     ga, gb = parent(lookup(a)), parent(lookup(b))
@@ -346,8 +534,20 @@ function Base.copyto!(destination::AbstractSeries, source::AbstractDimArray)
 end
 
 """Canonical constructor keywords, independent of sample storage and precision."""
-grid_metadata(s::TimeSeries) = (; start_time = start_time(s), reference_time = reference_time(s), sampling_interval = sampling_interval(s), channel_metadata(s)...)
-grid_metadata(s::FrequencySeries) = (; start_time = start_time(s), reference_time = reference_time(s), frequency_spacing = frequency_spacing(s), minimum_frequency = minimum_frequency(s), channel_metadata(s)..., time_samples = time_samples(s))
+grid_metadata(s::TimeSeries) = (;
+    start_time = start_time(s),
+    reference_time = reference_time(s),
+    sampling_interval = sampling_interval(s),
+    channel_metadata(s)...,
+)
+grid_metadata(s::FrequencySeries) = (;
+    start_time = start_time(s),
+    reference_time = reference_time(s),
+    frequency_spacing = frequency_spacing(s),
+    minimum_frequency = minimum_frequency(s),
+    channel_metadata(s)...,
+    time_samples = time_samples(s),
+)
 """Return parent storage and constructor keywords without copying samples."""
 flatten(s::AbstractSeries) = (parent(s), grid_metadata(s))
 

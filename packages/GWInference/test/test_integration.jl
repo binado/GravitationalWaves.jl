@@ -1,3 +1,4 @@
+# fatou-ignore-file unused-import: imports load the Mooncake/FFTW backends the test items use
 using TestItems
 
 @testitem "Turing likelihood contribution" tags = [:integration] begin
@@ -18,7 +19,11 @@ using TestItems
 end
 
 @testitem "TaylorF2 network with correlated noise" tags = [:integration] begin
-    using AbstractWaveforms, GWDetectors, GWSeries, FrequencyDomainWaveforms, GWMatchedFiltering
+    using AbstractWaveforms,
+        GWDetectors,
+        GWSeries,
+        FrequencyDomainWaveforms,
+        GWMatchedFiltering
     using DifferentiationInterface, ForwardDiff, LinearAlgebra
     import Mooncake
 
@@ -27,26 +32,55 @@ end
     network = (detectors.H1, detectors.L1)
     model = DetectorSignal(g, network, grid)
     θ = (;
-        mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
-        ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25,
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+        ra = 1.2,
+        dec = -0.4,
+        psi = 0.7,
+        geocent_time = 1126259462.25,
     )
     data = model(θ)
     @test size(data) == (length(grid), 2)
-    prototype = FrequencySeries(data; frequencies = parent(grid), channels = (:H1, :L1), start_time = start_time(grid), reference_time = reference_time(grid))
+    prototype = FrequencySeries(
+        data;
+        frequencies = parent(grid),
+        channels = (:H1, :L1),
+        start_time = start_time(grid),
+        reference_time = reference_time(grid),
+    )
     @test DetectorSignal(g, network, prototype)(θ) ≈ data
     band = prototype[21:101, :]
     @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
-    @test DetectorSignal(g, (detectors.H1,), parent(grid); start_time = start_time(grid), reference_time = reference_time(grid))(θ) ≈ data[:, 1:1]
+    @test DetectorSignal(
+        g,
+        (detectors.H1,),
+        parent(grid);
+        start_time = start_time(grid),
+        reference_time = reference_time(grid),
+    )(θ) ≈
+        data[:, 1:1]
     pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
     for (i, d) in pairs(network)
-        @test data[:, i] ≈ project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
+        @test data[:, i] ≈
+            project_fd(
+                pol,
+                θ,
+                d;
+                frequencies = parent(grid),
+                start_time = start_time(grid),
+                reference_time = reference_time(grid),
+            )
     end
     W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
     metric = NoiseMetric(W, step(grid))
     ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
-    @test gradient(loss, AutoMooncake(; config = nothing), x) ≈ ForwardDiff.gradient(loss, x) rtol = 1.0e-7
+    @test gradient(loss, AutoMooncake(; config = nothing), x) ≈
+        ForwardDiff.gradient(loss, x) rtol = 1.0e-7
     Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
     @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
 end
@@ -63,20 +97,44 @@ end
     network = (detectors.H1, detectors.L1)
     model = DetectorSignal(g, network, grid)
     θ = (;
-        mass_1 = 36.0, mass_2 = 29.0, chi_1 = 0.1, chi_2 = -0.1, luminosity_distance = 500.0,
-        theta_jn = 0.4, phase = 1.3, ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25,
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        chi_1 = 0.1,
+        chi_2 = -0.1,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+        ra = 1.2,
+        dec = -0.4,
+        psi = 0.7,
+        geocent_time = 1126259462.25,
     )
     data = model(θ)
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
     pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
     for (i, d) in pairs(network)
-        @test data[:, i] == project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
+        @test data[:, i] ==
+            project_fd(
+                pol,
+                θ,
+                d;
+                frequencies = parent(grid),
+                start_time = start_time(grid),
+                reference_time = reference_time(grid),
+            )
     end
     prototype = FrequencySeries(data, grid, (:H1, :L1))
     @test DetectorSignal(g, network, prototype)(θ) == data
     ranged = (; start_time = 0.0, reference_time = reference_time(grid))
-    @test DetectorSignal(g, network, parent(grid); ranged..., time_samples = time_samples(grid))(θ) == data
+    @test DetectorSignal(
+        g,
+        network,
+        parent(grid);
+        ranged...,
+        time_samples = time_samples(grid),
+    )(θ) ==
+        data
     @test_throws "FFT length" DetectorSignal(g, network, parent(grid); ranged...)(θ)
     @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)
 
@@ -84,7 +142,8 @@ end
     ℓ = GaussianLikelihood(model, prototype, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
-    @test ForwardDiff.gradient(loss, x) ≈ FiniteDiff.finite_difference_gradient(loss, x) rtol = 1.0e-5
+    @test ForwardDiff.gradient(loss, x) ≈
+        FiniteDiff.finite_difference_gradient(loss, x) rtol = 1.0e-5
     Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
     @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
 end

@@ -8,7 +8,10 @@ function _antenna(ra, dec, psi, gmst, D)
     R = Q * P
     # Express the detector tensor in the rotated polarization basis.
     response = R' * D * R
-    return (; plus = response[1, 1] - response[2, 2], cross = response[1, 2] + response[2, 1])
+    return (;
+        plus = response[1, 1] - response[2, 2],
+        cross = response[1, 2] + response[2, 1],
+    )
 end
 
 """
@@ -99,10 +102,25 @@ Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
 a vector and assume a peak-relative source epoch of zero.
 """
 function project_fd(
-        polarizations::NamedTuple, sky, d::Detector;
-        frequencies::AbstractRange, start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time,
+    polarizations::NamedTuple,
+    sky,
+    d::Detector;
+    frequencies::AbstractRange,
+    start_time::Real,
+    reference_time::Real = 0.0,
+    gmst_time = sky.geocent_time,
+)
+    return _project_fd(
+        first(frequencies),
+        step(frequencies),
+        length(frequencies),
+        start_time,
+        reference_time,
+        polarizations,
+        sky,
+        d,
+        gmst_time,
     )
-    return _project_fd(first(frequencies), step(frequencies), length(frequencies), start_time, reference_time, polarizations, sky, d, gmst_time)
 end
 
 function polarization_columns(p::AbstractMatrix)
@@ -123,37 +141,106 @@ As for [`project_fd`](@ref), supply `frequencies` for a raw matrix or named tupl
 A FrequencySeries supplies its own frequencies and source epoch.
 """
 function project_fd!(
-        out::AbstractVector, p::NamedTuple, sky, d::Detector;
-        frequencies::AbstractRange, start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time,
+    out::AbstractVector,
+    p::NamedTuple,
+    sky,
+    d::Detector;
+    frequencies::AbstractRange,
+    start_time::Real,
+    reference_time::Real = 0.0,
+    gmst_time = sky.geocent_time,
+)
+    return _project_fd(
+        first(frequencies),
+        step(frequencies),
+        length(frequencies),
+        start_time,
+        reference_time,
+        p,
+        sky,
+        d,
+        gmst_time;
+        out,
     )
-    return _project_fd(first(frequencies), step(frequencies), length(frequencies), start_time, reference_time, p, sky, d, gmst_time; out)
 end
 
 function project_fd!(out::AbstractVector, p::AbstractMatrix, sky, d::Detector; kwargs...)
     return project_fd!(out, polarization_columns(p), sky, d; kwargs...)
 end
 
-function project_fd!(out::AbstractVector, p::FrequencySeries, sky, d::Detector; start_time::Real, reference_time::Real = 0.0, gmst_time = sky.geocent_time)
+function project_fd!(
+    out::AbstractVector,
+    p::FrequencySeries,
+    sky,
+    d::Detector;
+    start_time::Real,
+    reference_time::Real = 0.0,
+    gmst_time = sky.geocent_time,
+)
     return project_series(p, sky, d, start_time, reference_time, gmst_time; out)
 end
 
 function project_fd(
-        polarizations::FrequencySeries, sky, d::Detector;
-        start_time::Real, reference_time::Real = 0.0, channel = :strain, gmst_time = sky.geocent_time,
-    )
+    polarizations::FrequencySeries,
+    sky,
+    d::Detector;
+    start_time::Real,
+    reference_time::Real = 0.0,
+    channel = :strain,
+    gmst_time = sky.geocent_time,
+)
     a = project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
-    return FrequencySeries(a; grid_metadata(polarizations)..., start_time, reference_time, channels = (channel,))
+    return FrequencySeries(
+        a;
+        grid_metadata(polarizations)...,
+        start_time,
+        reference_time,
+        channels = (channel,),
+    )
 end
 
-function project_series(polarizations, sky, d, start_time, reference_time, gmst_time; out = nothing)
-    channels(polarizations) == (:plus, :cross) || throw(ArgumentError("polarizations must have channels (:plus, :cross)"))
+function project_series(
+    polarizations,
+    sky,
+    d,
+    start_time,
+    reference_time,
+    gmst_time;
+    out = nothing,
+)
+    channels(polarizations) == (:plus, :cross) ||
+        throw(ArgumentError("polarizations must have channels (:plus, :cross)"))
     # The source FFT is relative to its first sample, which may precede the peak.
     # Add the source offset after subtracting GPS epochs to retain timing precision.
     source = polarization_columns(parent(polarizations))
     f = frequencies(polarizations)
-    return _project_fd(first(f), step(f), length(f), start_time, reference_time, source, sky, d, gmst_time, GWSeries.epoch(polarizations); out)
+    return _project_fd(
+        first(f),
+        step(f),
+        length(f),
+        start_time,
+        reference_time,
+        source,
+        sky,
+        d,
+        gmst_time,
+        GWSeries.epoch(polarizations);
+        out,
+    )
 end
-function _project_fd(f0, df, n, start_time, reference_time, polarizations, sky, d, gmst_time, source_epoch = 0.0; out = nothing)
+function _project_fd(
+    f0,
+    df,
+    n,
+    start_time,
+    reference_time,
+    polarizations,
+    sky,
+    d,
+    gmst_time,
+    source_epoch = 0.0;
+    out = nothing,
+)
     hp, hc = polarizations.plus, polarizations.cross
     indices = Base.OneTo(n)
     axes(hp) == (indices,) && axes(hc) == (indices,) ||
@@ -171,11 +258,20 @@ function _project_fd(f0, df, n, start_time, reference_time, polarizations, sky, 
     # One scalar broadcast function prevents Base's range arithmetic shortcuts
     # from constructing a floating-point range inside differentiated code.
     if isnothing(out)
-        return project_bin.(hp, hc, indices, factors.plus, factors.cross, phase_scale, f0, df)
+        return project_bin.(
+            hp,
+            hc,
+            indices,
+            factors.plus,
+            factors.cross,
+            phase_scale,
+            f0,
+            df,
+        )
     end
     out .= project_bin.(hp, hc, indices, factors.plus, factors.cross, phase_scale, f0, df)
     return out
 end
 
-@inline project_bin(hp, hc, i, fp, fc, phase_scale, f0, df) =
-    (fp * hp + fc * hc) * exp(phase_scale * (f0 + df * (i - 1)))
+@inline project_bin(hp, hc, i, fp, fc, phase_scale, f0, df) = (fp * hp + fc * hc) *
+    exp(phase_scale * (f0 + df * (i - 1)))

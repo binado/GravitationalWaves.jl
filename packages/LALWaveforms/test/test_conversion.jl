@@ -9,7 +9,13 @@ end
 
 @testitem "conversion" setup = [Common, Setup_conversion] begin
     LW = LALWaveforms
-    base = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+    base = (
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
 
     @testset "aligned branch is exact" begin
         p = LW.bilby_parameters(merge(base, (a_1 = 0.3, a_2 = 0.2, tilt_2 = Float64(π))))
@@ -35,9 +41,10 @@ end
     end
 
     @testset "precessing input goes through LAL" begin
-        p = LW.bilby_parameters(
-            merge(base, (a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
-        )
+        p = LW.bilby_parameters(merge(
+            base,
+            (a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5),
+        ))
         s = LW.bilby_to_lalsimulation_spins(p, 50.0)
         @test hypot(s.s1x, s.s1y, s.s1z) ≈ 0.6
         @test hypot(s.s2x, s.s2y, s.s2z) ≈ 0.4
@@ -48,9 +55,16 @@ end
         worst = 0.0
         for _ in 1:500
             p = (
-                mass_1 = 5 + 70rand(rng), mass_2 = 1 + 20rand(rng), luminosity_distance = 100.0,
-                theta_jn = π * rand(rng), phase = 2π * rand(rng), a_1 = rand(rng), a_2 = rand(rng),
-                tilt_1 = π * rand(rng), tilt_2 = π * rand(rng), phi_12 = 2π * rand(rng),
+                mass_1 = 5 + 70rand(rng),
+                mass_2 = 1 + 20rand(rng),
+                luminosity_distance = 100.0,
+                theta_jn = π * rand(rng),
+                phase = 2π * rand(rng),
+                a_1 = rand(rng),
+                a_2 = rand(rng),
+                tilt_1 = π * rand(rng),
+                tilt_2 = π * rand(rng),
+                phi_12 = 2π * rand(rng),
                 phi_jl = 2π * rand(rng),
             )
             f_ref = 10 + 90rand(rng)
@@ -65,15 +79,30 @@ end
         p = LW.bilby_parameters(merge(base, (a_1 = 0.3,)))
         @test p isa NamedTuple
         @test p.a_1 === 0.3 && p.a_2 === 0.0 && p.eccentricity === 0.0
-        @test keys(p) == (
-            :mass_1, :mass_2, :luminosity_distance, :theta_jn, :phase, :a_1, :a_2, :tilt_1,
-            :tilt_2, :phi_12, :phi_jl, :eccentricity,
-        )
+        @test keys(p) ==
+            (
+                :mass_1,
+                :mass_2,
+                :luminosity_distance,
+                :theta_jn,
+                :phase,
+                :a_1,
+                :a_2,
+                :tilt_1,
+                :tilt_2,
+                :phi_12,
+                :phi_jl,
+                :eccentricity,
+            )
 
         @testset "other mass parameterisations" begin
             mc = chirp_mass(36.0, 29.0)
             q = mass_ratio(36.0, 29.0)
-            alt = (; (k => v for (k, v) in pairs(base) if k ∉ (:mass_1, :mass_2))..., chirp_mass = mc, mass_ratio = q)
+            alt = (;
+                (k => v for (k, v) in pairs(base) if k ∉ (:mass_1, :mass_2))...,
+                chirp_mass = mc,
+                mass_ratio = q,
+            )
             d = LW.bilby_parameters(alt)
             @test d.mass_1 ≈ 36.0 && d.mass_2 ≈ 29.0
             @test LW.bilby_parameters(merge(base, (chirp_mass = mc,))).mass_1 == 36.0
@@ -82,15 +111,28 @@ end
         @testset "errors" begin
             @test_throws ArgumentError LW.bilby_parameters(merge(base, (spin = 1.0,)))
             @test_throws ArgumentError LW.bilby_parameters((mass_1 = 1.0,))
-            @test_throws ArgumentError LW.bilby_parameters((; (k => v for (k, v) in pairs(base) if k != :phase)...))
-            @test_throws InconsistentParametersError LW.bilby_parameters(merge(base, (chirp_mass = 1.0,)))
+            @test_throws ArgumentError LW.bilby_parameters((; (
+                k => v
+                for (k, v) in pairs(base)
+                if k != :phase
+            )...))
+            @test_throws InconsistentParametersError LW.bilby_parameters(merge(
+                base,
+                (chirp_mass = 1.0,),
+            ))
         end
     end
 end
 
 @testitem "CBCParameters" setup = [Common, Setup_conversion] begin
     LW = LALWaveforms
-    base = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+    base = (
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
 
     for extra in ((;), (a_1 = 0.3, tilt_1 = 1.0, phi_12 = 0.2), (eccentricity = 0.1,))
         nt = merge(base, extra)
@@ -109,5 +151,9 @@ end
     f = range(0, 64; step = 1.0)
     g = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
     @test validate_parameters(f, typed, g) === nothing
-    @test_throws ArgumentError validate_parameters(f, CBCParameters(merge(base, (lambda_1 = 1.0,))), g)
+    @test_throws ArgumentError validate_parameters(
+        f,
+        CBCParameters(merge(base, (lambda_1 = 1.0,))),
+        g,
+    )
 end

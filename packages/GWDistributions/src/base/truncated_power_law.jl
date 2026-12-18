@@ -14,8 +14,8 @@ const _SQRT_EPS_FLOAT64 = sqrt(eps(Float64))
 end
 
 struct TruncatedPowerLaw{T <: Real} <: ContinuousUnivariateDistribution
-    α::T       # power-law slope (density ∝ (m / pivot)^(-α))
-    pivot::T   # shared pivot for scale continuity
+    α::T     # power-law slope (density ∝ (m / pivot)^(-α))
+    pivot::T # shared pivot for scale continuity
     low::T
     high::T
 end

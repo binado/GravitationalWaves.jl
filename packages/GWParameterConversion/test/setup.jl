@@ -1,10 +1,12 @@
+# fatou-ignore-file unused-import: imports serve @testitem scopes via the Common snippet
 using TestItems
 
 # Evaluated afresh in each test item.
 @testsnippet Common begin
     using Test
     using GWParameterConversion
-    using GWParameterConversion: total_mass_and_mass_ratio_to_component_masses,
+    using GWParameterConversion:
+        total_mass_and_mass_ratio_to_component_masses,
         chirp_mass_and_mass_ratio_to_component_masses,
         chirp_mass_and_mass_ratio_to_total_mass,
         chirp_mass_and_total_mass_to_symmetric_mass_ratio,

@@ -28,7 +28,8 @@ scratch space and, when missing and `download` is true, fetched from Zenodo and 
 its SHA-256. Throws when the file is not available.
 """
 function data_path(model::Symbol; download::Bool = true)
-    haskey(MODEL_FILES, model) || throw(ArgumentError("unknown model $model; choose from $(keys(MODEL_FILES))"))
+    haskey(MODEL_FILES, model) ||
+        throw(ArgumentError("unknown model $model; choose from $(keys(MODEL_FILES))"))
     info = MODEL_FILES[model]
     override = get(ENV, "GWSURROGATES_DATA_DIR", "")
     if !isempty(override)
@@ -38,13 +39,18 @@ function data_path(model::Symbol; download::Bool = true)
     end
     path = joinpath(@get_scratch!("model-data"), info.file)
     if !isfile(path)
-        download || error("$(info.file) is not cached; call data_path($(repr(model))) with download = true")
+        download ||
+            error(
+                "$(info.file) is not cached; call data_path($(repr(model))) with download = true",
+            )
         tmp = path * ".part"
         Downloads.download("$ZENODO_RECORD/$(info.file)", tmp)
         checksum = bytes2hex(open(sha256, tmp))
         if checksum != info.sha256
             rm(tmp)
-            error("checksum mismatch for $(info.file): expected $(info.sha256), got $checksum")
+            error(
+                "checksum mismatch for $(info.file): expected $(info.sha256), got $checksum",
+            )
         end
         mv(tmp, path)
     end
@@ -69,7 +75,11 @@ Read the coorbital waveform surrogate of an NRSur7dq4 (`params = NRSur7dq4Params
 NRSur7dq4v2 (`NRSur7dq4v2Params()`) HDF5 file. The file layout (one or two time subdomains) is
 detected from the group names.
 """
-function load_coorbital(path::AbstractString, params; settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS)
+function load_coorbital(
+    path::AbstractString,
+    params;
+    settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
+)
     return HDF5.h5open(path, "r") do f
         multidomain = haskey(f, "hCoorb_2_2_Re+_subdomain_0")
         nsub = multidomain ? 2 : 1
@@ -79,7 +89,9 @@ function load_coorbital(path::AbstractString, params; settings::FitSettings = NR
             ell_max += 1
         end
         t = Vector{Float64}(HDF5.read_dataset(f, "t_coorb"))
-        masks = multidomain ? Matrix{Float64}(HDF5.read_dataset(f, "masks")) : ones(length(t), 1)
+        masks = multidomain ?
+            Matrix{Float64}(HDF5.read_dataset(f, "masks")) :
+            ones(length(t), 1)
         components = CoorbitalComponent[]
         starts = zeros(Int, ell_max - 1, ell_max + 1)
         for ell in 2:ell_max, m in 0:ell
@@ -104,7 +116,6 @@ function load_coorbital(model::Symbol; download::Bool = true)
     return load_coorbital(data_path(model; download), MODEL_FILES[model].params)
 end
 
-
 """
     load_dynamics(path, params; settings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max = 0.201) -> DynamicsSurrogate
 
@@ -113,9 +124,22 @@ NRSur7dq4 or NRSur7dq4v2 HDF5 file. `omega_ref_max` is the largest orbital frequ
 [`t_ref_from_omega`](@ref).
 """
 function load_dynamics(
-        path::AbstractString, params; settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max::Real = 0.201,
+    path::AbstractString,
+    params;
+    settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
+    omega_ref_max::Real = 0.201,
+)
+    keys9 = (
+        "omega_orb_0",
+        "omega_orb_1",
+        "omega",
+        "chiA_0",
+        "chiA_1",
+        "chiA_2",
+        "chiB_0",
+        "chiB_1",
+        "chiB_2",
     )
-    keys9 = ("omega_orb_0", "omega_orb_1", "omega", "chiA_0", "chiA_1", "chiA_2", "chiB_0", "chiB_1", "chiB_2")
     return HDF5.h5open(path, "r") do f
         t = Vector{Float64}(HDF5.read_dataset(f, "t_ds"))
         orders = Matrix{Int}[]
@@ -128,7 +152,13 @@ function load_dynamics(
             end
             close(group)
         end
-        return DynamicsSurrogate(params, settings, t, FitSet(settings, orders, coefs), omega_ref_max)
+        return DynamicsSurrogate(
+            params,
+            settings,
+            t,
+            FitSet(settings, orders, coefs),
+            omega_ref_max,
+        )
     end
 end
 

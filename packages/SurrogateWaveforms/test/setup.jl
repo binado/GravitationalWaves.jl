@@ -6,6 +6,9 @@ using TestItems
     using Test
     using SurrogateWaveforms
 
-    const FIXTURE_DIR = joinpath(@__DIR__, "..", "..", "..", "reference", "surrogates")
-    const MODEL_PARAMS = (NRSur7dq4 = SurrogateWaveforms.NRSur7dq4Params(), NRSur7dq4v2 = SurrogateWaveforms.NRSur7dq4v2Params())
+    const FIXTURE_DIR = joinpath((@__DIR__), "..", "..", "..", "reference", "surrogates")
+    const MODEL_PARAMS = (
+        NRSur7dq4 = SurrogateWaveforms.NRSur7dq4Params(),
+        NRSur7dq4v2 = SurrogateWaveforms.NRSur7dq4v2Params(),
+    )
 end

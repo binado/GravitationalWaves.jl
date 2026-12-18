@@ -37,7 +37,16 @@ end
 
 function CoorbitalSurrogate(params, settings, t, masks, ell_max, components, starts)
     support = [mask_support(view(masks, :, j)) for j in axes(masks, 2)]
-    return CoorbitalSurrogate(params, settings, t, masks, support, ell_max, components, starts)
+    return CoorbitalSurrogate(
+        params,
+        settings,
+        t,
+        masks,
+        support,
+        ell_max,
+        components,
+        starts,
+    )
 end
 
 # First to last nonzero entry of `mask` (empty if it is all zero). Outside this range the subdomain
@@ -51,7 +60,9 @@ end
 n_subdomains(s::CoorbitalSurrogate) = size(s.masks, 2)
 
 "Index of the `part` (1-based) of mode `(ell, m)`, `m >= 0`, in subdomain `sub` in `s.components`."
-component_index(s::CoorbitalSurrogate, ell, m, part, sub) = s.starts[ell - 1, m + 1] + (part - 1) * n_subdomains(s) + (sub - 1)
+component_index(s::CoorbitalSurrogate, ell, m, part, sub) = s.starts[ell - 1, m + 1] +
+    (part - 1) * n_subdomains(s) +
+    (sub - 1)
 
 "Column of the mode `(ell, m)` in the output of [`coorbital_modes`](@ref)."
 mode_column(ell, m) = ell * (ell + 1) - 3 + m
@@ -61,10 +72,23 @@ n_modes(ell_max) = ell_max * ell_max + 2 * ell_max - 3
 
 # Fills `out[rows]` only; the other entries are left untouched.
 function eval_component!(
-        out::AbstractVector, s::CoorbitalSurrogate, c::CoorbitalComponent, q, chiA, chiB, powers, nodes, rows,
-    )
+    out::AbstractVector,
+    s::CoorbitalSurrogate,
+    c::CoorbitalComponent,
+    q,
+    chiA,
+    chiB,
+    powers,
+    nodes,
+    rows,
+)
     for (n, ni) in enumerate(c.node_indices)
-        x = fit_params(s.params, q, (chiA[ni, 1], chiA[ni, 2], chiA[ni, 3]), (chiB[ni, 1], chiB[ni, 2], chiB[ni, 3]))
+        x = fit_params(
+            s.params,
+            q,
+            (chiA[ni, 1], chiA[ni, 2], chiA[ni, 3]),
+            (chiB[ni, 1], chiB[ni, 2], chiB[ni, 3]),
+        )
         fit_powers!(powers, s.settings, x)
         nodes[n] = eval_fit(c.fits, n, powers)
     end
@@ -88,9 +112,16 @@ coorbital-frame spins `chiA`, `chiB` (matrices of size `(n_times, 3)`). Returns 
 `(n_times, n_modes)` matrix with columns ordered `(2, -2), …, (2, 2), (3, -3), …`, the same
 order as `gwsurrogate`; modes absent from the model are zero.
 """
-function coorbital_modes(s::CoorbitalSurrogate, q, chiA::AbstractMatrix, chiB::AbstractMatrix; ell_max::Integer = s.ell_max)
+function coorbital_modes(
+    s::CoorbitalSurrogate,
+    q,
+    chiA::AbstractMatrix,
+    chiB::AbstractMatrix;
+    ell_max::Integer = s.ell_max,
+)
     2 <= ell_max <= s.ell_max || throw(ArgumentError("ell_max must be in 2:$(s.ell_max)"))
-    size(chiA) == (length(s.t), 3) == size(chiB) || throw(DimensionMismatch("spins must have size (length(t), 3)"))
+    size(chiA) == (length(s.t), 3) == size(chiB) ||
+        throw(DimensionMismatch("spins must have size (length(t), 3)"))
     T = promote_type(typeof(q), eltype(chiA), eltype(chiB), Float64)
     nt = length(s.t)
     nsub = n_subdomains(s)
@@ -117,7 +148,10 @@ function coorbital_modes(s::CoorbitalSurrogate, q, chiA::AbstractMatrix, chiB::A
                     cp = mode_column(ell, m)
                     cn = mode_column(ell, -m)
                     for i in rows
-                        rep, rem, imp, imm = parts[1][i], parts[2][i], parts[3][i], parts[4][i]
+                        rep, rem, imp, imm = parts[1][i],
+                            parts[2][i],
+                            parts[3][i],
+                            parts[4][i]
                         modes[i, cp] += complex(rep - rem, imm - imp) * mask[i]
                         modes[i, cn] += complex(rep + rem, imp + imm) * mask[i]
                     end

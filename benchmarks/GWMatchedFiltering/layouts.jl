@@ -17,11 +17,21 @@ for n in (16, 1024, 8192, 131072)
     W_blocks = repeat(Matrix(L0), 1, 1, n)
     println("\n", n, " bins")
     for (label, trial) in (
-            "diagonal contraction" => @benchmark(complex_inner_product($a, $b, $W_diagonal, $df); seconds = 0.3),
-            "block contraction" => @benchmark(complex_inner_product($a, $b, $W_blocks, $df); seconds = 0.3),
+            "diagonal contraction" =>
+                @benchmark(complex_inner_product($a, $b, $W_diagonal, $df); seconds = 0.3),
+            "block contraction" =>
+                @benchmark(complex_inner_product($a, $b, $W_blocks, $df); seconds = 0.3),
             "block whitening" => @benchmark(whiten($a, $W_blocks); seconds = 0.3),
         )
         best = minimum(trial)
-        println(rpad(label, 30), round(best.time; digits = 1), " ns; ", best.allocs, " allocations; ", best.memory, " bytes")
+        println(
+            rpad(label, 30),
+            round(best.time; digits = 1),
+            " ns; ",
+            best.allocs,
+            " allocations; ",
+            best.memory,
+            " bytes",
+        )
     end
 end

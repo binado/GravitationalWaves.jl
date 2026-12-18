@@ -15,7 +15,9 @@ using TestItems
     const SNR_BACKENDS = (AutoForwardDiff(), AutoMooncake(; config = nothing))
 end
 
-@testitem "FD optimal SNR" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_snr] begin
+@testitem "FD optimal SNR" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_snr,
+] begin
     f = SNR_GRID
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
         generator = G(; minimum_frequency = 20.0, maximum_frequency = 1024.0)
@@ -28,16 +30,27 @@ end
                 for name in PSD_NAMES
                     @testset "$name" begin
                         W = snr_whitening(f, name)
-                        test_snr_gradients(strain, W, step(f), x; backends = SNR_BACKENDS, rtol = 1.0e-8, finite_difference = id == "bbh_aligned")
+                        test_snr_gradients(
+                            strain,
+                            W,
+                            step(f),
+                            x;
+                            backends = SNR_BACKENDS,
+                            rtol = 1.0e-8,
+                            finite_difference = id == "bbh_aligned",
+                        )
                     end
                 end
-                id == "bbh_aligned" && test_phase_gradients(strain, x; backends = SNR_BACKENDS, rtol = 1.0e-6)
+                id == "bbh_aligned" &&
+                    test_phase_gradients(strain, x; backends = SNR_BACKENDS, rtol = 1.0e-6)
             end
         end
     end
 end
 
-@testitem "FD waveform Jacobian" tags = [:integration, :ad, :slow] setup = [Setup_acceptance_snr] begin
+@testitem "FD waveform Jacobian" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_snr,
+] begin
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
         generator = G(; minimum_frequency = 20.0, maximum_frequency = 1024.0)
         @testset "$G" begin
@@ -45,7 +58,12 @@ end
             x, scales = scaled_coordinates(p)
             # Forward mode only: the output has thousands of components.
             test_waveform_jacobian(
-                generator, x, fd_adapter(p, scales); grid = 0.0:4.0:1024.0, backends = (AutoForwardDiff(),), rtol = 1.0e-8,
+                generator,
+                x,
+                fd_adapter(p, scales);
+                grid = 0.0:4.0:1024.0,
+                backends = (AutoForwardDiff(),),
+                rtol = 1.0e-8,
                 fd_rtol = 1.0e-5,
             )
         end

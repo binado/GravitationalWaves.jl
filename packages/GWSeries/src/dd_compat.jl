@@ -23,17 +23,41 @@ for D in (:TimeGridDim, :SpectralGridDim)
                 check_singleton_grid(ga, gb)
             end
         end
-        return invoke(Dimensions._comparedims2, Tuple{Dimension, Dimension}, a, b; val, msg, kw...)
+        return invoke(
+            Dimensions._comparedims2,
+            Tuple{Dimension, Dimension},
+            a,
+            b;
+            val,
+            msg,
+            kw...,
+        )
     end
 end
 
 # DD 0.30 has no public terminal-index dispatch alias. Validate only after selector
 # conversion so the comparison uses the selected destination block.
-function Base.setindex!(s::AbstractSeries, v::AbstractDimArray, i1::DD.StandardIndices, I::DD.StandardIndices...)
+function Base.setindex!(
+    s::AbstractSeries,
+    v::AbstractDimArray,
+    i1::DD.StandardIndices,
+    I::DD.StandardIndices...,
+)
     check_labelled_operands(view(s, i1, I...), v)
     setindex!(parent(s), parent(v), i1, I...)
     return s
 end
 # Resolve DD's overlapping DimIndices/empty-index-array selector method.
-Base.setindex!(s::AbstractSeries, v::AbstractDimArray, i1::DD._DimIndicesAmb, I::DD._DimIndicesAmb...) =
-    invoke(setindex!, Tuple{AbstractDimArray, Any, DD._DimIndicesAmb, Vararg{DD._DimIndicesAmb}}, s, v, i1, I...)
+Base.setindex!(
+    s::AbstractSeries,
+    v::AbstractDimArray,
+    i1::DD._DimIndicesAmb,
+    I::DD._DimIndicesAmb...,
+) = invoke(
+    setindex!,
+    Tuple{AbstractDimArray, Any, DD._DimIndicesAmb, Vararg{DD._DimIndicesAmb}},
+    s,
+    v,
+    i1,
+    I...,
+)

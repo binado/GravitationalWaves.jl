@@ -24,9 +24,21 @@ instantiate:
 update:
     {{ julia }} --startup-file=no --project=. -e 'using Pkg; Pkg.update()'
 
-# Format everything in place (CI enforces Runic).
+# Format everything in place with Fatou (CI enforces it).
 fmt:
-    runic --inplace .
+    fatou format .
+
+# Fail if any file is not Fatou-formatted (what CI runs).
+fmt-check:
+    fatou format --check .
+
+# Lint every Julia file with Fatou.
+lint:
+    fatou lint .
+
+# Apply safe Fatou lint fixes in place (run `just fmt` afterward).
+lint-fix:
+    fatou lint --fix .
 
 # Generate bilby reference fixtures (gitignored) and print the LAL libdir export.
 fixtures:

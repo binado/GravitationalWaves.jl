@@ -6,7 +6,7 @@ Load, for example, `GWNoise.TabulatedPSD(sensitivities.H1)`.
 These sensitivity choices are independent of the detector geometry.
 """
 const sensitivities = let
-    path = joinpath(@__DIR__, "..", "data", "sensitivity.toml")
+    path = joinpath((@__DIR__), "..", "data", "sensitivity.toml")
     include_dependency(path)
     catalog = TOML.parsefile(path)["detectors"]
     names = keys(detectors)

@@ -12,7 +12,10 @@ end
 @testitem "JET" setup = [Common, Setup_quality] begin
     if JET.JET_AVAILABLE
         @testset "JET" begin
-            JET.test_package(GWParameterConversion; target_modules = (GWParameterConversion,))
+            JET.test_package(
+                GWParameterConversion;
+                target_modules = (GWParameterConversion,),
+            )
         end
     end
 end

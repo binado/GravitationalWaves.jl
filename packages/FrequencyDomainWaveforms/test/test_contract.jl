@@ -6,7 +6,11 @@ end
 
 @testitem "generator contract" setup = [Common, Setup_contract] begin
     params = (
-        mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
     )
     f = range(0, 512; step = 0.25)
     for g in (
@@ -25,9 +29,21 @@ end
     using AbstractWaveforms: hphc_fd!
 
     f = range(0, 512; step = 0.25)
-    bbh = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
-    precessing = merge(bbh, (; a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_jl = 2.5, phi_12 = 1.1))
-    aligned = CBCParameters(merge(bbh, (; a_1 = 0.3, a_2 = 0.2, tilt_1 = 0.0, tilt_2 = 0.0)))
+    bbh = (
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
+    precessing = merge(
+        bbh,
+        (; a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_jl = 2.5, phi_12 = 1.1),
+    )
+    aligned = CBCParameters(merge(
+        bbh,
+        (; a_1 = 0.3, a_2 = 0.2, tilt_1 = 0.0, tilt_2 = 0.0),
+    ))
     aligned = CBCParameters(aligned; spins = AlignedSpins(aligned.spins))
     tidal = CBCParameters(aligned; tides = Tides(400.0, 50.0))
     # Every parameter family each generator accepts natively.
@@ -35,19 +51,31 @@ end
         (TaylorF2(), (bbh, aligned)),
         (IMRPhenomD(), (bbh, aligned)),
         (IMRPhenomXAS(), (bbh, aligned)),
-        (IMRPhenomXAS_NRTidalv3(), (merge(bbh, (; lambda_1 = 400.0, lambda_2 = 50.0)), aligned, tidal)),
+        (
+            IMRPhenomXAS_NRTidalv3(),
+            (merge(bbh, (; lambda_1 = 400.0, lambda_2 = 50.0)), aligned, tidal),
+        ),
         (IMRPhenomXP(), (precessing, CBCParameters(precessing), aligned)),
         (IMRPhenomXPHM(), (precessing, CBCParameters(precessing), aligned)),
     )
     f32 = 0.0f0:0.25f0:512.0f0
-    fallback = which(hphc_fd!, Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator})
+    fallback = which(
+        hphc_fd!,
+        Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator},
+    )
     @test fallback.module === AbstractWaveforms
     for (g, params) in families, p in params
         @testset "$(approximant(g)) / $(nameof(typeof(p)))" begin
-            native = which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), typeof(g)})
+            native = which(
+                hphc_fd!,
+                Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), typeof(g)},
+            )
             @test native.module === FrequencyDomainWaveforms
             @test native !== fallback
-            native32 = which(hphc_fd!, Tuple{Matrix{ComplexF32}, typeof(f32), typeof(p), typeof(g)})
+            native32 = which(
+                hphc_fd!,
+                Tuple{Matrix{ComplexF32}, typeof(f32), typeof(p), typeof(g)},
+            )
             @test native32.module === FrequencyDomainWaveforms
             @test native32 !== fallback
             out = fill(complex(NaN, NaN), length(f), 2)
@@ -56,19 +84,39 @@ end
         end
     end
     # Parameters outside a model's families reach the fallback, which propagates the MethodError.
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(CBCParameters(precessing)), IMRPhenomD}) === fallback
-    @test_throws MethodError hphc!(zeros(ComplexF64, length(f), 2), f, CBCParameters(precessing), IMRPhenomD())
+    @test which(
+        hphc_fd!,
+        Tuple{Matrix{ComplexF64}, typeof(f), typeof(CBCParameters(precessing)), IMRPhenomD},
+    ) ===
+        fallback
+    @test_throws MethodError hphc!(
+        zeros(ComplexF64, length(f), 2),
+        f,
+        CBCParameters(precessing),
+        IMRPhenomD(),
+    )
 end
 
 @testsnippet Setup_fourier begin
     using AbstractWaveformsTests
+    # fatou-ignore unused-import: registers the FFT backend used by the contract tests
     using FFTW: FFTW
 
     const FOURIER_PARAMS = (
-        mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
-        a_1 = 0.3, a_2 = 0.2, tilt_1 = 0.0, tilt_2 = 0.0,
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+        a_1 = 0.3,
+        a_2 = 0.2,
+        tilt_1 = 0.0,
+        tilt_2 = 0.0,
     )
-    const FOURIER_GENERATOR = IMRPhenomD(; minimum_frequency = 20.0, maximum_frequency = 512.0)
+    const FOURIER_GENERATOR = IMRPhenomD(;
+        minimum_frequency = 20.0,
+        maximum_frequency = 512.0,
+    )
     # 4 s at 2048 Hz, peak-relative: the merger sits 0.5 s before the end.
     const FOURIER_TIMES = range(-3.5; step = 1 / 2048, length = 8192)
 end
@@ -113,28 +161,82 @@ end
     fint_64 = 0.0:1.0:512.0
 
     bbh32 = (
-        mass_1 = 36.0f0, mass_2 = 29.0f0, luminosity_distance = 500.0f0,
-        theta_jn = 0.4f0, phase = 1.3f0, a_1 = 0.3f0, a_2 = 0.2f0, tilt_1 = 0.0f0, tilt_2 = 0.0f0,
+        mass_1 = 36.0f0,
+        mass_2 = 29.0f0,
+        luminosity_distance = 500.0f0,
+        theta_jn = 0.4f0,
+        phase = 1.3f0,
+        a_1 = 0.3f0,
+        a_2 = 0.2f0,
+        tilt_1 = 0.0f0,
+        tilt_2 = 0.0f0,
     )
     bbh64 = map(Float64, bbh32)
     tidal32 = merge(bbh32, (; lambda_1 = 400.0f0, lambda_2 = 50.0f0))
     tidal64 = map(Float64, tidal32)
-    prec32 = merge(bbh32, (; a_1 = 0.6f0, a_2 = 0.4f0, tilt_1 = 0.7f0, tilt_2 = 1.9f0, phi_jl = 2.5f0, phi_12 = 1.1f0))
+    prec32 = merge(
+        bbh32,
+        (;
+            a_1 = 0.6f0,
+            a_2 = 0.4f0,
+            tilt_1 = 0.7f0,
+            tilt_2 = 1.9f0,
+            phi_jl = 2.5f0,
+            phi_12 = 1.1f0,
+        ),
+    )
     prec64 = map(Float64, prec32)
 
     aligned_cbc32 = CBCParameters(
-        36.0f0, 29.0f0, 500.0f0, 0.4f0, 1.3f0, AlignedSpins(0.3f0, -0.2f0), NoTides(), QuasiCircular(),
+        36.0f0,
+        29.0f0,
+        500.0f0,
+        0.4f0,
+        1.3f0,
+        AlignedSpins(0.3f0, -0.2f0),
+        NoTides(),
+        QuasiCircular(),
     )
     tidal_cbc32 = CBCParameters(aligned_cbc32; tides = Tides(400.0f0, 50.0f0))
     prec_cbc32 = CBCParameters(prec32)
 
     cases = (
-        (TaylorF2(; minimum_frequency = 30.0, maximum_frequency = 400.0), bbh32, bbh64, aligned_cbc32),
-        (IMRPhenomD(; minimum_frequency = 30.0, maximum_frequency = 400.0), bbh32, bbh64, aligned_cbc32),
-        (IMRPhenomXAS(; minimum_frequency = 30.0, maximum_frequency = 400.0), bbh32, bbh64, aligned_cbc32),
-        (IMRPhenomXAS_NRTidalv3(; minimum_frequency = 30.0, maximum_frequency = 400.0), tidal32, tidal64, tidal_cbc32),
-        (IMRPhenomXP(; minimum_frequency = 30.0, maximum_frequency = 400.0), prec32, prec64, prec_cbc32),
-        (IMRPhenomXPHM(; minimum_frequency = 30.0, maximum_frequency = 400.0), prec32, prec64, prec_cbc32),
+        (
+            TaylorF2(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            bbh32,
+            bbh64,
+            aligned_cbc32,
+        ),
+        (
+            IMRPhenomD(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            bbh32,
+            bbh64,
+            aligned_cbc32,
+        ),
+        (
+            IMRPhenomXAS(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            bbh32,
+            bbh64,
+            aligned_cbc32,
+        ),
+        (
+            IMRPhenomXAS_NRTidalv3(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            tidal32,
+            tidal64,
+            tidal_cbc32,
+        ),
+        (
+            IMRPhenomXP(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            prec32,
+            prec64,
+            prec_cbc32,
+        ),
+        (
+            IMRPhenomXPHM(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            prec32,
+            prec64,
+            prec_cbc32,
+        ),
     )
 
     for (g, p32, p64, cbc32) in cases
@@ -180,11 +282,23 @@ end
 
     # Long-duration BNS (high unwrapped phase ~ 1e5 rad) stays accurate in Float32.
     f_bns_32 = 0.0f0:(1.0f0 / 128):2048.0f0
-    f_bns_64 = range(Float64(first(f_bns_32)); step = Float64(step(f_bns_32)), length = length(f_bns_32))
+    f_bns_64 = range(
+        Float64(first(f_bns_32));
+        step = Float64(step(f_bns_32)),
+        length = length(f_bns_32),
+    )
     p_bns_32 = (
-        mass_1 = 1.4f0, mass_2 = 1.4f0, luminosity_distance = 40.0f0,
-        theta_jn = 0.4f0, phase = 1.3f0, a_1 = 0.02f0, a_2 = 0.01f0, tilt_1 = 0.0f0, tilt_2 = 0.0f0,
-        lambda_1 = 400.0f0, lambda_2 = 400.0f0,
+        mass_1 = 1.4f0,
+        mass_2 = 1.4f0,
+        luminosity_distance = 40.0f0,
+        theta_jn = 0.4f0,
+        phase = 1.3f0,
+        a_1 = 0.02f0,
+        a_2 = 0.01f0,
+        tilt_1 = 0.0f0,
+        tilt_2 = 0.0f0,
+        lambda_1 = 400.0f0,
+        lambda_2 = 400.0f0,
     )
     p_bns_64 = map(Float64, p_bns_32)
     for g in (
@@ -193,8 +307,12 @@ end
             IMRPhenomXAS(; minimum_frequency = 20.0),
             IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0),
         )
-        p32_use = supports_tides(g) ? p_bns_32 : Base.structdiff(p_bns_32, (; lambda_1 = 0.0f0, lambda_2 = 0.0f0))
-        p64_use = supports_tides(g) ? p_bns_64 : Base.structdiff(p_bns_64, (; lambda_1 = 0.0, lambda_2 = 0.0))
+        p32_use = supports_tides(g) ?
+            p_bns_32 :
+            Base.structdiff(p_bns_32, (; lambda_1 = 0.0f0, lambda_2 = 0.0f0))
+        p64_use = supports_tides(g) ?
+            p_bns_64 :
+            Base.structdiff(p_bns_64, (; lambda_1 = 0.0, lambda_2 = 0.0))
         h32 = hphc(f_bns_32, p32_use, g)
         h64 = hphc(f_bns_64, p64_use, g)
         @test eltype(h32) === ComplexF32

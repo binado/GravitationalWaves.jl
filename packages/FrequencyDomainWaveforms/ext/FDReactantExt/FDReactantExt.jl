@@ -1,7 +1,7 @@
 module FDReactantExt
 
 import FrequencyDomainWaveforms as F
-using Reactant: TracedRNumber, TracedRArray, @allowscalar
+using Reactant: @allowscalar, TracedRArray, TracedRNumber
 
 include("phenomd.jl")
 include("phenomxas.jl")
@@ -15,7 +15,11 @@ function sample(k, frequency)
 end
 
 samples(k, frequencies, bins) = sample.(Ref(k), frequencies)
-samples(k::F.NRTidalv3Kernel, frequencies, bins) = tidal_sample.(Ref(k.coefficients), frequencies, k.nr_phase[bins])
+samples(k::F.NRTidalv3Kernel, frequencies, bins) = tidal_sample.(
+    Ref(k.coefficients),
+    frequencies,
+    k.nr_phase[bins],
+)
 
 function evaluate(f, p, g)
     f_min, f_max = F.frequency_bounds(g, f)

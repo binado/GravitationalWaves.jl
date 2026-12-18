@@ -1,4 +1,4 @@
-const _PSD_DIRECTORY = joinpath(@__DIR__, "..", "data", "noise_curves")
+const _PSD_DIRECTORY = joinpath((@__DIR__), "..", "data", "noise_curves")
 const _PSD_FILES = (
     AplusDesign = "AplusDesign_psd.txt",
     ET_000A_18_ETD_hlf = "ET-000A-18_ETD_hlf_psd.txt",
@@ -35,5 +35,8 @@ psd_path(name::AbstractString) = psd_path(Symbol(name))
 function TabulatedPSD(name::Symbol; kind = :psd, interpolation = :linear)
     return TabulatedPSD(psd_path(name), ' '; kind, interpolation)
 end
-TabulatedPSD(name::AbstractString; kind = :psd, interpolation = :linear) =
-    TabulatedPSD(Symbol(name); kind, interpolation)
+TabulatedPSD(name::AbstractString; kind = :psd, interpolation = :linear) = TabulatedPSD(
+    Symbol(name);
+    kind,
+    interpolation,
+)

@@ -10,7 +10,13 @@ Madau–Dickinson source-frame rate density,
 in Gpc⁻³ yr⁻¹ for `R₀ = local_merger_rate`. With the default `R₀ = 1` it is the
 dimensionless shape with `ψ(0) = 1`.
 """
-function madau_dickinson_rate(z::Real, γ::Real, κ::Real, z_peak::Real, local_merger_rate::Real = 1.0)
+function madau_dickinson_rate(
+    z::Real,
+    γ::Real,
+    κ::Real,
+    z_peak::Real,
+    local_merger_rate::Real = 1.0,
+)
     one_plus_z = 1 + z
     exponent = γ + κ
     normalization = 1 + (1 + z_peak)^(-exponent)
@@ -27,9 +33,11 @@ Gpc⁻³ yr⁻¹. The same quantity as `total_merger_rate(::RedshiftDistribution
 distribution or table.
 """
 function total_merger_rate(
-        z::AbstractVector{<:Real}, weights::AbstractVector{<:Real},
-        merger_rate::AbstractVector{<:Real}, c::AbstractCosmology
-    )
+    z::AbstractVector{<:Real},
+    weights::AbstractVector{<:Real},
+    merger_rate::AbstractVector{<:Real},
+    c::AbstractCosmology,
+)
     volume = @. 4π * comoving_volume_element(c, z)
     return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
 end
@@ -52,9 +60,8 @@ Madau–Dickinson source frame, including the local merger rate `R₀` in Gpc⁻
 [`source_frame_distribution`](@ref) is `(1e-9 · R₀ / yr) · ψ(z)` in events s⁻¹ Mpc⁻³,
 so a detector-frame table built from it has an events/sec [`normalizer`](@ref).
 """
-struct MadauDickinsonSourceFrame{
-        Tγ <: Real, Tκ <: Real, Tzpeak <: Real, TR₀ <: Real,
-    } <: AbstractSourceFrame
+struct MadauDickinsonSourceFrame{Tγ <: Real, Tκ <: Real, Tzpeak <: Real, TR₀ <: Real} <:
+    AbstractSourceFrame
     γ::Tγ
     κ::Tκ
     zpeak::Tzpeak
@@ -75,7 +82,10 @@ which stays in Gpc⁻³ yr⁻¹.
 """
 function source_frame_distribution(model::MadauDickinsonSourceFrame, z::Real)
     shape = madau_dickinson_source_frame_distribution(
-        z; γ = model.γ, κ = model.κ, zpeak = model.zpeak
+        z;
+        γ = model.γ,
+        κ = model.κ,
+        zpeak = model.zpeak,
     )
     return (1.0e-9 * model.R₀ / JULIAN_YEAR_SEC) * shape
 end
@@ -83,7 +93,11 @@ end
 # Adapts the `params` NamedTuple to `madau_dickinson_rate`.
 function _madau_dickinson_source_frame(z, params)
     return madau_dickinson_rate(
-        z, params.γ, params.κ, params.z_peak, get(params, :local_merger_rate, 1.0)
+        z,
+        params.γ,
+        params.κ,
+        params.z_peak,
+        get(params, :local_merger_rate, 1.0),
     )
 end
 
@@ -96,7 +110,9 @@ end
 """
 function madau_dickinson_redshift_distribution(; params::NamedTuple, kwargs...)
     return RedshiftDistribution(;
-        params, source_frame_distribution = _madau_dickinson_source_frame, kwargs...
+        params,
+        source_frame_distribution = _madau_dickinson_source_frame,
+        kwargs...,
     )
 end
 
@@ -111,10 +127,14 @@ Mergers delayed from a Madau–Dickinson *formation* rate; `local_merger_rate` s
 merger rate at `z = 0`. See [`TimeDelayedRedshiftDistribution`](@ref).
 """
 function madau_dickinson_time_delayed_redshift_distribution(;
-        params::NamedTuple, time_delay_distribution, kwargs...
-    )
+    params::NamedTuple,
+    time_delay_distribution,
+    kwargs...,
+)
     return TimeDelayedRedshiftDistribution(;
-        params, source_frame_distribution = _madau_dickinson_source_frame,
-        time_delay_distribution, kwargs...
+        params,
+        source_frame_distribution = _madau_dickinson_source_frame,
+        time_delay_distribution,
+        kwargs...,
     )
 end

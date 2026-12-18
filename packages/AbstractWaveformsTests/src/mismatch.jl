@@ -6,10 +6,16 @@ shape `(length(f), nchannels)` inside the inclusive band and zero outside. DC is
 (the original transform length) an even length also zeroes the Nyquist bin.
 """
 function flat_whitening(
-        f::AbstractRange; nchannels::Integer = 2,
-        minimum_frequency = first(f), maximum_frequency = last(f), nsamples = nothing,
-    )
-    W = [(minimum_frequency <= x <= maximum_frequency && x > 0) ? 1.0 : 0.0 for x in f, _ in 1:nchannels]
+    f::AbstractRange;
+    nchannels::Integer = 2,
+    minimum_frequency = first(f),
+    maximum_frequency = last(f),
+    nsamples = nothing,
+)
+    W = [
+        (minimum_frequency <= x <= maximum_frequency && x > 0) ? 1.0 : 0.0
+        for x in f, _ in 1:nchannels
+    ]
     if nsamples !== nothing && iseven(nsamples) && last(f) ≈ (nsamples ÷ 2) * step(f)
         W[end, :] .= 0
     end
@@ -32,14 +38,26 @@ factor `W` (see `GWNoise.whitening_factor`; `flat_whitening` gives a unit one). 
 
 The result is clamped at zero, since rounding can push the overlap slightly above one.
 """
-function mismatch(a::AbstractMatrix, b::AbstractMatrix, W::AbstractArray, f::AbstractRange; maximize::Symbol = :time_phase, max_shift = 0.05)
-    maximize in (:none, :phase, :time_phase) || throw(ArgumentError("maximize must be :none, :phase or :time_phase"))
-    size(a) == size(b) || throw(DimensionMismatch("waveforms differ in shape: $(size(a)) vs $(size(b))"))
+function mismatch(
+    a::AbstractMatrix,
+    b::AbstractMatrix,
+    W::AbstractArray,
+    f::AbstractRange;
+    maximize::Symbol = :time_phase,
+    max_shift = 0.05,
+)
+    maximize in (:none, :phase, :time_phase) ||
+        throw(ArgumentError("maximize must be :none, :phase or :time_phase"))
+    size(a) == size(b) ||
+        throw(DimensionMismatch("waveforms differ in shape: $(size(a)) vs $(size(b))"))
     df = step(f)
     norm_a = optimal_snr_squared(a, W, df)
     norm_b = optimal_snr_squared(b, W, df)
     (isfinite(norm_a) && norm_a > 0 && isfinite(norm_b) && norm_b > 0) ||
-        throw(DomainError((norm_a, norm_b), "mismatch needs finite nonzero waveform norms in the whitened band"))
+        throw(DomainError(
+            (norm_a, norm_b),
+            "mismatch needs finite nonzero waveform norms in the whitened band",
+        ))
     scale = sqrt(norm_a * norm_b)
     if maximize === :none
         overlap = real(complex_inner_product(a, b, W, df)) / scale

@@ -24,7 +24,13 @@ end
 
 @testitem "hphc! matches hphc on series destinations" setup = [Common] begin
     p = (; a = 1.5)
-    fd = FrequencySeries(fill(complex(NaN, NaN), 9, 2); frequency_spacing = 0.5, minimum_frequency = 1.0, time_samples = 64, channels = (:plus, :cross))
+    fd = FrequencySeries(
+        fill(complex(NaN, NaN), 9, 2);
+        frequency_spacing = 0.5,
+        minimum_frequency = 1.0,
+        time_samples = 64,
+        channels = (:plus, :cross),
+    )
     g = Counting(FrequencyDomain)
     storage = parent(fd)
     @test hphc!(fd, p, g) === fd
@@ -33,7 +39,13 @@ end
     @test fd == hphc(frequencies(fd), p, g; time_samples = 64)
     @test epoch(fd) == 0.0 && time_samples(fd) == 64
 
-    td = TimeSeries(fill(NaN, 9, 2); start_time = -1.0, reference_time = 1.0e9, sampling_interval = 0.25, channels = (:plus, :cross))
+    td = TimeSeries(
+        fill(NaN, 9, 2);
+        start_time = -1.0,
+        reference_time = 1.0e9,
+        sampling_interval = 0.25,
+        channels = (:plus, :cross),
+    )
     g = Counting(TimeDomain)
     storage = parent(td)
     @test hphc!(td, p, g; scale = 2.0) === td
@@ -85,11 +97,25 @@ end
     td = Counting(TimeDomain)
     p = (; a = 1.5)
     f = 0:0.5:2
-    bad_channels = FrequencySeries(zeros(ComplexF64, 5, 2); frequency_spacing = 0.5, channels = (:cross, :plus))
+    bad_channels = FrequencySeries(
+        zeros(ComplexF64, 5, 2);
+        frequency_spacing = 0.5,
+        channels = (:cross, :plus),
+    )
     @test_throws "(:plus, :cross)" hphc!(bad_channels, p, fd)
-    started = FrequencySeries(zeros(ComplexF64, 5, 2); start_time = 2.0, frequency_spacing = 0.5, channels = (:plus, :cross))
+    started = FrequencySeries(
+        zeros(ComplexF64, 5, 2);
+        start_time = 2.0,
+        frequency_spacing = 0.5,
+        channels = (:plus, :cross),
+    )
     @test_throws "start_time = 0" hphc!(started, p, fd)
-    referenced = FrequencySeries(zeros(ComplexF64, 5, 2); reference_time = 1.0e9, frequency_spacing = 0.5, channels = (:plus, :cross))
+    referenced = FrequencySeries(
+        zeros(ComplexF64, 5, 2);
+        reference_time = 1.0e9,
+        frequency_spacing = 0.5,
+        channels = (:plus, :cross),
+    )
     @test_throws ArgumentError hphc!(referenced, p, fd)
     @test_throws "expected a time-domain destination" hphc!(referenced, p, td)
     @test_throws ArgumentError hphc!(started, f, p, fd)
@@ -104,20 +130,53 @@ end
 
 @testitem "hphc! errors propagate" setup = [Common] begin
     f = 0:0.5:100
-    @test_throws MethodError hphc!(zeros(ComplexF64, length(f), 2), f, (30.0, 30.0), Dummy(nothing))
-    @test_throws MethodError hphc_fd!(zeros(ComplexF64, length(f), 2), f, (30.0, 30.0), Dummy(nothing))
+    @test_throws MethodError hphc!(
+        zeros(ComplexF64, length(f), 2),
+        f,
+        (30.0, 30.0),
+        Dummy(nothing),
+    )
+    @test_throws MethodError hphc_fd!(
+        zeros(ComplexF64, length(f), 2),
+        f,
+        (30.0, 30.0),
+        Dummy(nothing),
+    )
     @test_throws MethodError hphc_td!(zeros(5, 2), 0.0:1.0:4.0, (1.0,), TimeOnly())
-    @test_throws MethodError hphc!(zeros(ComplexF64, length(f), 2), f, (; mass_1 = 30.0), Dummy(nothing); scale = 2.0)
-    @test_throws InexactError hphc!(zeros(length(f), 2), f, (; mass_1 = 30.0), Dummy(nothing))
+    @test_throws MethodError hphc!(
+        zeros(ComplexF64, length(f), 2),
+        f,
+        (; mass_1 = 30.0),
+        Dummy(nothing);
+        scale = 2.0,
+    )
+    @test_throws InexactError hphc!(
+        zeros(length(f), 2),
+        f,
+        (; mass_1 = 30.0),
+        Dummy(nothing),
+    )
 end
 
 @testitem "mutating hooks resolve to the generic fallbacks" setup = [Common] begin
     f = 0:0.5:4
-    fallback_fd = which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator})
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, Dummy}) == fallback_fd
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, DummyQuadrupole}) == fallback_fd
-    fallback_td = which(hphc_td!, Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, AbstractWaveformGenerator})
-    @test which(hphc_td!, Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, TimeOnly}) == fallback_td
+    fallback_fd = which(
+        hphc_fd!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
+    )
+    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, Dummy}) ==
+        fallback_fd
+    @test which(
+        hphc_fd!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, DummyQuadrupole},
+    ) ==
+        fallback_fd
+    fallback_td = which(
+        hphc_td!,
+        Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, AbstractWaveformGenerator},
+    )
+    @test which(hphc_td!, Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, TimeOnly}) ==
+        fallback_td
     # Irregular times reach the TD fallback.
     t = [0.0, 0.5, 2.0]
     out = fill(NaN, 3, 2)
@@ -133,13 +192,22 @@ end
     end
     InPlace() = InPlace(Ref(0), Ref(0))
     AbstractWaveforms.domain(::InPlace) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params::NamedTuple, g::InPlace)
+    function AbstractWaveforms.hphc_fd!(
+        out::AbstractMatrix,
+        f::AbstractRange{<:Real},
+        params::NamedTuple,
+        g::InPlace,
+    )
         g.native[] += 1
         out[:, 1] .= complex.(params.a .* f, 1.0)
         out[:, 2] .= complex.(1.0, -params.a .* f)
         return out
     end
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::InPlace)
+    function AbstractWaveforms.hphc_fd(
+        f::AbstractRange{<:Real},
+        params::NamedTuple,
+        g::InPlace,
+    )
         g.allocating[] += 1
         return hphc_fd!(Matrix{ComplexF64}(undef, length(f), 2), f, params, g)
     end
@@ -148,15 +216,23 @@ end
     p = (; a = 1.5)
     f = 0:0.5:4
     n = length(f)
-    fallback = which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator})
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace}) != fallback
+    fallback = which(
+        hphc_fd!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
+    )
+    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace}) !=
+        fallback
     expected = parent(hphc(f, p, g))
     @test g.allocating[] == 1 && g.native[] == 1
 
     out = fill(complex(NaN, NaN), n, 2)
     @test hphc!(out, f, p, g) === out
     @test out == expected
-    series = FrequencySeries(fill(complex(NaN, NaN), n, 2); frequency_spacing = 0.5, channels = (:plus, :cross))
+    series = FrequencySeries(
+        fill(complex(NaN, NaN), n, 2);
+        frequency_spacing = 0.5,
+        channels = (:plus, :cross),
+    )
     storage = parent(series)
     @test hphc!(series, p, g) === series
     @test parent(series) === storage

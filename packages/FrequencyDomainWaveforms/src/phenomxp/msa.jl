@@ -10,7 +10,9 @@
 # `<` against `floatmin`, which depends on the value alone.
 xp_iszero(x) = abs(x) < floatmin(Float64)
 safe_sqrt(x) = x < floatmin(Float64) ? zero(x) : sqrt(x)
-safe_acos(x) = 1 - x < floatmin(Float64) ? zero(x) : 1 + x < floatmin(Float64) ? oftype(x, π) : acos(x)
+safe_acos(x) = 1 - x < floatmin(Float64) ?
+    zero(x) :
+    1 + x < floatmin(Float64) ? oftype(x, π) : acos(x)
 safe_asin(x) = 1 - abs(x) < floatmin(Float64) ? copysign(oftype(x, π / 2), x) : asin(x)
 safe_atan2(y, x) = xp_iszero(y) & xp_iszero(x) ? zero(y + x) : atan(y, x)
 # Zero with the promoted type of the arguments, so that branches stay type stable.
@@ -37,7 +39,6 @@ function xp_amplitude(u, a, b, n)
     return (φ + asin(clamp((a - b) / (a + b) * sin(φ), -1, 1))) / 2
 end
 
-
 # Reproduces LAL's conversion of the masses to SI and back, so that the floating-point rounding
 # of `q` and `eta` matches. Near equal masses this decides whether `q == 1` exactly, which the
 # nearly degenerate cubic and the `1 - q^2` divisions are sensitive to.
@@ -57,25 +58,41 @@ end
 
 # Multiple-scale analysis of the two-spin precession equations.
 function xp_initialize_msa_system(
+    mass_1,
+    mass_2,
+    chi1x,
+    chi1y,
+    chi1z,
+    chi2x,
+    chi2y,
+    chi2z,
+    reference_frequency,
+)
+    (mass_1_SI, mass_2_SI, eta, x1, x2, Mtot_SI_wf, _) = lal_mass_conventions(
         mass_1,
         mass_2,
-        chi1x,
-        chi1y,
-        chi1z,
-        chi2x,
-        chi2y,
-        chi2z,
-        reference_frequency,
     )
-    (mass_1_SI, mass_2_SI, eta, x1, x2, Mtot_SI_wf, _) = lal_mass_conventions(mass_1, mass_2)
     eta2 = (eta * eta)
     eta3 = (eta * eta2)
     eta4 = (eta * eta3)
     inveta = (1.0 / eta)
     # Orbital frequency evolution through the default fifth-order expansion.
-    domegadt_constants_NS = (96 / 5, -1486 / 35, -264 / 5, 384π / 5, 34103 / 945, 13661 / 105, 944 / 15)
+    domegadt_constants_NS = (
+        96 / 5,
+        -1486 / 35,
+        -264 / 5,
+        384π / 5,
+        34103 / 945,
+        13661 / 105,
+        944 / 15,
+    )
     domegadt_constants_SO = (-904 / 5, -120.0)
-    domegadt_constants_SS = ((-494.0 / 5.0), (-1442.0 / 5.0), (-233.0 / 5.0), (-719.0 / 5.0))
+    domegadt_constants_SS = (
+        (-494.0 / 5.0),
+        (-1442.0 / 5.0),
+        (-233.0 / 5.0),
+        (-719.0 / 5.0),
+    )
     q = (x2 / x1)
     delta_qq = ((1.0 - q) / (1.0 + q))
     Lhat = (0.0, 0.0, 1.0)
@@ -83,8 +100,10 @@ function xp_initialize_msa_system(
     S2v = (((chi2x * eta) * q), ((chi2y * eta) * q), ((chi2z * eta) * q))
     S1_0_norm = xp_vector_l2_norm(S1v)
     S2_0_norm = xp_vector_l2_norm(S2v)
-    piGM =
-        (((Float64(π) * (mass_1_SI + mass_2_SI)) * (6.6743e-11 / 299792458.0)) / (299792458.0 * 299792458.0))
+    piGM = (
+        ((Float64(π) * (mass_1_SI + mass_2_SI)) * (6.6743e-11 / 299792458.0)) /
+            (299792458.0 * 299792458.0)
+    )
     v_0 = cbrt((piGM * reference_frequency))
     v_0_2 = (v_0 * v_0)
     L_0 = xp_vector_scalar(Lhat, (eta / v_0))
@@ -93,8 +112,13 @@ function xp_initialize_msa_system(
     dotS1S2 = xp_vector_dot_product(S1v, S2v)
     dotS1Ln = xp_iszero(S1_0_norm) ? zero(dotS1L) : dotS1L / S1_0_norm
     dotS2Ln = xp_iszero(S2_0_norm) ? zero(dotS2L) : dotS2L / S2_0_norm
-    (constants_L_0, constants_L_1, constants_L_2, constants_L_3, constants_L_4) =
-        compute_constants_L(eta, dotS1L, dotS2L, q)
+    (
+        constants_L_0,
+        constants_L_1,
+        constants_L_2,
+        constants_L_3,
+        constants_L_4,
+    ) = compute_constants_L(eta, dotS1L, dotS2L, q)
     Seff = (((1.0 + q) * dotS1L) + ((1 + (1.0 / q)) * dotS2L))
     S0 = xp_vector_sum(S1v, S2v)
     J_0 = xp_vector_sum(L_0, S0)
@@ -143,41 +167,65 @@ function xp_initialize_msa_system(
     omq2 = (1.0 - (q * q))
     equal_mass = xp_iszero(omq2)
     omq2_safe = (equal_mass ? one(omq2) : omq2)
-    S1L_pav = (equal_mass ? zero(omq2) : (((c_1 * (1.0 + q)) - ((q * eta) * Seff)) / (eta * omq2_safe)))
-    S2L_pav = (equal_mass ? zero(omq2) : ((-q * ((c_1 * (1.0 + q)) - (eta * Seff))) / (eta * omq2_safe)))
+    S1L_pav = (
+        equal_mass ?
+            zero(omq2) :
+            (((c_1 * (1.0 + q)) - ((q * eta) * Seff)) / (eta * omq2_safe))
+    )
+    S2L_pav = (
+        equal_mass ?
+            zero(omq2) :
+            ((-q * ((c_1 * (1.0 + q)) - (eta * Seff))) / (eta * omq2_safe))
+    )
     a0 = (eta * domegadt_constants_NS[1])
     a2 = (eta * (domegadt_constants_NS[2] + (eta * domegadt_constants_NS[3])))
     a3 = (
-        eta * (
-            domegadt_constants_NS[4] +
-                xp_get_pn_beta(domegadt_constants_SO[1], domegadt_constants_SO[2], dotS1L, dotS2L, q)
-        )
+        eta *
+            (
+                domegadt_constants_NS[4] +
+                    xp_get_pn_beta(
+                        domegadt_constants_SO[1],
+                        domegadt_constants_SO[2],
+                        dotS1L,
+                        dotS2L,
+                        q,
+                    )
+            )
     )
     a4 = (
-        eta * (
+        eta *
             (
                 (
-                    domegadt_constants_NS[5] +
-                        (eta * (domegadt_constants_NS[6] + (eta * domegadt_constants_NS[7])))
-                ) + xp_get_pn_sigma(
-                    domegadt_constants_SS[1],
-                    domegadt_constants_SS[2],
-                    inveta,
-                    dotS1S2,
-                    dotS1L,
-                    dotS2L,
-                )
-            ) + xp_get_pn_tau(
-                domegadt_constants_SS[3],
-                domegadt_constants_SS[4],
-                q,
-                S1_norm_2,
-                S2_norm_2,
-                dotS1L,
-                dotS2L,
-                eta,
+                    (
+                        domegadt_constants_NS[5] +
+                            (
+                                eta *
+                                    (
+                                        domegadt_constants_NS[6] +
+                                            (eta * domegadt_constants_NS[7])
+                                    )
+                            )
+                    ) +
+                        xp_get_pn_sigma(
+                            domegadt_constants_SS[1],
+                            domegadt_constants_SS[2],
+                            inveta,
+                            dotS1S2,
+                            dotS1L,
+                            dotS2L,
+                        )
+                ) +
+                    xp_get_pn_tau(
+                        domegadt_constants_SS[3],
+                        domegadt_constants_SS[4],
+                        q,
+                        S1_norm_2,
+                        S2_norm_2,
+                        dotS1L,
+                        dotS2L,
+                        eta,
+                    )
             )
-        )
     )
     a0_2 = (a0 * a0)
     a0_3 = (a0_2 * a0)
@@ -190,7 +238,11 @@ function xp_initialize_msa_system(
     delta2 = (delta * delta)
     equal_mass_delta = xp_iszero(delta2)
     _delta2_safe = (equal_mass_delta ? one(delta2) : delta2)
-    psi1 = (equal_mass_delta ? zero(delta2 * c_1 * Seff) : ((3.0 * (((2.0 * eta2) * Seff) - c_1)) / (eta * _delta2_safe)))
+    psi1 = (
+        equal_mass_delta ?
+            zero(delta2 * c_1 * Seff) :
+            ((3.0 * (((2.0 * eta2) * Seff) - c_1)) / (eta * _delta2_safe))
+    )
     c_1_over_nu = c1_over_eta
     c_1_over_nu_2 = (c_1_over_nu * c_1_over_nu)
     one_p_q_sq = ((1.0 + q) * (1.0 + q))
@@ -209,11 +261,18 @@ function xp_initialize_msa_system(
     u1 = ((3.0 * g2) / g0)
     one_m_q_4_zero = xp_iszero(one_m_q_4)
     _one_m_q_4_safe = (one_m_q_4_zero ? one(one_m_q_4) : one_m_q_4)
-    u2 = (one_m_q_4_zero ? zero(one_m_q_4 * one_p_q_sq) : ((0.75 * one_p_q_sq) / _one_m_q_4_safe))
+    u2 = (
+        one_m_q_4_zero ?
+            zero(one_m_q_4 * one_p_q_sq) :
+            ((0.75 * one_p_q_sq) / _one_m_q_4_safe)
+    )
     u3 = (((-20.0 * c_1_over_nu_2) * q_2) * one_p_q_sq)
     u4 = (
         (2.0 * one_m_q2_2) *
-            ((((q * (2.0 + q)) * S1_norm_2) + ((1.0 + (2.0 * q)) * S2_norm_2)) - ((2.0 * q) * SAv2))
+            (
+                (((q * (2.0 + q)) * S1_norm_2) + ((1.0 + (2.0 * q)) * S2_norm_2)) -
+                    ((2.0 * q) * SAv2)
+            )
     )
     u5 = (((((2.0 * q_2) * ((7.0 + (6.0 * q)) + (7.0 * q_2))) * 2.0) * c_1_over_nu) * Seff)
     u6 = (((2.0 * q_2) * ((3.0 + (4.0 * q)) + (3.0 * q_2))) * Seff_2)
@@ -232,7 +291,10 @@ function xp_initialize_msa_system(
     S0m = (S1_norm_2 - S2_norm_2)
     aw = (
         ((-3.0 * (1.0 + q)) / q) *
-            ((((((2.0 * (1.0 + q)) * eta2) * Seff) * c_1) - ((1.0 + q) * c1_2)) + (((1.0 - q) * eta2) * S0m))
+            (
+                (((((2.0 * (1.0 + q)) * eta2) * Seff) * c_1) - ((1.0 + q) * c1_2)) +
+                    (((1.0 - q) * eta2) * S0m)
+            )
     )
     cw = (((3.0 / 32.0) / eta) * Rm_2)
     dw = ((4.0 * cp) - ((4.0 * D2RmSq) * eta2))
@@ -252,12 +314,17 @@ function xp_initialize_msa_system(
     Omegaz1 = ((a2dD - (adD * Seff)) - (adD * hdD))
     Omegaz2 = (((((adD * hdD) * Seff) + cdD) - (adD * fdD)) + (adD * hdD_2))
     Omegaz3 = ((((adDfdD - cdD) - adDhdD_2) * (Seff + hdD)) + adDfdDhdD)
-    Omegaz4 = ((((cdD + adDhdD_2) - (2.0 * adDfdD)) * (((hdD * Seff) + hdD_2) - fdD)) - ((adD * fdD) * fdD))
+    Omegaz4 = (
+        (((cdD + adDhdD_2) - (2.0 * adDfdD)) * (((hdD * Seff) + hdD_2) - fdD)) -
+            ((adD * fdD) * fdD)
+    )
     Omegaz0_coeff = ((3.0 * g0) * Omegaz0)
     Omegaz1_coeff = ((3.0 * g0) * Omegaz1)
     Omegaz2_coeff = (3.0 * ((g0 * Omegaz2) + (g2 * Omegaz0)))
     Omegaz3_coeff = (3.0 * (((g0 * Omegaz3) + (g2 * Omegaz1)) + (g3 * Omegaz0)))
-    Omegaz4_coeff = (3.0 * ((((g0 * Omegaz4) + (g2 * Omegaz2)) + (g3 * Omegaz1)) + (g4 * Omegaz0)))
+    Omegaz4_coeff = (
+        3.0 * ((((g0 * Omegaz4) + (g2 * Omegaz2)) + (g3 * Omegaz1)) + (g4 * Omegaz0))
+    )
     c1oveta2 = (c_1 / eta2)
     Omegazeta0 = Omegaz0
     Omegazeta1 = (Omegaz1 + (Omegaz0 * c1oveta2))
@@ -268,15 +335,33 @@ function xp_initialize_msa_system(
     Omegazeta1_coeff = ((-1.5 * g0) * Omegazeta1)
     Omegazeta2_coeff = (-3.0 * ((g0 * Omegazeta2) + (g2 * Omegazeta0)))
     Omegazeta3_coeff = (3.0 * (((g0 * Omegazeta3) + (g2 * Omegazeta1)) + (g3 * Omegazeta0)))
-    Omegazeta4_coeff =
-        (3.0 * ((((g0 * Omegazeta4) + (g2 * Omegazeta2)) + (g3 * Omegazeta1)) + (g4 * Omegazeta0)))
+    Omegazeta4_coeff = (
+        3.0 *
+            (
+                (((g0 * Omegazeta4) + (g2 * Omegazeta2)) + (g3 * Omegazeta1)) +
+                    (g4 * Omegazeta0)
+            )
+    )
     Omegaz5_coeff = 0.0
     Omegazeta5_coeff = 0.0
-    psi0 = compute_psi0(Smi2, Spl2, S32, S_0_norm, v_0, v_0_2, psi1, psi2, g0, delta_qq, L_0, S1v, S2v)
+    psi0 = compute_psi0(
+        Smi2,
+        Spl2,
+        S32,
+        S_0_norm,
+        v_0,
+        v_0_2,
+        psi1,
+        psi2,
+        g0,
+        delta_qq,
+        L_0,
+        S1v,
+        S2v,
+    )
     condition = (abs((Spl2 - Smi2)) > 1.0e-5)
 
-    vMSA =
-        condition ?
+    vMSA = condition ?
         xp_msa_corrections(
             v_0,
             L_0_norm,
@@ -297,7 +382,11 @@ function xp_initialize_msa_system(
             psi0,
             psi1,
             psi2,
-        ) : (xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2), xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2))
+        ) :
+        (
+            xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2),
+            xp_zero_like(v_0, Seff, eta, Spl2, Smi2, g0, psi0, psi1, psi2),
+        )
     phiz_0_init = 0.0
     phiz_0 = xp_phiz_msa(
         v_0,
@@ -383,8 +472,29 @@ function xp_initialize_msa_system(
     )
 end
 
-function xp_roots_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff, dotS1Ln, dotS2Ln, S_0_norm)
-    vBCD = xp_spin_evolution_coefficients_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff)
+function xp_roots_msa(
+    LNorm,
+    JNorm,
+    S1_norm_2,
+    S2_norm_2,
+    qq,
+    eta,
+    delta_qq,
+    Seff,
+    dotS1Ln,
+    dotS2Ln,
+    S_0_norm,
+)
+    vBCD = xp_spin_evolution_coefficients_msa(
+        LNorm,
+        JNorm,
+        S1_norm_2,
+        S2_norm_2,
+        qq,
+        eta,
+        delta_qq,
+        Seff,
+    )
     (B, C, D) = vBCD
     B2 = (B * B)
     B3 = (B2 * B)
@@ -396,7 +506,11 @@ function xp_roots_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Sef
     theta = (safe_acos(acosarg) / 3.0)
     cos_theta = cos(theta)
     # Degenerate spin evolution. LAL perturbs the upper root to regularize the azimuth.
-    if isnan(theta) || xp_iszero(abs(dotS1Ln) - 1) || xp_iszero(abs(dotS2Ln) - 1) || xp_iszero(S1_norm_2) || xp_iszero(S2_norm_2)
+    if isnan(theta) ||
+            xp_iszero(abs(dotS1Ln) - 1) ||
+            xp_iszero(abs(dotS2Ln) - 1) ||
+            xp_iszero(S1_norm_2) ||
+            xp_iszero(S2_norm_2)
         z = xp_zero_like(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff)
         return z, S_0_norm^2 + z, S_0_norm^2 + 1.0e-9 + z
     end
@@ -428,7 +542,16 @@ function xp_roots_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Sef
     return (S32, abs(Smi2), abs(Spl2))
 end
 
-function xp_spin_evolution_coefficients_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff)
+function xp_spin_evolution_coefficients_msa(
+    LNorm,
+    JNorm,
+    S1_norm_2,
+    S2_norm_2,
+    qq,
+    eta,
+    delta_qq,
+    Seff,
+)
     JNorm2 = (JNorm * JNorm)
     LNorm2 = (LNorm * LNorm)
     S1Norm2 = S1_norm_2
@@ -439,7 +562,13 @@ function xp_spin_evolution_coefficients_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, 
     J2mL2 = (JNorm2 - LNorm2)
     J2mL2Sq = (J2mL2 * J2mL2)
     B_coeff = (
-        ((((((LNorm2 + S1Norm2) * q) + ((2.0 * LNorm) * Seff)) - (2.0 * JNorm2)) - S1Norm2) - S2Norm2) +
+        (
+            (
+                ((((LNorm2 + S1Norm2) * q) + ((2.0 * LNorm) * Seff)) - (2.0 * JNorm2)) -
+                    S1Norm2
+            ) -
+                S2Norm2
+        ) +
             ((LNorm2 + S2Norm2) / q)
     )
     C_coeff = (
@@ -448,15 +577,19 @@ function xp_spin_evolution_coefficients_msa(LNorm, JNorm, S1_norm_2, S2_norm_2, 
                 (
                     (J2mL2Sq - (((2.0 * LNorm) * Seff) * J2mL2)) -
                         (((2.0 * ((1.0 - q) / q)) * LNorm2) * (S1Norm2 - (q * S2Norm2)))
-                ) + ((((4.0 * eta) * LNorm2) * Seff) * Seff)
-            ) - ((((2.0 * delta) * (S1Norm2 - S2Norm2)) * Seff) * LNorm)
-        ) + (((2.0 * ((1.0 - q) / q)) * ((q * S1Norm2) - S2Norm2)) * JNorm2)
+                ) +
+                    ((((4.0 * eta) * LNorm2) * Seff) * Seff)
+            ) -
+                ((((2.0 * delta) * (S1Norm2 - S2Norm2)) * Seff) * LNorm)
+        ) +
+            (((2.0 * ((1.0 - q) / q)) * ((q * S1Norm2) - S2Norm2)) * JNorm2)
     )
     D_coeff = (
         (
             ((((1.0 - q) / q) * (S2Norm2 - (q * S1Norm2))) * J2mL2Sq) +
                 (((deltaSq * ((S1Norm2 - S2Norm2)^2)) * LNorm2) / eta)
-        ) + (((((2.0 * delta) * LNorm) * Seff) * (S1Norm2 - S2Norm2)) * J2mL2)
+        ) +
+            (((((2.0 * delta) * LNorm) * Seff) * (S1Norm2 - S2Norm2)) * J2mL2)
     )
     return (B_coeff, C_coeff, D_coeff)
 end
@@ -470,7 +603,8 @@ function xp_get_pn_tau(a, b, qq, S1_norm_2, S2_norm_2, dotS1L, dotS2L, eta)
         (
             (qq * ((S1_norm_2 * a) - ((b * dotS1L) * dotS1L))) +
                 (((a * S2_norm_2) - ((b * dotS2L) * dotS2L)) / qq)
-        ) / eta
+        ) /
+            eta
     )
 end
 
@@ -490,11 +624,25 @@ function compute_constants_L(eta, dotS1L, dotS2L, q)
         (31.0 / 24.0),
         (7.0 / 1296.0),
     )
-    L_csts_spinorbit =
-        ((-14.0 / 6.0), (-3.0 / 2.0), (-11.0 / 2.0), (133.0 / 72.0), (-33.0 / 8.0), (7.0 / 4.0))
+    L_csts_spinorbit = (
+        (-14.0 / 6.0),
+        (-3.0 / 2.0),
+        (-11.0 / 2.0),
+        (133.0 / 72.0),
+        (-33.0 / 8.0),
+        (7.0 / 4.0),
+    )
     constants_L_0 = (L_csts_nonspin[1] + (eta * L_csts_nonspin[2]))
-    constants_L_1 = xp_get_pn_beta(L_csts_spinorbit[1], L_csts_spinorbit[2], dotS1L, dotS2L, q)
-    constants_L_2 = ((L_csts_nonspin[3] + (eta * L_csts_nonspin[4])) + ((eta * eta) * L_csts_nonspin[5]))
+    constants_L_1 = xp_get_pn_beta(
+        L_csts_spinorbit[1],
+        L_csts_spinorbit[2],
+        dotS1L,
+        dotS2L,
+        q,
+    )
+    constants_L_2 = (
+        (L_csts_nonspin[3] + (eta * L_csts_nonspin[4])) + ((eta * eta) * L_csts_nonspin[5])
+    )
     constants_L_3 = xp_get_pn_beta(
         (L_csts_spinorbit[3] + (L_csts_spinorbit[4] * eta)),
         (L_csts_spinorbit[5] + (L_csts_spinorbit[6] * eta)),
@@ -503,13 +651,25 @@ function compute_constants_L(eta, dotS1L, dotS2L, q)
         q,
     )
     constants_L_4 = (
-        ((L_csts_nonspin[6] + (L_csts_nonspin[7] * eta)) + ((L_csts_nonspin[8] * eta) * eta)) +
+        (
+            (L_csts_nonspin[6] + (L_csts_nonspin[7] * eta)) +
+                ((L_csts_nonspin[8] * eta) * eta)
+        ) +
             (((L_csts_nonspin[9] * eta) * eta) * eta)
     )
     return (constants_L_0, constants_L_1, constants_L_2, constants_L_3, constants_L_4)
 end
 
-function compute_spin_norm_squared(chi1x, chi1y, chi1z, chi2x, chi2y, chi2z, mass_1_fraction, mass_2_fraction)
+function compute_spin_norm_squared(
+    chi1x,
+    chi1y,
+    chi1z,
+    chi2x,
+    chi2y,
+    chi2z,
+    mass_1_fraction,
+    mass_2_fraction,
+)
     chi1_norm = safe_sqrt((((chi1x * chi1x) + (chi1y * chi1y)) + (chi1z * chi1z)))
     chi2_norm = safe_sqrt((((chi2x * chi2x) + (chi2y * chi2y)) + (chi2z * chi2z)))
     m1_2 = (mass_1_fraction * mass_1_fraction)
@@ -525,42 +685,80 @@ function compute_psi0(Smi2, Spl2, S32, S_0_norm, v, v2, psi1, psi2, g0, delta, L
     k = sqrt((Smi2 - Spl2) / (S32 - Spl2))
     b = clamp((S_0_norm^2 - Spl2) / (Smi2 - Spl2), 0, 1)
     volume = L[3] * (S1[1] * S2[2] - S1[2] * S2[1])
-    return ellint_F(safe_asin(sign(volume) * safe_sqrt(b)), k) - xp_psiofv(v, v2, 0.0, psi1, psi2, g0, delta)
+    return ellint_F(safe_asin(sign(volume) * safe_sqrt(b)), k) -
+        xp_psiofv(v, v2, 0.0, psi1, psi2, g0, delta)
 end
 
 function xp_psiofv(v, v2, psi0, psi1, psi2, g0, delta_qq)
-    return (psi0 - ((((0.75 * g0) * delta_qq) * ((1.0 + (psi1 * v)) + (psi2 * v2))) / (v2 * v)))
+    return (
+        psi0 - ((((0.75 * g0) * delta_qq) * ((1.0 + (psi1 * v)) + (psi2 * v2))) / (v2 * v))
+    )
 end
 
-
-function xp_constants_c_msa(v, JNorm, Seff, eta, eta3, inveta, Spl2, Smi2, S1_norm_2, S2_norm_2, delta_qq)
+function xp_constants_c_msa(
+    v,
+    JNorm,
+    Seff,
+    eta,
+    eta3,
+    inveta,
+    Spl2,
+    Smi2,
+    S1_norm_2,
+    S2_norm_2,
+    delta_qq,
+)
     v2 = (v * v)
     v3 = (v * v2)
     v4 = (v2 * v2)
     v6 = (v3 * v3)
     JNorm2 = (JNorm * JNorm)
     x = (
-        JNorm * (
-            ((0.75 * (1.0 - (Seff * v))) * v2) * (
-                (
+        JNorm *
+            (
+                ((0.75 * (1.0 - (Seff * v))) * v2) *
                     (
-                        (eta3 + (((4.0 * eta3) * Seff) * v)) - (
-                            ((2.0 * eta) * ((JNorm2 - Spl2) + ((2.0 * (S1_norm_2 - S2_norm_2)) * delta_qq))) * v2
-                        )
-                    ) - ((((4.0 * eta) * Seff) * (JNorm2 - Spl2)) * v3)
-                ) + ((((JNorm2 - Spl2)^2) * v4) * inveta)
+                        (
+                            (
+                                (eta3 + (((4.0 * eta3) * Seff) * v)) -
+                                    (
+                                        (
+                                            (2.0 * eta) *
+                                                (
+                                                    (JNorm2 - Spl2) +
+                                                        (
+                                                            (
+                                                                2.0 *
+                                                                    (S1_norm_2 - S2_norm_2)
+                                                            ) *
+                                                                delta_qq
+                                                        )
+                                                )
+                                        ) *
+                                            v2
+                                    )
+                            ) -
+                                ((((4.0 * eta) * Seff) * (JNorm2 - Spl2)) * v3)
+                        ) +
+                            ((((JNorm2 - Spl2)^2) * v4) * inveta)
+                    )
             )
-        )
     )
     y = (
-        JNorm * (
+        JNorm *
             (
                 (
-                    ((-1.5 * eta) * (Spl2 - Smi2)) *
-                        ((1.0 + ((2.0 * Seff) * v)) - (((JNorm2 - Spl2) * v2) * (inveta^2)))
-                ) * (1.0 - (Seff * v))
-            ) * v4
-        )
+                    (
+                        ((-1.5 * eta) * (Spl2 - Smi2)) *
+                            (
+                                (1.0 + ((2.0 * Seff) * v)) -
+                                    (((JNorm2 - Spl2) * v2) * (inveta^2))
+                            )
+                    ) *
+                        (1.0 - (Seff * v))
+                ) *
+                    v4
+            )
     )
     z = (JNorm * ((((0.75 * inveta) * ((Spl2 - Smi2)^2)) * (1.0 - (Seff * v))) * v6))
     return (x, y, z)
@@ -569,7 +767,10 @@ end
 function xp_constants_d_msa(LNorm, JNorm, Spl, Spl2, Smi2)
     LNorm2 = (LNorm * LNorm)
     JNorm2 = (JNorm * JNorm)
-    x = (-(JNorm2 - ((LNorm + Spl) * (LNorm + Spl))) * (JNorm2 - ((LNorm - Spl) * (LNorm - Spl))))
+    x = (
+        -(JNorm2 - ((LNorm + Spl) * (LNorm + Spl))) *
+            (JNorm2 - ((LNorm - Spl) * (LNorm - Spl)))
+    )
     y = ((-2.0 * (Spl2 - Smi2)) * ((JNorm2 + LNorm2) - Spl2))
     z = -((Spl2 - Smi2)^2)
     return (x, y, z)
@@ -587,28 +788,40 @@ function xp_psi_dot_msa(v, Seff, inveta, Spl2, S32)
 end
 
 function xp_msa_corrections(
+    v,
+    LNorm,
+    JNorm,
+    Seff,
+    eta,
+    eta3,
+    inveta,
+    Spl,
+    Spl2,
+    Smi2,
+    Spl2mSmi2,
+    S1_norm_2,
+    S2_norm_2,
+    S32,
+    delta_qq,
+    g0,
+    psi0,
+    psi1,
+    psi2,
+)
+    v2 = (v * v)
+    c_vec = xp_constants_c_msa(
         v,
-        LNorm,
         JNorm,
         Seff,
         eta,
         eta3,
         inveta,
-        Spl,
         Spl2,
         Smi2,
-        Spl2mSmi2,
         S1_norm_2,
         S2_norm_2,
-        S32,
         delta_qq,
-        g0,
-        psi0,
-        psi1,
-        psi2,
     )
-    v2 = (v * v)
-    c_vec = xp_constants_c_msa(v, JNorm, Seff, eta, eta3, inveta, Spl2, Smi2, S1_norm_2, S2_norm_2, delta_qq)
     d_vec = xp_constants_d_msa(LNorm, JNorm, Spl, Spl2, Smi2)
     (c0, c2, c4) = c_vec
     (d0, d2, d4) = d_vec
@@ -628,45 +841,66 @@ function xp_msa_corrections(
     atan_psi = atan(tan_psi)
     C2den = (((2.0 * d0) * sd) * ((d0 + d2) + d4))
 
-
     phiz_0_MSA_Cphi_term = (
-        xp_iszero(nc - 1) ? xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
+        xp_iszero(nc - 1) ?
+            xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
             (
                 (
                     (
                         abs(
                             (
                                 (
-                                    (((c4 * d0) * (((2 * d0) + d2) + sd)) - ((c2 * d0) * ((d2 + (2.0 * d4)) - sd))) - (c0 * (((2 * d0) * d4) - ((d2 + d4) * (d2 - sd))))
-                                ) / C2den
-                            )
-                        ) * (sqrt_nc / (nc - 1.0))
-                    ) * (atan_psi - atan((sqrt_nc * tan_psi)))
-                ) / psi_dot
+                                    (
+                                        ((c4 * d0) * (((2 * d0) + d2) + sd)) -
+                                            ((c2 * d0) * ((d2 + (2.0 * d4)) - sd))
+                                    ) -
+                                        (c0 * (((2 * d0) * d4) - ((d2 + d4) * (d2 - sd))))
+                                ) /
+                                    C2den
+                            ),
+                        ) *
+                            (sqrt_nc / (nc - 1.0))
+                    ) *
+                        (atan_psi - atan((sqrt_nc * tan_psi)))
+                ) /
+                    psi_dot
             )
     )
     phiz_0_MSA_Dphi_term = (
-        xp_iszero(nd - 1) ? xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
+        xp_iszero(nd - 1) ?
+            xp_zero_like(c0, c2, c4, d0, d2, d4, v) :
             (
                 (
                     (
                         (
                             abs(
                                 (
-                                    (((-c4 * d0) * (((2 * d0) + d2) - sd)) + ((c2 * d0) * ((d2 + (2.0 * d4)) + sd))) - (c0 * (-((2 * d0) * d4) + ((d2 + d4) * (d2 + sd))))
-                                )
-                            ) / C2den
-                        ) * (sqrt_nd / (nd - 1.0))
-                    ) * (atan_psi - atan((sqrt_nd * tan_psi)))
-                ) / psi_dot
+                                    (
+                                        ((-c4 * d0) * (((2 * d0) + d2) - sd)) +
+                                            ((c2 * d0) * ((d2 + (2.0 * d4)) + sd))
+                                    ) -
+                                        (c0 * (-((2 * d0) * d4) + ((d2 + d4) * (d2 + sd))))
+                                ),
+                            ) /
+                                C2den
+                        ) *
+                            (sqrt_nd / (nd - 1.0))
+                    ) *
+                        (atan_psi - atan((sqrt_nd * tan_psi)))
+                ) /
+                    psi_dot
             )
     )
     vMSA_x = (phiz_0_MSA_Cphi_term + phiz_0_MSA_Dphi_term)
     vMSA_y = (
-        (A_theta_L * vMSA_x) + (
-            ((2.0 * B_theta_L) * d0) *
-                ((phiz_0_MSA_Cphi_term / (sd - d2)) - (phiz_0_MSA_Dphi_term / (sd + d2)))
-        )
+        (A_theta_L * vMSA_x) +
+            (
+                ((2.0 * B_theta_L) * d0) *
+                    (
+                        (phiz_0_MSA_Cphi_term / (sd - d2)) -
+                            (phiz_0_MSA_Dphi_term / (sd + d2))
+                    )
+            )
     )
     # A NaN correction is dropped instead of falling back to post-Newtonian angles. It also drops
     # the derivative. See the limitations in the package README.
@@ -676,25 +910,25 @@ function xp_msa_corrections(
 end
 
 function xp_phiz_msa(
-        v,
-        JNorm,
-        eta,
-        inveta,
-        eta2,
-        eta4,
-        c1,
-        SAv,
-        SAv2,
-        invSAv,
-        invSAv2,
-        Omegaz0_coeff,
-        Omegaz1_coeff,
-        Omegaz2_coeff,
-        Omegaz3_coeff,
-        Omegaz4_coeff,
-        Omegaz5_coeff,
-        phiz_0,
-    )
+    v,
+    JNorm,
+    eta,
+    inveta,
+    eta2,
+    eta4,
+    c1,
+    SAv,
+    SAv2,
+    invSAv,
+    invSAv2,
+    Omegaz0_coeff,
+    Omegaz1_coeff,
+    Omegaz2_coeff,
+    Omegaz3_coeff,
+    Omegaz4_coeff,
+    Omegaz5_coeff,
+    phiz_0,
+)
     invv = (1.0 / v)
     invv2 = (invv * invv)
     LNewt = (eta / v)
@@ -709,11 +943,13 @@ function xp_phiz_msa(
     log2 = log(abs(((c1 + ((JNorm * SAv) * v)) + (SAv2 * v))))
     phiz_0_coeff = (
         (
-            (JNorm * inveta4) * (
-                (((0.5 * c12) - (((c1 * eta2) * invv) / 6.0)) - ((SAv2 * eta2) / 3.0)) -
-                    ((eta4 * invv2) / 3.0)
-            )
-        ) - ((((0.5 * c1) * inveta) * ((c12 * inveta4) - (SAv2 * inveta2))) * log1)
+            (JNorm * inveta4) *
+                (
+                    (((0.5 * c12) - (((c1 * eta2) * invv) / 6.0)) - ((SAv2 * eta2) / 3.0)) -
+                        ((eta4 * invv2) / 3.0)
+                )
+        ) -
+            ((((0.5 * c1) * inveta) * ((c12 * inveta4) - (SAv2 * inveta2))) * log1)
     )
     phiz_1_coeff = (
         (((-0.5 * JNorm) * inveta2) * (c1 + (eta * LNewt))) +
@@ -727,11 +963,16 @@ function xp_phiz_msa(
     )
     phiz_5_coeff = (
         (
-            (-JNorm * v) * (
-                ((((0.5 * c12) * invSAv4) - (((c1 * v) * invSAv2) / 6.0)) - ((v * v) / 3.0)) -
-                    ((eta2 * invSAv2) / 3.0)
-            )
-        ) + ((((0.5 * c1) * invSAv5) * (c12 - (eta2 * SAv2))) * log2)
+            (-JNorm * v) *
+                (
+                    (
+                        (((0.5 * c12) * invSAv4) - (((c1 * v) * invSAv2) / 6.0)) -
+                            ((v * v) / 3.0)
+                    ) -
+                        ((eta2 * invSAv2) / 3.0)
+                )
+        ) +
+            ((((0.5 * c1) * invSAv5) * (c12 - (eta2 * SAv2))) * log2)
     )
     phiz_out = (
         (
@@ -740,26 +981,30 @@ function xp_phiz_msa(
                     (
                         ((phiz_0_coeff * Omegaz0_coeff) + (phiz_1_coeff * Omegaz1_coeff)) +
                             (phiz_2_coeff * Omegaz2_coeff)
-                    ) + (phiz_3_coeff * Omegaz3_coeff)
-                ) + (phiz_4_coeff * Omegaz4_coeff)
-            ) + (phiz_5_coeff * Omegaz5_coeff)
-        ) + phiz_0
+                    ) +
+                        (phiz_3_coeff * Omegaz3_coeff)
+                ) +
+                    (phiz_4_coeff * Omegaz4_coeff)
+            ) +
+                (phiz_5_coeff * Omegaz5_coeff)
+        ) +
+            phiz_0
     )
     phiz_out = isnan(phiz_out) ? zero(phiz_out) : phiz_out
     return phiz_out
 end
 
 function xp_zeta_msa(
-        v,
-        eta,
-        Omegazeta0_coeff,
-        Omegazeta1_coeff,
-        Omegazeta2_coeff,
-        Omegazeta3_coeff,
-        Omegazeta4_coeff,
-        Omegazeta5_coeff,
-        zeta_0,
-    )
+    v,
+    eta,
+    Omegazeta0_coeff,
+    Omegazeta1_coeff,
+    Omegazeta2_coeff,
+    Omegazeta3_coeff,
+    Omegazeta4_coeff,
+    Omegazeta5_coeff,
+    zeta_0,
+)
     invv = (1.0 / v)
     invv2 = (invv * invv)
     invv3 = (invv * invv2)
@@ -767,17 +1012,22 @@ function xp_zeta_msa(
     logv = log(v)
     zeta_out = (
         (
-            eta * (
+            eta *
                 (
                     (
                         (
-                            ((Omegazeta0_coeff * invv3) + (Omegazeta1_coeff * invv2)) +
-                                (Omegazeta2_coeff * invv)
-                        ) + (Omegazeta3_coeff * logv)
-                    ) + (Omegazeta4_coeff * v)
-                ) + (Omegazeta5_coeff * v2)
-            )
-        ) + zeta_0
+                            (
+                                ((Omegazeta0_coeff * invv3) + (Omegazeta1_coeff * invv2)) +
+                                    (Omegazeta2_coeff * invv)
+                            ) +
+                                (Omegazeta3_coeff * logv)
+                        ) +
+                            (Omegazeta4_coeff * v)
+                    ) +
+                        (Omegazeta5_coeff * v2)
+                )
+        ) +
+            zeta_0
     )
     zeta_out = isnan(zeta_out) ? zero(zeta_out) : zeta_out
     return zeta_out
@@ -803,24 +1053,33 @@ function xp_jnorm_msa(LNorm, c1_over_eta, SAv2)
 end
 
 function xp_l_norm_3pn_of_v(
-        v,
-        L_norm,
-        constants_L_0,
-        constants_L_1,
-        constants_L_2,
-        constants_L_3,
-        constants_L_4,
-    )
+    v,
+    L_norm,
+    constants_L_0,
+    constants_L_1,
+    constants_L_2,
+    constants_L_3,
+    constants_L_4,
+)
     v2 = (v * v)
     L_norm3PN = (
-        L_norm * (
-            1.0 + (
-                v2 * (
-                    (constants_L_0 + (v * constants_L_1)) +
-                        (v2 * ((constants_L_2 + (v * constants_L_3)) + (v2 * constants_L_4)))
-                )
+        L_norm *
+            (
+                1.0 +
+                    (
+                        v2 *
+                            (
+                                (constants_L_0 + (v * constants_L_1)) +
+                                    (
+                                        v2 *
+                                            (
+                                                (constants_L_2 + (v * constants_L_3)) +
+                                                    (v2 * constants_L_4)
+                                            )
+                                    )
+                            )
+                    )
             )
-        )
     )
     return L_norm3PN
 end
@@ -986,18 +1245,18 @@ function xp_vector_dot_product(v1, v2)
 end
 
 function compute_thetaJN_kappa_and_zeta(
-        mass_1,
-        mass_2,
-        chi1x,
-        chi1y,
-        chi1z,
-        chi2x,
-        chi2y,
-        chi2z,
-        LRef,
-        phiRef_In,
-        inclination,
-    )
+    mass_1,
+    mass_2,
+    chi1x,
+    chi1y,
+    chi1z,
+    chi2x,
+    chi2y,
+    chi2z,
+    LRef,
+    phiRef_In,
+    inclination,
+)
     mass1_2 = (mass_1 * mass_1)
     mass2_2 = (mass_2 * mass_2)
     J0x_Sf = ((mass1_2 * chi1x) + (mass2_2 * chi2x))
@@ -1025,8 +1284,12 @@ function compute_thetaJN_kappa_and_zeta(
     vout = xp_rotate_y(-thetaJ_Sf, vout)
     vout = xp_rotate_z(-kappa, vout)
     (PArun_Jf, QArun_Jf) = PQ_Arun_1_6_7(Nx_Jf, Nz_Jf)
-    XdotPArun = (((vout[1] * PArun_Jf[1]) + (vout[2] * PArun_Jf[2])) + (vout[3] * PArun_Jf[3]))
-    XdotQArun = (((vout[1] * QArun_Jf[1]) + (vout[2] * QArun_Jf[2])) + (vout[3] * QArun_Jf[3]))
+    XdotPArun = (
+        ((vout[1] * PArun_Jf[1]) + (vout[2] * PArun_Jf[2])) + (vout[3] * PArun_Jf[3])
+    )
+    XdotQArun = (
+        ((vout[1] * QArun_Jf[1]) + (vout[2] * QArun_Jf[2])) + (vout[3] * QArun_Jf[3])
+    )
     zeta_polarization = safe_atan2(XdotQArun, XdotPArun)
     return (; thetaJN, Nz_Jf, Nx_Jf, phiJ_Sf, kappa, zeta_polarization)
 end
@@ -1060,7 +1323,10 @@ function xp_l_coefficients(eta, eta2, chi1L, chi2L, delta, power_of_lalpi_2)
     L1 = 0.0
     L2 = ((3.0 / 2.0) + (eta / 6.0))
     L3 = (
-        ((-7 * (((chi1L + chi2L) + (chi1L * delta)) - (chi2L * delta))) + ((5 * (chi1L + chi2L)) * eta)) /
+        (
+            (-7 * (((chi1L + chi2L) + (chi1L * delta)) - (chi2L * delta))) +
+                ((5 * (chi1L + chi2L)) * eta)
+        ) /
             6.0
     )
     L4 = ((81 + ((-57 + eta) * eta)) / 24.0)
@@ -1070,11 +1336,20 @@ function xp_l_coefficients(eta, eta2, chi1L, chi2L, delta, power_of_lalpi_2)
                 (
                     (-1650 * (((chi1L + chi2L) + (chi1L * delta)) - (chi2L * delta))) +
                         ((1336 * (chi1L + chi2L)) * eta)
-                ) + (((511 * (chi1L - chi2L)) * delta) * eta)
-            ) + ((28 * (chi1L + chi2L)) * eta2)
-        ) / 600.0
+                ) +
+                    (((511 * (chi1L - chi2L)) * delta) * eta)
+            ) +
+                ((28 * (chi1L + chi2L)) * eta2)
+        ) /
+            600.0
     )
-    L6 = ((10935 + (eta * (((-62001 + (1674 * eta)) + (7 * eta2)) + (2214 * power_of_lalpi_2)))) / 1296.0)
+    L6 = (
+        (
+            10935 +
+                (eta * (((-62001 + (1674 * eta)) + (7 * eta2)) + (2214 * power_of_lalpi_2)))
+        ) /
+            1296.0
+    )
     L7 = 0.0
     L8 = 0.0
     L8L = 0.0
@@ -1112,18 +1387,26 @@ function XLALSimIMRPhenomXLPNAnsatz(v, LNorm, L0, L1, L2, L3, L4, L5, L6, L7, L8
     x4 = (x * x3)
     sqx = sqrt(x)
     return (
-        LNorm * (
+        LNorm *
             (
                 (
                     (
                         (
-                            ((((L0 + (L1 * sqx)) + (L2 * x)) + (L3 * (x * sqx))) + (L4 * x2)) +
-                                (L5 * (x2 * sqx))
-                        ) + (L6 * x3)
-                    ) + (L7 * (x3 * sqx))
-                ) + (L8 * x4)
-            ) + ((L8L * x4) * log(x))
-        )
+                            (
+                                (
+                                    (((L0 + (L1 * sqx)) + (L2 * x)) + (L3 * (x * sqx))) +
+                                        (L4 * x2)
+                                ) +
+                                    (L5 * (x2 * sqx))
+                            ) +
+                                (L6 * x3)
+                        ) +
+                            (L7 * (x3 * sqx))
+                    ) +
+                        (L8 * x4)
+                ) +
+                    ((L8L * x4) * log(x))
+            )
     )
 end
 

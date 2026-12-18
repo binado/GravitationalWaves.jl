@@ -33,16 +33,26 @@ Use `check_data(td, h)` for vector/matrix layouts. Apply it using [`apply_window
 struct PlanckWindow{D <: Real, T <: AbstractFloat}
     spacing::D
     weights::Vector{T}
-    PlanckWindow(spacing, weights, ::Validated) = new{typeof(spacing), eltype(weights)}(spacing, weights)
+    PlanckWindow(spacing, weights, ::Validated) = new{typeof(spacing), eltype(weights)}(
+        spacing,
+        weights,
+    )
 end
 
 function PlanckWindow(td::TimeSeries; start_width::Real, end_width::Real)
-    dt, start, stop = promote(step(td), metadata_value(start_width), metadata_value(end_width))
-    isfinite(start) && start >= 0 || throw(ArgumentError("start width must be finite and nonnegative"))
-    isfinite(stop) && stop >= 0 || throw(ArgumentError("end width must be finite and nonnegative"))
+    dt, start, stop = promote(
+        step(td),
+        metadata_value(start_width),
+        metadata_value(end_width),
+    )
+    isfinite(start) && start >= 0 ||
+        throw(ArgumentError("start width must be finite and nonnegative"))
+    isfinite(stop) && stop >= 0 ||
+        throw(ArgumentError("end width must be finite and nonnegative"))
     n = nsamples(td)
     span = max(n - 1, 0) * dt
-    start <= span && stop <= span - start || throw(ArgumentError("taper widths must fit between stored endpoints"))
+    start <= span && stop <= span - start ||
+        throw(ArgumentError("taper widths must fit between stored endpoints"))
     w = Vector{typeof(dt)}(undef, n)
     for i in eachindex(w)
         rising = iszero(start) ? one(dt) : planck_transition(((i - 1) * dt) / start)
@@ -57,10 +67,16 @@ Base.step(w::PlanckWindow) = w.spacing
 
 """Check a time series sample count and spacing against a prepared window on the host; ignore epoch and channels."""
 function check_compatible(td::TimeSeries, w::PlanckWindow)
-    nsamples(td) == nsamples(w) || throw(DimensionMismatch("sample count does not match window"))
+    nsamples(td) == nsamples(w) ||
+        throw(DimensionMismatch("sample count does not match window"))
     dt, dw = step(td), step(w)
     check_coordinate(dt, dw, min(dt, dw), "window sample spacings")
-    check_coordinate(nsamples(td) * dt, nsamples(w) * dw, min(dt, dw), "window grid extents")
+    check_coordinate(
+        nsamples(td) * dt,
+        nsamples(w) * dw,
+        min(dt, dw),
+        "window grid extents",
+    )
     return nothing
 end
 
@@ -88,16 +104,30 @@ storage determines the element type and must represent the
 result. The two-argument form modifies `h`; the three-argument form also permits
 `out === h`. Keep window weights as read-only configuration.
 """
-function apply_window!(out::AbstractArray{<:Number}, w::PlanckWindow, h::AbstractArray{<:Number})
+function apply_window!(
+    out::AbstractArray{<:Number},
+    w::PlanckWindow,
+    h::AbstractArray{<:Number},
+)
     out .= w.weights .* h
     return out
 end
 apply_window!(h::AbstractArray{<:Number}, w::PlanckWindow) = apply_window!(h, w, h)
 
-function PlanckWindow(; nsamples::Integer, sampling_interval::Real, start_width::Real, end_width::Real)
+function PlanckWindow(;
+    nsamples::Integer,
+    sampling_interval::Real,
+    start_width::Real,
+    end_width::Real,
+)
     nsamples >= 0 || throw(ArgumentError("sample count must be nonnegative"))
     # A range is a storage-free prototype; no sample buffer is allocated.
-    prototype = TimeSeries(range(0.0; length = nsamples, step = 0.0); start_time = 0.0, sampling_interval, channels = (:window,))
+    prototype = TimeSeries(
+        range(0.0; length = nsamples, step = 0.0);
+        start_time = 0.0,
+        sampling_interval,
+        channels = (:window,),
+    )
     return PlanckWindow(prototype; start_width, end_width)
 end
 function apply_window(w::PlanckWindow, h::TimeSeries)

@@ -17,15 +17,17 @@ struct IMRPhenomD <: AlignedSpinQuadrupolarWaveformGenerator
 end
 
 function IMRPhenomD(;
-        reference_frequency::Real = 50.0,
-        minimum_frequency::Real = 20.0,
-        maximum_frequency::Union{Nothing, Real} = nothing,
-        pn_amplitude_order::Integer = 0,
-    )
+    reference_frequency::Real = 50.0,
+    minimum_frequency::Real = 20.0,
+    maximum_frequency::Union{Nothing, Real} = nothing,
+    pn_amplitude_order::Integer = 0,
+)
     check_pn_orders(; pn_amplitude_order)
     return IMRPhenomD(
-        Float64(reference_frequency), Float64(minimum_frequency),
-        maximum_or_nothing(maximum_frequency), Int(pn_amplitude_order),
+        Float64(reference_frequency),
+        Float64(minimum_frequency),
+        maximum_or_nothing(maximum_frequency),
+        Int(pn_amplitude_order),
     )
 end
 

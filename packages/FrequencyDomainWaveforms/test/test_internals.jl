@@ -35,7 +35,8 @@ end
         # The amplitude is continuous at the region boundaries, the phase and its derivative too.
         ε = 1.0e-9
         for Mf in (G.AMP_FJOIN_INS, m.amp.f_max_calc)
-            @test G.phenomd_amplitude(m, Mf - ε) ≈ G.phenomd_amplitude(m, Mf + ε) rtol = 1.0e-6
+            @test G.phenomd_amplitude(m, Mf - ε) ≈
+                G.phenomd_amplitude(m, Mf + ε) rtol = 1.0e-6
         end
         for Mf in (G.PHI_FJOIN_INS, m.conn.f_mrd_join)
             @test G.phenomd_phase(m, Mf - ε) ≈ G.phenomd_phase(m, Mf + ε) rtol = 1.0e-6
@@ -54,26 +55,44 @@ end
         @test G.nudged_eta(1.0, 1.0 + 1.0e-16) == 0.25
         # `fmax_calc` takes the second branch for gamma2 > 1 without evaluating a NaN square root.
         @test G.fmax_calc(0.07, 0.01, 1.5, 1.0) == abs(0.07 + (-0.01 * 1.0) / 1.5)
-        @test G.fmax_calc(0.07, 0.01, 0.5, 1.0) == abs(0.07 + (0.01 * (-1 + sqrt(1 - 0.25)) * 1.0) / 0.5)
+        @test G.fmax_calc(0.07, 0.01, 0.5, 1.0) ==
+            abs(0.07 + (0.01 * (-1 + sqrt(1 - 0.25)) * 1.0) / 0.5)
 
         # Equal masses sit at the upper limit of eta.
-        @test isfinite(G.phenomd_amplitude(G.phenomd_model(30.0, 30.0, 0.0, 0.0, 50.0, 0.0), 0.01))
+        @test isfinite(G.phenomd_amplitude(
+            G.phenomd_model(30.0, 30.0, 0.0, 0.0, 50.0, 0.0),
+            0.01,
+        ))
     end
 
     @testset "all regions stay finite where they are not selected" begin
         # The kernels evaluate the inspiral, intermediate and merger-ringdown pieces everywhere and
         # select one, so each must be finite (value and derivative) for every Mf > 0 it may see.
-        for (m1, m2) in ((36.0, 29.0), (10.0, 1.4), (200.0, 150.0), (3000.0, 3000.0), (50.0, 1.0)),
-                (chi1, chi2) in ((0.0, 0.0), (0.99, 0.99), (-0.99, -0.99), (0.9, -0.7), (-0.5, 0.95))
-
+        for (m1, m2) in (
+                (36.0, 29.0),
+                (10.0, 1.4),
+                (200.0, 150.0),
+                (3000.0, 3000.0),
+                (50.0, 1.0),
+            ), (chi1, chi2) in (
+                (0.0, 0.0),
+                (0.99, 0.99),
+                (-0.99, -0.99),
+                (0.9, -0.7),
+                (-0.5, 0.95),
+            )
             m = G.phenomd_model(m1, m2, chi1, chi2, 20.0, 0.3)
             pieces = (
                 Mf -> G.amp_ins_ansatz(Mf, G.useful_powers(Mf), m.amp.pre),
                 Mf -> G.amp_int_ansatz(Mf, m.amp),
                 Mf -> G.amp_mrd_ansatz(Mf, m.amp),
                 Mf -> G.phi_ins_ansatz_int(Mf, G.useful_powers(Mf), m.phi_pre, m.phi),
-                Mf -> m.phi.eta_inv * G.phi_int_ansatz(Mf, m.phi) + m.conn.c1_int + m.conn.c2_int * Mf,
-                Mf -> m.phi.eta_inv * G.phi_mrd_ansatz_int(Mf, m.phi) + m.conn.c1_mrd + m.conn.c2_mrd * Mf,
+                Mf -> m.phi.eta_inv * G.phi_int_ansatz(Mf, m.phi) +
+                    m.conn.c1_int +
+                    m.conn.c2_int * Mf,
+                Mf -> m.phi.eta_inv * G.phi_mrd_ansatz_int(Mf, m.phi) +
+                    m.conn.c1_mrd +
+                    m.conn.c2_mrd * Mf,
             )
             for piece in pieces, Mf in exp10.(range(-4, log10(10.0); length = 60))
                 @test isfinite(piece(Mf))
@@ -136,16 +155,35 @@ end
     end
 end
 
-@testitem "TaylorF2 amplitude_phase_fd is zero outside the band" setup = [Common, Setup_internals] begin
+@testitem "TaylorF2 amplitude_phase_fd is zero outside the band" setup = [
+    Common,
+    Setup_internals,
+] begin
     f = range(0, 256; step = 0.25)
     params = (
-        mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 450.0, theta_jn = 0.7, phase = 1.1,
-        a_1 = 0.3, a_2 = 0.2, tilt_1 = 0.0, tilt_2 = Float64(π),
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 450.0,
+        theta_jn = 0.7,
+        phase = 1.1,
+        a_1 = 0.3,
+        a_2 = 0.2,
+        tilt_1 = 0.0,
+        tilt_2 = Float64(π),
     )
     for g in (
             TaylorF2(; minimum_frequency = 25.0),
-            TaylorF2(; minimum_frequency = 25.0, maximum_frequency = 180.0, pn_amplitude_order = 3),
-            TaylorF2(; minimum_frequency = 20.0, pn_phase_order = 4, pn_spin_order = 3, reference_frequency = 0),
+            TaylorF2(;
+                minimum_frequency = 25.0,
+                maximum_frequency = 180.0,
+                pn_amplitude_order = 3,
+            ),
+            TaylorF2(;
+                minimum_frequency = 20.0,
+                pn_phase_order = 4,
+                pn_spin_order = 3,
+                reference_frequency = 0,
+            ),
         )
         f_min, f_max = FrequencyDomainWaveforms.frequency_bounds(g, f)
         ap = amplitude_phase_fd(f, params, g)
@@ -154,7 +192,14 @@ end
         @test all(>(0), ap.amplitude[inband])
     end
     # Nothing in band.
-    @test all(iszero, amplitude_phase_fd(f, params, TaylorF2(; minimum_frequency = 300.0, maximum_frequency = 400.0)).amplitude)
+    @test all(
+        iszero,
+        amplitude_phase_fd(
+            f,
+            params,
+            TaylorF2(; minimum_frequency = 300.0, maximum_frequency = 400.0),
+        ).amplitude,
+    )
 end
 
 @testitem "IMRPhenomD requires mass_1 ≥ mass_2" setup = [Common, Setup_internals] begin
@@ -164,24 +209,39 @@ end
     a = hphc(f, merge(base, (; mass_1 = 36.0, mass_2 = 29.0, a_1 = 0.5, a_2 = 0.3)), g)
     @test isfinite(sum(abs2, a[:, 1]))
     @test_throws ArgumentError validate_parameters(
-        f, merge(base, (; mass_1 = 29.0, mass_2 = 36.0, a_1 = 0.3, a_2 = 0.5)), g,
+        f,
+        merge(base, (; mass_1 = 29.0, mass_2 = 36.0, a_1 = 0.3, a_2 = 0.5)),
+        g,
     )
 end
 
-@testitem "IMRPhenomD amplitude_phase_fd band and cutoff" setup = [Common, Setup_internals] begin
+@testitem "IMRPhenomD amplitude_phase_fd band and cutoff" setup = [
+    Common,
+    Setup_internals,
+] begin
     f = range(0, 256; step = 0.25)
     base = (
-        luminosity_distance = 450.0, theta_jn = 0.7, phase = 1.1,
-        a_1 = 0.3, a_2 = 0.2, tilt_1 = 0.0, tilt_2 = Float64(π),
+        luminosity_distance = 450.0,
+        theta_jn = 0.7,
+        phase = 1.1,
+        a_1 = 0.3,
+        a_2 = 0.2,
+        tilt_1 = 0.0,
+        tilt_2 = Float64(π),
     )
     df = Float64(step(f))
-    fcut(m1, m2) = FrequencyDomainWaveforms.F_CUT / ((m1 + m2) * FrequencyDomainWaveforms.MTSUN_SI)
+    fcut(m1, m2) = FrequencyDomainWaveforms.F_CUT /
+        ((m1 + m2) * FrequencyDomainWaveforms.MTSUN_SI)
     # The last pair puts f_cut inside the grid; the second-last makes it an exact grid point.
     for (m1, m2) in ((36.0, 29.0), (29.0, 36.0), (90.0, 85.0), (130.0, 100.0))
         for g in (
                 IMRPhenomD(; minimum_frequency = 25.0),
                 IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = 180.0),
-                IMRPhenomD(; minimum_frequency = 20.1, maximum_frequency = 200.3, reference_frequency = 0),
+                IMRPhenomD(;
+                    minimum_frequency = 20.1,
+                    maximum_frequency = 200.3,
+                    reference_frequency = 0,
+                ),
                 IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = fcut(m1, m2)),
             )
             f_min, f_max = FrequencyDomainWaveforms.frequency_bounds(g, f)
@@ -200,5 +260,8 @@ end
     end
     # Nothing in band.
     g = IMRPhenomD(; minimum_frequency = 300.0, maximum_frequency = 400.0)
-    @test all(iszero, amplitude_phase_fd(f, merge(base, (; mass_1 = 36.0, mass_2 = 29.0)), g).amplitude)
+    @test all(
+        iszero,
+        amplitude_phase_fd(f, merge(base, (; mass_1 = 36.0, mass_2 = 29.0)), g).amplitude,
+    )
 end

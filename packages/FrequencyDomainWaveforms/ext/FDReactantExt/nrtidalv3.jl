@@ -16,17 +16,28 @@ function traced_taper(x, a, b)
     e = exp(ifelse(z >= 0, -z, z))
     val = ifelse(z >= 0, e, one(e)) / (1 + e)
     dz = -(b - a) / (u - a)^2 - (b - a) / (u - b)^2
-    return ifelse(inside, val, ifelse(x <= a, zero(x), one(x))), ifelse(inside, -e / (1 + e)^2 * dz, zero(x))
+    return ifelse(inside, val, ifelse(x <= a, zero(x), one(x))),
+        ifelse(inside, -e / (1 + e)^2 * dz, zero(x))
 end
 F.planck_taper(x::TracedRNumber, a, b) = first(traced_taper(x, a, b))
 F.planck_taper_derivative(x::TracedRNumber, a, b) = last(traced_taper(x, a, b))
 
-F.nrtidalv3_alignment_frequency(f::AbstractRange{<:Real}, merger::TracedRNumber) = min(last(f) + step(f), merger)
+F.nrtidalv3_alignment_frequency(f::AbstractRange{<:Real}, merger::TracedRNumber) = min(
+    last(f) + step(f),
+    merger,
+)
 F.nrtidalv3_blend(k, Mf::TracedRNumber, v, nr) = F.nrtidalv3_blend_pn(k, Mf, v, nr)
 
 # Mirrors `nrtidalv3_grid_phase` and `nrtidalv3_freeze_minimum!`: the first rise
 # at or above 0.9 merger frequencies freezes all later bins at the previous sample.
-function F.nrtidalv3_grid_phase(f, M_sec::TracedRNumber, tidal, cutoff, amplitude_end, merger)
+function F.nrtidalv3_grid_phase(
+    f,
+    M_sec::TracedRNumber,
+    tidal,
+    cutoff,
+    amplitude_end,
+    merger,
+)
     fr = collect(f) .+ zero(M_sec)
     mf = M_sec .* fr
     active = (fr .> 0) .& (fr .<= cutoff) .& (mf .< amplitude_end)

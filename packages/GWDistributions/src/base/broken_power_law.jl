@@ -3,18 +3,25 @@ using Random
 
 struct BrokenPowerLaw{T <: Real, P1 <: TruncatedPowerLaw, P2 <: TruncatedPowerLaw} <:
     ContinuousUnivariateDistribution
-    low_weight::T  # z1 / (z1 + z2): P(a draw lands below the break)
-    log_norm::T    # log(z1 + z2)
-    lower::P1      # truncated power law on [low, m_break]
-    upper::P2      # truncated power law on [m_break, high]
+    low_weight::T # z1 / (z1 + z2): P(a draw lands below the break)
+    log_norm::T   # log(z1 + z2)
+    lower::P1     # truncated power law on [low, m_break]
+    upper::P2     # truncated power law on [m_break, high]
 end
 
 function BrokenPowerLaw(α1::Real, α2::Real, m_break::Real, low::Real, high::Real)
     T = promote_type(
-        Float64, typeof(α1), typeof(α2), typeof(m_break), typeof(low), typeof(high)
+        Float64,
+        typeof(α1),
+        typeof(α2),
+        typeof(m_break),
+        typeof(low),
+        typeof(high),
     )
     0 < low < m_break < high ||
-        throw(ArgumentError("broken power-law bounds must satisfy 0 < low < m_break < high"))
+        throw(ArgumentError(
+            "broken power-law bounds must satisfy 0 < low < m_break < high",
+        ))
     lower = TruncatedPowerLaw(T(α1), T(m_break), T(low), T(m_break))
     upper = TruncatedPowerLaw(T(α2), T(m_break), T(m_break), T(high))
     z1 = normalizer(lower)

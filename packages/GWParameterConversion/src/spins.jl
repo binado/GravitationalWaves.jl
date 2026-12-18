@@ -15,8 +15,12 @@ end
 Precession parameter `χ_p = max(χ₁⊥, (4q+3)/(3q+4) q χ₂⊥)` from the in-plane spin components.
 """
 function effective_precessing_spin(
-        spin_1x::Number, spin_1y::Number, spin_2x::Number, spin_2y::Number, mass_ratio::Number
-    )
+    spin_1x::Number,
+    spin_1y::Number,
+    spin_2x::Number,
+    spin_2y::Number,
+    mass_ratio::Number,
+)
     chi_1_in_plane = sqrt(spin_1x^2 + spin_1y^2)
     chi_2_in_plane = sqrt(spin_2x^2 + spin_2y^2)
     return effective_precessing_spin(chi_1_in_plane, chi_2_in_plane, mass_ratio)
@@ -28,8 +32,10 @@ end
 Same from the in-plane spin magnitudes.
 """
 function effective_precessing_spin(
-        chi_1_in_plane::Number, chi_2_in_plane::Number, mass_ratio::Number
-    )
+    chi_1_in_plane::Number,
+    chi_2_in_plane::Number,
+    mass_ratio::Number,
+)
     return max(
         chi_1_in_plane,
         (4 * mass_ratio + 3) / (3 * mass_ratio + 4) * mass_ratio * chi_2_in_plane,

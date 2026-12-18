@@ -28,6 +28,33 @@ using TestItems
     @test_throws ArgumentError hphc((;), fd; dt = 0.5)
 end
 
+@testitem "typed grids state their domain and keep their metadata" setup = [Common] begin
+    x = 0:0.5:4
+    fd = GridProbe(FrequencyDomain)
+    td = GridProbe(TimeDomain)
+
+    spectrum = hphc(SpectralGrid(x; time_samples = 32), (;), fd)
+    @test time_samples(spectrum) == 32
+    @test fd.seen[] == x
+    @test time_samples(hphc(SpectralGrid(x; time_samples = 32), (;), fd; time_samples = 64)) == 64
+
+    strain = hphc(TimeGrid(x; reference = 1.0e9), (;), td)
+    @test reference_time(strain) == 1.0e9
+    @test times(strain) == x
+
+    out = zeros(ComplexF64, length(x), 2)
+    for (grid, g) in ((TimeGrid(x), fd), (SpectralGrid(x), td))
+        g.seen[] = nothing
+        @test_throws ArgumentError hphc(grid, (;), g)
+        @test_throws ArgumentError hphc!(out, grid, (;), g)
+        @test g.seen[] === nothing
+    end
+    for grid in (SpectralGrid(x; start = 1.0), SpectralGrid(x; reference = 1.0))
+        @test_throws "referenced to merger" hphc(grid, (;), fd)
+        @test_throws "referenced to merger" hphc!(out, grid, (;), fd)
+    end
+end
+
 @testitem "Aqua" setup = [Common, Setup_modes] begin
     Aqua.test_all(AbstractWaveforms)
 end

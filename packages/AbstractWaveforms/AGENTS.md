@@ -7,7 +7,8 @@ AbstractWaveforms owns the shared frequency- and time-domain waveform-generator 
   Frequency-domain support is backend-specific; do not impose FD-only scope on TD generators.
 - `domain(g)` determines the units and result of `hphc(x, params, g)`. Accept
   uniform ranges and vectors and return a `FrequencySeries` or `TimeSeries`
-  with channels `(:plus, :cross)`. A series destination supplies its own
+  with channels `(:plus, :cross)`. A typed grid must match that domain and keeps
+  its metadata (`time_samples`, time reference). A series destination supplies its own
   coordinates for `hphc!`. Keep the native model-span form for TD generators.
 - Backend hooks (`hphc_fd`, `hphc_td`, `hphc_fd!`, `hphc_td!`) are public, unexported
   and take raw coordinates; they never wrap series and never transform. Mutating

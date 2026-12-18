@@ -334,3 +334,23 @@ end
     @test_throws "(:plus, :cross)" hphc!(td, P, v)
     @test fd.calls[] == 0
 end
+
+@testitem "transforms use a typed grid's metadata" setup = [Common, FourierMocks] begin
+    w = FourierTransformed(PulseTD())
+    n = 4095
+    f = band_frequencies(n)
+    grid = SpectralGrid(f; time_samples = n)
+    H = hphc(f, P, w; time_samples = n)
+    @test hphc(grid, P, w) == H
+    out = zeros(ComplexF64, length(f), 2)
+    @test hphc!(out, grid, P, w) == parent(H)
+
+    v = FourierTransformed(PulseFD())
+    t = range(-0.5; step = 1 / 1024, length = 1024)
+    h = hphc(TimeGrid(t; reference = 1.0e9), P, v)
+    @test reference_time(h) == 1.0e9
+    @test parent(h) == parent(hphc(t, P, v))
+
+    @test_throws ArgumentError hphc(TimeGrid(t), P, w)
+    @test_throws ArgumentError hphc(grid, P, v)
+end

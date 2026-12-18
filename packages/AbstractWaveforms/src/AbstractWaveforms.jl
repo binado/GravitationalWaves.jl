@@ -327,26 +327,51 @@ determines the units and result. Frequencies in Hz give a merger-referenced
 `FrequencySeries`. Peak-relative times in seconds give a `TimeSeries`. Both have
 channels `(:plus, :cross)`. Use `parent(result)` for the sample matrix.
 
+A `TimeGrid` or `SpectralGrid` also states its domain, which must be the generator's,
+or `ArgumentError` is thrown. A time result keeps a `TimeGrid`'s reference time. A
+`SpectralGrid` supplies `time_samples` (the keyword overrides it) and must have zero
+start and reference times, since frequency output is referenced to merger.
+
 For frequency output, `time_samples` optionally records the real FFT length.
 For native time output, extra keywords go to the backend. Omit coordinates and
 supply `dt` to sample the model's own time span.
 """
 function hphc(x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
-    r = coordinates(x)
+    check_grid(x, g)
     if domain(g) == FrequencyDomain
-        return frequency_waveform(r, params, g; kwargs...)
+        return frequency_waveform(coordinates(x), params, g; grid_keywords(x)..., kwargs...)
     end
-    return time_waveform(r, params, g; kwargs...)
+    return time_waveform(time_grid(x), params, g; kwargs...)
 end
+
+# Typed grids state a domain and carry metadata; plain coordinates do neither.
+check_grid(::AbstractVector, g) = nothing
+function check_grid(::TimeGrid, g)
+    domain(g) == TimeDomain ||
+        throw(ArgumentError("a TimeGrid holds times, but the generator evaluates frequencies"))
+    return nothing
+end
+function check_grid(grid::SpectralGrid, g)
+    domain(g) == FrequencyDomain ||
+        throw(ArgumentError("a SpectralGrid holds frequencies, but the generator evaluates times"))
+    iszero(start_time(grid)) && iszero(reference_time(grid)) ||
+        throw(ArgumentError("frequency-domain polarizations are referenced to merger; the grid needs start_time = 0 and reference_time = 0, got $(start_time(grid)) and $(reference_time(grid))"))
+    return nothing
+end
+
+grid_keywords(::AbstractVector) = (;)
+grid_keywords(grid::SpectralGrid) = (; time_samples = time_samples(grid))
+
+time_grid(t::AbstractVector) = TimeGrid(coordinates(t))
+time_grid(grid::TimeGrid) = TimeGrid(coordinates(grid); reference = reference_time(grid))
 
 function frequency_waveform(f, params, g; time_samples = nothing)
     grid = SpectralGrid(f; time_samples)
     return FrequencySeries(hphc_fd(f, params, g), grid, (:plus, :cross))
 end
 
-function time_waveform(t, params, g; kwargs...)
-    grid = TimeGrid(t)
-    return TimeSeries(hphc_td(t, params, g; kwargs...), grid, (:plus, :cross))
+function time_waveform(grid, params, g; kwargs...)
+    return TimeSeries(hphc_td(parent(grid), params, g; kwargs...), grid, (:plus, :cross))
 end
 
 function hphc(params, g::AbstractWaveformGenerator; dt, kwargs...)
@@ -360,11 +385,13 @@ end
 
 Write [`hphc`](@ref) into a one-based `(length(x), 2)` matrix and return it.
 A series destination supplies its own coordinates and must match the generator's
-domain and polarization channels. Frequency destinations must have zero start
+domain and polarization channels. A typed grid passed as `x` must match the
+generator's domain, as for `hphc`. Frequency destinations must have zero start
 and reference times. Transforms allocate a temporary result.
 """
 function hphc!(out::AbstractMatrix, x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
     check_destination(out, length(x))
+    check_grid(x, g)
     r = coordinates(x)
     if domain(g) == FrequencyDomain
         isempty(kwargs) || throw(ArgumentError("native frequency-domain hphc! takes no keyword arguments"))

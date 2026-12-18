@@ -139,7 +139,7 @@ inherit `FrequencyDomain`.
 
 | Previous input | Current call |
 | --- | --- |
-| `SpectralGrid(f)` or `TimeGrid(t)` | `hphc(f, p, g)` or `hphc(t, p, g)` |
+| `SpectralGrid(f)` or `TimeGrid(t)` | Still accepted; the result is a series, so use `parent` for the matrix |
 | Frequency series prototype | `hphc(frequencies(s), p, g; time_samples = time_samples(s))` |
 | Time series prototype | `hphc(times(s), p, g)` |
 | Irregular times supported by a backend | `AbstractWaveforms.hphc_td(t, p, g)` |

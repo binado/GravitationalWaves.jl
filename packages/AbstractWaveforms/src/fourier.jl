@@ -105,10 +105,10 @@ function frequency_waveform(f, params, w::FourierTransformed; time_samples = not
 end
 
 # FD → TD sampled exactly on the peak-relative times `t`.
-function time_waveform(t, params, w::FourierTransformed)
+function time_waveform(grid, params, w::FourierTransformed)
+    t = parent(grid)
     n = length(t)
     n >= 2 || throw(ArgumentError("the frequency-to-time transform needs at least two time samples, got $n"))
-    grid = TimeGrid(t)
     df = Float64(inv(n * step(t)))
     f = range(0.0; step = df, length = n ÷ 2 + 1)
     shifted = shift_phase.(hphc_fd(f, params, w.generator), f, first(t))

@@ -204,7 +204,9 @@ function transformed_fd(f::AbstractRange{Float64}, n::Union{Nothing, Integer}, p
     ht = hphc_td(w.generator, params; dt)
     m = nsamples(ht)
     m <= n || throw(ArgumentError("the model spans $m samples at dt = $dt, more than the $n time samples of the frequency grid"))
-    spectrum = parent(to_frequencydomain(pad(apply_taper(w.taper, ht); after = n - m)))
+    # Re-grid on host constants: a parameter-dependent start time must not reach the FFT scaling.
+    samples = TimeSeries(parent(ht); sampling_interval = dt, channels = channels(ht))
+    spectrum = parent(to_frequencydomain(pad(apply_taper(w.taper, samples); after = n - m)))
     offset = round(Int, first(f) / df)
     band = spectrum[(offset + 1):(offset + length(f)), :]
     lo, hi = frequency_bounds(w, f)

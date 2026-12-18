@@ -300,18 +300,25 @@ function Base.show(io::IO, g::AbstractWaveformGenerator)
     )
 end
 
-# Native FD kernels expect Float64 ranges. Preserve their exact bin arithmetic.
+# Frequency hooks and `validate_parameters` take Float64 ranges. Preserve their exact bin
+# arithmetic. Time hooks accept any real type, so `time_coordinates` keeps the input's.
 function coordinates(x::AbstractRange{<:Real})
     r = x isa Union{TimeGrid, SpectralGrid} ? parent(x) : x
     return eltype(r) === Float64 ? r : range(Float64(first(r)); step = Float64(step(r)), length = length(r))
 end
-function coordinates(x::AbstractVector{<:Real})
+coordinates(x::AbstractVector{<:Real}) = uniform_range(x, Float64(first(x)), Float64(last(x)))
+
+time_coordinates(t::AbstractRange{<:Real}) = t
+time_coordinates(t::AbstractVector{<:Real}) = uniform_range(t, first(t), last(t))
+
+# The range from `lo` to `hi` that `x` samples, or an error if `x` is not uniformly spaced.
+function uniform_range(x, lo, hi)
     x isa Union{TimeSeries, FrequencySeries} && throw(ArgumentError("pass times(series) or frequencies(series)"))
     length(x) >= 2 || throw(ArgumentError("a coordinate vector needs at least two samples"))
-    r = range(Float64(first(x)), Float64(last(x)); length = length(x))
+    r = range(lo, hi; length = length(x))
     # Allow rounding at the input precision while rejecting discrepancies on the scale of a bin.
     scale = max(abs(float(first(x))), abs(float(last(x))))
-    tol = min(abs(step(r)) / 4, 4 * max(eps(scale), eps(Float64(scale))))
+    tol = min(abs(step(r)) / 4, 4 * eps(scale))
     for (sample, bin) in zip(x, r)
         abs(sample - bin) <= tol || throw(ArgumentError("waveform coordinates must be uniformly spaced"))
     end
@@ -362,8 +369,8 @@ end
 grid_keywords(::AbstractVector) = (;)
 grid_keywords(grid::SpectralGrid) = (; time_samples = time_samples(grid))
 
-time_grid(t::AbstractVector) = TimeGrid(coordinates(t))
-time_grid(grid::TimeGrid) = TimeGrid(coordinates(grid); reference = reference_time(grid))
+time_grid(t::AbstractVector) = TimeGrid(time_coordinates(t))
+time_grid(grid::TimeGrid) = grid
 
 function frequency_waveform(f, params, g; time_samples = nothing)
     grid = SpectralGrid(f; time_samples)
@@ -392,12 +399,12 @@ and reference times. Transforms allocate a temporary result.
 function hphc!(out::AbstractMatrix, x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
     check_destination(out, length(x))
     check_grid(x, g)
-    r = coordinates(x)
     if domain(g) == FrequencyDomain
+        r = coordinates(x)
         check_frequencies(r; kwargs...)
         hphc_fd!(out, r, params, g)
     else
-        TimeGrid(r)
+        r = parent(time_grid(x))
         hphc_td!(out, r, params, g; kwargs...)
     end
     return out

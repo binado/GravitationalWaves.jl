@@ -66,7 +66,7 @@ end
 
 function dual_frequencies(t)
     n = length(t)
-    return range(0.0; step = Float64(inv(n * step(t))), length = n ÷ 2 + 1)
+    return range(0.0; step = inv(n * Float64(step(t))), length = n ÷ 2 + 1)
 end
 
 function Base.show(io::IO, w::FourierTransformed)

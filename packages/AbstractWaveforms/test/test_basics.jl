@@ -13,7 +13,7 @@ using TestItems
         @test size(spectrum) == (length(x), 2)
         strain = hphc(coords, (;), td)
         @test strain isa TimeSeries
-        @test td.seen[] isa AbstractRange{Float64}
+        @test td.seen[] isa AbstractRange{eltype(coords)}
         @test times(strain) == td.seen[] == x
         @test channels(strain) == (:plus, :cross)
         @test size(strain) == (length(x), 2)
@@ -72,6 +72,33 @@ end
     end
     @test fd.seen[] === nothing && td.seen[] === nothing
     @test hphc!(out, 0:0.5:4, (;), fd; time_samples = 32) === out
+end
+
+@testitem "time coordinates keep their number type" setup = [Common] begin
+    using ForwardDiff
+    out = zeros(Float32, 9, 2)
+    for t in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0), TimeGrid(0.0f0:0.5f0:4.0f0))
+        g = GridProbe(TimeDomain)
+        @test eltype(times(hphc(t, (;), g))) === Float32
+        @test eltype(g.seen[]) === Float32
+        g.seen[] = nothing
+        hphc!(out, t, (;), g)
+        @test eltype(g.seen[]) === Float32
+    end
+
+    # Frequency kernels are typed Float64.
+    fd = GridProbe(FrequencyDomain)
+    hphc(0.0f0:0.5f0:4.0f0, (;), fd)
+    @test eltype(fd.seen[]) === Float64
+
+    # Differentiating with respect to the time origin.
+    td = Counting(TimeDomain)
+    P = (; a = 2.0)
+    shifted_range(t0) = parent(hphc(range(t0; step = 0.5, length = 5), P, td))[:, 1]
+    shifted_vector(t0) = parent(hphc(collect(range(t0; step = 0.5, length = 5)), P, td))[:, 1]
+    for f in (shifted_range, shifted_vector)
+        @test ForwardDiff.derivative(f, 0.25) ≈ fill(2.0, 5)
+    end
 end
 
 @testitem "Aqua" setup = [Common, Setup_modes] begin

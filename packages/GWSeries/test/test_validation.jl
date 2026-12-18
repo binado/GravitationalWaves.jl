@@ -121,3 +121,31 @@ end
     @test nsamples(crop(x; start = 0.5, stop = 0.5)) == 0
     @test_throws ArgumentError crop(x; start = 1.0, stop = 0.5)
 end
+
+@testitem "SpectralGrid from a range validates its band and metadata" setup = [Common] begin
+    # Invalid steps.
+    @test_throws ArgumentError SpectralGrid(4.0:-0.25:0.0)
+    @test_throws ArgumentError SpectralGrid(range(1.0, 1.0; length = 4))
+    @test_throws ArgumentError SpectralGrid(range(0.0; step = Inf, length = 3))
+    @test_throws ArgumentError SpectralGrid(range(0.0; step = NaN, length = 3))
+    # Coordinates and metadata.
+    @test_throws ArgumentError SpectralGrid(-1.0:0.25:1.0)
+    @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; start = NaN)
+    @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; reference = Inf)
+    @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; time_samples = 1)
+    # Band limits against the recorded length: 8 samples give bins 0:4.
+    @test time_samples(SpectralGrid(0.0:0.25:1.0; time_samples = 8)) == 8
+    @test time_samples(SpectralGrid(0.5:0.25:1.0; time_samples = 8)) == 8
+    @test_throws DimensionMismatch SpectralGrid(0.0:0.25:1.25; time_samples = 8)
+    @test_throws DimensionMismatch SpectralGrid(0.5:0.25:1.25; time_samples = 8)
+    @test_throws ArgumentError SpectralGrid(0.1:0.25:1.1; time_samples = 8)
+end
+
+@testitem "SpectralGrid revalidates a grid with new records" setup = [Common] begin
+    g = SpectralGrid(0.0:0.25:1.0; time_samples = 8)
+    # Bins 0:4 need at least 8 samples.
+    @test_throws DimensionMismatch SpectralGrid(g; time_samples = 6)
+    @test_throws ArgumentError SpectralGrid(g; time_samples = 1)
+    @test_throws ArgumentError SpectralGrid(g; start = NaN)
+    @test_throws ArgumentError SpectralGrid(g; reference = Inf)
+end

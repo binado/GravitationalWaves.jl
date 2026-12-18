@@ -23,4 +23,24 @@ function Mooncake.rrule!!(
     return CoDual(y, dy), pullback
 end
 
+@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_irfft), Array{Complex{P}}, Int, P} where {P <: Union{Float32, Float64}}
+
+function Mooncake.rrule!!(
+        ::CoDual{typeof(GWSeries.physical_irfft)}, x::CoDual{<:Array{Complex{P}}}, n::CoDual{Int}, s::CoDual{P},
+    ) where {P <: Union{Float32, Float64}}
+    a, len, scale = primal(x), primal(n), primal(s)
+    raw, ifft_pullback = ChainRulesCore.rrule(AbstractFFTs.irfft, a, len, 1)
+    y = raw .* scale
+    dy = zero(y)
+    dx = tangent(x)
+    function pullback(::NoRData)
+        # Reuse AbstractFFTs' rule, including the doubled interior bins of the one-sided spectrum.
+        _, da, _, _ = ifft_pullback(dy .* scale)
+        dx .+= ChainRulesCore.unthunk(da)
+        dscale = sum(dy .* raw)
+        return NoRData(), NoRData(), NoRData(), dscale
+    end
+    return CoDual(y, dy), pullback
+end
+
 end

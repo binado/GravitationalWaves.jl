@@ -24,7 +24,7 @@ end
                 x, scales = scaled_coordinates(p)
                 adapter = fd_adapter(p, scales)
                 validate_parameters(f, adapter(x), generator)
-                strain(z) = project_strain(hphc_fd(SNR_GRID, adapter(z), generator))
+                strain(z) = project_strain(hphc(SpectralGrid(SNR_GRID), adapter(z), generator))
                 for name in PSD_NAMES
                     @testset "$name" begin
                         W = snr_whitening(f, name)
@@ -45,7 +45,7 @@ end
             x, scales = scaled_coordinates(p)
             # Forward mode only: the output has thousands of components.
             test_waveform_jacobian(
-                generator, x, fd_adapter(p, scales); grid = 0.0:4.0:1024.0, backends = (AutoForwardDiff(),), rtol = 1.0e-8,
+                generator, x, fd_adapter(p, scales); grid = SpectralGrid(0.0:4.0:1024.0), backends = (AutoForwardDiff(),), rtol = 1.0e-8,
                 fd_rtol = 1.0e-5,
             )
         end

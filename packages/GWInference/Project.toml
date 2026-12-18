@@ -1,6 +1,6 @@
 name = "GWInference"
 uuid = "80edd02a-52a5-43ea-8ba0-7d6a25a4906e"
-version = "0.2.0"
+version = "0.2.1"
 
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
@@ -18,29 +18,33 @@ FrequencyDomainWaveforms = {path = "../FrequencyDomainWaveforms"}
 GWDetectors = {path = "../GWDetectors"}
 GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 GWSeries = {path = "../GWSeries"}
+TimeDomainWaveforms = {path = "../TimeDomainWaveforms"}
 
 [compat]
-AbstractWaveforms = "0.3"
+AbstractWaveforms = "0.4"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 DimensionalData = "0.30"
+FFTW = "1"
 FiniteDiff = "2"
 ForwardDiff = "1"
-FrequencyDomainWaveforms = "0.4"
+FrequencyDomainWaveforms = "0.5"
 GWDetectors = "0.3"
 GWMatchedFiltering = "0.3.1"
-GWSeries = "0.3"
+GWSeries = "0.3.1"
 LinearAlgebra = "1"
 Mooncake = "0.5"
 Random = "1"
 Test = "1"
 TestItemRunner = "1"
 TestItems = "1"
+TimeDomainWaveforms = "0.2"
 Turing = "0.45"
 julia = "1.12"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
 FiniteDiff = "6a86dc24-6348-571c-b903-95158fe2bd41"
 FrequencyDomainWaveforms = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
@@ -48,7 +52,8 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
+TimeDomainWaveforms = "ae7d3aae-61cb-40f2-885e-45e14a2d8167"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [targets]
-test = ["Aqua", "FiniteDiff", "FrequencyDomainWaveforms", "Mooncake", "Random", "Test", "TestItemRunner", "TestItems", "Turing"]
+test = ["Aqua", "FFTW", "FiniteDiff", "FrequencyDomainWaveforms", "Mooncake", "Random", "Test", "TestItemRunner", "TestItems", "TimeDomainWaveforms", "Turing"]

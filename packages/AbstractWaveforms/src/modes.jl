@@ -31,15 +31,34 @@ Labels follow [`waveform_modes_fd`](@ref). The backend documents its reference-p
 function waveform_modes_td end
 
 """
-    hphc_td(generator, params; kwargs...) -> TimeSeries
+    hphc_td(t::AbstractVector{<:Real}, params, generator; kwargs...) -> Matrix
+    hphc_td(generator, params; dt, kwargs...) -> TimeSeries
 
-Time-domain polarizations in seconds and physical strain. Higher-mode generators evaluate
-[`waveform_modes_td`](@ref) once and assemble H = Σ ₋₂Yₗₘ hₗₘ, hplus = real(H),
-hcross = -imag(H), with angles from [`mode_angles`](@ref).
+Time-domain polarizations in seconds and physical strain. The first form samples the
+peak-relative times `t`, which may be irregular, and returns a `(length(t), 2)` plus/cross
+matrix. The second uses the model's own span with sampling interval `dt` and returns a
+`TimeSeries` with channels `(:plus, :cross)`. Callers use [`hphc`](@ref) on a `TimeGrid`,
+a `TimeSeries` or no grid.
+
+Higher-mode generators evaluate [`waveform_modes_td`](@ref) once and assemble
+H = Σ ₋₂Yₗₘ hₗₘ, hplus = real(H), hcross = -imag(H), with angles from [`mode_angles`](@ref).
 Times, mode labels and matrix dimensions are assumed to satisfy the [`waveform_modes_td`](@ref)
 contract and are not revalidated during assembly.
 """
 function hphc_td end
+
+"""
+    hphc_td!(out::AbstractMatrix, t::AbstractVector{<:Real}, params, generator; kwargs...) -> out
+
+Write [`hphc_td`](@ref) at the times `t` into the writable, one-based `(length(t), 2)`
+matrix `out`. Native backends may write in place; the generic fallback checks the shape,
+evaluates [`hphc_td`](@ref) once and copies the result with `copyto!`.
+"""
+function hphc_td!(out::AbstractMatrix, t::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
+    check_destination(out, length(t))
+    copyto!(out, hphc_td(t, params, g; kwargs...))
+    return out
+end
 
 """
     mode_angles(params, generator) -> (theta, phi)
@@ -77,6 +96,9 @@ end
 
 """Evaluate plus/cross columns at backend-supported, peak-relative time coordinates."""
 function hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...)
+    t isa Union{TimeSeries, FrequencySeries} &&
+        throw(ArgumentError("hphc_td expects raw time coordinates; use hphc(series, params, generator) for a series"))
+    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
     r = waveform_modes_td(g, params; times = t, kwargs...)
     return assemble_td(r, params, g)
 end
@@ -87,23 +109,9 @@ function assemble_td(r, params, g)
     return hcat(real.(h), -imag.(h))
 end
 
-"""Sample polarizations at a time prototype's peak-relative coordinates, without detector placement."""
-hphc_td(prototype::TimeSeries, params::NamedTuple, g::AbstractWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
-# A univariate series is an `AbstractVector{<:Real}`, so spell out the case that would otherwise be ambiguous.
-hphc_td(prototype::TimeSeries, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...) = sample_prototype_td(prototype, params, g; kwargs...)
-function sample_prototype_td(prototype::TimeSeries, params::NamedTuple, g; kwargs...)
-    data = hphc_td(times(prototype), params, g; kwargs...)
-    return TimeSeries(data; start_time = start_time(prototype), reference_time = reference_time(prototype), sampling_interval = sampling_interval(prototype), channels = (:plus, :cross))
-end
-
-function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt = nothing, times = nothing, kwargs...)
-    (dt === nothing) != (times === nothing) || throw(ArgumentError("assembled TD waveforms require exactly one of dt and a uniform times range"))
-    if times !== nothing
-        times isa AbstractRange{<:Real} && step(times) > 0 && !isempty(times) || throw(ArgumentError("times must be a nonempty increasing uniform range"))
-        data = hphc_td(times, params, g; kwargs...)
-        return TimeSeries(data; start_time = first(times), sampling_interval = step(times), channels = (:plus, :cross))
-    end
+function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs...)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
+    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
     r = waveform_modes_td(g, params; dt, kwargs...)
     return TimeSeries(assemble_td(r, params, g); start_time = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
 end

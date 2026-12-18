@@ -3,7 +3,7 @@ module AbstractWaveformsTests
 
 using Test
 using AbstractWaveforms
-using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd, check_frequency_grid
+using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd, check_frequency_grid, frequency_bounds
 using GWSeries
 using GWMatchedFiltering
 using GWMatchedFiltering: complex_inner_product, optimal_snr_squared
@@ -12,6 +12,7 @@ using DifferentiationInterface: gradient, jacobian, prepare_gradient, value_and_
 using FiniteDifferences: central_fdm
 
 export test_generator_contract, test_amplitude_phase_fd_contract, test_modes_td_contract, test_modes_fd_contract
+export test_fourier_transformed_contract
 export load_cases, default_cases, applicable_cases, fd_parameters, surrogate_parameters
 export scaled_coordinates, fd_adapter, surrogate_adapter
 export mismatch, flat_whitening, test_reference

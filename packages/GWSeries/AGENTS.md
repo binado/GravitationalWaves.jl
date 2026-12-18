@@ -66,8 +66,8 @@ GWSeries provides DimensionalData-backed matrices for uniformly sampled time ser
   channels. Never silently transfer unsupported storage to the CPU.
 - Keep metadata, windows, and transform configuration fixed during AD. Preserve
   the raw-array/reconstruction boundary; prepared plans are not reentrant.
-  Forward sample AD is supported; inverse and mutable prepared-plan AD are outside
-  the acceptance contract.
+  Forward and inverse sample AD (`physical_rfft`, `physical_irfft`) are supported;
+  mutable prepared-plan AD is outside the acceptance contract.
 - Run `just test-integration-series` for Fourier or AD changes and test downstream
   waveform, interface, detector, and shared-test consumers for wrapper changes.
 

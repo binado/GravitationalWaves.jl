@@ -1,48 +1,52 @@
 """Frequency-domain detector signals, fixed-noise likelihoods and Fisher information."""
 module GWInference
 
-using AbstractWaveforms: hphc_fd
+using AbstractWaveforms: hphc
 import DimensionalData as DD
 using DifferentiationInterface: AutoForwardDiff, jacobian
 import ForwardDiff
 using GWDetectors: project_fd
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
-using GWSeries: SpectralGrid, FrequencySeries, frequencies, start_time, reference_time, frequency_spacing, check_same_frequency_grid, check_coordinate
+using GWSeries: SpectralGrid, FrequencySeries, frequencies, start_time, reference_time, time_samples, frequency_spacing, check_same_frequency_grid, check_coordinate
 using LinearAlgebra: Symmetric
 
 export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
 
 """
-    DetectorSignal(generator, network, domain)
+    DetectorSignal(generator, network, grid::SpectralGrid)
+    DetectorSignal(generator, network, series::FrequencySeries)
     DetectorSignal(generator, network, frequencies; start_time, reference_time = 0.0)
 
 Generate polarizations once and project them in the order of the detector tuple
-`network`. Supply a SpectralGrid, a FrequencySeries prototype, or a frequency
-range with a destination `start_time` and `reference_time` (absolute start `reference_time + start_time`). The same named tuple supplies waveform and sky parameters.
+`network`. The model stores one `SpectralGrid`: the grid itself, the grid of a
+FrequencySeries prototype, or `SpectralGrid(frequencies; start = start_time, reference = reference_time)`
+for a frequency range (absolute start `reference_time + start_time`). Polarizations are
+evaluated with `hphc(grid, θ, generator)`, so a `FourierTransformed` time-domain generator
+needs a grid that records its time length (`time_samples`), which a range does not.
+The same named tuple supplies waveform and sky parameters.
 The result is a plain (frequency, detector) matrix, including for one detector.
 `network` must be a non-empty tuple.
 """
-struct DetectorSignal{G, N <: Tuple, F, S, R}
+struct DetectorSignal{G, N <: Tuple, S <: SpectralGrid}
     generator::G
     network::N
-    frequencies::F
-    start_time::S
-    reference_time::R
-    function DetectorSignal(generator, network::Tuple, frequencies, start_time, reference_time)
+    grid::S
+    function DetectorSignal(generator, network::Tuple, grid::SpectralGrid)
         isempty(network) && throw(ArgumentError("network must contain at least one detector"))
-        return new{typeof(generator), typeof(network), typeof(frequencies), typeof(start_time), typeof(reference_time)}(generator, network, frequencies, start_time, reference_time)
+        return new{typeof(generator), typeof(network), typeof(grid)}(generator, network, grid)
     end
 end
 
-DetectorSignal(g, network, f::AbstractRange; start_time, reference_time = 0.0) = DetectorSignal(g, network, f, start_time, reference_time)
-DetectorSignal(g, network, grid::SpectralGrid) = DetectorSignal(g, network, parent(grid), start_time(grid), reference_time(grid))
-DetectorSignal(g, network, s::FrequencySeries) = DetectorSignal(g, network, frequencies(s), start_time(s), reference_time(s))
+DetectorSignal(g, network::Tuple, f::AbstractRange; start_time, reference_time = 0.0) =
+    DetectorSignal(g, network, SpectralGrid(f; start = start_time, reference = reference_time))
+DetectorSignal(g, network::Tuple, s::FrequencySeries) =
+    DetectorSignal(g, network, SpectralGrid(frequencies(s); start = start_time(s), reference = reference_time(s), time_samples = time_samples(s)))
 
 function (model::DetectorSignal)(θ)
-    f = model.frequencies
-    pol = hphc_fd(f, θ, model.generator)
-    strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = f, start_time = model.start_time, reference_time = model.reference_time)
+    grid = model.grid
+    pol = hphc(grid, θ, model.generator)
+    strains = project_fd.(Ref(pol), Ref(θ), model.network; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     return reduce(hcat, strains)
 end
 
@@ -67,11 +71,12 @@ end
 
 # Compare labelled observations once, before repeated raw-array evaluations.
 function GaussianLikelihood(model::DetectorSignal, data::FrequencySeries, metric::NoiseMetric)
-    check_same_frequency_grid(model.frequencies, frequencies(data))
+    grid = model.grid
+    check_same_frequency_grid(parent(grid), frequencies(data))
     df = frequency_spacing(data)
     check_coordinate(df, metric.df, df, "frequency spacings")
     # Subtract the references first: summing GPS-scale references with relative starts would round away the offset the phases keep.
-    check_coordinate((model.reference_time - reference_time(data)) + model.start_time, start_time(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
+    check_coordinate((reference_time(grid) - reference_time(data)) + start_time(grid), start_time(data), inv(2 * max(df, last(frequencies(data)))), "epochs")
     return GaussianLikelihood(model, parent(data), metric)
 end
 
@@ -90,7 +95,7 @@ end
 (ℓ::GaussianLikelihood)(θ) = log_likelihood_ratio(ℓ, θ)
 
 function Base.show(io::IO, ::MIME"text/plain", model::DetectorSignal)
-    f = model.frequencies
+    f = parent(model.grid)
     print(io, "DetectorSignal: ", length(model.network), " detector(s), ", length(f), " frequency bins")
     isempty(f) || print(io, " (", first(f), " to ", last(f), " Hz)")
     print(io, "\n  generator: ", typeof(model.generator))

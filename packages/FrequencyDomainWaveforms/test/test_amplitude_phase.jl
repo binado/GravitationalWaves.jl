@@ -25,12 +25,12 @@ end
             @test (@inferred amplitude_phase_fd!(amplitude, phase, f, params, g)) === (; amplitude, phase)
             @test (; amplitude, phase) == a
             h = fill(ComplexF64(NaN, NaN), length(f), 2)
-            @test (@inferred hphc_fd!(h, f, params, g)) === h
-            @test h == (@inferred g(f, params)) == hphc_fd(f, params, g)
+            @test (@inferred hphc!(h, SpectralGrid(f), params, g)) === h
+            @test h == (@inferred hphc(SpectralGrid(f), params, g))
             @test_throws DimensionMismatch amplitude_phase_fd!(zeros(length(f) - 1), phase, f, params, g)
             @test_throws DimensionMismatch amplitude_phase_fd!(amplitude, zeros(length(f) - 1), f, params, g)
-            @test_throws DimensionMismatch hphc_fd!(zeros(ComplexF64, length(f) - 1, 2), f, params, g)
-            @test_throws DimensionMismatch hphc_fd!(zeros(ComplexF64, length(f), 1), f, params, g)
+            @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), SpectralGrid(f), params, g)
+            @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), SpectralGrid(f), params, g)
             @test_throws ArgumentError amplitude_phase_fd!(amplitude, amplitude, f, params, g)
             buf = fill(NaN, length(f) + 1)
             @test_throws ArgumentError amplitude_phase_fd!(view(buf, 1:length(f)), view(buf, 2:(length(f) + 1)), f, params, g)
@@ -48,7 +48,7 @@ end
             @test all(iszero, amplitude_phase_fd(f, params, empty).amplitude)
             amplitude_phase_fd!(amplitude, phase, f, params, empty)
             @test all(iszero, amplitude) && all(iszero, phase)
-            @test all(iszero, hphc_fd!(h, f, params, empty))
+            @test all(iszero, hphc!(h, SpectralGrid(f), params, empty))
             @test_throws ArgumentError validate_parameters(f, params, G(; maximum_frequency = 0.0))
         end
     end
@@ -68,8 +68,8 @@ end
         b = @inferred amplitude_phase_fd(cropped, params, g)
         @test b.amplitude == a.amplitude[164:end]
         @test b.phase == a.phase[164:end]
-        h = hphc_fd(full, params, g)
-        cropped_h = hphc_fd(cropped, params, g)
+        h = hphc(SpectralGrid(full), params, g)
+        cropped_h = hphc(SpectralGrid(cropped), params, g)
         @test cropped_h[:, 1] == h[:, 1][164:end]
         @test cropped_h[:, 2] == h[:, 2][164:end]
 

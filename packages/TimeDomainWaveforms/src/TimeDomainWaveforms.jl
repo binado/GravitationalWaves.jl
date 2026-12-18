@@ -2,13 +2,12 @@ module TimeDomainWaveforms
 
 using StaticArrays: SVector, SMatrix, @SMatrix
 using LinearAlgebra: lu, dot
-using GWParameterConversion: CBCParameters, AlignedSpins, NoTides, QuasiCircular, MTSUN_SI, PC_SI
-using GWSeries: TimeSeries
-using AbstractWaveforms: HigherModesWaveformGenerator
+using GWParameterConversion: CBCParameters, AlignedSpins, NoTides, QuasiCircular, MTSUN_SI, PC_SI, CBC_KEYS
+using AbstractWaveforms: HigherModesWaveformGenerator, hphc, hphc!, FourierTransformed
 import AbstractWaveforms: waveform_modes_td, hphc_td, mode_angles, approximant, minimum_frequency,
     maximum_frequency, reference_frequency, supports_time_domain, is_differentiable, validate_parameters
 
-export IMRPhenomT, IMRPhenomTHM, waveform_modes_td, hphc_td, validate_parameters
+export IMRPhenomT, IMRPhenomTHM, waveform_modes_td, hphc, hphc!, FourierTransformed, validate_parameters
 
 include("fits.jl")
 include("remnant.jl")
@@ -21,8 +20,8 @@ include("higher_modes.jl")
     IMRPhenomT(; minimum_frequency=20.0, reference_frequency=minimum_frequency)
 
 Aligned-spin, quasi-circular black-hole waveform with the (2, ±2) modes.
-Frequencies are in Hz. Use increasing peak-relative times in seconds for
-`g(times, params)`, or `hphc_td(g, params; dt)` for the model's own duration.
+Frequencies are in Hz. Evaluate with `hphc(TimeGrid(t), params, g)` on increasing,
+peak-relative times `t` in seconds, or `hphc(params, g; dt)` for the model's own duration.
 The reference frequency fixes the orbital phase and must be at or below peak.
 """
 struct IMRPhenomT <: HigherModesWaveformGenerator
@@ -61,16 +60,24 @@ is_differentiable(::PhenomTGenerator) = true
 mode_angles(p, ::PhenomTGenerator) = (p.theta_jn, pi / 2 - p.phase)
 
 const BBH = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
-function binary(params::NamedTuple)
-    p = CBCParameters(params; check_consistency = false)
+# Evaluation ignores keys that are not CBC parameters (sky position, arrival time), as the
+# frequency-domain models do, so one named tuple can also drive detector projection.
+# `validate_parameters` still rejects them.
+binary(params::NamedTuple) = aligned_binary(CBCParameters(cbc_parameters(params); check_consistency = false))
+binary(p::BBH) = p
+strict_binary(params::NamedTuple) = aligned_binary(CBCParameters(params; check_consistency = false))
+strict_binary(p::BBH) = p
+
+cbc_parameters(params::NamedTuple) = NamedTuple{filter(in(CBC_KEYS), keys(params))}(params)
+
+function aligned_binary(p::CBCParameters)
     p.tides isa NoTides || throw(ArgumentError("IMRPhenomT does not support tides"))
     return CBCParameters(p; spins = AlignedSpins(p.spins), orbit = QuasiCircular(p.orbit))
 end
-binary(p::BBH) = p
 
 function validate_parameters(t::AbstractRange{Float64}, params::Union{NamedTuple, BBH}, g::PhenomTGenerator)
     !isempty(t) && step(t) > 0 || throw(ArgumentError("expected increasing times"))
-    p = binary(params)
+    p = strict_binary(params)
     p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 || throw(ArgumentError("expected ordered positive masses and positive distance"))
     max(abs(p.spins.chi_1), abs(p.spins.chi_2)) <= 1 || throw(ArgumentError("spin magnitudes must not exceed one"))
     model(p, g)
@@ -127,5 +134,4 @@ end
 
 hphc_td(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc_td(t, NamedTuple(p), g)
 hphc_td(g::PhenomTGenerator, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
-hphc_td(t::TimeSeries, p::BBH, g::PhenomTGenerator) = hphc_td(t, NamedTuple(p), g)
 end

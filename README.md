@@ -88,17 +88,17 @@ called directly through `ccall`, with [bilby](https://bilby-dev.github.io/bilby/
 parameter-to-LAL conversions.
 
 ```julia
-using LALWaveforms
+using LALWaveforms, GWSeries
 
 generator = LALWaveformGenerator("IMRPhenomXPHM"; reference_frequency = 50.0, minimum_frequency = 20.0)
-f = range(0, 1024; step = 0.25)
+grid = SpectralGrid(range(0, 1024; step = 0.25))
 params = (
     mass_1 = 36.0, mass_2 = 29.0,          # detector-frame solar masses
     luminosity_distance = 500.0,           # Mpc
     theta_jn = 0.4, phase = 1.3,
     a_1 = 0.5, a_2 = 0.3, tilt_1 = 1.0, tilt_2 = 0.6, phi_12 = 0.3, phi_jl = 4.0,
 )
-h = hphc_fd(f, params, generator)  # ordinary matrix: plus/cross columns
+h = hphc(grid, params, generator)  # ordinary matrix: plus/cross columns
 ```
 
 `LALWaveformGenerator` builds the LAL waveform dictionary once; reuse it across calls. Optional parameters
@@ -106,7 +106,7 @@ h = hphc_fd(f, params, generator)  # ordinary matrix: plus/cross columns
 `mass_1`/`mass_2` you may pass any other mass parameters that
 [GWParameterConversion](packages/GWParameterConversion) can convert (for example `chirp_mass` and `mass_ratio`).
 
-Scope for now: frequency domain only, uniform `AbstractRange` grids starting at 0, detector-frame masses.
+Scope for now: frequency domain only (wrap in `FourierTransformed` for time-domain output), `SpectralGrid`s over uniform ranges starting at 0, detector-frame masses.
 `IMRPhenomXAS_NRTidalv3` in FrequencyDomainWaveforms accepts `lambda_1` and `lambda_2`; the other native generators do not.
 
 ## FrequencyDomainWaveforms: native, differentiable waveforms
@@ -117,17 +117,19 @@ All six support ForwardDiff. The four aligned models also support Mooncake, Enzy
 an [optional Reactant extension](packages/FrequencyDomainWaveforms#enzyme-and-reactant).
 
 ```julia
-using FrequencyDomainWaveforms
+using FrequencyDomainWaveforms, GWSeries
 
 generator = IMRPhenomD()
-h = hphc_fd(range(0, 1024; step = 0.25), params, generator)  # plus/cross columns
+h = hphc(SpectralGrid(range(0, 1024; step = 0.25)), params, generator)  # plus/cross columns
 ```
 
 Both packages implement the interface of [`AbstractWaveforms`](packages/AbstractWaveforms): a concrete
-`AbstractWaveformGenerator` (`TaylorF2()`, `IMRPhenomD()`, `IMRPhenomXAS()`, `LALWaveformGenerator("...")`) and the one generic
-`hphc_fd(f, params, generator)`, plus `validate_parameters(f, params, generator)` for the parameter
-checks. `FrequencyDomainWaveforms.hphc_fd` does not check parameter values; run `validate_parameters` on the host first
-(see its [README](packages/FrequencyDomainWaveforms)). `LALWaveforms.hphc_fd` still validates.
+`AbstractWaveformGenerator` (`TaylorF2()`, `IMRPhenomD()`, `IMRPhenomXAS()`, `LALWaveformGenerator("...")`) and the generic
+`hphc(grid, params, generator)` and `hphc!(out, grid, params, generator)`, plus `validate_parameters(f, params, generator)`
+for the parameter checks. The grid type names the domain: a `SpectralGrid` or `FrequencySeries` evaluates in the
+frequency domain, and wrapping a generator in `FourierTransformed` opts in to the other domain.
+FrequencyDomainWaveforms does not check parameter values in `hphc`; run `validate_parameters` on the host first
+(see its [README](packages/FrequencyDomainWaveforms)). LALWaveforms still validates.
 Loading both with `using` is unambiguous, and generic code can take any backend.
 
 ## Detector projection
@@ -142,7 +144,7 @@ sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 detector = detectors.H1  # built-ins: H1, L1, V1, K1; use Detector(...) for custom geometry
 for generator in (IMRPhenomD(), LALWaveformGenerator("IMRPhenomD"))
     prototype = FrequencySeries(zeros(ComplexF64, length(f)); start_time=1126259460.0, frequencies=f, channels=(:H1,))
-    polarizations = hphc_fd(prototype, params, generator)
+    polarizations = hphc(prototype, params, generator)
     strain = project_fd(polarizations, sky, detector; start_time=1126259460.0, channel=:H1)
 end
 ```
@@ -167,14 +169,15 @@ GWDetectors, the same frequency range can drive generation, projection and noise
 preparation. A single channel stays a vector throughout the analysis.
 
 ```julia
-using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering
+using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering, GWSeries
 using Random, LinearAlgebra
 
 f = 0.0:0.25:512.0
+grid = SpectralGrid(f)
 g = IMRPhenomD(; minimum_frequency = 20.0)
 p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
-pol = g(f, p)
+pol = hphc(grid, p, g)
 h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
 S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
@@ -186,7 +189,7 @@ log_likelihood_ratio(h, data, metric)
 ```
 
 For repeated evaluations, reuse `noise` and `metric` and fill existing buffers with
-`hphc_fd!`, `project_fd!`, `whiten!` (destination-first) and `rand!(rng, noise, buf)`.
+`hphc!(pol, grid, p, g)`, `project_fd!`, `whiten!` (destination-first) and `rand!(rng, noise, buf)`.
 For migration, explicitly import the
 [GWSeries checks](packages/GWSeries/README.md) and [specialized mass conversions](packages/GWParameterConversion/README.md#inference-coordinate-changes)
 you use. These functions remain public and are now accessed by qualification or explicit import.

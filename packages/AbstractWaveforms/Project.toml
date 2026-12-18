@@ -1,6 +1,6 @@
 name = "AbstractWaveforms"
 uuid = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
-version = "0.3.1"
+version = "0.4.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -15,13 +15,14 @@ GWSeries = {path = "../GWSeries"}
 TestItems = "1"
 TestItemRunner = "1"
 DifferentiationInterface = "0.7"
+FFTW = "1"
 FiniteDifferences = "0.12"
 ForwardDiff = "1"
 Mooncake = "0.5"
-AbstractWaveformsTests = "0.1"
+AbstractWaveformsTests = "0.2"
 Aqua = "0.8"
 GWMatchedFiltering = "0.3"
-GWSeries = "0.3"
+GWSeries = "0.3.1"
 JET = "0.12, 0.13"
 Test = "1"
 julia = "1.12"
@@ -30,6 +31,7 @@ julia = "1.12"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
@@ -40,4 +42,4 @@ JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["AbstractWaveformsTests", "Aqua", "GWMatchedFiltering", "JET", "Test", "TestItems", "TestItemRunner", "DifferentiationInterface", "FiniteDifferences", "ForwardDiff", "Mooncake"]
+test = ["AbstractWaveformsTests", "Aqua", "GWMatchedFiltering", "JET", "Test", "TestItems", "TestItemRunner", "DifferentiationInterface", "FFTW", "FiniteDifferences", "ForwardDiff", "Mooncake"]

@@ -9,6 +9,7 @@ using TestItems
     using AbstractWaveforms
     using AbstractWaveforms: check_frequency_grid, frequency_bounds
     using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd
+    using AbstractWaveforms: hphc_fd, hphc_td, hphc_fd!, hphc_td!
     using AbstractWaveformsTests
 
     struct Dummy <: AbstractWaveformGenerator
@@ -53,10 +54,16 @@ using TestItems
         return nothing
     end
 
+    # Builds a `SpectralGrid` with the values of the uniform frequency range `f`.
+    spectral_grid(f; start = 0.0, reference = 0.0) =
+        SpectralGrid(step(f), length(f), start, nothing; minimum_frequency = first(f), reference)
+
     # Records the coordinates a kernel receives, to check that series grids are unwrapped.
     struct GridProbe <: AbstractWaveformGenerator
         seen::Base.RefValue{Any}
     end
+    AbstractWaveforms.supports_frequency_domain(::GridProbe) = true
+    AbstractWaveforms.supports_time_domain(::GridProbe) = true
     function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::GridProbe)
         g.seen[] = f
         return zeros(ComplexF64, length(f), 2)
@@ -67,4 +74,30 @@ using TestItems
     end
 
     struct FallbackGenerator <: AbstractWaveformGenerator end
+
+    # Supports both domains through the allocating hooks only, so `hphc!` reaches the generic
+    # fallbacks. Counts backend evaluations; the TD hooks take a `scale` keyword.
+    struct Counting <: AbstractWaveformGenerator
+        calls::Base.RefValue{Int}
+    end
+    Counting() = Counting(Ref(0))
+    AbstractWaveforms.supports_frequency_domain(::Counting) = true
+    AbstractWaveforms.supports_time_domain(::Counting) = true
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Counting)
+        g.calls[] += 1
+        return hcat(complex.(params.a .* f, 1.0), complex.(1.0, -params.a .* f))
+    end
+    function AbstractWaveforms.hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::Counting; scale = 1.0)
+        g.calls[] += 1
+        return hcat(scale .* params.a .* t, scale .* params.a .* t .^ 2)
+    end
+    function AbstractWaveforms.hphc_td(g::Counting, params::NamedTuple; dt, scale = 1.0)
+        t = range(-1.0; step = dt, length = 5)
+        return TimeSeries(hphc_td(t, params, g; scale); start_time = first(t), sampling_interval = dt, channels = (:plus, :cross))
+    end
+
+    # Time-domain only, through the allocating hook.
+    struct TimeOnly <: AbstractWaveformGenerator end
+    AbstractWaveforms.supports_time_domain(::TimeOnly) = true
+    AbstractWaveforms.hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, ::TimeOnly) = hcat(params.a .* t, -params.a .* t)
 end

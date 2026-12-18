@@ -72,20 +72,33 @@ end
     g = SyntheticModes(td, nothing)
     test_modes_td_contract(g; params = p, dt = 1.0)
     g.calls[] = 0
-    out = hphc_td(g, p; dt = 1.0)
+    out = hphc(p, g; dt = 1.0)
     @test g.calls[] == 1
     direct = [sum(sylm_m2(l, m, p.theta_jn, p.azimuth) * modes[k, j] for (j, (l, m)) in enumerate(labels)) for k in 1:n]
     @test collect(times(out)) == t
     evaluated = hphc_td(t, p, g)
     @test evaluated isa Matrix
     @test evaluated == parent(out)
-    @test g(t, p) == evaluated
+    @test_throws "TimeGrid(t)" hphc(t, p, g)
+    @test hphc(TimeGrid(0.0:(n - 1)), p, g) == evaluated
+    buffer = fill(NaN, n, 2)
+    @test hphc!(buffer, TimeGrid(0.0:(n - 1)), p, g) === buffer
+    @test buffer == evaluated
     prototype = TimeSeries(zeros(n, 1); start_time = 0, sampling_interval = 1, channels = (:unused,))
-    sampled = hphc_td(prototype, p, g)
+    sampled = hphc(prototype, p, g)
     @test parent(sampled) == evaluated
     @test channels(sampled) == (:plus, :cross)
     @test times(sampled) == times(prototype)
-    @test parent(hphc_td(g, p; times = times(prototype))) == evaluated
+    @test hphc(TimeGrid(times(prototype)), p, g) == evaluated
+    g.calls[] = 0
+    single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
+    @test_throws "hphc(series" hphc_td(single, p, g)
+    @test_throws "hphc(series" hphc_td(single, p, FourierTransformed(g))
+    @test_throws ArgumentError hphc(prototype, p, g; times = reverse(t))
+    @test_throws ArgumentError hphc(p, g; dt = 1.0, times = t)
+    @test_throws ArgumentError hphc!(buffer, TimeGrid(times(prototype)), p, g; times = t[1:3])
+    @test buffer == evaluated
+    @test g.calls[] == 0
     @test out[:, 1] ≈ real.(direct)
     @test out[:, 2] ≈ -imag.(direct)
     order = (3, 1, 4, 2)
@@ -98,16 +111,19 @@ end
     gfd = SyntheticModes(td, fd)
     outfd = hphc_fd(f, p, gfd)
     @test gfd.calls[] == 1
-    @test_throws ArgumentError gfd(f, p)
-    @test_throws "supports both domains" gfd(f, p)
-    @test gfd(SpectralGrid(step(f), length(f), 100.0, nothing), p) == outfd
-    @test gfd(TimeGrid(times(prototype)), p) == evaluated
+    @test_throws ArgumentError hphc(f, p, gfd)
+    @test_throws "SpectralGrid(f)" hphc(f, p, gfd)
+    @test hphc(SpectralGrid(step(f), length(f), 100.0, nothing), p, gfd) == outfd
+    @test hphc(TimeGrid(times(prototype)), p, gfd) == evaluated
+    buffer = fill(complex(NaN, NaN), length(f), 2)
+    @test hphc!(buffer, spectral_grid(f), p, gfd) === buffer
+    @test buffer == outfd
     fd_prototype = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channels = (:unused,))
-    @test parent(gfd(fd_prototype, p)) == outfd
+    @test parent(hphc(fd_prototype, p, gfd)) == outfd
     univariate = FrequencySeries(zeros(length(f)); start_time = 100.0, frequencies = f, channel = :unused)
-    polarizations = hphc_fd(univariate, p, gfd)
+    polarizations = hphc(univariate, p, gfd)
     @test parent(polarizations) == outfd && channels(polarizations) == (:plus, :cross)
-    @test parent(gfd(prototype, p)) == evaluated
+    @test parent(hphc(prototype, p, gfd)) == evaluated
     reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
     reordered_out = hphc_fd(f, p, SyntheticModes(td, reordered))
     @test outfd[:, 1] ≈ reordered_out[:, 1]

@@ -2,9 +2,16 @@
 repo = "local"
 
 [[repos.hooks]]
-id = "runic"
-name = "Runic"
-entry = "julia --startup-file=no -e 'using Runic; exit(Runic.main(ARGS))' -- --inplace"
+id = "fatou-lint"
+name = "Fatou lint"
+entry = "fatou lint --fix --force-exclude"
+language = "system"
+files = '\.jl$'
+
+[[repos.hooks]]
+id = "fatou-format"
+name = "Fatou format"
+entry = "fatou format --force-exclude"
 language = "system"
 files = '\.jl$'
 

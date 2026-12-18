@@ -68,8 +68,8 @@ inversion uses a fixed iteration count.
 Run these commands from `packages/GWDistributions` in the monorepo:
 
 ```
-just install-runic   # once
-just fmt             # format with Runic
+just fmt             # format with Fatou
+just lint            # lint with Fatou
 just test            # Pkg.test() on Julia 1.12
 ```
 

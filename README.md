@@ -341,11 +341,14 @@ of this test migration. GWNoise documents units and validates frequency coverage
 
 ## Formatting
 
-Code is formatted with [Runic](https://github.com/fredrikekre/Runic.jl):
+Code is formatted and linted with [Fatou](https://fatou.dev) (install it with
+`curl --proto '=https' --tlsv1.2 -sSf https://fatou.dev/install | sh` or
+`cargo install fatou`):
 
 ```sh
-julia -e 'using Pkg; Pkg.Apps.add("Runic")'
-runic --inplace .
+just fmt        # format in place
+just fmt-check  # fail if anything is unformatted (what CI runs)
+just lint       # lint, and apply safe fixes with `just lint-fix`
 ```
 
 ## Licenses

@@ -342,7 +342,7 @@ end
         g = G(; reference_frequency = fref)
         lal = LALWaveformGenerator(approximant(g); reference_frequency = fref, minimum_frequency = 20.0)
         h = hphc(SpectralGrid(f), p, g)
-        ref = lal(f, p)
+        ref = hphc(SpectralGrid(f), p, lal)
         # LAL interpolates angles and modes in XPHM by default.
         @test norm(h - ref) / norm(ref) < (g isa IMRPhenomXP ? 1.0e-7 : 2.0e-3)
     end

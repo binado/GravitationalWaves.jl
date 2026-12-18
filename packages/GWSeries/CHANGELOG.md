@@ -4,6 +4,16 @@ All notable changes to GWSeries are documented here. The format follows
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the package
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-18
+
+### Added
+
+- `SpectralGrid(f::AbstractRange; start, reference, time_samples)` wraps the range `f` itself,
+  and `SpectralGrid(g::SpectralGrid; ...)` rebuilds `g` over the same range, so
+  `SpectralGrid(g) == g` and each keyword replaces only its own record (#117).
+- ForwardDiff and Mooncake rules for the physical inverse real FFT, so `irfft` and
+  `to_timedomain` on frequency series are differentiable (#117).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

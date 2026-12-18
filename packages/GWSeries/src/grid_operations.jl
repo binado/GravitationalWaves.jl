@@ -22,7 +22,9 @@ function check_same_grid(a::FrequencySeries, b::FrequencySeries)
     check_grid(grid(a), grid(b))
     return nothing
 end
-check_same_grid(::AbstractSeries, ::AbstractSeries) = throw(ArgumentError("series kinds differ"))
+check_same_grid(::AbstractSeries, ::AbstractSeries) = throw(ArgumentError(
+    "series kinds differ",
+))
 
 """
     check_same_frequency_grid(a, b)
@@ -44,9 +46,11 @@ function boundary_index(x, boundary::Real)
     displacement = value - origin
     value == origin && return 0
     tol = coordinate_tolerance(value, origin, spacing, "crop boundary")
-    -tol <= displacement <= nsamples(x) * spacing + tol || throw(ArgumentError("crop boundary outside grid extent"))
+    -tol <= displacement <= nsamples(x) * spacing + tol ||
+        throw(ArgumentError("crop boundary outside grid extent"))
     index = round(Int, displacement / spacing)
-    abs(displacement - index * spacing) <= tol || throw(ArgumentError("crop boundary is off grid"))
+    abs(displacement - index * spacing) <= tol ||
+        throw(ArgumentError("crop boundary is off grid"))
     return clamp(index, 0, nsamples(x))
 end
 
@@ -69,7 +73,8 @@ function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
     before >= 0 && after >= 0 || throw(ArgumentError("padding counts must be nonnegative"))
     n = Base.checked_add(Base.checked_add(nsamples(x), Int(before)), Int(after))
     origin = first(coordinates(x)) - before * step(coordinates(x))
-    isfinite(origin) && isfinite(origin + max(n - 1, 0) * step(coordinates(x))) || throw(ArgumentError("padded coordinates must be finite"))
+    isfinite(origin) && isfinite(origin + max(n - 1, 0) * step(coordinates(x))) ||
+        throw(ArgumentError("padded coordinates must be finite"))
     data = similar(parent(x), (n, Base.tail(size(x))...))
     fill!(data, zero(eltype(data)))
     data[(before + 1):(before + nsamples(x)), trailing_colons(x)...] .= parent(x)
@@ -78,8 +83,13 @@ function pad(x::TimeSeries; before::Integer = 0, after::Integer = 0)
 end
 
 """Indices of existing frequency bins inside the inclusive bounds, clipped to the grid."""
-function frequency_bins(s::FrequencySeries; fmin = first(frequencies(s)), fmax = max(first(frequencies(s)), last(frequencies(s))))
-    isfinite(fmin) && isfinite(fmax) && fmin <= fmax || throw(ArgumentError("frequency bounds must be finite and ordered"))
+function frequency_bins(
+    s::FrequencySeries;
+    fmin = first(frequencies(s)),
+    fmax = max(first(frequencies(s)), last(frequencies(s))),
+)
+    isfinite(fmin) && isfinite(fmax) && fmin <= fmax ||
+        throw(ArgumentError("frequency bounds must be finite and ordered"))
     f = frequencies(s)
     return searchsortedfirst(f, fmin):searchsortedlast(f, fmax)
 end
@@ -98,7 +108,12 @@ function pad(h::FrequencySeries; time_samples = nothing)
     data = similar(parent(h), (n ÷ 2 + 1, Base.tail(size(h))...))
     fill!(data, zero(eltype(data)))
     data[(offset + 1):(offset + nsamples(h)), trailing_colons(h)...] .= parent(h)
-    return FrequencySeries(data; grid_metadata(h)..., minimum_frequency = 0, time_samples = n)
+    return FrequencySeries(
+        data;
+        grid_metadata(h)...,
+        minimum_frequency = 0,
+        time_samples = n,
+    )
 end
 
 """
@@ -112,7 +127,14 @@ use `BigFloat` references when shifts below the Float64 resolution at GPS magnit
 """
 function timeshift(x::AbstractSeries, Δt::Real)
     isfinite(Δt) || throw(ArgumentError("time shift must be finite"))
-    return reconstruct(x, parent(x), merge(grid_metadata(x), (; reference_time = reference_time(x) + metadata_value(Δt))))
+    return reconstruct(
+        x,
+        parent(x),
+        merge(
+            grid_metadata(x),
+            (; reference_time = reference_time(x) + metadata_value(Δt)),
+        ),
+    )
 end
 
 """
@@ -131,8 +153,14 @@ function reference_time(x::AbstractSeries, t_ref::Real)
     isfinite(ref) || throw(ArgumentError("reference time must be finite"))
     start = start_time(x) + (reference_time(x) - ref)
     # Subtracting the references first keeps the result accurate; resolvability guards the rest.
-    spacing = x isa TimeSeries ? sampling_interval(x) : inv(something(time_samples(x), 2 * nsamples(x)) * frequency_spacing(x))
+    spacing = x isa TimeSeries ?
+        sampling_interval(x) :
+        inv(something(time_samples(x), 2 * nsamples(x)) * frequency_spacing(x))
     coordinate_tolerance(start, start, spacing, "shifted start time")
     check_coordinate(ref + start, epoch(x), spacing, "shifted epoch")
-    return reconstruct(x, parent(x), merge(grid_metadata(x), (; start_time = start, reference_time = ref)))
+    return reconstruct(
+        x,
+        parent(x),
+        merge(grid_metadata(x), (; start_time = start, reference_time = ref)),
+    )
 end

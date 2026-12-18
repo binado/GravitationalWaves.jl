@@ -55,7 +55,13 @@ Write [`hphc_td`](@ref) at the times `t` into the writable, one-based `(length(t
 matrix `out`. Native backends may write in place; the generic fallback checks the shape,
 evaluates [`hphc_td`](@ref) once and copies the result with `copyto!`.
 """
-function hphc_td!(out::AbstractMatrix, t::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
+function hphc_td!(
+    out::AbstractMatrix,
+    t::AbstractVector{<:Real},
+    params,
+    g::AbstractWaveformGenerator;
+    kwargs...,
+)
     check_destination(out, length(t))
     copyto!(out, hphc_td(t, params, g; kwargs...))
     return out
@@ -67,7 +73,10 @@ end
 Observer angles in the mode frame. Defaults to `(params.theta_jn, 0)`; the reference
 phase is included in the modes. Backends may override this convention.
 """
-mode_angles(params, ::HigherModesWaveformGenerator) = (params.theta_jn, zero(params.theta_jn))
+mode_angles(params, ::HigherModesWaveformGenerator) = (
+    params.theta_jn,
+    zero(params.theta_jn),
+)
 
 """
     mode_sum(modes, mode_indices, theta, phi)
@@ -96,10 +105,18 @@ function sum_modes(modes, coefficients)
 end
 
 """Evaluate plus/cross columns at backend-supported, peak-relative time coordinates."""
-function hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...)
+function hphc_td(
+    t::AbstractVector{<:Real},
+    params::NamedTuple,
+    g::HigherModesWaveformGenerator;
+    kwargs...,
+)
     t isa Union{TimeSeries, FrequencySeries} &&
         throw(ArgumentError("hphc_td expects raw time coordinates; pass times(series)"))
-    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
+    haskey(kwargs, :times) &&
+        throw(ArgumentError(
+            "pass sample times as a positional argument instead of the times keyword",
+        ))
     r = waveform_modes_td(g, params; times = t, kwargs...)
     return assemble_td(r, params, g)
 end
@@ -112,12 +129,24 @@ end
 
 function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs...)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
-    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
+    haskey(kwargs, :times) &&
+        throw(ArgumentError(
+            "pass sample times as a positional argument instead of the times keyword",
+        ))
     r = waveform_modes_td(g, params; dt, kwargs...)
-    return TimeSeries(assemble_td(r, params, g); start_time = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
+    return TimeSeries(
+        assemble_td(r, params, g);
+        start_time = first(r.t),
+        sampling_interval = dt,
+        channels = (:plus, :cross),
+    )
 end
 
-function hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator)
+function hphc_fd(
+    f::AbstractRange{<:Real},
+    params::NamedTuple,
+    g::HigherModesWaveformGenerator,
+)
     r = waveform_modes_fd(f, params, g)
     theta, phi = mode_angles(params, g)
     coefficients = mode_coefficients(r.mode_indices, theta, phi)

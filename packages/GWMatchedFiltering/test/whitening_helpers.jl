@@ -1,5 +1,9 @@
 # Test-only construction of `W` from `S`; GWNoise.whitening_factor is the production path.
-whitening_diagonal(S::AbstractMatrix{<:Real}) = ifelse.(S .> 0, inv.(sqrt.(S)), zero(eltype(S)))
+whitening_diagonal(S::AbstractMatrix{<:Real}) = ifelse.(
+    S .> 0,
+    inv.(sqrt.(S)),
+    zero(eltype(S)),
+)
 function whitening_blocks(S::AbstractArray{<:Number, 3})
     nc, _, nf = size(S)
     T = typeof(float(zero(eltype(S))))

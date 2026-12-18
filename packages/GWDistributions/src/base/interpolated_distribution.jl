@@ -14,8 +14,12 @@ Operation order follows `astrogwb`: `logpdf = log(interp(y) / norm)`, which give
 off the grid and wherever `y = 0`.
 """
 struct InterpolatedDistribution{
-        TX <: AbstractVector, TY <: AbstractVector, TN <: Real, TC <: AbstractVector,
-    } <: ContinuousUnivariateDistribution
+    TX <: AbstractVector,
+    TY <: AbstractVector,
+    TN <: Real,
+    TC <: AbstractVector,
+} <:
+    ContinuousUnivariateDistribution
     x::TX
     y::TY
     norm::TN
@@ -23,12 +27,12 @@ struct InterpolatedDistribution{
 end
 
 function InterpolatedDistribution(x::AbstractVector, y::AbstractVector)
-    length(x) == length(y) || throw(
-        DimensionMismatch("InterpolatedDistribution grid and density must have the same length")
-    )
-    length(x) >= 2 || throw(
-        ArgumentError("InterpolatedDistribution requires at least two grid points")
-    )
+    length(x) == length(y) ||
+        throw(DimensionMismatch(
+            "InterpolatedDistribution grid and density must have the same length",
+        ))
+    length(x) >= 2 ||
+        throw(ArgumentError("InterpolatedDistribution requires at least two grid points"))
     norm = _trapz(y, x)
     cdf = _cumtrapz(y ./ norm, x)
     # Dividing by the endpoint makes `quantile(d, 1) == x[end]` true by construction.
@@ -46,7 +50,9 @@ Base.minimum(d::InterpolatedDistribution) = first(d.x)
 Base.maximum(d::InterpolatedDistribution) = last(d.x)
 Base.eltype(d::InterpolatedDistribution) = promote_type(eltype(d.y), typeof(d.norm))
 
-Distributions.insupport(d::InterpolatedDistribution, v::Real) = minimum(d) <= v <= maximum(d)
+Distributions.insupport(d::InterpolatedDistribution, v::Real) = minimum(d) <=
+    v <=
+    maximum(d)
 
 function Distributions.logpdf(d::InterpolatedDistribution, v::Real)
     return log(_interp(v, d.x, d.y; left = 0, right = 0) / d.norm)

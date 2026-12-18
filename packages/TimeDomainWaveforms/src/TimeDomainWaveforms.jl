@@ -1,15 +1,36 @@
 module TimeDomainWaveforms
 
-using StaticArrays: SVector, SMatrix, @SMatrix
-using LinearAlgebra: lu, dot
-using GWParameterConversion: CBCParameters, AlignedSpins, NoTides, QuasiCircular, MTSUN_SI, PC_SI, CBC_KEYS
-using AbstractWaveforms: HigherModesWaveformGenerator, hphc, hphc!, FourierTransformed
-import AbstractWaveforms: domain, TimeDomain, FrequencyDomain
-import AbstractWaveforms: waveform_modes_td, hphc_td, mode_angles, approximant, minimum_frequency,
-    maximum_frequency, reference_frequency, is_differentiable, validate_parameters
+using StaticArrays: @SMatrix, SMatrix, SVector
+using LinearAlgebra: dot, lu
+using GWParameterConversion:
+    AlignedSpins,
+    CBCParameters,
+    CBC_KEYS,
+    MTSUN_SI,
+    NoTides,
+    PC_SI,
+    QuasiCircular
+using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
+import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
+import AbstractWaveforms:
+    approximant,
+    hphc_td,
+    is_differentiable,
+    maximum_frequency,
+    minimum_frequency,
+    mode_angles,
+    reference_frequency,
+    validate_parameters,
+    waveform_modes_td
 
 export domain, TimeDomain, FrequencyDomain
-export IMRPhenomT, IMRPhenomTHM, waveform_modes_td, hphc, hphc!, FourierTransformed, validate_parameters
+export IMRPhenomT,
+    IMRPhenomTHM,
+    waveform_modes_td,
+    hphc,
+    hphc!,
+    FourierTransformed,
+    validate_parameters
 
 include("fits.jl")
 include("remnant.jl")
@@ -32,7 +53,8 @@ struct IMRPhenomT <: HigherModesWaveformGenerator
 end
 
 function IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = minimum_frequency)
-    0 < minimum_frequency <= reference_frequency || throw(ArgumentError("expected 0 < minimum_frequency ≤ reference_frequency"))
+    0 < minimum_frequency <= reference_frequency ||
+        throw(ArgumentError("expected 0 < minimum_frequency ≤ reference_frequency"))
     return IMRPhenomT(minimum_frequency, reference_frequency)
 end
 """
@@ -65,9 +87,15 @@ const BBH = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
 # Evaluation ignores keys that are not CBC parameters (sky position, arrival time), as the
 # frequency-domain models do, so one named tuple can also drive detector projection.
 # `validate_parameters` still rejects them.
-binary(params::NamedTuple) = aligned_binary(CBCParameters(cbc_parameters(params); check_consistency = false))
+binary(params::NamedTuple) = aligned_binary(CBCParameters(
+    cbc_parameters(params);
+    check_consistency = false,
+))
 binary(p::BBH) = p
-strict_binary(params::NamedTuple) = aligned_binary(CBCParameters(params; check_consistency = false))
+strict_binary(params::NamedTuple) = aligned_binary(CBCParameters(
+    params;
+    check_consistency = false,
+))
 strict_binary(p::BBH) = p
 
 cbc_parameters(params::NamedTuple) = NamedTuple{filter(in(CBC_KEYS), keys(params))}(params)
@@ -77,11 +105,17 @@ function aligned_binary(p::CBCParameters)
     return CBCParameters(p; spins = AlignedSpins(p.spins), orbit = QuasiCircular(p.orbit))
 end
 
-function validate_parameters(t::AbstractRange{<:Real}, params::Union{NamedTuple, BBH}, g::PhenomTGenerator)
+function validate_parameters(
+    t::AbstractRange{<:Real},
+    params::Union{NamedTuple, BBH},
+    g::PhenomTGenerator,
+)
     !isempty(t) && step(t) > 0 || throw(ArgumentError("expected increasing times"))
     p = strict_binary(params)
-    p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 || throw(ArgumentError("expected ordered positive masses and positive distance"))
-    max(abs(p.spins.chi_1), abs(p.spins.chi_2)) <= 1 || throw(ArgumentError("spin magnitudes must not exceed one"))
+    p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 ||
+        throw(ArgumentError("expected ordered positive masses and positive distance"))
+    max(abs(p.spins.chi_1), abs(p.spins.chi_2)) <= 1 ||
+        throw(ArgumentError("spin magnitudes must not exceed one"))
     model(p, g)
     return nothing
 end
@@ -100,23 +134,57 @@ function model(p, g)
     ph = phase_model(args, chi1, chi2, qnm)
     amp = amplitude_model(args, chi1, chi2, qnm, ph)
     start = time_at_frequency(2pi * seconds * g.minimum_frequency, ph)
-    ref = g.reference_frequency == g.minimum_frequency ? start : time_at_frequency(2pi * seconds * g.reference_frequency, ph)
-    return (; args, chi1, chi2, qnm, seconds, scale, ph, amp, start, offset = phase(ref, ph))
+    ref = g.reference_frequency == g.minimum_frequency ?
+        start :
+        time_at_frequency(2pi * seconds * g.reference_frequency, ph)
+    return (;
+        args,
+        chi1,
+        chi2,
+        qnm,
+        seconds,
+        scale,
+        ph,
+        amp,
+        start,
+        offset = phase(ref, ph),
+    )
 end
 
 mode_labels(::IMRPhenomT) = ((2, 2), (2, -2))
-mode_labels(::IMRPhenomTHM) = ((2, 2), (2, -2), (2, 1), (2, -1), (3, 3), (3, -3), (4, 4), (4, -4), (5, 5), (5, -5))
+mode_labels(::IMRPhenomTHM) = (
+    (2, 2),
+    (2, -2),
+    (2, 1),
+    (2, -1),
+    (3, 3),
+    (3, -3),
+    (4, 4),
+    (4, -4),
+    (5, 5),
+    (5, -5),
+)
 
-function waveform_modes_td(g::PhenomTGenerator, params::Union{NamedTuple, BBH}; times = nothing, dt = nothing)
+function waveform_modes_td(
+    g::PhenomTGenerator,
+    params::Union{NamedTuple, BBH};
+    times = nothing,
+    dt = nothing,
+)
     m = model(binary(params), g)
-    (times === nothing) != (dt === nothing) || throw(ArgumentError("supply either times or dt"))
+    (times === nothing) != (dt === nothing) ||
+        throw(ArgumentError("supply either times or dt"))
     if times === nothing
         dt > 0 || throw(ArgumentError("expected positive dt"))
         n = floor(Int, (500 - m.start) * m.seconds / dt)
         times = range(m.start * m.seconds; step = dt, length = n)
     end
     labels = mode_labels(g)
-    modes = zeros(Complex{promote_type(typeof(m.scale), typeof(m.offset))}, length(times), length(labels))
+    modes = zeros(
+        Complex{promote_type(typeof(m.scale), typeof(m.offset))},
+        length(times),
+        length(labels),
+    )
     for i in eachindex(times)
         t = times[i] / m.seconds
         if m.start * m.seconds <= times[i] && t <= 500
@@ -134,6 +202,10 @@ function waveform_modes_td(g::PhenomTGenerator, params::Union{NamedTuple, BBH}; 
     return (; t = times, mode_indices = labels, modes)
 end
 
-hphc_td(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc_td(t, NamedTuple(p), g)
+hphc_td(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc_td(
+    t,
+    NamedTuple(p),
+    g,
+)
 hphc_td(g::PhenomTGenerator, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
 end

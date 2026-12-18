@@ -22,7 +22,9 @@ end
         sky = (; ra, dec, geocent_time = 1126259462.25)
         a, b = detectors.H1, detectors.L1
         @test time_delay(sky, a, b) ≈ -time_delay(sky, b, a)
-        @test time_delay(sky, a, b) ≈ time_delay_from_geocenter(sky, a) - time_delay_from_geocenter(sky, b) atol = 1.0e-17
+        @test time_delay(sky, a, b) ≈
+            time_delay_from_geocenter(sky, a) -
+                time_delay_from_geocenter(sky, b) atol = 1.0e-17
         @test abs(time_delay(sky, a, b)) <= light_travel_time(a, b)
         @test light_travel_time(a, b) == light_travel_time(b, a)
         @test light_travel_time(a, a) == 0
@@ -33,7 +35,9 @@ end
     t = 1126259462.25
     rate = 2π / 86164.0905
     @test greenwich_mean_sidereal_time(t) > 2π
-    @test (greenwich_mean_sidereal_time(t + 0.25) - greenwich_mean_sidereal_time(t)) / 0.25 ≈ rate rtol = 1.0e-6
+    @test (greenwich_mean_sidereal_time(t + 0.25) - greenwich_mean_sidereal_time(t)) /
+        0.25 ≈
+        rate rtol = 1.0e-6
     for leap in GWDetectors.LEAP_SECONDS
         @test greenwich_mean_sidereal_time(leap) == greenwich_mean_sidereal_time(leap + 1)
         @test greenwich_mean_sidereal_time(leap - 1) < greenwich_mean_sidereal_time(leap)

@@ -20,7 +20,10 @@ as its inverse on this domain.
 """
 function chirp_mass_and_mass_ratio_to_component_masses(p::NamedTuple)
     _check_coordinate_keys(p, (:chirp_mass, :mass_ratio))
-    mass_1, mass_2 = chirp_mass_and_mass_ratio_to_component_masses(p.chirp_mass, p.mass_ratio)
+    mass_1, mass_2 = chirp_mass_and_mass_ratio_to_component_masses(
+        p.chirp_mass,
+        p.mass_ratio,
+    )
     return (; mass_1, mass_2)
 end
 
@@ -38,7 +41,10 @@ as its inverse on this domain.
 """
 function total_mass_and_mass_ratio_to_component_masses(p::NamedTuple)
     _check_coordinate_keys(p, (:total_mass, :mass_ratio))
-    mass_1, mass_2 = total_mass_and_mass_ratio_to_component_masses(p.total_mass, p.mass_ratio)
+    mass_1, mass_2 = total_mass_and_mass_ratio_to_component_masses(
+        p.total_mass,
+        p.mass_ratio,
+    )
     return (; mass_1, mass_2)
 end
 

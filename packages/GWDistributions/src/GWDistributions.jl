@@ -1,19 +1,36 @@
 module GWDistributions
 
 export InterpolatedDistribution, normalizer
-export AbstractSourceFrame, RedshiftDistribution, RedshiftInterpolatedDistribution,
-    TimeDelayedRedshiftDistribution, TimeDelayedMergerRate,
-    MadauDickinsonRedshiftDistribution, MadauDickinsonSourceFrame,
+export AbstractSourceFrame,
+    RedshiftDistribution,
+    RedshiftInterpolatedDistribution,
+    TimeDelayedRedshiftDistribution,
+    TimeDelayedMergerRate,
+    MadauDickinsonRedshiftDistribution,
+    MadauDickinsonSourceFrame,
     madau_dickinson_redshift_distribution,
     madau_dickinson_time_delayed_redshift_distribution,
-    madau_dickinson_rate, madau_dickinson_source_frame_distribution,
-    time_delayed_merger_rate, total_merger_rate,
-    merger_rate, source_frame_distribution, redshift_grid, n_grid,
-    luminosity_distance, distance_ratio, gw_luminosity_distance,
+    madau_dickinson_rate,
+    madau_dickinson_source_frame_distribution,
+    time_delayed_merger_rate,
+    total_merger_rate,
+    merger_rate,
+    source_frame_distribution,
+    redshift_grid,
+    n_grid,
+    luminosity_distance,
+    distance_ratio,
+    gw_luminosity_distance,
     differential_comoving_volume
 export DefaultBBHPrimaryMass, DefaultBBHMassPair, planck_taper
-export MaxOfTwoNormals, MaxOfTwoUniforms, OrderedUniformSourceMassPair,
-    OrderedGaussianMassPair, BNS_MASS_LOW, BNS_MASS_HIGH, PowerLawDelay, UniformCosine
+export MaxOfTwoNormals,
+    MaxOfTwoUniforms,
+    OrderedUniformSourceMassPair,
+    OrderedGaussianMassPair,
+    BNS_MASS_LOW,
+    BNS_MASS_HIGH,
+    PowerLawDelay,
+    UniformCosine
 export AlignedSpinChiSimple, UniformAlignedSpin, BNS_SPIN_A_MAX
 export UniformTidal
 export JULIAN_YEAR_SEC, year_to_second, second_to_year

@@ -16,9 +16,10 @@ redundant masses must agree, else `InconsistentParametersError` is thrown.
 """
 function bilby_parameters(params::NamedTuple)
     for k in keys(params)
-        k in ALLOWED_KEYS || throw(
-            ArgumentError("unknown parameter `$k`; allowed keys are $(join(ALLOWED_KEYS, ", "))")
-        )
+        k in ALLOWED_KEYS ||
+            throw(ArgumentError(
+                "unknown parameter `$k`; allowed keys are $(join(ALLOWED_KEYS, ", "))",
+            ))
     end
     nt = convert_parameters(params, (:mass_1, :mass_2))
     for k in REQUIRED_KEYS
@@ -26,9 +27,17 @@ function bilby_parameters(params::NamedTuple)
     end
     g(k) = Float64(get(nt, k, 0.0))
     return (;
-        mass_1 = g(:mass_1), mass_2 = g(:mass_2), luminosity_distance = g(:luminosity_distance),
-        theta_jn = g(:theta_jn), phase = g(:phase), a_1 = g(:a_1), a_2 = g(:a_2),
-        tilt_1 = g(:tilt_1), tilt_2 = g(:tilt_2), phi_12 = g(:phi_12), phi_jl = g(:phi_jl),
+        mass_1 = g(:mass_1),
+        mass_2 = g(:mass_2),
+        luminosity_distance = g(:luminosity_distance),
+        theta_jn = g(:theta_jn),
+        phase = g(:phase),
+        a_1 = g(:a_1),
+        a_2 = g(:a_2),
+        tilt_1 = g(:tilt_1),
+        tilt_2 = g(:tilt_2),
+        phi_12 = g(:phi_12),
+        phi_jl = g(:phi_jl),
         eccentricity = g(:eccentricity),
     )
 end
@@ -41,6 +50,7 @@ magnitudes and tilts (`a = |chi|`, `tilt = π` for negative `chi`); `Eccentric` 
 `eccentricity`. LAL waveforms here take no tides, so `Tides` throw `ArgumentError`.
 """
 function bilby_parameters(p::CBCParameters)
-    p.tides isa NoTides || throw(ArgumentError("LALWaveforms does not support tides; use NoTides()"))
+    p.tides isa NoTides ||
+        throw(ArgumentError("LALWaveforms does not support tides; use NoTides()"))
     return bilby_parameters(NamedTuple(CBCParameters(p; spins = PrecessingSpins(p.spins))))
 end

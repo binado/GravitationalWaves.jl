@@ -6,7 +6,8 @@ function _check_geometry(vertex, xarm, yarm, lengths)
     # KAGRA's published directions carry only seven decimal places.
     all(u -> isapprox(dot(u, u), 1; atol = 1.0e-6, rtol = 0), (xarm, yarm)) ||
         throw(ArgumentError("arm directions must be unit vectors (tolerance 1e-6)"))
-    any(!iszero, cross(xarm, yarm)) || throw(ArgumentError("arm directions must not be parallel"))
+    any(!iszero, cross(xarm, yarm)) ||
+        throw(ArgumentError("arm directions must not be parallel"))
     all(>(0), lengths) || throw(ArgumentError("full arm lengths must be positive"))
     return nothing
 end
@@ -37,9 +38,12 @@ struct Detector{T <: Number}
     arm_lengths::SVector{2, T}
 
     function Detector{T}(
-            vertex::SVector{3, T}, xarm::SVector{3, T}, yarm::SVector{3, T},
-            arm_lengths::SVector{2, T}; check = true
-        ) where {T <: Number}
+        vertex::SVector{3, T},
+        xarm::SVector{3, T},
+        yarm::SVector{3, T},
+        arm_lengths::SVector{2, T};
+        check = true,
+    ) where {T <: Number}
         check && _check_geometry(vertex, xarm, yarm, arm_lengths)
         return new{T}(vertex, xarm, yarm, arm_lengths)
     end
@@ -48,26 +52,67 @@ end
 function Detector(vertex, xarm, yarm, arm_lengths; check = true)
     length(vertex) == length(xarm) == length(yarm) == 3 ||
         throw(DimensionMismatch("Cartesian vectors must have three components"))
-    length(arm_lengths) == 2 || throw(DimensionMismatch("arm_lengths must have two components"))
+    length(arm_lengths) == 2 ||
+        throw(DimensionMismatch("arm_lengths must have two components"))
     p = promote(vertex..., xarm..., yarm..., arm_lengths...)
-    return Detector{typeof(p[1])}(SVector(p[1:3]), SVector(p[4:6]), SVector(p[7:9]), SVector(p[10:11]); check)
+    return Detector{typeof(p[1])}(
+        SVector(p[1:3]),
+        SVector(p[4:6]),
+        SVector(p[7:9]),
+        SVector(p[10:11]);
+        check,
+    )
 end
 
-function Detector(
-        ; latitude, longitude, xarm_azimuth,
-        yarm_azimuth, arm_lengths, elevation = 0,
-        xarm_tilt = 0, yarm_tilt = 0, check = true
-    )
+function Detector(;
+    latitude,
+    longitude,
+    xarm_azimuth,
+    yarm_azimuth,
+    arm_lengths,
+    elevation = 0,
+    xarm_tilt = 0,
+    yarm_tilt = 0,
+    check = true,
+)
     if check
-        all(_finite_real, (latitude, longitude, elevation, xarm_azimuth, yarm_azimuth, xarm_tilt, yarm_tilt)) ||
+        all(
+            _finite_real,
+            (
+                latitude,
+                longitude,
+                elevation,
+                xarm_azimuth,
+                yarm_azimuth,
+                xarm_tilt,
+                yarm_tilt,
+            ),
+        ) ||
             throw(ArgumentError("geodetic coordinates must be finite and real"))
         abs(latitude) <= π / 2 || throw(ArgumentError("latitude must be in [-π/2, π/2]"))
         all(t -> abs(t) <= π / 2, (xarm_tilt, yarm_tilt)) ||
             throw(ArgumentError("arm tilts must be in [-π/2, π/2]"))
     end
-    length(arm_lengths) == 2 || throw(DimensionMismatch("arm_lengths must have two components"))
-    latitude, longitude, elevation, xarm_azimuth, yarm_azimuth, xarm_tilt, yarm_tilt, lx, ly =
-        promote(latitude, longitude, elevation, xarm_azimuth, yarm_azimuth, xarm_tilt, yarm_tilt, arm_lengths...)
+    length(arm_lengths) == 2 ||
+        throw(DimensionMismatch("arm_lengths must have two components"))
+    latitude,
+        longitude,
+        elevation,
+        xarm_azimuth,
+        yarm_azimuth,
+        xarm_tilt,
+        yarm_tilt,
+        lx,
+        ly = promote(
+        latitude,
+        longitude,
+        elevation,
+        xarm_azimuth,
+        yarm_azimuth,
+        xarm_tilt,
+        yarm_tilt,
+        arm_lengths...,
+    )
     arm_lengths = (lx, ly)
     slat, clat = sincos(latitude)
     slon, clon = sincos(longitude)
@@ -84,8 +129,17 @@ function Detector(
     north = (-slat * clon, -slat * slon, clat)
     east = (-slon, clon, zero(clat))
     up = (clat * clon, clat * slon, slat)
-    arm(az, tilt) = ntuple(i -> cos(tilt) * (cos(az) * north[i] + sin(az) * east[i]) + sin(tilt) * up[i], 3)
-    return Detector(vertex, arm(xarm_azimuth, xarm_tilt), arm(yarm_azimuth, yarm_tilt), arm_lengths; check)
+    arm(az, tilt) = ntuple(
+        i -> cos(tilt) * (cos(az) * north[i] + sin(az) * east[i]) + sin(tilt) * up[i],
+        3,
+    )
+    return Detector(
+        vertex,
+        arm(xarm_azimuth, xarm_tilt),
+        arm(yarm_azimuth, yarm_tilt),
+        arm_lengths;
+        check,
+    )
 end
 
 """

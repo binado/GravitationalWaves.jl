@@ -119,7 +119,9 @@ function spline_columns(t_out, t_in, Y::AbstractMatrix)
         spline_second_derivatives!(m, dp, knots, u)
         for k in 1:n_out
             i = interval[k]
-            out[k, j] = wa[k] * u[i] + wb[k] * u[i + 1] + (wm_lo[k] * m[i] + wm_hi[k] * m[i + 1]) * wscale[k]
+            out[k, j] = wa[k] * u[i] +
+                wb[k] * u[i + 1] +
+                (wm_lo[k] * m[i] + wm_hi[k] * m[i + 1]) * wscale[k]
         end
     end
     return out

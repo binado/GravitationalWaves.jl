@@ -4,11 +4,21 @@
 const HARMONIC_COEFFICIENTS = let
     a = zeros(32, 11)
     for l in 2:5, m in (-l):l
-        pref = sqrt(Float64(factorial(l + m) * factorial(l - m)) * factorial(l + 2) * factorial(l - 2))
+        pref = sqrt(
+            Float64(factorial(l + m) * factorial(l - m)) *
+                factorial(l + 2) *
+                factorial(l - 2),
+        )
         for s in max(0, 2 - m):min(l + 2, l - m)
             n = m - 2 + 2s
-            den = factorial(l + 2 - s) * factorial(s) * factorial(m - 2 + s) * factorial(l - m - s)
-            a[l * l + l + m - 3, n + 1] = (-1)^(m - 2 + s) * pref / den * sqrt((2l + 1) / (4π))
+            den = factorial(l + 2 - s) *
+                factorial(s) *
+                factorial(m - 2 + s) *
+                factorial(l - m - s)
+            a[l * l + l + m - 3, n + 1] = (-1)^(m - 2 + s) *
+                pref /
+                den *
+                sqrt((2l + 1) / (4π))
         end
     end
     a
@@ -42,7 +52,13 @@ angle derivatives at both poles, without divisions by sin(theta).
 """
 function sylm_m2(l::Integer, m::Integer, theta, phi)
     theta, phi = promote(float(theta), float(phi))
-    return harmonic_coefficient(l, m, half_angle_powers(cos(theta / 2)), half_angle_powers(sin(theta / 2)), phi)
+    return harmonic_coefficient(
+        l,
+        m,
+        half_angle_powers(cos(theta / 2)),
+        half_angle_powers(sin(theta / 2)),
+        phi,
+    )
 end
 
 function mode_coefficients(labels, theta, phi)

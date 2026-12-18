@@ -26,7 +26,10 @@ struct OrderedUniformSourceMassPair{T <: Real} <: SourceMassPairDistribution
     end
 end
 
-function OrderedUniformSourceMassPair(; low::Real = BNS_MASS_LOW, high::Real = BNS_MASS_HIGH)
+function OrderedUniformSourceMassPair(;
+    low::Real = BNS_MASS_LOW,
+    high::Real = BNS_MASS_HIGH,
+)
     lowp, highp = promote(float(low), float(high))
     return OrderedUniformSourceMassPair{typeof(lowp)}(lowp, highp)
 end
@@ -41,7 +44,10 @@ function Distributions.insupport(d::OrderedUniformSourceMassPair, value::NTuple{
     return m1 >= m2 && m2 >= d.low && m1 <= d.high
 end
 
-function Distributions.insupport(d::OrderedUniformSourceMassPair, value::AbstractVector{<:Real})
+function Distributions.insupport(
+    d::OrderedUniformSourceMassPair,
+    value::AbstractVector{<:Real},
+)
     length(value) == 2 || return false
     return insupport(d, (value[1], value[2]))
 end
@@ -69,8 +75,10 @@ function Random.rand(rng::AbstractRNG, d::OrderedUniformSourceMassPair)
 end
 
 function Distributions._rand!(
-        rng::AbstractRNG, d::OrderedUniformSourceMassPair, x::AbstractVector{<:Real}
-    )
+    rng::AbstractRNG,
+    d::OrderedUniformSourceMassPair,
+    x::AbstractVector{<:Real},
+)
     length(x) == 2 || throw(ArgumentError("ordered mass pair expects length-2 output"))
     m1, m2 = _ordered_uniform_draw(rng, d)
     x[1] = m1

@@ -9,7 +9,9 @@ function f_low_to_f_start(f_low, amplitude_order::Integer)
 end
 
 # Lowest frequency at which the waveform is evaluated, given the generator's amplitude order.
-start_frequency(g, f_min) = g.pn_amplitude_order != 0 ? f_low_to_f_start(f_min, g.pn_amplitude_order) : f_min
+start_frequency(g, f_min) = g.pn_amplitude_order != 0 ?
+    f_low_to_f_start(f_min, g.pn_amplitude_order) :
+    f_min
 
 # Internal model arithmetic runs in at least Float64 precision (matching LAL constants,
 # spline/fit tables, collocation solves and unwrapped phases). No-op when already ≥ Float64.
@@ -41,7 +43,8 @@ function frequency_slice(f::AbstractRange{<:Real}, f_start, f_min, f_max)
 end
 function check_pn_orders(; pn_spin_order = 0, pn_phase_order = 0, pn_amplitude_order = 0)
     -1 <= pn_spin_order <= 7 || throw(ArgumentError("invalid pn_spin_order $pn_spin_order"))
-    -1 <= pn_phase_order <= 7 || throw(ArgumentError("invalid pn_phase_order $pn_phase_order"))
+    -1 <= pn_phase_order <= 7 ||
+        throw(ArgumentError("invalid pn_phase_order $pn_phase_order"))
     # LAL has no 1PN-relative amplitude correction.
     (pn_amplitude_order == -1 || pn_amplitude_order == 0 || 2 <= pn_amplitude_order <= 7) ||
         throw(ArgumentError("invalid pn_amplitude_order $pn_amplitude_order"))
@@ -52,7 +55,9 @@ maximum_or_nothing(f::Nothing) = nothing
 maximum_or_nothing(f::Real) = Float64(f)
 
 # LAL uses the starting frequency when no reference frequency is specified.
-phenom_reference_frequency(g, f_start) = g.reference_frequency == 0.0 ? f_start : g.reference_frequency
+phenom_reference_frequency(g, f_start) = g.reference_frequency == 0.0 ?
+    f_start :
+    g.reference_frequency
 
 # Shared strain scale; keep LAL's multiplication order for numerical fidelity.
 function phenom_amplitude_scale(m1, m2, luminosity_distance)
@@ -63,8 +68,10 @@ end
 
 # Host-only physical checks; remnant and frequency restrictions belong to each model.
 function check_phenom_parameters(params::NamedTuple)
-    (params.mass_1 > 0 && params.mass_2 > 0) || throw(ArgumentError("masses must be positive"))
-    params.luminosity_distance > 0 || throw(ArgumentError("luminosity distance must be positive"))
+    (params.mass_1 > 0 && params.mass_2 > 0) ||
+        throw(ArgumentError("masses must be positive"))
+    params.luminosity_distance > 0 ||
+        throw(ArgumentError("luminosity distance must be positive"))
     (abs(params.chi_1) <= 1 && abs(params.chi_2) <= 1) ||
         throw(ArgumentError("spins outside the range [-1, 1] are not supported"))
     return nothing

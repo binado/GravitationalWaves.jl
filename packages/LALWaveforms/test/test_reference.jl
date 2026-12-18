@@ -9,7 +9,7 @@ end
 
 @testitem "reference (bilby)" tags = [:reference] setup = [Common, Setup_reference] begin
     LW = LALWaveforms
-    root = normpath(@__DIR__, "..", "..", "..")
+    root = normpath((@__DIR__), "..", "..", "..")
     spec = JSON.parsefile(joinpath(root, "python", "cases.json"))
     refdir = joinpath(root, "reference")
     df = spec["frequency"]["delta_f"]
@@ -20,7 +20,9 @@ end
     # Linux (amplified by sensitive models), hence the optional per-case `rtol`.
 
     missing_names = [
-        c["name"] for c in spec["cases"] if !isfile(joinpath(refdir, c["name"] * ".npz"))
+        c["name"]
+        for c in spec["cases"]
+        if !isfile(joinpath(refdir, c["name"] * ".npz"))
     ]
     if !isempty(missing_names)
         msg = "bilby reference fixtures missing in $refdir ($(join(missing_names, ", "))); " *
@@ -39,7 +41,8 @@ end
             ref = npzread(file)
             # `julia_params` lets a case feed Julia a different (equivalent) parameterisation than bilby.
             params = NamedTuple(
-                Symbol(k) => Float64(v) for (k, v) in get(c, "julia_params", c["params"])
+                Symbol(k) => Float64(v)
+                for (k, v) in get(c, "julia_params", c["params"])
             )
             kw = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in c["settings"])
             if haskey(kw, :mode_array)

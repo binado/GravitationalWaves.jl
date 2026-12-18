@@ -25,7 +25,7 @@ using TestItems
                 δm2 = 3.0,
                 m_high = 120.0,
             ),
-            kwargs
+            kwargs,
         )
         return DefaultBBHMassPair(; params...)
     end
@@ -40,10 +40,11 @@ using TestItems
         z = zero(promote_type(typeof(q_low), typeof(d.βq), typeof(δq)))
         if q_taper_high > q_low
             h = (q_taper_high - q_low) / δq
-            band,
-                _ = quadgk(
+            band, _ = quadgk(
                 t -> (q_low + δq * t)^d.βq * GWDistributions._planck_unit_taper(t),
-                zero(h), h; rtol = 1.0e-12
+                zero(h),
+                h;
+                rtol = 1.0e-12,
             )
             z += δq * band
         end
@@ -56,10 +57,20 @@ using TestItems
     function _primary_params(; kwargs...)
         return merge(
             (
-                α1 = 1.5, α2 = 4.0, m_break = 35.0, μ1 = 10.0, σ1 = 2.0, μ2 = 35.0,
-                σ2 = 6.0, m1_low = 5.0, δm1 = 4.0, λ0 = 0.55, λ1 = 0.25, m_high = 120.0,
+                α1 = 1.5,
+                α2 = 4.0,
+                m_break = 35.0,
+                μ1 = 10.0,
+                σ1 = 2.0,
+                μ2 = 35.0,
+                σ2 = 6.0,
+                m1_low = 5.0,
+                δm1 = 4.0,
+                λ0 = 0.55,
+                λ1 = 0.25,
+                m_high = 120.0,
             ),
-            kwargs
+            kwargs,
         )
     end
 end
@@ -80,8 +91,8 @@ end
     z, _ = quadgk(m -> pdf(d, m), minimum(d), maximum(d))
 
     @test z ≈ 1.0 rtol = 1.0e-8
-    @test isfinite(logpdf(d, 10.0))   # below the break
-    @test isfinite(logpdf(d, 75.0))   # above the break
+    @test isfinite(logpdf(d, 10.0)) # below the break
+    @test isfinite(logpdf(d, 75.0)) # above the break
     @test logpdf(d, 4.999) == -Inf
     @test logpdf(d, 120.0) == -Inf
     # The two slopes share the m_break pivot, so the density is continuous there.
@@ -101,7 +112,7 @@ end
         δm1 = 0.0,
         λ0 = 1.0,
         λ1 = 0.0,
-        m_high = 120.0
+        m_high = 120.0,
     )
 
     z, _ = quadgk(m -> pdf(d, m), minimum(d), maximum(d))
@@ -120,13 +131,16 @@ end
         δm1 = 4.0,
         λ0 = 0.55,
         λ1 = 0.25,
-        m_high = 120.0
+        m_high = 120.0,
     )
     z_tapered, _ = quadgk(m -> pdf(tapered, m), minimum(tapered), maximum(tapered))
     @test z_tapered ≈ 1.0 rtol = 1.0e-7
 end
 
-@testitem "DefaultBBHPrimaryMass untapered mixture formula" setup = [Common, Setup_mass] begin
+@testitem "DefaultBBHPrimaryMass untapered mixture formula" setup = [
+    Common,
+    Setup_mass,
+] begin
     d = DefaultBBHPrimaryMass(;
         α1 = 1.5,
         α2 = 4.0,
@@ -139,7 +153,7 @@ end
         δm1 = 0.0,
         λ0 = 0.55,
         λ1 = 0.25,
-        m_high = 120.0
+        m_high = 120.0,
     )
 
     # Independent oracle for the untapered density: the λ-weighted sum of a single
@@ -175,7 +189,7 @@ end
         δm1 = 0.0,
         λ0 = 0.55,
         λ1 = 0.25,
-        m_high = 120.0
+        m_high = 120.0,
     )
     # Concrete component fields keep the logpdf path inferrable; a heterogeneous
     # MixtureModel field would degrade it to `Any` and propagate into the mass pair.
@@ -184,7 +198,10 @@ end
     @test @inferred(logpdf(pair, (35.0, 25.0))) isa Float64
 end
 
-@testitem "DefaultBBHMassPair logpdf and conditional normalization" setup = [Common, Setup_mass] begin
+@testitem "DefaultBBHMassPair logpdf and conditional normalization" setup = [
+    Common,
+    Setup_mass,
+] begin
     d = _default_bbh_pair()
     @test isfinite(logpdf(d, (35.0, 25.0)))
     @test logpdf(d, (35.0, 36.0)) == -Inf
@@ -194,8 +211,7 @@ end
 
     m1 = 35.0
     logp_m1 = logpdf(d.primary, m1)
-    z_conditional,
-        _ = quadgk(m2 -> exp(logpdf(d, (m1, m2)) - logp_m1), d.m2_low, m1)
+    z_conditional, _ = quadgk(m2 -> exp(logpdf(d, (m1, m2)) - logp_m1), d.m2_low, m1)
     @test z_conditional ≈ 1.0 rtol = 1.0e-7
 end
 
@@ -216,7 +232,10 @@ end
     @test count(low_draws[1, :] .< 7.0) < count(low_draws[1, :] .< 13.0)
 end
 
-@testitem "DefaultBBHMassPair interior logpdf is differentiable in m2" setup = [Common, Setup_mass] begin
+@testitem "DefaultBBHMassPair interior logpdf is differentiable in m2" setup = [
+    Common,
+    Setup_mass,
+] begin
     d = _default_bbh_pair()
     grad = ForwardDiff.gradient(x -> logpdf(d, (35.0, x[1])), [25.0])
     @test all(isfinite, grad)
@@ -228,9 +247,11 @@ end
     @test all(isfinite, grad_band)
 end
 
-@testitem "DefaultBBHMassPair _q_normalizer matches Planck split quadrature" setup = [Common, Setup_mass] begin
+@testitem "DefaultBBHMassPair _q_normalizer matches Planck split quadrature" setup = [
+    Common,
+    Setup_mass,
+] begin
     for βq in (1.2, 2.5, 0.0, -1.0, -2.0), m1 in (10.0, 35.0, 80.0)
-
         d = _default_bbh_pair(βq = βq)
         ref = _q_planck_reference(d, m1)
         @test GWDistributions._q_normalizer(d, m1) ≈ ref rtol = 2.0e-8
@@ -243,25 +264,26 @@ end
     @test GWDistributions._q_normalizer(d0, 35.0) ≈ ref0 rtol = 1.0e-10
 end
 
-@testitem "DefaultBBHMassPair fixed Planck rule convergence" setup = [Common, Setup_mass] begin
+@testitem "DefaultBBHMassPair fixed Planck rule convergence" setup = [
+    Common,
+    Setup_mass,
+] begin
     m1 = 35.0
     for βq in (2.5, 1.2, 0.0, -1.0, -2.0), δm2 in (5.0, 3.0, 0.1, 1.0e-3)
-
         d = _default_bbh_pair(βq = βq, δm2 = δm2)
         q_low = d.m2_low / m1
         δq = d.δm2 / m1
         h = (min(q_low + δq, 1.0) - q_low) / δq
-        z16 = GWDistributions._q_planck_taper_band_integral(
-            q_low, δq, d.βq, h, Val(16)
-        )
-        z32 = GWDistributions._q_planck_taper_band_integral(
-            q_low, δq, d.βq, h, Val(32)
-        )
+        z16 = GWDistributions._q_planck_taper_band_integral(q_low, δq, d.βq, h, Val(16))
+        z32 = GWDistributions._q_planck_taper_band_integral(q_low, δq, d.βq, h, Val(32))
         @test z16 ≈ z32 rtol = 1.0e-7 atol = 1.0e-12
     end
 end
 
-@testitem "primary taper normalizer matches adaptive quadrature" setup = [Common, Setup_mass] begin
+@testitem "primary taper normalizer matches adaptive quadrature" setup = [
+    Common,
+    Setup_mass,
+] begin
     # The fixed-rule normalizer replaced adaptive quadgk. Cover a break and peaks inside
     # the taper band, a band wider and narrower than the peaks, and a band that reaches
     # m_high.
@@ -279,16 +301,14 @@ end
         d = DefaultBBHPrimaryMass(; _primary_params(; extra...)...)
         f = m -> exp(GWDistributions._primary_log_unnormalized(d, m))
         taper_high = min(d.m1_low + d.δm1, d.m_high)
-        points = sort(
-            unique(
-                filter(
-                    x -> d.m1_low < x < d.m_high, [d.broken.lower.high, taper_high]
-                )
-            )
-        )
+        points = sort(unique(filter(
+            x -> d.m1_low < x < d.m_high,
+            [d.broken.lower.high, taper_high],
+        )))
         reference, _ = quadgk(f, d.m1_low, points..., d.m_high; rtol = 1.0e-13)
         @test exp(d.log_taper_norm) ≈ reference rtol = 1.0e-10
-        @test first(quadgk(m -> pdf(d, m), d.m1_low, points..., d.m_high)) ≈ 1.0 rtol = 1.0e-8
+        @test first(quadgk(m -> pdf(d, m), d.m1_low, points..., d.m_high)) ≈
+            1.0 rtol = 1.0e-8
     end
 
     # δm1 = 0 is a hard step: the density is already normalized.
@@ -446,7 +466,10 @@ end
     @test all(i -> isfinite(logpdf(d, (draws[1, i], draws[2, i]))), axes(draws, 2))
 
     grad = ForwardDiff.gradient(
-        v -> logpdf(OrderedGaussianMassPair(; mass_mean = v[1], mass_sigma = v[2]), (1.5, 1.2)),
+        v -> logpdf(
+            OrderedGaussianMassPair(; mass_mean = v[1], mass_sigma = v[2]),
+            (1.5, 1.2),
+        ),
         [μ, σ],
     )
     @test all(isfinite, grad)

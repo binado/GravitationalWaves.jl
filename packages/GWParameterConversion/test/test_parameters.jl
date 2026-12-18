@@ -17,18 +17,31 @@ end
         p = @inferred CBCParameters(merge((mass_1 = m1, mass_2 = m2, chi_2 = -0.2), BASE))
         @test p.spins === AlignedSpins(0.0, -0.2)
 
-        p = @inferred CBCParameters(merge((mass_1 = m1, mass_2 = m2, a_1 = 0.3, tilt_1 = 1.0), BASE))
+        p = @inferred CBCParameters(merge(
+            (mass_1 = m1, mass_2 = m2, a_1 = 0.3, tilt_1 = 1.0),
+            BASE,
+        ))
         @test p.spins === PrecessingSpins(0.3, 0.0, 1.0, 0.0, 0.0, 0.0)
 
-        p = @inferred CBCParameters(merge((mass_1 = 1.5, mass_2 = 1.3, lambda_2 = 300.0), BASE))
+        p = @inferred CBCParameters(merge(
+            (mass_1 = 1.5, mass_2 = 1.3, lambda_2 = 300.0),
+            BASE,
+        ))
         @test p.tides === Tides(0.0, 300.0)
 
-        p = @inferred CBCParameters(merge((mass_1 = m1, mass_2 = m2, eccentricity = 0.1), BASE))
+        p = @inferred CBCParameters(merge(
+            (mass_1 = m1, mass_2 = m2, eccentricity = 0.1),
+            BASE,
+        ))
         @test p.orbit === Eccentric(0.1)
     end
 
     @testset "keyword form and mass conversions" begin
-        p = CBCParameters(; chirp_mass = chirp_mass(m1, m2), mass_ratio = mass_ratio(m1, m2), BASE...)
+        p = CBCParameters(;
+            chirp_mass = chirp_mass(m1, m2),
+            mass_ratio = mass_ratio(m1, m2),
+            BASE...,
+        )
         @test p.mass_1 ≈ m1
         @test p.mass_2 ≈ m2
         z = 0.1
@@ -43,9 +56,20 @@ end
     end
 
     @testset "errors" begin
-        @test_throws ArgumentError CBCParameters(merge((mass_1 = m1, mass_2 = m2, spin = 0.1), BASE))
-        @test_throws ArgumentError CBCParameters((mass_1 = m1, mass_2 = m2, theta_jn = 0.3, phase = 1.0))
-        @test_throws ArgumentError CBCParameters(merge((mass_1 = m1, mass_2 = m2, chi_1 = 0.1, a_2 = 0.1), BASE))
+        @test_throws ArgumentError CBCParameters(merge(
+            (mass_1 = m1, mass_2 = m2, spin = 0.1),
+            BASE,
+        ))
+        @test_throws ArgumentError CBCParameters((
+            mass_1 = m1,
+            mass_2 = m2,
+            theta_jn = 0.3,
+            phase = 1.0,
+        ))
+        @test_throws ArgumentError CBCParameters(merge(
+            (mass_1 = m1, mass_2 = m2, chi_1 = 0.1, a_2 = 0.1),
+            BASE,
+        ))
         @test_throws ArgumentError CBCParameters(merge((chirp_mass = 28.0,), BASE))
         bad = merge((mass_1 = m1, mass_2 = m2, chirp_mass = 20.0), BASE)
         @test_throws InconsistentParametersError CBCParameters(bad)
@@ -54,8 +78,11 @@ end
 
     @testset "NamedTuple round trip" begin
         for extra in (
-                (;), (chi_1 = 0.2, chi_2 = -0.1), (a_1 = 0.3, tilt_2 = 2.0),
-                (lambda_1 = 100.0, lambda_2 = 0.0), (eccentricity = 0.05,),
+                (;),
+                (chi_1 = 0.2, chi_2 = -0.1),
+                (a_1 = 0.3, tilt_2 = 2.0),
+                (lambda_1 = 100.0, lambda_2 = 0.0),
+                (eccentricity = 0.05,),
             )
             p = CBCParameters(merge((mass_1 = m1, mass_2 = m2), BASE, extra))
             @test CBCParameters(NamedTuple(p)) === p
@@ -76,7 +103,8 @@ end
         end
         x = [28.0, 0.8, 0.1]
         expected = ForwardDiff.gradient(
-            y -> sum(chirp_mass_and_mass_ratio_to_component_masses(y[1], y[2])) + y[3], x
+            y -> sum(chirp_mass_and_mass_ratio_to_component_masses(y[1], y[2])) + y[3],
+            x,
         )
         @test ForwardDiff.gradient(component_sum, x) ≈ expected
     end
@@ -91,13 +119,22 @@ end
         @test AlignedSpins(aligned) === aligned
         @test PrecessingSpins(wide) === wide
         # A zero magnitude is aligned whatever its tilt.
-        @test AlignedSpins(PrecessingSpins(0.0, 0.5, 1.0, 0.0, 0.0, 0.0)) === AlignedSpins(0.0, 0.5)
-        @test_throws ArgumentError AlignedSpins(PrecessingSpins(0.3, 0.0, 1.0, 0.0, 0.0, 0.0))
+        @test AlignedSpins(PrecessingSpins(0.0, 0.5, 1.0, 0.0, 0.0, 0.0)) ===
+            AlignedSpins(0.0, 0.5)
+        @test_throws ArgumentError AlignedSpins(PrecessingSpins(
+            0.3,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+        ))
         # Narrow element types keep the exact anti-aligned angle and promote to it.
         for aligned in (AlignedSpins(-0.3f0, 0.2f0), AlignedSpins(-1, 0))
             wide = PrecessingSpins(aligned)
             @test wide.tilt_1 === Float64(π)
-            @test AlignedSpins(wide) == AlignedSpins(Float64.((aligned.chi_1, aligned.chi_2))...)
+            @test AlignedSpins(wide) ==
+                AlignedSpins(Float64.((aligned.chi_1, aligned.chi_2))...)
         end
         big_wide = PrecessingSpins(AlignedSpins(big"-0.3", big"0.2"))
         @test big_wide isa PrecessingSpins{BigFloat}

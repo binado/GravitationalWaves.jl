@@ -68,8 +68,10 @@ function Random.rand(rng::AbstractRNG, d::OrderedGaussianMassPair)
 end
 
 function Distributions._rand!(
-        rng::AbstractRNG, d::OrderedGaussianMassPair, x::AbstractVector{<:Real}
-    )
+    rng::AbstractRNG,
+    d::OrderedGaussianMassPair,
+    x::AbstractVector{<:Real},
+)
     length(x) == 2 || throw(ArgumentError("ordered mass pair expects length-2 output"))
     m1, m2 = _ordered_gaussian_draw(rng, d)
     x[1] = m1

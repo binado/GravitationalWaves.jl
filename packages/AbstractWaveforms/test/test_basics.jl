@@ -36,7 +36,13 @@ end
     spectrum = hphc(SpectralGrid(x; time_samples = 32), (;), fd)
     @test time_samples(spectrum) == 32
     @test fd.seen[] == x
-    @test time_samples(hphc(SpectralGrid(x; time_samples = 32), (;), fd; time_samples = 64)) == 64
+    @test time_samples(hphc(
+        SpectralGrid(x; time_samples = 32),
+        (;),
+        fd;
+        time_samples = 64,
+    )) ==
+        64
 
     strain = hphc(TimeGrid(x; reference = 1.0e9), (;), td)
     @test reference_time(strain) == 1.0e9
@@ -87,7 +93,11 @@ end
     end
 
     out_fd = zeros(ComplexF64, 9, 2)
-    for f in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0), SpectralGrid(0.0f0:0.5f0:4.0f0))
+    for f in (
+            0.0f0:0.5f0:4.0f0,
+            collect(0.0f0:0.5f0:4.0f0),
+            SpectralGrid(0.0f0:0.5f0:4.0f0),
+        )
         fd = GridProbe(FrequencyDomain)
         @test eltype(frequencies(hphc(f, (;), fd))) === Float32
         @test eltype(fd.seen[]) === Float32
@@ -105,9 +115,21 @@ end
     fd = Counting(FrequencyDomain)
     P = (; a = 2.0)
     shifted_range(t0) = parent(hphc(range(t0; step = 0.5, length = 5), P, td))[:, 1]
-    shifted_vector(t0) = parent(hphc(collect(range(t0; step = 0.5, length = 5)), P, td))[:, 1]
-    shifted_fd_range(f0) = real.(parent(hphc(range(f0; step = 0.5, length = 5), P, fd))[:, 1])
-    shifted_fd_vector(f0) = real.(parent(hphc(collect(range(f0; step = 0.5, length = 5)), P, fd))[:, 1])
+    shifted_vector(t0) = parent(hphc(
+        collect(range(t0; step = 0.5, length = 5)),
+        P,
+        td,
+    ))[:, 1]
+    shifted_fd_range(f0) = real.(parent(hphc(
+        range(f0; step = 0.5, length = 5),
+        P,
+        fd,
+    ))[:, 1])
+    shifted_fd_vector(f0) = real.(parent(hphc(
+        collect(range(f0; step = 0.5, length = 5)),
+        P,
+        fd,
+    ))[:, 1])
     for fn in (shifted_range, shifted_vector, shifted_fd_range, shifted_fd_vector)
         @test ForwardDiff.derivative(fn, 0.25) ≈ fill(2.0, 5)
     end
@@ -167,12 +189,24 @@ end
 end
 
 @testitem "unbounded generator contract" setup = [Common] begin
-    test_generator_contract(Dummy(nothing); params = (mass_1 = 30.0, mass_2 = 30.0), f = 0:0.5:100)
-    @test_throws "unknown parameter" validate_parameters(collect(0:0.5:100), (; unknown = 1), Dummy(nothing))
+    test_generator_contract(
+        Dummy(nothing);
+        params = (mass_1 = 30.0, mass_2 = 30.0),
+        f = 0:0.5:100,
+    )
+    @test_throws "unknown parameter" validate_parameters(
+        collect(0:0.5:100),
+        (; unknown = 1),
+        Dummy(nothing),
+    )
 end
 
 @testitem "bounded generator contract" setup = [Common] begin
-    test_generator_contract(Dummy(60.0); params = (mass_1 = 30.0, mass_2 = 30.0), f = 0:0.5:100)
+    test_generator_contract(
+        Dummy(60.0);
+        params = (mass_1 = 30.0, mass_2 = 30.0),
+        f = 0:0.5:100,
+    )
 end
 
 @testitem "keyword forwarding" setup = [Common] begin

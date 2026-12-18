@@ -20,7 +20,12 @@ using TestItems
     @test_throws ArgumentError TabulatedPSD("unknown")
     @test_throws ArgumentError psd_path("../geometry.toml")
     curve = TabulatedPSD(:AplusDesign; kind = :asd, interpolation = :loglog)
-    original = TabulatedPSD(psd_path(:AplusDesign), ' '; kind = :asd, interpolation = :loglog)
+    original = TabulatedPSD(
+        psd_path(:AplusDesign),
+        ' ';
+        kind = :asd,
+        interpolation = :loglog,
+    )
     @test curve.values == original.values
     @test curve.interpolation == :loglog
 end

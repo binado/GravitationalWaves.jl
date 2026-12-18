@@ -19,11 +19,16 @@ applies only to time-domain models. A wrapper has a [`domain`](@ref) but is the
 exception to the hook contract: it implements neither `hphc_fd` nor `hphc_td`, has no
 model-span form, and offers no mode or amplitude/phase interface.
 """
-struct FourierTransformed{G <: AbstractWaveformGenerator, T <: Union{Nothing, NTuple{2, Float64}}} <: AbstractWaveformGenerator
+struct FourierTransformed{
+    G <: AbstractWaveformGenerator,
+    T <: Union{Nothing, NTuple{2, Float64}},
+} <:
+    AbstractWaveformGenerator
     generator::G
     taper::T
     function FourierTransformed(g::AbstractWaveformGenerator; taper = nothing)
-        g isa FourierTransformed && throw(ArgumentError("FourierTransformed wrappers cannot nest"))
+        g isa FourierTransformed &&
+            throw(ArgumentError("FourierTransformed wrappers cannot nest"))
         t = checked_taper(taper, domain(g) == FrequencyDomain)
         return new{typeof(g), typeof(t)}(g, t)
     end
@@ -31,12 +36,17 @@ end
 
 checked_taper(::Nothing, ::Bool) = nothing
 function checked_taper(taper, frequency_domain::Bool)
-    frequency_domain && throw(ArgumentError("taper applies only to time-domain generators (TD → FD)"))
+    frequency_domain &&
+        throw(ArgumentError("taper applies only to time-domain generators (TD → FD)"))
     taper isa Tuple{Real, Real} ||
-        throw(ArgumentError("taper must be a (start_width, end_width) tuple of reals, got $(repr(taper))"))
+        throw(ArgumentError(
+            "taper must be a (start_width, end_width) tuple of reals, got $(repr(taper))",
+        ))
     a, b = taper
     isfinite(a) && isfinite(b) && a >= 0 && b >= 0 ||
-        throw(ArgumentError("taper widths must be finite and nonnegative, got $(repr(taper))"))
+        throw(ArgumentError(
+            "taper widths must be finite and nonnegative, got $(repr(taper))",
+        ))
     return (Float64(a), Float64(b))
 end
 
@@ -47,7 +57,9 @@ maximum_frequency(w::FourierTransformed) = maximum_frequency(w.generator)
 spin_support(w::FourierTransformed) = spin_support(w.generator)
 supports_tides(w::FourierTransformed) = supports_tides(w.generator)
 is_differentiable(w::FourierTransformed) = is_differentiable(w.generator)
-domain(w::FourierTransformed) = domain(w.generator) == FrequencyDomain ? TimeDomain : FrequencyDomain
+domain(w::FourierTransformed) = domain(w.generator) == FrequencyDomain ?
+    TimeDomain :
+    FrequencyDomain
 # `x` is in the wrapper's output domain; the inner validator expects the dual coordinates.
 function validate_parameters(x::AbstractRange{<:Real}, params, w::FourierTransformed)
     return validate_parameters(inner_coordinates(x, w), params, w.generator)
@@ -56,12 +68,19 @@ end
 function inner_coordinates(x, w)
     if domain(w) == TimeDomain
         n = length(TimeGrid(x))
-        n >= 2 || throw(ArgumentError("the frequency-to-time transform needs at least two time samples, got $n"))
+        n >= 2 ||
+            throw(ArgumentError(
+                "the frequency-to-time transform needs at least two time samples, got $n",
+            ))
         return dual_frequencies(x)
     end
     check_frequency_grid(x; require_dc = false)
     # A nominal time grid: the FFT length is not known here, and does not affect parameters.
-    return range(zero(float(step(x))); step = inv(2 * float(last(x))), length = round(Int, 2 * last(x) / step(x)))
+    return range(
+        zero(float(step(x)));
+        step = inv(2 * float(last(x))),
+        length = round(Int, 2 * last(x) / step(x)),
+    )
 end
 
 function dual_frequencies(t)
@@ -82,13 +101,20 @@ function hphc(params, ::FourierTransformed; dt, kwargs...)
     throw(ArgumentError("a Fourier transform needs explicit output coordinates"))
 end
 
-function hphc!(out::AbstractMatrix, x::AbstractVector{<:Real}, params, w::FourierTransformed; kwargs...)
+function hphc!(
+    out::AbstractMatrix,
+    x::AbstractVector{<:Real},
+    params,
+    w::FourierTransformed;
+    kwargs...,
+)
     check_destination(out, length(x))
     return copyto!(out, parent(hphc(x, params, w; kwargs...)))
 end
 
 function hphc!(out::FrequencySeries, params, w::FourierTransformed)
-    domain(w) == FrequencyDomain || throw(ArgumentError("expected a time-domain destination"))
+    domain(w) == FrequencyDomain ||
+        throw(ArgumentError("expected a time-domain destination"))
     check_spectral_destination(out)
     hphc!(parent(out), frequencies(out), params, w; time_samples = time_samples(out))
     return out
@@ -112,14 +138,19 @@ end
 # TD → FD on the band `f` of an `n`-sample real FFT grid.
 function frequency_waveform(f, params, w::FourierTransformed; time_samples = nothing)
     time_samples === nothing &&
-        throw(ArgumentError("transforming a time-domain model needs the FFT length: pass time_samples, or a SpectralGrid or FrequencySeries that records it"))
+        throw(ArgumentError(
+            "transforming a time-domain model needs the FFT length: pass time_samples, or a SpectralGrid or FrequencySeries that records it",
+        ))
     df = step(f)
     n = time_samples
     grid = SpectralGrid(f; time_samples = n)
     dt = inv(n * df)
     ht = hphc_td(w.generator, params; dt)
     m = nsamples(ht)
-    m <= n || throw(ArgumentError("the model spans $m samples at dt = $dt, more than the $n time samples of the frequency grid"))
+    m <= n ||
+        throw(ArgumentError(
+            "the model spans $m samples at dt = $dt, more than the $n time samples of the frequency grid",
+        ))
     # Re-grid on host constants: a parameter-dependent start time must not reach the FFT scaling.
     samples = TimeSeries(parent(ht); sampling_interval = dt, channels = channels(ht))
     spectrum = parent(to_frequencydomain(pad(apply_taper(w.taper, samples); after = n - m)))
@@ -135,10 +166,18 @@ end
 function time_waveform(grid, params, w::FourierTransformed)
     t = parent(grid)
     n = length(t)
-    n >= 2 || throw(ArgumentError("the frequency-to-time transform needs at least two time samples, got $n"))
+    n >= 2 ||
+        throw(ArgumentError(
+            "the frequency-to-time transform needs at least two time samples, got $n",
+        ))
     f = dual_frequencies(t)
     df = step(f)
     shifted = shift_phase.(hphc_fd(f, params, w.generator), f, first(t))
-    spectrum = FrequencySeries(shifted; frequency_spacing = df, channels = (:plus, :cross), time_samples = n)
+    spectrum = FrequencySeries(
+        shifted;
+        frequency_spacing = df,
+        channels = (:plus, :cross),
+        time_samples = n,
+    )
     return TimeSeries(parent(to_timedomain(spectrum)), grid, (:plus, :cross))
 end

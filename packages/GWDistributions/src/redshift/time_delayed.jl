@@ -29,7 +29,11 @@ function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut
     t_merger = lookback_time(c, z)
     # Clip into the support so `cdf` saturates at 0 and 1.
     available = clamp(t_cut - t_merger, minimum(r.delay), maximum(r.delay))
-    u, w = _gauss_legendre_nodes_weights(zero(available), cdf(r.delay, available), r.gl_rule)
+    u, w = _gauss_legendre_nodes_weights(
+        zero(available),
+        cdf(r.delay, available),
+        r.gl_rule,
+    )
     acc = zero(first(w) * r.formation_rate(zero(t_merger), params))
     for k in eachindex(u, w)
         z_f = _redshift_at_lookback_time(c, t_merger + quantile(r.delay, u[k]))
@@ -42,7 +46,8 @@ function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
     c::AbstractCosmology = cosmology(params)
     t_cut = lookback_time(c, r.maximum_formation_redshift)
     local_rate = r.formation_rate(zero(float(z)), params)
-    return _delayed_integral(r, c, t_cut, z, params) * local_rate /
+    return _delayed_integral(r, c, t_cut, z, params) *
+        local_rate /
         _delayed_integral(r, c, t_cut, zero(float(z)), params)
 end
 
@@ -54,12 +59,18 @@ Pointwise merger rate `R_m(z)` of `formation_rate(z, params)` delayed by `delay`
 [`TimeDelayedMergerRate`](@ref). `params` must carry the cosmology keys.
 """
 function time_delayed_merger_rate(
-        z::Real, params::NamedTuple;
-        formation_rate, delay, n_delay_nodes::Integer = 48,
-        maximum_formation_redshift::Real = 20.0
-    )
+    z::Real,
+    params::NamedTuple;
+    formation_rate,
+    delay,
+    n_delay_nodes::Integer = 48,
+    maximum_formation_redshift::Real = 20.0,
+)
     rate = TimeDelayedMergerRate(
-        formation_rate, delay, gausslegendre(n_delay_nodes), maximum_formation_redshift
+        formation_rate,
+        delay,
+        gausslegendre(n_delay_nodes),
+        maximum_formation_redshift,
     )
     return rate(z, params)
 end
@@ -79,16 +90,18 @@ Formation is cut off above `maximum_formation_redshift`, independently of
 const TimeDelayedRedshiftDistribution = RedshiftDistribution{<:TimeDelayedMergerRate}
 
 function (::Type{T})(;
-        params::NamedTuple,
+    params::NamedTuple,
+    source_frame_distribution,
+    time_delay_distribution,
+    n_delay_nodes::Integer = 48,
+    maximum_formation_redshift::Real = 20.0,
+    kwargs...,
+) where {T <: RedshiftDistribution{<:TimeDelayedMergerRate}}
+    rate = TimeDelayedMergerRate(
         source_frame_distribution,
         time_delay_distribution,
-        n_delay_nodes::Integer = 48,
-        maximum_formation_redshift::Real = 20.0,
-        kwargs...
-    ) where {T <: RedshiftDistribution{<:TimeDelayedMergerRate}}
-    rate = TimeDelayedMergerRate(
-        source_frame_distribution, time_delay_distribution,
-        gausslegendre(n_delay_nodes), maximum_formation_redshift
+        gausslegendre(n_delay_nodes),
+        maximum_formation_redshift,
     )
     return RedshiftDistribution(; params, source_frame_distribution = rate, kwargs...)
 end

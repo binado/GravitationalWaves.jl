@@ -24,9 +24,15 @@ value. If `reuse_index` is set, a gradient prepared at `x` is reused after scali
 1.001 and must match an unprepared evaluation. Returns the first backend's gradient.
 """
 function test_gradients(
-        objective, x::AbstractVector; backends, rtol, finite_difference::Bool = true, fd_rtol = 1.0e-4,
-        reuse_index = nothing, atol = 1.0e-8,
-    )
+    objective,
+    x::AbstractVector;
+    backends,
+    rtol,
+    finite_difference::Bool = true,
+    fd_rtol = 1.0e-4,
+    reuse_index = nothing,
+    atol = 1.0e-8,
+)
     loss = FixedObjective(objective)
     reference = loss(x)
     @test isfinite(reference) && !iszero(reference)
@@ -42,17 +48,38 @@ function test_gradients(
             expected_value, expected = value_and_gradient(loss, backend, nearby)
             @test reused_value ≈ expected_value rtol = 1.0e-10
             @test all(isfinite, reused)
-            @test all(isapprox.(relative(reused, reference), relative(expected, reference); rtol, atol))
+            @test all(
+                isapprox.(
+                    relative(reused, reference),
+                    relative(expected, reference);
+                    rtol,
+                    atol,
+                ),
+            )
         end
         g
     end
     for g in gradients[2:end]
-        @test all(isapprox.(relative(gradients[1], reference), relative(g, reference); rtol, atol))
+        @test all(
+            isapprox.(
+                relative(gradients[1], reference),
+                relative(g, reference);
+                rtol,
+                atol,
+            ),
+        )
     end
     if finite_difference
         fd = gradient(loss, finite_difference_backend(), x)
         @test all(isfinite, fd)
-        @test all(isapprox.(relative(fd, reference), relative(gradients[1], reference); rtol = fd_rtol, atol = 1.0e-7))
+        @test all(
+            isapprox.(
+                relative(fd, reference),
+                relative(gradients[1], reference);
+                rtol = fd_rtol,
+                atol = 1.0e-7,
+            ),
+        )
     end
     return gradients[1]
 end
@@ -102,7 +129,15 @@ where `grid` is a range or uniform vector:
 the AD backends must agree with each other and with `FiniteDifferences`, componentwise relative to
 the largest entry. Needs no PSD and no reference generator.
 """
-function test_waveform_jacobian(generator, x::AbstractVector, adapter; grid, backends, rtol, fd_rtol = 1.0e-5)
+function test_waveform_jacobian(
+    generator,
+    x::AbstractVector,
+    adapter;
+    grid,
+    backends,
+    rtol,
+    fd_rtol = 1.0e-5,
+)
     function flat(z)
         h = parent(hphc(grid, adapter(z), generator))
         return vcat(real.(vec(h)), imag.(vec(h)))

@@ -1,5 +1,15 @@
 const FACTORIAL = (
-    1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0, 362880.0, 3628800.0,
+    1.0,
+    1.0,
+    2.0,
+    6.0,
+    24.0,
+    120.0,
+    720.0,
+    5040.0,
+    40320.0,
+    362880.0,
+    3628800.0,
 )
 
 # Powers `z^0, …, z^n` of the spinor entries, stored at index `k + 1`. Every term of the closed-form
@@ -15,7 +25,10 @@ struct SpinorPowers{T}
 end
 
 SpinorPowers(::Type{T}, degree::Integer) where {T} = SpinorPowers{T}(
-    Vector{T}(undef, degree + 1), Vector{T}(undef, degree + 1), Vector{T}(undef, degree + 1), Vector{T}(undef, degree + 1),
+    Vector{T}(undef, degree + 1),
+    Vector{T}(undef, degree + 1),
+    Vector{T}(undef, degree + 1),
+    Vector{T}(undef, degree + 1),
 )
 
 function fill_powers!(p::SpinorPowers, ra, rb)
@@ -55,10 +68,22 @@ end
 function wigner_D_element(l::Integer, mp::Integer, m::Integer, p::SpinorPowers)
     acc = zero(eltype(p.ra))
     for s in max(0, m - mp):min(l + m, l - mp)
-        den = FACTORIAL[l + m - s + 1] * FACTORIAL[s + 1] * FACTORIAL[mp - m + s + 1] * FACTORIAL[l - mp - s + 1]
-        acc += p.ra_c[l + m - s + 1] * p.ra[l - mp - s + 1] * p.nrb[mp - m + s + 1] * p.rb_c[s + 1] / den
+        den = FACTORIAL[l + m - s + 1] *
+            FACTORIAL[s + 1] *
+            FACTORIAL[mp - m + s + 1] *
+            FACTORIAL[l - mp - s + 1]
+        acc += p.ra_c[l + m - s + 1] *
+            p.ra[l - mp - s + 1] *
+            p.nrb[mp - m + s + 1] *
+            p.rb_c[s + 1] /
+            den
     end
-    pref = sqrt(FACTORIAL[l + mp + 1] * FACTORIAL[l - mp + 1] * FACTORIAL[l + m + 1] * FACTORIAL[l - m + 1])
+    pref = sqrt(
+        FACTORIAL[l + mp + 1] *
+            FACTORIAL[l - mp + 1] *
+            FACTORIAL[l + m + 1] *
+            FACTORIAL[l - m + 1],
+    )
     return pref * acc
 end
 

@@ -5,7 +5,8 @@ using TestItems
     @test ArrayInterface.parent_type(typeof(x)) === typeof(parent(x))
     @test ArrayInterface.can_setindex(x)
     @test ArrayInterface.fast_scalar_indexing(x)
-    @test ArrayInterface.defines_strides(typeof(x)) == ArrayInterface.defines_strides(typeof(parent(x)))
+    @test ArrayInterface.defines_strides(typeof(x)) ==
+        ArrayInterface.defines_strides(typeof(parent(x)))
 end
 
 @testitem "Static-array interoperability" setup = [Common] begin
@@ -36,7 +37,15 @@ end
     @test parent(h) === band
     @test start_time(h) == -2.0 && reference_time(h) == 1.0e9 && epoch(h) == 1.0e9 - 2.0
     @test time_samples(h) == 32
-    @test h == SpectralGrid(0.25, length(band), -2.0, 32; minimum_frequency = 1.0, reference = 1.0e9)
+    @test h ==
+        SpectralGrid(
+            0.25,
+            length(band),
+            -2.0,
+            32;
+            minimum_frequency = 1.0,
+            reference = 1.0e9,
+        )
     # Other range types are wrapped as given.
     r = range(0.0, 8.0; length = 33)
     @test parent(SpectralGrid(r)) === r
@@ -52,11 +61,20 @@ end
     @test h == g && isequal(h, g)
     # Each keyword replaces only its own record.
     s = SpectralGrid(g; start = 1.5)
-    @test start_time(s) == 1.5 && reference_time(s) == 1.0e9 && time_samples(s) == 32 && parent(s) === band
+    @test start_time(s) == 1.5 &&
+        reference_time(s) == 1.0e9 &&
+        time_samples(s) == 32 &&
+        parent(s) === band
     r = SpectralGrid(g; reference = 0.0)
-    @test start_time(r) == -2.0 && reference_time(r) == 0.0 && time_samples(r) == 32 && parent(r) === band
+    @test start_time(r) == -2.0 &&
+        reference_time(r) == 0.0 &&
+        time_samples(r) == 32 &&
+        parent(r) === band
     n = SpectralGrid(g; time_samples = 64)
-    @test start_time(n) == -2.0 && reference_time(n) == 1.0e9 && time_samples(n) == 64 && parent(n) === band
+    @test start_time(n) == -2.0 &&
+        reference_time(n) == 1.0e9 &&
+        time_samples(n) == 64 &&
+        parent(n) === band
     u = SpectralGrid(g; time_samples = nothing)
     @test time_samples(u) === nothing && start_time(u) == -2.0 && parent(u) === band
 end

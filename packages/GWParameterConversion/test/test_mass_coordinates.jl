@@ -9,14 +9,23 @@ end
 
 @testitem "mass coordinates" setup = [Common, Setup_mass_coordinates] begin
     transforms = (
-        (chirp_mass_and_mass_ratio_to_component_masses, component_masses_to_chirp_mass_and_mass_ratio, :chirp_mass),
-        (total_mass_and_mass_ratio_to_component_masses, component_masses_to_total_mass_and_mass_ratio, :total_mass),
+        (
+            chirp_mass_and_mass_ratio_to_component_masses,
+            component_masses_to_chirp_mass_and_mass_ratio,
+            :chirp_mass,
+        ),
+        (
+            total_mass_and_mass_ratio_to_component_masses,
+            component_masses_to_total_mass_and_mass_ratio,
+            :total_mass,
+        ),
     )
     components = [(36.0, 29.0), (30.0, 30.0), (100.0, 0.1), (0.01, 0.002)]
     close(a, b) = keys(a) == keys(b) && all(isapprox.(values(a), values(b); rtol = 1.0e-12))
     # NamedTuple field order defines the numerical input axes for this oracle.
     jacobian(f, p) = ForwardDiff.jacobian(
-        x -> collect(values(f(NamedTuple{keys(p)}(Tuple(x))))), collect(values(p))
+        x -> collect(values(f(NamedTuple{keys(p)}(Tuple(x))))),
+        collect(values(p)),
     )
 
     @testset "$mass_key" for (forward, backward, mass_key) in transforms
@@ -56,13 +65,17 @@ end
                 h = 1.0e-5
                 component_input = keys(input) == (:mass_1, :mass_2)
                 objective(t) = begin
-                    nt = NamedTuple{keys(input)}((z[1] * t, component_input ? z[2] * t : z[2]))
+                    nt = NamedTuple{keys(input)}((
+                        z[1] * t,
+                        component_input ? z[2] * t : z[2],
+                    ))
                     output, logjac = with_logabsdet_jacobian(f, nt)
                     sum(values(output)) + logjac
                 end
                 # Scale masses together so equal-mass inputs stay in the domain.
                 fd = (objective(1 + h) - objective(1 - h)) / (2h)
-                directional = gradient[1] * z[1] + (component_input ? gradient[2] * z[2] : 0)
+                directional = gradient[1] * z[1] +
+                    (component_input ? gradient[2] * z[2] : 0)
                 @test directional ≈ fd rtol = 1.0e-7
                 @test all(isfinite, gradient)
             end
@@ -70,7 +83,12 @@ end
 
         @testset "structural validation" begin
             valid = NamedTuple{(mass_key, :mass_ratio)}((28.0, 0.8))
-            for bad in ((;), (; mass_ratio = 0.8), merge(valid, (; extra = 1)), (; wrong_mass = 28.0, mass_ratio = 0.8))
+            for bad in (
+                    (;),
+                    (; mass_ratio = 0.8),
+                    merge(valid, (; extra = 1)),
+                    (; wrong_mass = 28.0, mass_ratio = 0.8),
+                )
                 @test_throws ArgumentError forward(bad)
                 @test_throws ArgumentError with_logabsdet_jacobian(forward, bad)
             end
@@ -85,7 +103,10 @@ end
         y, ladj = @inferred with_logabsdet_jacobian(forward, big)
         @test all(v -> v isa BigFloat, values(y))
         @test ladj isa BigFloat
-        dual = NamedTuple{keys(big)}((ForwardDiff.Dual(28.0, 1.0), ForwardDiff.Dual(0.8, 0.0)))
+        dual = NamedTuple{keys(big)}((
+            ForwardDiff.Dual(28.0, 1.0),
+            ForwardDiff.Dual(0.8, 0.0),
+        ))
         ydual, ldual = @inferred with_logabsdet_jacobian(forward, dual)
         @test all(v -> v isa ForwardDiff.Dual, values(ydual))
         @test ldual isa ForwardDiff.Dual
@@ -97,7 +118,10 @@ end
                 x = NamedTuple{(mass_key, :mass_ratio)}((28.0, q))
                 @test all(isfinite, values(forward(x)))
             end
-            p = (; mass_1 = ForwardDiff.Dual(30.0, -1.0), mass_2 = ForwardDiff.Dual(30.0, 1.0))
+            p = (;
+                mass_1 = ForwardDiff.Dual(30.0, -1.0),
+                mass_2 = ForwardDiff.Dual(30.0, 1.0),
+            )
             @test all(isfinite, values(backward(p)))
             hessian = ForwardDiff.hessian([28.0, 1.0]) do v
                 x = NamedTuple{(mass_key, :mass_ratio)}(Tuple(v))
@@ -116,7 +140,8 @@ end
         z, j2 = with_logabsdet_jacobian(g, y)
         combined, ladj = @inferred with_logabsdet_jacobian(g ∘ f, x)
         @test combined == z
-        @test z.total_mass ≈ chirp_mass_and_mass_ratio_to_total_mass(x.chirp_mass, x.mass_ratio)
+        @test z.total_mass ≈
+            chirp_mass_and_mass_ratio_to_total_mass(x.chirp_mass, x.mass_ratio)
         @test ladj ≈ j1 + j2
         @test ladj ≈ logabsdet(jacobian(g ∘ f, x))[1]
         @test close(inverse(g ∘ f)(combined), x)
@@ -124,7 +149,15 @@ end
 
     @testset "independent extension loading" begin
         # Fresh processes exclude optional imports from this test session.
-        for deps in ((), (:ChangesOfVariables,), (:InverseFunctions,), (:ForwardDiff,), (:ChangesOfVariables, :InverseFunctions), (:InverseFunctions, :ChangesOfVariables), (:ForwardDiff, :ChangesOfVariables, :InverseFunctions))
+        for deps in (
+                (),
+                (:ChangesOfVariables,),
+                (:InverseFunctions,),
+                (:ForwardDiff,),
+                (:ChangesOfVariables, :InverseFunctions),
+                (:InverseFunctions, :ChangesOfVariables),
+                (:ForwardDiff, :ChangesOfVariables, :InverseFunctions),
+            )
             imports = join(("using $dep" for dep in deps), "\n")
             cov = :ChangesOfVariables in deps
             inv = :InverseFunctions in deps

@@ -1,13 +1,16 @@
 module GWSeriesMooncakeExt
 
 using GWSeries, AbstractFFTs, ChainRulesCore
-using Mooncake: Mooncake, @is_primitive, MinimalCtx, CoDual, NoRData, primal, tangent
+using Mooncake: @is_primitive, CoDual, MinimalCtx, Mooncake, NoRData, primal, tangent
 
-@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_rfft), Array{P}, P} where {P <: Union{Float32, Float64}}
+@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_rfft), Array{P}, P} where {P <:
+    Union{Float32, Float64}}
 
 function Mooncake.rrule!!(
-        ::CoDual{typeof(GWSeries.physical_rfft)}, x::CoDual{<:Array{P}}, dt::CoDual{P},
-    ) where {P <: Union{Float32, Float64}}
+    ::CoDual{typeof(GWSeries.physical_rfft)},
+    x::CoDual{<:Array{P}},
+    dt::CoDual{P},
+) where {P <: Union{Float32, Float64}}
     a, scale = primal(x), primal(dt)
     raw, fft_pullback = ChainRulesCore.rrule(AbstractFFTs.rfft, a, 1)
     y = raw .* scale
@@ -23,11 +26,19 @@ function Mooncake.rrule!!(
     return CoDual(y, dy), pullback
 end
 
-@is_primitive MinimalCtx Tuple{typeof(GWSeries.physical_irfft), Array{Complex{P}}, Int, P} where {P <: Union{Float32, Float64}}
+@is_primitive MinimalCtx Tuple{
+    typeof(GWSeries.physical_irfft),
+    Array{Complex{P}},
+    Int,
+    P,
+} where {P <: Union{Float32, Float64}}
 
 function Mooncake.rrule!!(
-        ::CoDual{typeof(GWSeries.physical_irfft)}, x::CoDual{<:Array{Complex{P}}}, n::CoDual{Int}, s::CoDual{P},
-    ) where {P <: Union{Float32, Float64}}
+    ::CoDual{typeof(GWSeries.physical_irfft)},
+    x::CoDual{<:Array{Complex{P}}},
+    n::CoDual{Int},
+    s::CoDual{P},
+) where {P <: Union{Float32, Float64}}
     a, len, scale = primal(x), primal(n), primal(s)
     raw, ifft_pullback = ChainRulesCore.rrule(AbstractFFTs.irfft, a, len, 1)
     y = raw .* scale

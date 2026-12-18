@@ -56,8 +56,13 @@ struct PrecessingSpins{T <: Number} <: AbstractSpins
     phi_jl::T
 end
 function PrecessingSpins(
-        a_1::Number, a_2::Number, tilt_1::Number, tilt_2::Number, phi_12::Number, phi_jl::Number
-    )
+    a_1::Number,
+    a_2::Number,
+    tilt_1::Number,
+    tilt_2::Number,
+    phi_12::Number,
+    phi_jl::Number,
+)
     return PrecessingSpins(promote(a_1, a_2, tilt_1, tilt_2, phi_12, phi_jl)...)
 end
 
@@ -128,7 +133,12 @@ checked here; consumers validate them on the host.
 `CBCParameters(p::CBCParameters; spins, tides, orbit)` replaces components, and
 `NamedTuple(p)` returns the flat bilby-keyed form, which converts back to `p`.
 """
-struct CBCParameters{T <: Number, S <: AbstractSpins, L <: AbstractTides, O <: AbstractOrbit}
+struct CBCParameters{
+    T <: Number,
+    S <: AbstractSpins,
+    L <: AbstractTides,
+    O <: AbstractOrbit,
+}
     mass_1::T
     mass_2::T
     luminosity_distance::T
@@ -140,12 +150,20 @@ struct CBCParameters{T <: Number, S <: AbstractSpins, L <: AbstractTides, O <: A
 end
 
 function CBCParameters(
-        mass_1::Number, mass_2::Number, luminosity_distance::Number, theta_jn::Number,
-        phase::Number, spins::AbstractSpins, tides::AbstractTides = NoTides(),
-        orbit::AbstractOrbit = QuasiCircular(),
-    )
+    mass_1::Number,
+    mass_2::Number,
+    luminosity_distance::Number,
+    theta_jn::Number,
+    phase::Number,
+    spins::AbstractSpins,
+    tides::AbstractTides = NoTides(),
+    orbit::AbstractOrbit = QuasiCircular(),
+)
     return CBCParameters(
-        promote(mass_1, mass_2, luminosity_distance, theta_jn, phase)..., spins, tides, orbit
+        promote(mass_1, mass_2, luminosity_distance, theta_jn, phase)...,
+        spins,
+        tides,
+        orbit,
     )
 end
 
@@ -156,28 +174,27 @@ const ALIGNED_SPIN_KEYS = (:chi_1, :chi_2)
 const PRECESSING_SPIN_KEYS = (:a_1, :a_2, :tilt_1, :tilt_2, :phi_12, :phi_jl)
 const TIDAL_KEYS = (:lambda_1, :lambda_2)
 const ORBIT_KEYS = (:eccentricity,)
-const CBC_KEYS = Tuple(
-    unique(
-        (
-            MASS_KEYS..., EXTRINSIC_KEYS..., ALIGNED_SPIN_KEYS..., PRECESSING_SPIN_KEYS...,
-            TIDAL_KEYS..., ORBIT_KEYS...,
-        )
-    )
-)
+const CBC_KEYS = Tuple(unique((
+    MASS_KEYS...,
+    EXTRINSIC_KEYS...,
+    ALIGNED_SPIN_KEYS...,
+    PRECESSING_SPIN_KEYS...,
+    TIDAL_KEYS...,
+    ORBIT_KEYS...,
+)))
 
 function _check_keys(nt::NamedTuple)
     for k in keys(nt)
-        k in CBC_KEYS || throw(
-            ArgumentError("unknown parameter `$k`; allowed keys are $(join(CBC_KEYS, ", "))")
-        )
+        k in CBC_KEYS ||
+            throw(ArgumentError(
+                "unknown parameter `$k`; allowed keys are $(join(CBC_KEYS, ", "))",
+            ))
     end
     (any(in(keys(nt)), ALIGNED_SPIN_KEYS) && any(in(keys(nt)), PRECESSING_SPIN_KEYS)) &&
-        throw(
-        ArgumentError(
+        throw(ArgumentError(
             "give either aligned spins ($(join(ALIGNED_SPIN_KEYS, ", "))) or precessing spins " *
-                "($(join(PRECESSING_SPIN_KEYS, ", "))), not both"
-        )
-    )
+                "($(join(PRECESSING_SPIN_KEYS, ", "))), not both",
+        ))
     return nothing
 end
 
@@ -206,8 +223,10 @@ end
 end
 
 @inline function CBCParameters(
-        nt::NamedTuple; check_consistency::Bool = true, rtol::Number = 1.0e-12
-    )
+    nt::NamedTuple;
+    check_consistency::Bool = true,
+    rtol::Number = 1.0e-12,
+)
     _check_keys(nt)
     p = convert_parameters(nt, (:mass_1, :mass_2); check_consistency, rtol)
     for k in EXTRINSIC_KEYS
@@ -215,17 +234,32 @@ end
     end
     z = zero(p.mass_1 + p.mass_2)
     return CBCParameters(
-        p.mass_1, p.mass_2, p.luminosity_distance, p.theta_jn, p.phase,
-        _spins(p, z), _tides(p, z), _orbit(p),
+        p.mass_1,
+        p.mass_2,
+        p.luminosity_distance,
+        p.theta_jn,
+        p.phase,
+        _spins(p, z),
+        _tides(p, z),
+        _orbit(p),
     )
 end
 
 function CBCParameters(
-        p::CBCParameters; spins::AbstractSpins = p.spins, tides::AbstractTides = p.tides,
-        orbit::AbstractOrbit = p.orbit,
-    )
+    p::CBCParameters;
+    spins::AbstractSpins = p.spins,
+    tides::AbstractTides = p.tides,
+    orbit::AbstractOrbit = p.orbit,
+)
     return CBCParameters(
-        p.mass_1, p.mass_2, p.luminosity_distance, p.theta_jn, p.phase, spins, tides, orbit
+        p.mass_1,
+        p.mass_2,
+        p.luminosity_distance,
+        p.theta_jn,
+        p.phase,
+        spins,
+        tides,
+        orbit,
     )
 end
 
@@ -233,13 +267,13 @@ end
 
 AlignedSpins(spins::AlignedSpins) = spins
 function AlignedSpins(spins::PrecessingSpins)
-    (is_aligned(spins.a_1, spins.tilt_1) && is_aligned(spins.a_2, spins.tilt_2)) || throw(
-        ArgumentError(
-            "spins are not aligned: tilt_1 and tilt_2 must be 0 or π, or the magnitude zero"
-        )
-    )
+    (is_aligned(spins.a_1, spins.tilt_1) && is_aligned(spins.a_2, spins.tilt_2)) ||
+        throw(ArgumentError(
+            "spins are not aligned: tilt_1 and tilt_2 must be 0 or π, or the magnitude zero",
+        ))
     return AlignedSpins(
-        _aligned_component(spins.a_1, spins.tilt_1), _aligned_component(spins.a_2, spins.tilt_2)
+        _aligned_component(spins.a_1, spins.tilt_1),
+        _aligned_component(spins.a_2, spins.tilt_2),
     )
 end
 # `a cos(tilt)`, with the anti-aligned tilt as an exact sign flip: `cos(Float64(π)) == -1` only
@@ -250,8 +284,12 @@ PrecessingSpins(spins::PrecessingSpins) = spins
 function PrecessingSpins(spins::AlignedSpins)
     z = zero(spins.chi_1)
     return PrecessingSpins(
-        abs(spins.chi_1), abs(spins.chi_2), _aligned_tilt(spins.chi_1),
-        _aligned_tilt(spins.chi_2), z, z,
+        abs(spins.chi_1),
+        abs(spins.chi_2),
+        _aligned_tilt(spins.chi_1),
+        _aligned_tilt(spins.chi_2),
+        z,
+        z,
     )
 end
 # bilby's `arccos(sign(chi))`, except that zero spins get tilt 0 (the magnitude is zero anyway).
@@ -288,6 +326,8 @@ _namedtuple(orbit::Eccentric) = (; orbit.eccentricity)
 function Base.NamedTuple(p::CBCParameters)
     return merge(
         (; p.mass_1, p.mass_2, p.luminosity_distance, p.theta_jn, p.phase),
-        _namedtuple(p.spins), _namedtuple(p.tides), _namedtuple(p.orbit),
+        _namedtuple(p.spins),
+        _namedtuple(p.tides),
+        _namedtuple(p.orbit),
     )
 end

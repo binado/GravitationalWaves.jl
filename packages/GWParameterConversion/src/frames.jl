@@ -30,8 +30,12 @@ LAL-frame components for spins that are (anti-)aligned with L: the inclination i
 and only the z components are non-zero.
 """
 function aligned_spins_to_lal_frame(
-        theta_jn::Number, a_1::Number, tilt_1::Number, a_2::Number, tilt_2::Number
-    )
+    theta_jn::Number,
+    a_1::Number,
+    tilt_1::Number,
+    a_2::Number,
+    tilt_2::Number,
+)
     s1z = a_1 * cos(tilt_1)
     s2z = a_2 * cos(tilt_2)
     z = zero(s1z + s2z)
@@ -39,10 +43,22 @@ function aligned_spins_to_lal_frame(
 end
 
 _dot(a, b) = a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
-_cross(a, b) = (a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1])
+_cross(a, b) = (
+    a[2] * b[3] - a[3] * b[2],
+    a[3] * b[1] - a[1] * b[3],
+    a[1] * b[2] - a[2] * b[1],
+)
 _norm(a) = sqrt(_dot(a, a))
-_rotz(angle, v) = (cos(angle) * v[1] - sin(angle) * v[2], sin(angle) * v[1] + cos(angle) * v[2], v[3])
-_roty(angle, v) = (cos(angle) * v[1] + sin(angle) * v[3], v[2], -sin(angle) * v[1] + cos(angle) * v[3])
+_rotz(angle, v) = (
+    cos(angle) * v[1] - sin(angle) * v[2],
+    sin(angle) * v[1] + cos(angle) * v[2],
+    v[3],
+)
+_roty(angle, v) = (
+    cos(angle) * v[1] + sin(angle) * v[3],
+    v[2],
+    -sin(angle) * v[1] + cos(angle) * v[3],
+)
 
 """
     transform_precessing_initial_conditions(theta_jn, phi_jl, tilt_1, tilt_2, phi_12, a_1, a_2,
@@ -58,18 +74,33 @@ The orbital angular momentum is the 1PN expression at `v₀ = (π M f_ref)^(1/3)
 (anti-)parallel to L̂ the azimuth reference is undefined; a fixed direction is used then.
 """
 function transform_precessing_initial_conditions(
-        theta_jn::Number, phi_jl::Number, tilt_1::Number, tilt_2::Number, phi_12::Number, a_1::Number,
-        a_2::Number, mass_1::Number, mass_2::Number, f_ref::Number, phase::Number
-    )
+    theta_jn::Number,
+    phi_jl::Number,
+    tilt_1::Number,
+    tilt_2::Number,
+    phi_12::Number,
+    a_1::Number,
+    a_2::Number,
+    mass_1::Number,
+    mass_2::Number,
+    f_ref::Number,
+    phase::Number,
+)
     # Promote values rather than constructing a scalar type: traced real numbers
     # need not subtype Real or support type-level floating-point construction.
-    exemplar = float(
-        first(
-            promote(
-                theta_jn, phi_jl, tilt_1, tilt_2, phi_12, a_1, a_2, mass_1, mass_2, f_ref, phase,
-            )
-        )
-    )
+    exemplar = float(first(promote(
+        theta_jn,
+        phi_jl,
+        tilt_1,
+        tilt_2,
+        phi_12,
+        a_1,
+        a_2,
+        mass_1,
+        mass_2,
+        f_ref,
+        phase,
+    )))
     zero_T = zero(exemplar)
     one_T = one(exemplar)
     pi_T = oftype(exemplar, π)
@@ -120,7 +151,15 @@ function transform_precessing_initial_conditions(
     components(s, a) = (a * _dot(s, x_hat), a * _dot(s, y_hat), a * _dot(s, l_hat))
     s1 = components(s1_j, a_1)
     s2 = components(s2_j, a_2)
-    return (; iota, s1x = s1[1], s1y = s1[2], s1z = s1[3], s2x = s2[1], s2y = s2[2], s2z = s2[3])
+    return (;
+        iota,
+        s1x = s1[1],
+        s1y = s1[2],
+        s1z = s1[3],
+        s2x = s2[1],
+        s2y = s2[2],
+        s2z = s2[3],
+    )
 end
 
 """
@@ -139,11 +178,24 @@ function spins_to_lal_frame(p::NamedTuple, f_ref::Number)
     # Eager numeric selection evaluates both paths. Substitute the nonsingular
     # precessing regression configuration before evaluating the inactive path.
     inputs = (
-        p.theta_jn, get(p, :phi_jl, 0.0), tilt_1, tilt_2, get(p, :phi_12, 0.0), a_1, a_2,
-        p.mass_1, p.mass_2, f_ref, p.phase,
+        p.theta_jn,
+        get(p, :phi_jl, 0.0),
+        tilt_1,
+        tilt_2,
+        get(p, :phi_12, 0.0),
+        a_1,
+        a_2,
+        p.mass_1,
+        p.mass_2,
+        f_ref,
+        p.phase,
     )
     safe = (0.4, 2.5, 0.7, 1.9, 1.1, 0.6, 0.4, 36.0, 29.0, 50.0, 1.3)
-    selected = map((x, fallback) -> ifelse(aligned, oftype(float(x), fallback), x), inputs, safe)
+    selected = map(
+        (x, fallback) -> ifelse(aligned, oftype(float(x), fallback), x),
+        inputs,
+        safe,
+    )
     precessing_result = transform_precessing_initial_conditions(selected...)
     return map(Base.Fix1(_select_promoted, aligned), aligned_result, precessing_result)
 end

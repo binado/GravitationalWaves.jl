@@ -7,8 +7,11 @@ using TestItems
     using JSON
 end
 
-@testitem "LAL and Bilby fixtures" tags = [:reference] setup = [Common, Setup_reference] begin
-    path = joinpath(@__DIR__, "../../../reference/detectors.json")
+@testitem "LAL and Bilby fixtures" tags = [:reference] setup = [
+    Common,
+    Setup_reference,
+] begin
+    path = joinpath((@__DIR__), "../../../reference/detectors.json")
     if !isfile(path)
         if get(ENV, "CI", "false") == "true"
             error("Missing detector fixtures: run python/generate_detectors.py")
@@ -23,10 +26,21 @@ end
             @test d.xarm == SVector{3}(g["xarm"])
             @test d.yarm == SVector{3}(g["yarm"])
             @test d.arm_lengths == SVector{2}(g["arm_lengths"])
-            @test all(isapprox.(detector_tensor(d), matrix(g["native_tensor"]); atol = 2.0e-16))
+            @test all(
+                isapprox.(detector_tensor(d), matrix(g["native_tensor"]); atol = 2.0e-16),
+            )
         end
         for g in fixtures["geodetic"]
-            names = (:latitude, :longitude, :elevation, :xarm_azimuth, :yarm_azimuth, :xarm_tilt, :yarm_tilt, :arm_lengths)
+            names = (
+                :latitude,
+                :longitude,
+                :elevation,
+                :xarm_azimuth,
+                :yarm_azimuth,
+                :xarm_tilt,
+                :yarm_tilt,
+                :arm_lengths,
+            )
             kwargs = NamedTuple{names}(map(k -> g[String(k)], names))
             d = Detector(; kwargs...)
             @test collect(d.vertex) ≈ g["vertex"] rtol = 2.0e-15 atol = 2.0e-9
@@ -49,12 +63,24 @@ end
         complex_vector(v) = [complex(x...) for x in v]
         for c in fixtures["projections"]
             s = c["sky"]
-            sky = (; ra = s["ra"], dec = s["dec"], psi = s["psi"], geocent_time = s["geocent_time"])
+            sky = (;
+                ra = s["ra"],
+                dec = s["dec"],
+                psi = s["psi"],
+                geocent_time = s["geocent_time"],
+            )
             d = detectors[Symbol(c["name"])]
             p = (; plus = complex_vector(c["plus"]), cross = complex_vector(c["cross"]))
             f = range(first(c["f"]); step = c["f"][2] - c["f"][1], length = length(c["f"]))
             @test length(p.plus) == length(p.cross) == length(f)
-            actual = project_fd(p, sky, d; frequencies = f, start_time = c["start_time"], gmst_time = c["reference_time"])
+            actual = project_fd(
+                p,
+                sky,
+                d;
+                frequencies = f,
+                start_time = c["start_time"],
+                gmst_time = c["reference_time"],
+            )
             expected = complex_vector(c["strain"])
             # Bilby reduces sidereal angles internally; timing differences of
             # ~1e-13 s accumulate phase at the largest frequency.

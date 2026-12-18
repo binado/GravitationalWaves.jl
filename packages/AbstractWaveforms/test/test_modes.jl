@@ -9,7 +9,12 @@ using TestItems
     end
     SyntheticModes(d, data) = SyntheticModes{d, typeof(data)}(data, Ref(0))
     AbstractWaveforms.domain(::SyntheticModes{D}) where {D} = D
-    function AbstractWaveforms.waveform_modes_td(g::SyntheticModes{TimeDomain}, p; times = nothing, kwargs...)
+    function AbstractWaveforms.waveform_modes_td(
+        g::SyntheticModes{TimeDomain},
+        p;
+        times = nothing,
+        kwargs...,
+    )
         g.calls[] += 1
         td = g.data
         times === nothing && return td
@@ -34,11 +39,18 @@ using TestItems
         # Each branch contains one helicity; sqrt(16π/5) makes the usual face-on strain.
         z = zero.(h)
         scale = sqrt(16π / 5)
-        return (; mode_indices = ((2, 2), (2, -2)), positive = hcat(z, scale .* h), negative = hcat(scale .* conj.(h), z))
+        return (;
+            mode_indices = ((2, 2), (2, -2)),
+            positive = hcat(z, scale .* h),
+            negative = hcat(scale .* conj.(h), z),
+        )
     end
 
     # Independent O(N²) DFT; no FFT dependency or assumptions about signed-mode symmetry.
-    dft(x, bins) = [sum(x[n + 1] * cis(-2π * k * n / length(x)) for n in 0:(length(x) - 1)) for k in bins]
+    dft(x, bins) = [
+        sum(x[n + 1] * cis(-2π * k * n / length(x)) for n in 0:(length(x) - 1))
+        for k in bins
+    ]
 end
 
 @testitem "higher modes" setup = [Common, Setup_modes] begin
@@ -46,12 +58,13 @@ end
     @test supports_mode_array(DummyQuadrupole()) === false
 
     @testset "harmonics and Python fixtures" begin
-        for line in eachline(joinpath(@__DIR__, "harmonics.csv"))
+        for line in eachline(joinpath((@__DIR__), "harmonics.csv"))
             startswith(line, "#") && continue
             l, m, theta, phi, re, im = parse.(Float64, split(line, ','))
             # gwtools evaluates via cos(theta), losing near-pole precision.
             atol = min(theta, abs(π - theta)) < 1.0e-3 ? 2.0e-12 : 4.0e-15
-            @test sylm_m2(Int(l), Int(m), theta, phi) ≈ complex(re, im) atol = atol rtol = 2.0e-13
+            @test sylm_m2(Int(l), Int(m), theta, phi) ≈
+                complex(re, im) atol = atol rtol = 2.0e-13
         end
         for theta in (0.0, 1.0e-10, 0.8, π - 1.0e-10, Float64(π))
             for l in 2:5
@@ -73,7 +86,13 @@ end
     g.calls[] = 0
     out = hphc(p, g; dt = 1.0)
     @test g.calls[] == 1
-    direct = [sum(sylm_m2(l, m, p.theta_jn, p.azimuth) * modes[k, j] for (j, (l, m)) in enumerate(labels)) for k in 1:n]
+    direct = [
+        sum(
+            sylm_m2(l, m, p.theta_jn, p.azimuth) * modes[k, j]
+            for (j, (l, m)) in enumerate(labels)
+        )
+        for k in 1:n
+    ]
     @test collect(times(out)) == t
     evaluated = hphc_td(t, p, g)
     @test evaluated isa Matrix
@@ -96,7 +115,13 @@ end
     @test out[:, 1] ≈ real.(direct)
     @test out[:, 2] ≈ -imag.(direct)
     order = (3, 1, 4, 2)
-    @test mode_sum(modes[:, collect(order)], labels[collect(order)] |> Tuple, 0.9, p.azimuth) ≈ direct
+    @test mode_sum(
+        modes[:, collect(order)],
+        labels[collect(order)] |> Tuple,
+        0.9,
+        p.azimuth,
+    ) ≈
+        direct
 
     f = 0.0:1.0:(n ÷ 2)
     positive = hcat((dft(modes[:, j], f) for j in eachindex(labels))...)
@@ -112,7 +137,11 @@ end
     buffer = fill(complex(NaN, NaN), length(f), 2)
     @test hphc!(buffer, f, p, gfd) === buffer
     @test buffer == outfd
-    reordered = (; mode_indices = Tuple(labels[collect(order)]), positive = positive[:, collect(order)], negative = negative[:, collect(order)])
+    reordered = (;
+        mode_indices = Tuple(labels[collect(order)]),
+        positive = positive[:, collect(order)],
+        negative = negative[:, collect(order)],
+    )
     reordered_out = hphc_fd(f, p, SyntheticModes(FrequencyDomain, reordered))
     @test outfd[:, 1] ≈ reordered_out[:, 1]
     @test outfd[:, 2] ≈ reordered_out[:, 2]
@@ -147,7 +176,10 @@ end
         f32 = 0.0f0:1.0f0:4.0f0
         pos32 = ComplexF32[1 + 2im 3 - 4im; 2 + 1im 1 + 0im; 0.5im 1.5; 0 0; 0 0]
         neg32 = ComplexF32[1 + 2im 3 - 4im; 2 - 1im 1 - 0.5im; -0.5im 1.5; 0 0; 0 0]
-        g32 = SyntheticModes(FrequencyDomain, (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32))
+        g32 = SyntheticModes(
+            FrequencyDomain,
+            (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32),
+        )
         h32 = hphc_fd(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
         @test eltype(h32) === ComplexF32
         s32 = hphc(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)

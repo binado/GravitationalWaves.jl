@@ -10,7 +10,7 @@ module SurrogatePyCallWaveforms
 using PyCall
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator
-import AbstractWaveforms: waveform_modes_td, mode_angles
+import AbstractWaveforms: mode_angles, waveform_modes_td
 
 export PyCallGenerator, load_generator, waveform_modes_td
 
@@ -33,18 +33,37 @@ end
 Load an upstream `gwsurrogate` model from an existing HDF5 file. Pass the same file
 path used by `SurrogateWaveforms.data_path` to share the Julia package's cached model data.
 """
-function load_generator(path::AbstractString; model::Symbol = :NRSur7dq4, ell_max::Integer = 4, f_ref::Real, f_low::Real = 0.0)
+function load_generator(
+    path::AbstractString;
+    model::Symbol = :NRSur7dq4,
+    ell_max::Integer = 4,
+    f_ref::Real,
+    f_low::Real = 0.0,
+)
     model in (:NRSur7dq4, :NRSur7dq4v2) || throw(ArgumentError("unsupported model $model"))
-    2 <= ell_max <= (model === :NRSur7dq4 ? 4 : 5) || throw(ArgumentError("ell_max out of range"))
+    2 <= ell_max <= (model === :NRSur7dq4 ? 4 : 5) ||
+        throw(ArgumentError("ell_max out of range"))
     f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
     top = pyimport("gwsurrogate.surrogate")
     py_model = getproperty(top, String(model))(String(path))
-    return PyCallGenerator(py_model, String(model), Int(ell_max), Float64(f_ref), Float64(f_low))
+    return PyCallGenerator(
+        py_model,
+        String(model),
+        Int(ell_max),
+        Float64(f_ref),
+        Float64(f_low),
+    )
 end
 
 """Return signed inertial modes in seconds and physical strain."""
-function waveform_modes_td(g::PyCallGenerator, params::NamedTuple; dt = nothing, times = nothing)
-    (dt === nothing || times === nothing) || throw(ArgumentError("specify at most one of dt and times"))
+function waveform_modes_td(
+    g::PyCallGenerator,
+    params::NamedTuple;
+    dt = nothing,
+    times = nothing,
+)
+    (dt === nothing || times === nothing) ||
+        throw(ArgumentError("specify at most one of dt and times"))
     M = params.total_mass
     tscale = MSUN_IN_SECONDS * M
     ascale = tscale * SPEED_OF_LIGHT / (1.0e6 * params.luminosity_distance * PARSEC)
@@ -52,8 +71,10 @@ function waveform_modes_td(g::PyCallGenerator, params::NamedTuple; dt = nothing,
     opts["init_orbphase"] = get(params, :init_orbphase, 0.0)
     haskey(params, :init_quat) && (opts["init_quat"] = collect(params.init_quat))
     kw = Dict{Symbol, Any}(
-        :f_low => g.f_low * tscale, :f_ref => g.f_ref * tscale,
-        :ellMax => g.ell_max, :precessing_opts => opts,
+        :f_low => g.f_low * tscale,
+        :f_ref => g.f_ref * tscale,
+        :ellMax => g.ell_max,
+        :precessing_opts => opts,
     )
     dt === nothing || (kw[:dt] = dt / tscale)
     times === nothing || (kw[:times] = collect(times) ./ tscale)
@@ -77,6 +98,9 @@ AbstractWaveforms.maximum_frequency(::PyCallGenerator) = nothing
 AbstractWaveforms.spin_support(::PyCallGenerator) = :precessing
 AbstractWaveforms.domain(::PyCallGenerator) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.is_differentiable(::PyCallGenerator) = false
-mode_angles(params, ::PyCallGenerator) = (params.inclination, oftype(float(params.phi_ref), π) / 2 - params.phi_ref)
+mode_angles(params, ::PyCallGenerator) = (
+    params.inclination,
+    oftype(float(params.phi_ref), π) / 2 - params.phi_ref,
+)
 
 end

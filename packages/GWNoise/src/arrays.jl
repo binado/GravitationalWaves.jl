@@ -21,29 +21,39 @@ taken to be the Nyquist bin of an even-length transform. The band must lie withi
 coverage of `curve`.
 """
 function band_psd(
-        curve::TabulatedPSD, f::AbstractRange;
-        fmin::Real = first(curve.frequencies), fmax::Real = last(curve.frequencies),
-    )
+    curve::TabulatedPSD,
+    f::AbstractRange;
+    fmin::Real = first(curve.frequencies),
+    fmax::Real = last(curve.frequencies),
+)
     first(curve.frequencies) <= fmin <= fmax <= last(curve.frequencies) ||
-        throw(ArgumentError("band [$fmin, $fmax] must lie within PSD coverage ($(first(curve.frequencies)), $(last(curve.frequencies)))"))
-    length(f) >= 2 && first(f) >= 0 || throw(ArgumentError("need at least two nonnegative frequencies"))
+        throw(ArgumentError(
+            "band [$fmin, $fmax] must lie within PSD coverage ($(first(curve.frequencies)), $(last(curve.frequencies)))",
+        ))
+    length(f) >= 2 && first(f) >= 0 ||
+        throw(ArgumentError("need at least two nonnegative frequencies"))
     S = [fmin <= x <= fmax ? Float64(psd(x, curve)) : 0.0 for x in f]
     S[1] = 0.0
     S[end] = 0.0
     return S
 end
 
-check_df(df::Real) =
-    (isfinite(df) && df > 0) || throw(ArgumentError("df must be finite and positive"))
+check_df(df::Real) = (isfinite(df) && df > 0) ||
+    throw(ArgumentError("df must be finite and positive"))
 
-check_diagonal_spectrum(S::AbstractVecOrMat{<:Real}) =
-    (all(isfinite, S) && all(>=(0), S)) || throw(ArgumentError("PSDs must be finite and nonnegative"))
+check_diagonal_spectrum(S::AbstractVecOrMat{<:Real}) = (
+    all(isfinite, S) && all(>=(0), S)
+) ||
+    throw(ArgumentError("PSDs must be finite and nonnegative"))
 
 # Lower Cholesky factors `L` of the `(nc, nc, nf)` blocks; all-zero blocks give zero factors.
 function cholesky_factors(S::AbstractArray{<:Number, 3})
     Base.require_one_based_indexing(S)
     nc, nc2, nf = size(S)
-    nc == nc2 || throw(DimensionMismatch("spectral matrices must have shape (channel, channel, frequency)"))
+    nc == nc2 ||
+        throw(DimensionMismatch(
+            "spectral matrices must have shape (channel, channel, frequency)",
+        ))
     T = typeof(float(zero(real(eltype(S)))))
     L = zeros(Complex{T}, nc, nc, nf)
     for k in axes(S, 3)
@@ -115,9 +125,13 @@ function whitening_factor(S::AbstractVecOrMat{<:Real})
     check_diagonal_spectrum(S)
     return inverse_scale.(sqrt.(float.(S)))
 end
-whitening_factor(S::AbstractArray{<:Number, 3}) = inverse_cholesky_factors(cholesky_factors(S))
+whitening_factor(S::AbstractArray{<:Number, 3}) = inverse_cholesky_factors(cholesky_factors(
+    S,
+))
 whitening_factor(noise::GaussianNoise{<:AbstractVecOrMat}) = inverse_scale.(noise.factors)
-whitening_factor(noise::GaussianNoise{<:AbstractArray{<:Number, 3}}) = inverse_cholesky_factors(noise.factors)
+whitening_factor(
+    noise::GaussianNoise{<:AbstractArray{<:Number, 3}},
+) = inverse_cholesky_factors(noise.factors)
 
 function inverse_cholesky_factors(L)
     W = zero(L)
@@ -130,28 +144,48 @@ function inverse_cholesky_factors(L)
 end
 
 Base.size(noise::GaussianNoise{<:AbstractVecOrMat}) = size(noise.factors)
-Base.size(noise::GaussianNoise{<:AbstractArray{<:Number, 3}}) = (size(noise.factors, 3), size(noise.factors, 1))
+Base.size(noise::GaussianNoise{<:AbstractArray{<:Number, 3}}) = (
+    size(noise.factors, 3),
+    size(noise.factors, 1),
+)
 Base.length(noise::GaussianNoise) = prod(size(noise))
 Base.eltype(::Type{<:GaussianNoise}) = ComplexF64
 Base.eltype(noise::GaussianNoise) = eltype(typeof(noise))
 
 function check_output_size(out, expected)
-    size(out) == expected || throw(DimensionMismatch("noise output has size $(size(out)), expected $expected"))
+    size(out) == expected ||
+        throw(DimensionMismatch("noise output has size $(size(out)), expected $expected"))
     return nothing
 end
 
 rand(noise::GaussianNoise) = rand(default_rng(), noise)
-rand(rng::AbstractRNG, noise::GaussianNoise) = rand!(rng, noise, Array{eltype(noise)}(undef, size(noise)))
+rand(rng::AbstractRNG, noise::GaussianNoise) = rand!(
+    rng,
+    noise,
+    Array{eltype(noise)}(undef, size(noise)),
+)
 
-rand!(noise::GaussianNoise, out::AbstractVecOrMat{<:Complex}) = rand!(default_rng(), noise, out)
-function rand!(rng::AbstractRNG, noise::GaussianNoise{<:AbstractVecOrMat}, out::AbstractVecOrMat{<:Complex})
+rand!(noise::GaussianNoise, out::AbstractVecOrMat{<:Complex}) = rand!(
+    default_rng(),
+    noise,
+    out,
+)
+function rand!(
+    rng::AbstractRNG,
+    noise::GaussianNoise{<:AbstractVecOrMat},
+    out::AbstractVecOrMat{<:Complex},
+)
     check_output_size(out, size(noise))
     for i in eachindex(out, noise.scale)
         out[i] = noise.scale[i] * complex(randn(rng), randn(rng))
     end
     return out
 end
-function rand!(rng::AbstractRNG, noise::GaussianNoise{<:AbstractArray{<:Number, 3}}, out::AbstractVecOrMat{<:Complex})
+function rand!(
+    rng::AbstractRNG,
+    noise::GaussianNoise{<:AbstractArray{<:Number, 3}},
+    out::AbstractVecOrMat{<:Complex},
+)
     Base.require_one_based_indexing(out)
     check_output_size(out, size(noise))
     L = noise.factors

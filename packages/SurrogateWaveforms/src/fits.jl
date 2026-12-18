@@ -19,8 +19,9 @@ const NRSUR7DQ4_FIT_SETTINGS = FitSettings(-0.9857019407834238, 1.42980592165763
 n_fit_powers(s::FitSettings) = s.q_max_order + 1 + 6 * (s.chi_max_order + 1)
 
 # Table slot of the power `order` of fit parameter `j` (1 for q, 2:7 for the spin parameters).
-fit_slot(s::FitSettings, j::Integer, order::Integer) =
-    j == 1 ? order + 1 : s.q_max_order + 1 + (s.chi_max_order + 1) * (j - 2) + order + 1
+fit_slot(s::FitSettings, j::Integer, order::Integer) = j == 1 ?
+    order + 1 :
+    s.q_max_order + 1 + (s.chi_max_order + 1) * (j - 2) + order + 1
 
 """
     FitSet(settings, orders, coefs)
@@ -40,21 +41,26 @@ struct FitSet
 end
 
 function FitSet(settings::FitSettings, orders::AbstractVector, coefs::AbstractVector)
-    length(orders) == length(coefs) || throw(DimensionMismatch("one orders matrix per coefficient vector"))
+    length(orders) == length(coefs) ||
+        throw(DimensionMismatch("one orders matrix per coefficient vector"))
     n_terms = sum(length, coefs; init = 0)
     slots = Matrix{Int}(undef, 7, n_terms)
     flat = Vector{Float64}(undef, n_terms)
     offsets = zeros(Int, length(coefs) + 1)
     t = 0
     for (k, (o, c)) in enumerate(zip(orders, coefs))
-        size(o) == (7, length(c)) || throw(DimensionMismatch("orders must have size (7, length(coefs))"))
+        size(o) == (7, length(c)) ||
+            throw(DimensionMismatch("orders must have size (7, length(coefs))"))
         for i in eachindex(c)
             t += 1
             flat[t] = c[i]
             for j in 1:7
                 n = o[j, i]
                 max_order = j == 1 ? settings.q_max_order : settings.chi_max_order
-                0 <= n <= max_order || throw(ArgumentError("basis function order $n out of range for parameter $j"))
+                0 <= n <= max_order ||
+                    throw(ArgumentError(
+                        "basis function order $n out of range for parameter $j",
+                    ))
                 slots[j, t] = fit_slot(settings, j, n)
             end
         end
@@ -131,12 +137,25 @@ Fit parameters for mass ratio `q` and spin 3-vectors `chiA`, `chiB`. NRSur7dq4 u
 effective spin of Eq. (3) of arXiv:1508.07253.
 """
 function fit_params(::NRSur7dq4Params, q, chiA, chiB)
-    return (log(q), chiA[1], chiA[2], chi_hat(q, chiA[3], chiB[3]), chiB[1], chiB[2], (chiA[3] - chiB[3]) / 2)
+    return (
+        log(q),
+        chiA[1],
+        chiA[2],
+        chi_hat(q, chiA[3], chiB[3]),
+        chiB[1],
+        chiB[2],
+        (chiA[3] - chiB[3]) / 2,
+    )
 end
 
 function fit_params(::NRSur7dq4v2Params, q, chiA, chiB)
     return (
-        log(q), (chiA[1] + chiB[1]) / 2, (chiA[1] - chiB[1]) / 2, chi_hat(q, chiA[3], chiB[3]),
-        (chiA[2] + chiB[2]) / 2, (chiA[2] - chiB[2]) / 2, chiA[3],
+        log(q),
+        (chiA[1] + chiB[1]) / 2,
+        (chiA[1] - chiB[1]) / 2,
+        chi_hat(q, chiA[3], chiB[3]),
+        (chiA[2] + chiB[2]) / 2,
+        (chiA[2] - chiB[2]) / 2,
+        chiA[3],
     )
 end

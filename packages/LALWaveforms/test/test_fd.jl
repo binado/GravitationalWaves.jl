@@ -8,7 +8,13 @@ end
 @testitem "fd" setup = [Common, Setup_fd] begin
     LW = LALWaveforms
     f = range(0, 1024; step = 0.25)
-    p = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+    p = (
+        mass_1 = 36.0,
+        mass_2 = 29.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
 
     @testset "struct layout" begin
         @test sizeof(LW.LIGOTimeGPS) == 8
@@ -20,13 +26,18 @@ end
     end
 
     @testset "shape and masking" begin
-        s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
+        s = LALWaveformGenerator(
+            "IMRPhenomD";
+            minimum_frequency = 30.0,
+            maximum_frequency = 500.0,
+        )
         h = hphc(f, p, s)
         @test h == LW.hphc_fd(f, p, s)
         band = h[161:801, :]
         @test validate_parameters(frequencies(band), p, s) === nothing
         @test parent(hphc(frequencies(band), p, s)) == parent(band)
-        @test h[:, 1] isa FrequencySeries{ComplexF64, 1} && h[:, 2] isa FrequencySeries{ComplexF64, 1}
+        @test h[:, 1] isa FrequencySeries{ComplexF64, 1} &&
+            h[:, 2] isa FrequencySeries{ComplexF64, 1}
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
         @test all(iszero, h[:, 1][out]) && all(iszero, h[:, 2][out])
@@ -58,11 +69,22 @@ end
     end
 
     @testset "mutating fallback" begin
-        s = LALWaveformGenerator("IMRPhenomXPHM"; minimum_frequency = 30.0, maximum_frequency = 500.0)
+        s = LALWaveformGenerator(
+            "IMRPhenomXPHM";
+            minimum_frequency = 30.0,
+            maximum_frequency = 500.0,
+        )
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
         # No native in-place kernel: `hphc_fd!` resolves to the generic allocate-and-copy fallback.
-        fallback = which(AbstractWaveforms.hphc_fd!, Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator})
-        @test which(AbstractWaveforms.hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)}) === fallback
+        fallback = which(
+            AbstractWaveforms.hphc_fd!,
+            Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator},
+        )
+        @test which(
+            AbstractWaveforms.hphc_fd!,
+            Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)},
+        ) ===
+            fallback
         expected = hphc(f, q, s)
         out = fill(complex(NaN, NaN), length(f), 2)
         @test hphc!(out, f, q, s) === out
@@ -78,13 +100,21 @@ end
     end
 
     @testset "non-Float64 frequency ranges" begin
-        s = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 30.0, maximum_frequency = 500.0)
+        s = LALWaveformGenerator(
+            "IMRPhenomD";
+            minimum_frequency = 30.0,
+            maximum_frequency = 500.0,
+        )
         f32 = 0.0f0:0.25f0:1024.0f0
         @test validate_parameters(f32, p, s) === nothing
         @test validate_parameters(1.0f0:0.1f0:10.0f0, p, s) === nothing
         @test validate_parameters(0:1:1024, p, s) === nothing
         @test validate_parameters(4:2:1024, p, s) === nothing
-        @test_throws ArgumentError validate_parameters(range(1.1f0, 1024.0f0; step = 0.25f0), p, s)
+        @test_throws ArgumentError validate_parameters(
+            range(1.1f0, 1024.0f0; step = 0.25f0),
+            p,
+            s,
+        )
         @test_throws ArgumentError validate_parameters(3:2:1025, p, s)
         h32 = hphc(f32, p, s)
         @test eltype(h32) === ComplexF64

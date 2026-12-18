@@ -21,7 +21,7 @@ end
         c = (-0.3, 0.2, 0.8, 0.4)
         @test all(
             SurrogateWaveforms.quat_multiply(SurrogateWaveforms.quat_multiply(a, b), c) .≈
-                SurrogateWaveforms.quat_multiply(a, SurrogateWaveforms.quat_multiply(b, c))
+                SurrogateWaveforms.quat_multiply(a, SurrogateWaveforms.quat_multiply(b, c)),
         )
     end
 
@@ -52,9 +52,19 @@ end
         function reference(h, quat, ell_max)
             out = zeros(promote_type(eltype(h), eltype(quat)), size(h))
             for k in 1:n, l in 2:ell_max
-                D = SurrogateWaveforms.wigner_D(l, quat[k, 1], quat[k, 2], quat[k, 3], quat[k, 4])
+                D = SurrogateWaveforms.wigner_D(
+                    l,
+                    quat[k, 1],
+                    quat[k, 2],
+                    quat[k, 3],
+                    quat[k, 4],
+                )
                 for mp in (-l):l, m in (-l):l
-                    out[k, SurrogateWaveforms.mode_column(l, mp)] += D[mp + l + 1, m + l + 1] * h[k, SurrogateWaveforms.mode_column(l, m)]
+                    out[k, SurrogateWaveforms.mode_column(l, mp)] += D[
+                        mp + l + 1,
+                        m + l + 1,
+                    ] *
+                        h[k, SurrogateWaveforms.mode_column(l, m)]
                 end
             end
             return out
@@ -67,7 +77,8 @@ end
         quat[3, :] .= (0.8, 0.0, 0.0, 0.6)
         for ell_max in 2:5
             h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(ell_max))
-            @test SurrogateWaveforms.rotate_modes(h, quat, ell_max) ≈ reference(h, quat, ell_max) rtol = 1.0e-13
+            @test SurrogateWaveforms.rotate_modes(h, quat, ell_max) ≈
+                reference(h, quat, ell_max) rtol = 1.0e-13
         end
         # Check every complex mode derivative, including at the poles.
         h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(5))
@@ -102,9 +113,16 @@ end
     @testset "shared harmonics against retained Wigner-D" begin
         for theta in (0.0, 1.0e-10, 0.4, 1.7, π - 1.0e-10, Float64(π)), phi in (0.0, 0.7)
             for l in 2:5, m in (-l):l
-                d = real(SurrogateWaveforms.wigner_D_element(l, m, 2, complex(cos(theta / 2)), complex(sin(theta / 2))))
+                d = real(SurrogateWaveforms.wigner_D_element(
+                    l,
+                    m,
+                    2,
+                    complex(cos(theta / 2)),
+                    complex(sin(theta / 2)),
+                ))
                 expected = sqrt((2l + 1) / (4π)) * d * cis(m * phi)
-                @test SurrogateWaveforms.sylm_m2(l, m, theta, phi) ≈ expected atol = 3.0e-15 rtol = 2.0e-13
+                @test SurrogateWaveforms.sylm_m2(l, m, theta, phi) ≈
+                    expected atol = 3.0e-15 rtol = 2.0e-13
             end
         end
     end
@@ -138,7 +156,8 @@ end
                     j = 0
                     for l in 2:5, m in (-l):l
                         j += 1
-                        @test SurrogateWaveforms.sylm_m2(l, m, th, ph) ≈ ref["sylm"][i, j] atol = 1.0e-14
+                        @test SurrogateWaveforms.sylm_m2(l, m, th, ph) ≈
+                            ref["sylm"][i, j] atol = 1.0e-14
                     end
                 end
             end
@@ -147,10 +166,17 @@ end
                 dt = ref["case$(i)_dt"]
                 times = get(ref, "case$(i)_times", nothing)
                 out = SurrogateWaveforms.inertial_modes(
-                    sur, ref["case$(i)_q"], ref["case$(i)_chiA0"], ref["case$(i)_chiB0"];
-                    ell_max = ref["case$(i)_ell_max"], f_ref = ref["case$(i)_f_ref"], f_low = ref["case$(i)_f_low"],
-                    dt = isnan(dt) ? nothing : dt, times = times,
-                    init_orbphase = ref["case$(i)_orbphase0"], init_quat = ref["case$(i)_quat0"],
+                    sur,
+                    ref["case$(i)_q"],
+                    ref["case$(i)_chiA0"],
+                    ref["case$(i)_chiB0"];
+                    ell_max = ref["case$(i)_ell_max"],
+                    f_ref = ref["case$(i)_f_ref"],
+                    f_low = ref["case$(i)_f_low"],
+                    dt = isnan(dt) ? nothing : dt,
+                    times = times,
+                    init_orbphase = ref["case$(i)_orbphase0"],
+                    init_quat = ref["case$(i)_quat0"],
                 )
                 expected = permutedims(ref["case$(i)_modes"])
                 @test size(out.modes) == size(expected)
@@ -159,13 +185,18 @@ end
                 # the model grid; this package evaluates them correctly, so compare elsewhere.
                 keep = out.t .<= sur.coorbital.t[end - 1]
                 @test count(keep) >= length(keep) - 2
-                @test maximum(abs, out.modes[keep, :] - expected[keep, :]) < 1.0e-11 * maximum(abs, expected)
+                @test maximum(abs, out.modes[keep, :] - expected[keep, :]) <
+                    1.0e-11 * maximum(abs, expected)
             end
 
             @testset "SI strain end to end" begin
                 params = (
-                    total_mass = ref["mks_M"], luminosity_distance = ref["mks_dist_mpc"], mass_ratio = ref["mks_q"],
-                    spin_1 = ref["mks_chiA"], spin_2 = ref["mks_chiB"], inclination = ref["mks_inclination"],
+                    total_mass = ref["mks_M"],
+                    luminosity_distance = ref["mks_dist_mpc"],
+                    mass_ratio = ref["mks_q"],
+                    spin_1 = ref["mks_chiA"],
+                    spin_2 = ref["mks_chiB"],
+                    inclination = ref["mks_inclination"],
                     phi_ref = ref["mks_phi_ref"],
                 )
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = ref["mks_f_ref"])
@@ -179,16 +210,30 @@ end
                 @test times(sampled) == grid
                 @test channels(sampled) == (:plus, :cross)
                 irregular = collect(grid)[[1, 3, 8, 9]]
-                @test SurrogateWaveforms.hphc_td(irregular, params, gen) ≈ explicit[[1, 3, 8, 9], :]
+                @test SurrogateWaveforms.hphc_td(irregular, params, gen) ≈
+                    explicit[[1, 3, 8, 9], :]
                 @testset "mutating fallback" begin
                     # Higher-mode generators have no native in-place kernel.
-                    fallback = which(AbstractWaveforms.hphc_td!, Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveforms.AbstractWaveformGenerator})
-                    @test which(AbstractWaveforms.hphc_td!, Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)}) === fallback
+                    fallback = which(
+                        AbstractWaveforms.hphc_td!,
+                        Tuple{
+                            AbstractMatrix,
+                            AbstractVector{<:Real},
+                            Any,
+                            AbstractWaveforms.AbstractWaveformGenerator,
+                        },
+                    )
+                    @test which(
+                        AbstractWaveforms.hphc_td!,
+                        Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)},
+                    ) ===
+                        fallback
                     dest = fill(NaN, length(grid), 2)
                     @test AbstractWaveforms.hphc!(dest, grid, params, gen) === dest
                     @test dest == explicit
                     sparse = fill(NaN, length(irregular), 2)
-                    @test AbstractWaveforms.hphc_td!(sparse, irregular, params, gen) === sparse
+                    @test AbstractWaveforms.hphc_td!(sparse, irregular, params, gen) ===
+                        sparse
                     @test sparse == SurrogateWaveforms.hphc_td(irregular, params, gen)
                     fill!(dest, NaN)
                     @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
@@ -196,15 +241,47 @@ end
                     target = TimeSeries(fill(NaN, length(grid), 2), grid, (:plus, :cross))
                     @test AbstractWaveforms.hphc!(target, params, gen) === target
                     @test parent(target) == explicit
-                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid), 1), grid, params, gen)
-                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(zeros(length(grid) - 1, 2), grid, params, gen)
+                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(
+                        zeros(length(grid), 1),
+                        grid,
+                        params,
+                        gen,
+                    )
+                    @test_throws DimensionMismatch AbstractWaveforms.hphc!(
+                        zeros(length(grid) - 1, 2),
+                        grid,
+                        params,
+                        gen,
+                    )
                 end
-                modes_si = SurrogateWaveforms.waveform_modes_td(gen, params; dt = ref["mks_dt"])
-                @test all(isapprox.(modes_si.t, times(out); rtol = 0, atol = 8eps(maximum(abs, modes_si.t))))
-                @test modes_si.mode_indices == Tuple((l, m) for l in 2:gen.ell_max for m in (-l):l)
+                modes_si = SurrogateWaveforms.waveform_modes_td(
+                    gen,
+                    params;
+                    dt = ref["mks_dt"],
+                )
+                @test all(
+                    isapprox.(
+                        modes_si.t,
+                        times(out);
+                        rtol = 0,
+                        atol = 8eps(maximum(abs, modes_si.t)),
+                    ),
+                )
+                @test modes_si.mode_indices ==
+                    Tuple((l, m) for l in 2:gen.ell_max for m in (-l):l)
                 unseen = merge(params, (; inclination = 0.1, phi_ref = 0.8))
-                test_modes_td_contract(gen; params, viewing_params = unseen, dt = ref["mks_dt"])
-                @test SurrogateWaveforms.waveform_modes_td(gen, unseen; dt = ref["mks_dt"]) == modes_si
+                test_modes_td_contract(
+                    gen;
+                    params,
+                    viewing_params = unseen,
+                    dt = ref["mks_dt"],
+                )
+                @test SurrogateWaveforms.waveform_modes_td(
+                    gen,
+                    unseen;
+                    dt = ref["mks_dt"],
+                ) ==
+                    modes_si
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing
                 @test SurrogateWaveforms.AbstractWaveforms.is_differentiable(gen)
@@ -218,32 +295,88 @@ end
                 h = out[Var = At(:plus)] .- im .* out[Var = At(:cross)]
                 expected = ref["mks_h"]
                 @test length(h) == length(expected)
-                keep = collect(times(out)) .<= sur.coorbital.t[end - 1] * SurrogateWaveforms.MSUN_IN_SECONDS * ref["mks_M"]
+                keep = collect(times(out)) .<=
+                    sur.coorbital.t[end - 1] *
+                        SurrogateWaveforms.MSUN_IN_SECONDS *
+                        ref["mks_M"]
                 @test maximum(abs, collect(times(out)) - ref["mks_t"]) < 1.0e-12
-                @test maximum(abs, h[keep] - expected[keep]) < 1.0e-11 * maximum(abs, expected)
+                @test maximum(abs, h[keep] - expected[keep]) <
+                    1.0e-11 * maximum(abs, expected)
             end
 
             @testset "dt grid equals the explicit grid" begin
                 a = (0.3, 0.2, 0.4)
                 b = (-0.1, 0.5, -0.3)
-                by_dt = SurrogateWaveforms.inertial_modes(sur, 2.0, a, b; ell_max = 2, t_ref = -100.0, dt = 7.0)
+                by_dt = SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    b;
+                    ell_max = 2,
+                    t_ref = -100.0,
+                    dt = 7.0,
+                )
                 t0 = sur.coorbital.t[1]
                 @test by_dt.t[1] == t0
                 @test all(diff(by_dt.t) .≈ 7.0)
                 @test by_dt.t[end] < sur.coorbital.t[end]
                 @test by_dt.t[end] + 7.0 >= sur.coorbital.t[end]
-                by_times = SurrogateWaveforms.inertial_modes(sur, 2.0, a, b; ell_max = 2, t_ref = -100.0, times = by_dt.t)
+                by_times = SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    b;
+                    ell_max = 2,
+                    t_ref = -100.0,
+                    times = by_dt.t,
+                )
                 @test by_times.modes == by_dt.modes
             end
 
             @testset "argument checks" begin
                 a = (0.3, 0.2, 0.4)
-                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; ell_max = 1)
-                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; dt = 1.0, times = [0.0])
-                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; t_ref = -100.0, f_ref = 0.01)
-                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; times = [-6000.0, 0.0])
-                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; times = [-100.0, 200.0])
-                @test_throws ArgumentError SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 10.0, f_low = 20.0)
+                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    a;
+                    ell_max = 1,
+                )
+                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    a;
+                    dt = 1.0,
+                    times = [0.0],
+                )
+                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    a;
+                    t_ref = -100.0,
+                    f_ref = 0.01,
+                )
+                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    a;
+                    times = [-6000.0, 0.0],
+                )
+                @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
+                    sur,
+                    2.0,
+                    a,
+                    a;
+                    times = [-100.0, 200.0],
+                )
+                @test_throws ArgumentError SurrogateWaveforms.PrecessingGenerator(
+                    sur;
+                    f_ref = 10.0,
+                    f_low = 20.0,
+                )
             end
 
             @testset "ForwardDiff strain gradients" begin
@@ -251,11 +384,24 @@ end
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; ell_max = 3, f_ref = 25.0)
                 function objective(p)
                     params = (
-                        total_mass = p[1], luminosity_distance = 400.0, mass_ratio = p[2],
-                        spin_1 = (p[3], p[4], p[5]), spin_2 = (p[6], 0.5, -0.3), inclination = p[7], phi_ref = p[8],
+                        total_mass = p[1],
+                        luminosity_distance = 400.0,
+                        mass_ratio = p[2],
+                        spin_1 = (p[3], p[4], p[5]),
+                        spin_2 = (p[6], 0.5, -0.3),
+                        inclination = p[7],
+                        phi_ref = p[8],
                     )
-                    out = AbstractWaveforms.hphc(range(-0.4, 0.01; length = 40), params, gen)
-                    return 1.0e21 * sum(out[Var = At(:plus)] .* range(1, 2; length = 40) .+ 2 .* out[Var = At(:cross)])
+                    out = AbstractWaveforms.hphc(
+                        range(-0.4, 0.01; length = 40),
+                        params,
+                        gen,
+                    )
+                    return 1.0e21 *
+                        sum(
+                            out[Var = At(:plus)] .* range(1, 2; length = 40) .+
+                                2 .* out[Var = At(:cross)],
+                        )
                 end
                 p0 = [60.0, 2.2, 0.3, 0.2, 0.4, -0.1, 0.7, 0.3]
                 g = ForwardDiff.gradient(objective, p0)
@@ -269,8 +415,19 @@ end
             if JET.JET_AVAILABLE
                 @testset "JET optimisation" begin
                     a = (0.3, 0.2, 0.4)
-                    JET.@test_opt target_modules = (SurrogateWaveforms,) SurrogateWaveforms.inertial_modes(sur, 2.0, a, a)
-                    JET.@test_opt target_modules = (SurrogateWaveforms,) SurrogateWaveforms.inertial_modes(sur, 2.0, a, a; f_ref = 0.015, dt = 2.0)
+                    JET.@test_opt target_modules = (
+                        SurrogateWaveforms,
+                    ) SurrogateWaveforms.inertial_modes(sur, 2.0, a, a)
+                    JET.@test_opt target_modules = (
+                        SurrogateWaveforms,
+                    ) SurrogateWaveforms.inertial_modes(
+                        sur,
+                        2.0,
+                        a,
+                        a;
+                        f_ref = 0.015,
+                        dt = 2.0,
+                    )
                 end
             end
         end

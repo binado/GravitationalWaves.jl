@@ -6,7 +6,12 @@ const ALLOWED_KEYS = Tuple(unique((REQUIRED_KEYS..., OPTIONAL_KEYS..., MASS_KEYS
 
 # Typed parameters each model accepts: the dispatch makes unsupported physics a `MethodError`.
 const AlignedBBHParameters = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
-const AlignedTidalParameters = CBCParameters{<:Number, <:AlignedSpins, <:AbstractTides, QuasiCircular}
+const AlignedTidalParameters = CBCParameters{
+    <:Number,
+    <:AlignedSpins,
+    <:AbstractTides,
+    QuasiCircular,
+}
 
 function parameter_keys(tidal::Bool)
     return tidal ? (ALLOWED_KEYS..., TIDAL_KEYS...) : ALLOWED_KEYS
@@ -28,11 +33,20 @@ function aligned_parameters(params::NamedTuple)
     nt = convert_parameters(params, (:mass_1, :mass_2); check_consistency = false)
     z = zero(nt.theta_jn)
     spins = aligned_spins_to_lal_frame(
-        nt.theta_jn, get(nt, :a_1, z), get(nt, :tilt_1, z), get(nt, :a_2, z), get(nt, :tilt_2, z)
+        nt.theta_jn,
+        get(nt, :a_1, z),
+        get(nt, :tilt_1, z),
+        get(nt, :a_2, z),
+        get(nt, :tilt_2, z),
     )
     return (;
-        mass_1 = nt.mass_1, mass_2 = nt.mass_2, luminosity_distance = nt.luminosity_distance,
-        inclination = spins.iota, phase = nt.phase, chi_1 = spins.s1z, chi_2 = spins.s2z,
+        mass_1 = nt.mass_1,
+        mass_2 = nt.mass_2,
+        luminosity_distance = nt.luminosity_distance,
+        inclination = spins.iota,
+        phase = nt.phase,
+        chi_1 = spins.s1z,
+        chi_2 = spins.s2z,
     )
 end
 
@@ -44,8 +58,13 @@ are taken as given and the inclination is `theta_jn`.
 """
 function aligned_parameters(p::CBCParameters{<:Number, <:AlignedSpins})
     return (;
-        p.mass_1, p.mass_2, p.luminosity_distance, inclination = p.theta_jn, p.phase,
-        p.spins.chi_1, p.spins.chi_2,
+        p.mass_1,
+        p.mass_2,
+        p.luminosity_distance,
+        inclination = p.theta_jn,
+        p.phase,
+        p.spins.chi_1,
+        p.spins.chi_2,
     )
 end
 
@@ -54,9 +73,10 @@ end
 function check_parameters(params::NamedTuple, tidal::Bool; precessing::Bool = false)
     allowed = parameter_keys(tidal)
     for k in keys(params)
-        k in allowed || throw(
-            ArgumentError("unknown parameter `$k`; allowed keys are $(join(allowed, ", "))")
-        )
+        k in allowed ||
+            throw(ArgumentError(
+                "unknown parameter `$k`; allowed keys are $(join(allowed, ", "))",
+            ))
     end
     nt = convert_parameters(params, (:mass_1, :mass_2))
     for k in REQUIRED_KEYS
@@ -65,19 +85,20 @@ function check_parameters(params::NamedTuple, tidal::Bool; precessing::Bool = fa
     if tidal
         for key in TIDAL_KEYS
             lambda = get(nt, key, 0.0)
-            (isfinite(lambda) && lambda >= 0) || throw(
-                ArgumentError("tidal deformability `$key` must be finite and nonnegative, got $lambda")
-            )
+            (isfinite(lambda) && lambda >= 0) ||
+                throw(ArgumentError(
+                    "tidal deformability `$key` must be finite and nonnegative, got $lambda",
+                ))
         end
     end
     a_1, a_2 = get(nt, :a_1, 0.0), get(nt, :a_2, 0.0)
     tilt_1, tilt_2 = get(nt, :tilt_1, 0.0), get(nt, :tilt_2, 0.0)
-    precessing || (is_aligned(a_1, tilt_1) && is_aligned(a_2, tilt_2)) || throw(
-        ArgumentError(
+    precessing ||
+        (is_aligned(a_1, tilt_1) && is_aligned(a_2, tilt_2)) ||
+        throw(ArgumentError(
             "only aligned or anti-aligned spins are supported (tilt_1 and tilt_2 must be 0 or π, " *
-                "or the spin magnitude zero)"
-        )
-    )
+                "or the spin magnitude zero)",
+        ))
     iszero(get(nt, :eccentricity, 0.0)) ||
         throw(ArgumentError("eccentric orbits are not supported (eccentricity must be 0)"))
     return nothing
@@ -85,18 +106,16 @@ end
 
 # Typed parameters: the component types replace the key and model-assumption checks.
 function check_parameters(p::CBCParameters, tidal::Bool)
-    p.spins isa AlignedSpins || throw(
-        ArgumentError(
+    p.spins isa AlignedSpins ||
+        throw(ArgumentError(
             "only AlignedSpins are supported; narrow with " *
-                "`CBCParameters(p; spins = AlignedSpins(p.spins))`, which checks the tilts"
-        )
-    )
-    p.orbit isa QuasiCircular || throw(
-        ArgumentError(
+                "`CBCParameters(p; spins = AlignedSpins(p.spins))`, which checks the tilts",
+        ))
+    p.orbit isa QuasiCircular ||
+        throw(ArgumentError(
             "eccentric orbits are not supported; narrow with " *
-                "`CBCParameters(p; orbit = QuasiCircular(p.orbit))`, which checks the eccentricity"
-        )
-    )
+                "`CBCParameters(p; orbit = QuasiCircular(p.orbit))`, which checks the eccentricity",
+        ))
     check_tides(p.tides, tidal)
     return nothing
 end
@@ -105,9 +124,10 @@ check_tides(::NoTides, tidal::Bool) = nothing
 function check_tides(tides::Tides, tidal::Bool)
     tidal || throw(ArgumentError("this generator does not accept Tides; use NoTides()"))
     for (key, lambda) in pairs((; tides.lambda_1, tides.lambda_2))
-        (isfinite(lambda) && lambda >= 0) || throw(
-            ArgumentError("tidal deformability `$key` must be finite and nonnegative, got $lambda")
-        )
+        (isfinite(lambda) && lambda >= 0) ||
+            throw(ArgumentError(
+                "tidal deformability `$key` must be finite and nonnegative, got $lambda",
+            ))
     end
     return nothing
 end
@@ -149,9 +169,10 @@ narrowing conversion to apply. These are the combinations [`hphc_fd`](@ref) disp
 Call it on the host with the parameters of one draw, before differentiating or sampling `hphc_fd`.
 """
 function validate_parameters(
-        f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters},
-        g::Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3},
-    )
+    f::AbstractRange{<:Real},
+    params::Union{NamedTuple, CBCParameters},
+    g::Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3},
+)
     Base.require_one_based_indexing(f)
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
     isfinite(first(f)) && isfinite(last(f)) && first(f) >= 0 && step(f) > 0 ||

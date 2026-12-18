@@ -25,11 +25,15 @@ end
 """Check numeric vector/matrix storage, one-based axes, sample count and channel count on the host."""
 function check_data(d::AbstractSeries, values::AbstractVecOrMat{<:Number})
     Base.require_one_based_indexing(values)
-    size(values, 1) == nsamples(d) || throw(DimensionMismatch("sample count does not match the series"))
-    size(values, 2) == length(channels(d)) || throw(DimensionMismatch("channel count does not match the series"))
+    size(values, 1) == nsamples(d) ||
+        throw(DimensionMismatch("sample count does not match the series"))
+    size(values, 2) == length(channels(d)) ||
+        throw(DimensionMismatch("channel count does not match the series"))
     return nothing
 end
-check_data(::AbstractSeries, values) = throw(ArgumentError("data must be a numeric vector or matrix, got $(typeof(values))"))
+check_data(::AbstractSeries, values) = throw(ArgumentError(
+    "data must be a numeric vector or matrix, got $(typeof(values))",
+))
 
 """Host compatibility check extended by packages owning prepared numerical objects."""
 function check_compatible end
@@ -44,7 +48,9 @@ ulp(x) = eps(float(x))
 function coordinate_tolerance(a, b, spacing, label)
     tol = 4 * (ulp(a) + ulp(b)) + 8 * (ulp(a - b) + ulp(spacing))
     tol < spacing / 2 ||
-        throw(ArgumentError("$label: coordinate precision cannot resolve this grid (tolerance $tol, spacing $spacing)"))
+        throw(ArgumentError(
+            "$label: coordinate precision cannot resolve this grid (tolerance $tol, spacing $spacing)",
+        ))
     return tol
 end
 
@@ -52,7 +58,8 @@ end
 function check_coordinate(a, b, spacing, label, hint = "")
     a == b && return nothing
     tol = coordinate_tolerance(a, b, spacing, label)
-    abs(a - b) <= tol || throw(ArgumentError("$label differ: $a vs $b (tolerance $tol)$hint"))
+    abs(a - b) <= tol ||
+        throw(ArgumentError("$label differ: $a vs $b (tolerance $tol)$hint"))
     return nothing
 end
 

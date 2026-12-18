@@ -27,7 +27,10 @@ end
     @test logpdf(d, 4.0) == -Inf
 end
 
-@testitem "InterpolatedDistribution cdf / quantile / rand" setup = [Common, Setup_interpolated] begin
+@testitem "InterpolatedDistribution cdf / quantile / rand" setup = [
+    Common,
+    Setup_interpolated,
+] begin
     x = collect(range(0.0, 3.0; length = 31))
     y = @. 1 + x^2
     d = InterpolatedDistribution(x, y)

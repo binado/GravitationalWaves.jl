@@ -48,15 +48,32 @@ end
 
 # Cubic quadrupole extension for `lambda < 1` (LAL), recovering the black-hole limit.
 function tidal_low_quad(lambda)
-    return 1 + lambda * (
-        0.427688866723244 + lambda * (-0.324336526985068 + lambda * 0.1107439432180572)
-    )
+    return 1 +
+        lambda *
+            (
+                0.427688866723244 +
+                    lambda * (-0.324336526985068 + lambda * 0.1107439432180572)
+            )
 end
 
 # Universal relation for log(quadrupole) as a function of log(lambda).
-tidal_log_quad(lambda) = tidal_universal(0.194, 0.09163, 0.04812, -4.283e-3, 1.245e-4, log(lambda))
+tidal_log_quad(lambda) = tidal_universal(
+    0.194,
+    0.09163,
+    0.04812,
+    -4.283e-3,
+    1.245e-4,
+    log(lambda),
+)
 # Universal relation for the octupole as a function of log(quadrupole).
-tidal_octupole(log_quad) = exp(tidal_universal(0.003131, 2.071, -0.7152, 0.2458, -0.03309, log_quad))
+tidal_octupole(log_quad) = exp(tidal_universal(
+    0.003131,
+    2.071,
+    -0.7152,
+    0.2458,
+    -0.03309,
+    log_quad,
+))
 
 # Quadrupole and octupole parameters from the dimensionless tidal deformability.
 # `lambda < 1` uses LAL's extension that recovers the black-hole limit.
@@ -94,13 +111,24 @@ function nrtidalv3_spin_pn(m1, m2, chi1, chi2, lambda1, lambda2)
     chi2sq = chi2 * chi2
     xasq = xa * xa
     xbsq = xb * xb
-    c2pn = (taylorf2_phasing_4pn_qm2so(xa) + taylorf2_phasing_4pn_qm2s(xa)) * dquad1 * chi1sq +
+    c2pn = (taylorf2_phasing_4pn_qm2so(xa) + taylorf2_phasing_4pn_qm2s(xa)) *
+        dquad1 *
+        chi1sq +
         (taylorf2_phasing_4pn_qm2so(xb) + taylorf2_phasing_4pn_qm2s(xb)) * dquad2 * chi2sq
     c3pn = taylorf2_phasing_6pn_qm2s(xa) * dquad1 * chi1sq +
         taylorf2_phasing_6pn_qm2s(xb) * dquad2 * chi2sq
-    ss = -400 * Float64(π) * dquad1 * chi1sq * xasq - 400 * Float64(π) * dquad2 * chi2sq * xbsq
-    sss = 10 * ((xasq + (308 / 3) * xa) * chi1 + (xbsq - (89 / 3) * xb) * chi2) * dquad1 * xasq * chi1sq +
-        10 * ((xbsq + (308 / 3) * xb) * chi2 + (xasq - (89 / 3) * xa) * chi1) * dquad2 * xbsq * chi2sq -
+    ss = -400 * Float64(π) * dquad1 * chi1sq * xasq -
+        400 * Float64(π) * dquad2 * chi2sq * xbsq
+    sss = 10 *
+        ((xasq + (308 / 3) * xa) * chi1 + (xbsq - (89 / 3) * xb) * chi2) *
+        dquad1 *
+        xasq *
+        chi1sq +
+        10 *
+            ((xbsq + (308 / 3) * xb) * chi2 + (xasq - (89 / 3) * xa) * chi1) *
+            dquad2 *
+            xbsq *
+            chi2sq -
         440 * doct1 * xa * xasq * chi1sq * chi1 -
         440 * doct2 * xb * xbsq * chi2sq * chi2
     return c2pn, c3pn, ss + sss
@@ -123,21 +151,39 @@ function nrtidalv3_pn_coefficients(xa, xb)
     # `one(xa)` keeps this constant in the mass type, including dual numbers.
     c_3over2A = -pi * one(xa)
     c_2A = (
-        22861440 * xa5 - 102135600 * xa4 + 791891100 * xa3 + 874828080 * xa2 +
-            216234195 * xa - 1939869350
-    ) / (27433728 * den_a)
+        22861440 * xa5 -
+            102135600 * xa4 +
+            791891100 * xa3 +
+            874828080 * xa2 +
+            216234195 * xa -
+            1939869350
+    ) /
+        (27433728 * den_a)
     c_5over2A = -pi * (10520 * xa3 - 7598 * xa2 + 22415 * xa - 27719) / (672 * den_a)
     c_NewtB = -3 * den_b / (16 * xb * xa2)
     c_1B = (-1300 * xb3 + 11430 * xb2 + 4595 * xb - 15895) / (672 * den_b)
     c_3over2B = -pi * one(xb)
     c_2B = (
-        22861440 * xb5 - 102135600 * xb4 + 791891100 * xb3 + 874828080 * xb2 +
-            216234195 * xb - 1939869350
-    ) / (27433728 * den_b)
+        22861440 * xb5 -
+            102135600 * xb4 +
+            791891100 * xb3 +
+            874828080 * xb2 +
+            216234195 * xb -
+            1939869350
+    ) /
+        (27433728 * den_b)
     c_5over2B = -pi * (10520 * xb3 - 7598 * xb2 + 22415 * xb - 27719) / (672 * den_b)
     return (;
-        c_NewtA, c_1A, c_3over2A, c_2A, c_5over2A,
-        c_NewtB, c_1B, c_3over2B, c_2B, c_5over2B,
+        c_NewtA,
+        c_1A,
+        c_3over2A,
+        c_2A,
+        c_5over2A,
+        c_NewtB,
+        c_1B,
+        c_3over2B,
+        c_2B,
+        c_5over2B,
     )
 end
 
@@ -164,31 +210,73 @@ function nrtidalv3_model(m1, m2, chi1, chi2, lambda1, lambda2)
     kappaB_alpha = (kappaB + 1)^alpha
     xa_beta = xa^beta
     xb_beta = xb^beta
-    n_5over2A = -9.40654388e2 + 6.26517157e2 * xa + 5.53629706e2 * kappaA_alpha + 8.84823087e1 * xa_beta
-    n_3A = 4.05483848e2 - 4.25525054e2 * xa - 1.92004957e2 * kappaA_alpha - 5.10967553e1 * xa_beta
+    n_5over2A = -9.40654388e2 +
+        6.26517157e2 * xa +
+        5.53629706e2 * kappaA_alpha +
+        8.84823087e1 * xa_beta
+    n_3A = 4.05483848e2 -
+        4.25525054e2 * xa -
+        1.92004957e2 * kappaA_alpha -
+        5.10967553e1 * xa_beta
     d_1A = 3.80343306e0 - 2.52026996e1 * xa - 3.08054443e0 * xa_beta
-    n_5over2B = -9.40654388e2 + 6.26517157e2 * xb + 5.53629706e2 * kappaB_alpha + 8.84823087e1 * xb_beta
-    n_3B = 4.05483848e2 - 4.25525054e2 * xb - 1.92004957e2 * kappaB_alpha - 5.10967553e1 * xb_beta
+    n_5over2B = -9.40654388e2 +
+        6.26517157e2 * xb +
+        5.53629706e2 * kappaB_alpha +
+        8.84823087e1 * xb_beta
+    n_3B = 4.05483848e2 -
+        4.25525054e2 * xb -
+        1.92004957e2 * kappaB_alpha -
+        5.10967553e1 * xb_beta
     d_1B = 3.80343306e0 - 2.52026996e1 * xb - 3.08054443e0 * xb_beta
     inv_c1A = inv(pn.c_1A)
     inv_c1B = inv(pn.c_1B)
     n_1A = pn.c_1A + d_1A
-    n_3over2A = (pn.c_1A * pn.c_3over2A - pn.c_5over2A - pn.c_3over2A * d_1A + n_5over2A) * inv_c1A
+    n_3over2A = (pn.c_1A * pn.c_3over2A - pn.c_5over2A - pn.c_3over2A * d_1A + n_5over2A) *
+        inv_c1A
     n_2A = pn.c_2A + pn.c_1A * d_1A
     d_3over2A = -(pn.c_5over2A + pn.c_3over2A * d_1A - n_5over2A) * inv_c1A
     n_1B = pn.c_1B + d_1B
-    n_3over2B = (pn.c_1B * pn.c_3over2B - pn.c_5over2B - pn.c_3over2B * d_1B + n_5over2B) * inv_c1B
+    n_3over2B = (pn.c_1B * pn.c_3over2B - pn.c_5over2B - pn.c_3over2B * d_1B + n_5over2B) *
+        inv_c1B
     n_2B = pn.c_2B + pn.c_1B * d_1B
     d_3over2B = -(pn.c_5over2B + pn.c_3over2B * d_1B - n_5over2B) * inv_c1B
     c2pn, c3pn, c3p5pn = nrtidalv3_spin_pn(m1, m2, chi1, chi2, lambda1, lambda2)
     pfaN = 3 / (128 * xa * xb)
     return NRTidalv3Model(
-        pn.c_NewtA, pn.c_1A, pn.c_3over2A, pn.c_2A, pn.c_5over2A,
-        pn.c_NewtB, pn.c_1B, pn.c_3over2B, pn.c_2B, pn.c_5over2B,
-        s1, s2, exps2s3, kappaA, kappaB,
-        n_5over2A, n_3A, d_1A, n_5over2B, n_3B, d_1B,
-        n_1A, n_3over2A, n_2A, d_3over2A, n_1B, n_3over2B, n_2B, d_3over2B,
-        c2pn, c3pn, c3p5pn, pfaN, kappa,
+        pn.c_NewtA,
+        pn.c_1A,
+        pn.c_3over2A,
+        pn.c_2A,
+        pn.c_5over2A,
+        pn.c_NewtB,
+        pn.c_1B,
+        pn.c_3over2B,
+        pn.c_2B,
+        pn.c_5over2B,
+        s1,
+        s2,
+        exps2s3,
+        kappaA,
+        kappaB,
+        n_5over2A,
+        n_3A,
+        d_1A,
+        n_5over2B,
+        n_3B,
+        d_1B,
+        n_1A,
+        n_3over2A,
+        n_2A,
+        d_3over2A,
+        n_1B,
+        n_3over2B,
+        n_2B,
+        d_3over2B,
+        c2pn,
+        c3pn,
+        c3p5pn,
+        pfaN,
+        kappa,
     )
 end
 
@@ -264,7 +352,9 @@ function nrtidalv3_dynamical_love(model::NRTidalv3Model, Mf)
     s2mf = -2 * model.s2 * Float64(π) * Mf
     combined = exp(s2mf) * model.exps2s3
     love = model.exps2s3
-    return 1 + (model.s1 - 1) / (1 + combined) - (model.s1 - 1) / (1 + love) -
+    return 1 +
+        (model.s1 - 1) / (1 + combined) -
+        (model.s1 - 1) / (1 + love) -
         2 * Float64(π) * Mf * (model.s1 - 1) * model.s2 * love / (1 + love)^2
 end
 
@@ -301,12 +391,32 @@ function nrtidalv3_nr_phase(Mf, model::NRTidalv3Model)
     x, x2, x3, x32, x52 = nrtidalv3_pn_powers(Mf)
     dyn = nrtidalv3_dynamical_love(model, Mf)
     ratioA = nrtidalv3_pade_ratio(
-        x, x2, x3, x32, x52, model.n_1A, model.n_3over2A, model.n_2A,
-        model.n_5over2A, model.n_3A, model.d_1A, model.d_3over2A,
+        x,
+        x2,
+        x3,
+        x32,
+        x52,
+        model.n_1A,
+        model.n_3over2A,
+        model.n_2A,
+        model.n_5over2A,
+        model.n_3A,
+        model.d_1A,
+        model.d_3over2A,
     )
     ratioB = nrtidalv3_pade_ratio(
-        x, x2, x3, x32, x52, model.n_1B, model.n_3over2B, model.n_2B,
-        model.n_5over2B, model.n_3B, model.d_1B, model.d_3over2B,
+        x,
+        x2,
+        x3,
+        x32,
+        x52,
+        model.n_1B,
+        model.n_3over2B,
+        model.n_2B,
+        model.n_5over2B,
+        model.n_3B,
+        model.d_1B,
+        model.d_3over2B,
     )
     return -model.c_NewtA * x52 * model.kappaA * dyn * ratioA -
         model.c_NewtB * x52 * model.kappaB * dyn * ratioB
@@ -315,16 +425,33 @@ end
 # 7.5PN tidal phase used above the merger taper.
 function nrtidalv3_pn_phase_from_v(v, model::NRTidalv3Model)
     x, x2, _, x32, x52 = nrtidalv3_pn_powers_from_v(v)
-    phaseA = -model.c_NewtA * x52 * model.kappaA * (
-        1 + model.c_1A * x + model.c_3over2A * x32 + model.c_2A * x2 + model.c_5over2A * x52
-    )
-    phaseB = -model.c_NewtB * x52 * model.kappaB * (
-        1 + model.c_1B * x + model.c_3over2B * x32 + model.c_2B * x2 + model.c_5over2B * x52
-    )
+    phaseA = -model.c_NewtA *
+        x52 *
+        model.kappaA *
+        (
+            1 +
+                model.c_1A * x +
+                model.c_3over2A * x32 +
+                model.c_2A * x2 +
+                model.c_5over2A * x52
+        )
+    phaseB = -model.c_NewtB *
+        x52 *
+        model.kappaB *
+        (
+            1 +
+                model.c_1B * x +
+                model.c_3over2B * x32 +
+                model.c_2B * x2 +
+                model.c_5over2B * x52
+        )
     return phaseA + phaseB
 end
 
-nrtidalv3_pn_phase(Mf, model::NRTidalv3Model) = nrtidalv3_pn_phase_from_v(cbrt(Float64(π) * Mf), model)
+nrtidalv3_pn_phase(Mf, model::NRTidalv3Model) = nrtidalv3_pn_phase_from_v(
+    cbrt(Float64(π) * Mf),
+    model,
+)
 
 function nrtidalv3_spin_phase_from_v(v, x, model::NRTidalv3Model)
     return model.pfaN * (model.c2pn / v + model.c3pn * v + model.c3p5pn * x)
@@ -338,13 +465,25 @@ end
 # Tidal plus spin-tidal phase, with the NR/PN blend and no post-merger floor.
 function nrtidalv3_phase_correction(Mf, model::NRTidalv3Model, Mf_merger)
     taper = planck_taper(Mf, 1.15 * Mf_merger, 1.35 * Mf_merger)
-    tidal = nrtidalv3_nr_phase(Mf, model) * (1 - taper) + nrtidalv3_pn_phase(Mf, model) * taper
+    tidal = nrtidalv3_nr_phase(Mf, model) * (1 - taper) +
+        nrtidalv3_pn_phase(Mf, model) * taper
     return tidal + nrtidalv3_spin_phase(Mf, model)
 end
 
 function nrtidalv3_nr_dphase_body(
-        c_newt, kappa, dyn, ddyn, n1, n32, n2, n52, n3, d1, d32, Mf,
-    )
+    c_newt,
+    kappa,
+    dyn,
+    ddyn,
+    n1,
+    n32,
+    n2,
+    n52,
+    n3,
+    d1,
+    d32,
+    Mf,
+)
     pi = Float64(π)
     pi23 = pi^(2 / 3)
     pi43 = pi^(4 / 3)
@@ -360,11 +499,17 @@ function nrtidalv3_nr_dphase_body(
     mf83 = mf43 * mf43
     mf2 = Mf * Mf
     mf3 = mf2 * Mf
-    numerator = 1 + pi23 * mf23 * n1 + pi * Mf * n32 + pi43 * mf43 * n2 +
-        pi53 * mf53 * n52 + pi2 * mf2 * n3
+    numerator = 1 +
+        pi23 * mf23 * n1 +
+        pi * Mf * n32 +
+        pi43 * mf43 * n2 +
+        pi53 * mf53 * n52 +
+        pi2 * mf2 * n3
     denominator = 1 + pi23 * mf23 * d1 + pi * Mf * d32
     from_love = -(c_newt * kappa * ddyn * pi53 * mf53 * numerator / denominator)
-    brace = -5 - pi23 * mf23 * (3 * d1 + 7 * n1) - 2 * pi * Mf * (d32 + 4 * n32) -
+    brace = -5 -
+        pi23 * mf23 * (3 * d1 + 7 * n1) -
+        2 * pi * Mf * (d32 + 4 * n32) -
         pi43 * mf43 * (5 * d1 * n1 + 9 * n2) -
         2 * pi53 * mf53 * (2 * d32 * n1 + 3 * d1 * n32 + 5 * n52) -
         pi2 * mf2 * (7 * d1 * n2 + 11 * n3 + 5 * d32 * n32) -
@@ -382,15 +527,24 @@ function nrtidalv3_pn_dphase_body(c_newt, kappa, c1, c32, c2, c52, Mf)
     pi53 = pi^(5 / 3)
     mf23 = Mf^(2 / 3)
     mf53 = mf23 * Mf
-    polynomial = 1 + pi23 * mf23 * c1 + pi * Mf * c32 + pi43 * Mf^(4 / 3) * c2 + pi53 * mf53 * c52
-    dpolynomial = (2 / 3) * Mf^(-1 / 3) * pi23 * c1 + pi * c32 +
-        (4 / 3) * Mf^(1 / 3) * pi43 * c2 + (5 / 3) * mf23 * pi53 * c52
-    return -c_newt * kappa * ((5 / 3) * mf23 * pi53 * polynomial + mf53 * pi53 * dpolynomial)
+    polynomial = 1 +
+        pi23 * mf23 * c1 +
+        pi * Mf * c32 +
+        pi43 * Mf^(4 / 3) * c2 +
+        pi53 * mf53 * c52
+    dpolynomial = (2 / 3) * Mf^(-1 / 3) * pi23 * c1 +
+        pi * c32 +
+        (4 / 3) * Mf^(1 / 3) * pi43 * c2 +
+        (5 / 3) * mf23 * pi53 * c52
+    return -c_newt *
+        kappa *
+        ((5 / 3) * mf23 * pi53 * polynomial + mf53 * pi53 * dpolynomial)
 end
 
 function nrtidalv3_spin_dphase(Mf, model::NRTidalv3Model)
     pi = Float64(π)
-    return model.pfaN * (-model.c2pn + model.c3pn * (pi * Mf)^(2 / 3)) /
+    return model.pfaN *
+        (-model.c2pn + model.c3pn * (pi * Mf)^(2 / 3)) /
         (3 * pi^(1 / 3) * Mf^(4 / 3)) +
         (2 * model.c3p5pn * model.pfaN * pi^(2 / 3)) / (3 * Mf^(1 / 3))
 end
@@ -400,24 +554,61 @@ function nrtidalv3_phase_derivative(Mf, model::NRTidalv3Model, Mf_merger)
     dyn = nrtidalv3_dynamical_love(model, Mf)
     ddyn = nrtidalv3_dynamical_love_derivative(model, Mf)
     dnr = nrtidalv3_nr_dphase_body(
-        model.c_NewtA, model.kappaA, dyn, ddyn, model.n_1A, model.n_3over2A, model.n_2A,
-        model.n_5over2A, model.n_3A, model.d_1A, model.d_3over2A, Mf,
-    ) + nrtidalv3_nr_dphase_body(
-        model.c_NewtB, model.kappaB, dyn, ddyn, model.n_1B, model.n_3over2B, model.n_2B,
-        model.n_5over2B, model.n_3B, model.d_1B, model.d_3over2B, Mf,
-    )
+        model.c_NewtA,
+        model.kappaA,
+        dyn,
+        ddyn,
+        model.n_1A,
+        model.n_3over2A,
+        model.n_2A,
+        model.n_5over2A,
+        model.n_3A,
+        model.d_1A,
+        model.d_3over2A,
+        Mf,
+    ) +
+        nrtidalv3_nr_dphase_body(
+            model.c_NewtB,
+            model.kappaB,
+            dyn,
+            ddyn,
+            model.n_1B,
+            model.n_3over2B,
+            model.n_2B,
+            model.n_5over2B,
+            model.n_3B,
+            model.d_1B,
+            model.d_3over2B,
+            Mf,
+        )
     dpn = nrtidalv3_pn_dphase_body(
-        model.c_NewtA, model.kappaA, model.c_1A, model.c_3over2A, model.c_2A, model.c_5over2A, Mf,
-    ) + nrtidalv3_pn_dphase_body(
-        model.c_NewtB, model.kappaB, model.c_1B, model.c_3over2B, model.c_2B, model.c_5over2B, Mf,
-    )
+        model.c_NewtA,
+        model.kappaA,
+        model.c_1A,
+        model.c_3over2A,
+        model.c_2A,
+        model.c_5over2A,
+        Mf,
+    ) +
+        nrtidalv3_pn_dphase_body(
+            model.c_NewtB,
+            model.kappaB,
+            model.c_1B,
+            model.c_3over2B,
+            model.c_2B,
+            model.c_5over2B,
+            Mf,
+        )
     y1 = 1.15 * Mf_merger
     y2 = 1.35 * Mf_merger
     taper = planck_taper(Mf, y1, y2)
     dtaper = planck_taper_derivative(Mf, y1, y2)
     nr = nrtidalv3_nr_phase(Mf, model)
     pn = nrtidalv3_pn_phase(Mf, model)
-    return nrtidalv3_spin_dphase(Mf, model) + dnr * (1 - taper) + dpn * taper - (nr - pn) * dtaper
+    return nrtidalv3_spin_dphase(Mf, model) +
+        dnr * (1 - taper) +
+        dpn * taper -
+        (nr - pn) * dtaper
 end
 
 # NRTidalv2 amplitude added to the black-hole baseline. `x = (π M f)^(2/3)`, `v = sqrt(x)`.

@@ -17,7 +17,9 @@ with `GWParameterConversion.convert_parameters`.
 """
 # LAL evaluates in double precision. Keep Float64 ranges verbatim for exact bin arithmetic.
 function lal_frequencies(f::AbstractRange{<:Real})
-    return eltype(f) === Float64 ? f : range(Float64(first(f)); step = Float64(step(f)), length = length(f))
+    return eltype(f) === Float64 ?
+        f :
+        range(Float64(first(f)); step = Float64(step(f)), length = length(f))
 end
 
 function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
@@ -35,8 +37,12 @@ function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
 
     start_frequency = if g.pn_amplitude_order != 0
         ccall(
-            fns.XLALSimInspiralfLow2fStart, Float64, (Float64, Int32, Int32),
-            f_min, g.pn_amplitude_order, approx,
+            fns.XLALSimInspiralfLow2fStart,
+            Float64,
+            (Float64, Int32, Int32),
+            f_min,
+            g.pn_amplitude_order,
+            approx,
         )
     else
         f_min
@@ -50,21 +56,54 @@ function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
     try
         clear_errno!(fns)
         rc = ccall(
-            fn, Cint,
+            fn,
+            Cint,
             (
-                Ptr{Ptr{COMPLEX16FrequencySeries}}, Ptr{Ptr{COMPLEX16FrequencySeries}},
-                Float64, Float64, Float64, Float64, Float64, Float64, Float64, Float64,
-                Float64, Float64, Float64, Float64, Float64, Float64,
-                Float64, Float64, Float64, Float64,
-                Ptr{Cvoid}, Cint,
+                Ptr{Ptr{COMPLEX16FrequencySeries}},
+                Ptr{Ptr{COMPLEX16FrequencySeries}},
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Float64,
+                Ptr{Cvoid},
+                Cint,
             ),
-            hp, hc,
-            p.mass_1 * MSUN_SI, p.mass_2 * MSUN_SI,
-            spins.s1x, spins.s1y, spins.s1z, spins.s2x, spins.s2y, spins.s2z,
-            p.luminosity_distance * 1.0e6 * PC_SI, spins.iota, p.phase,
-            0.0, p.eccentricity, 0.0,
-            df, start_frequency, f_max, f_ref,
-            g.dict.ptr, approx,
+            hp,
+            hc,
+            p.mass_1 * MSUN_SI,
+            p.mass_2 * MSUN_SI,
+            spins.s1x,
+            spins.s1y,
+            spins.s1z,
+            spins.s2x,
+            spins.s2y,
+            spins.s2z,
+            p.luminosity_distance * 1.0e6 * PC_SI,
+            spins.iota,
+            p.phase,
+            0.0,
+            p.eccentricity,
+            0.0,
+            df,
+            start_frequency,
+            f_max,
+            f_ref,
+            g.dict.ptr,
+            approx,
         )
         check(rc, g.fd_native ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD, fns)
 
@@ -80,10 +119,13 @@ function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
         return hcat(plus, cross)
     finally
         for h in (hp, hc)
-            h[] == C_NULL || ccall(
-                fns.XLALDestroyCOMPLEX16FrequencySeries, Cvoid,
-                (Ptr{COMPLEX16FrequencySeries},), h[],
-            )
+            h[] == C_NULL ||
+                ccall(
+                    fns.XLALDestroyCOMPLEX16FrequencySeries,
+                    Cvoid,
+                    (Ptr{COMPLEX16FrequencySeries},),
+                    h[],
+                )
         end
         # The generator owns the dictionary; keep it alive across the ccall.
         GC.@preserve g nothing
@@ -135,8 +177,10 @@ before calling LAL (which itself rejects unphysical values with a [`LALError`](@
 so generic code can validate with any backend.
 """
 function validate_parameters(
-        f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, ::LALWaveformGenerator,
-    )
+    f::AbstractRange{<:Real},
+    params::Union{NamedTuple, CBCParameters},
+    ::LALWaveformGenerator,
+)
     lal_bin_offset(f)
     bilby_parameters(params)
     return nothing

@@ -1,6 +1,8 @@
 using TestItems
 
-@testitem "Native Enzyme waveform gradients" tags = [:integration, :ad, :slow] setup = [Common] begin
+@testitem "Native Enzyme waveform gradients" tags = [:integration, :ad, :slow] setup = [
+    Common,
+] begin
     import Enzyme
     import ForwardDiff
     include("enzyme_helpers.jl")
@@ -11,12 +13,13 @@ using TestItems
             for outputs in (enzyme_outputs, enzyme_inplace)
                 actual = reverse_gradient(x, g, outputs)
                 direction = enzyme_direction(x)
-                tangent = only(
-                    Enzyme.autodiff(
-                        Enzyme.Forward, enzyme_loss, Enzyme.Duplicated(x, direction),
-                        Enzyme.Const(g), Enzyme.Const(outputs),
-                    )
-                )
+                tangent = only(Enzyme.autodiff(
+                    Enzyme.Forward,
+                    enzyme_loss,
+                    Enzyme.Duplicated(x, direction),
+                    Enzyme.Const(g),
+                    Enzyme.Const(outputs),
+                ))
                 @test tangent ≈ sum(expected .* direction) rtol = 1.0e-7
                 @test all(isfinite, actual)
                 @test all(isapprox.(actual, expected; rtol = 1.0e-7, atol = 1.0e-9))

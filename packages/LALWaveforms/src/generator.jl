@@ -46,42 +46,52 @@ struct LALWaveformGenerator <: AbstractWaveformGenerator
 end
 
 function LALWaveformGenerator(
-        approximant::Union{Symbol, AbstractString};
-        reference_frequency::Real = 50.0,
-        minimum_frequency::Real = 20.0,
-        maximum_frequency::Union{Nothing, Real} = nothing,
-        pn_spin_order::Integer = -1,
-        pn_tidal_order::Integer = -1,
-        pn_phase_order::Integer = -1,
-        pn_amplitude_order::Integer = 0,
-        mode_array = nothing,
-    )
+    approximant::Union{Symbol, AbstractString};
+    reference_frequency::Real = 50.0,
+    minimum_frequency::Real = 20.0,
+    maximum_frequency::Union{Nothing, Real} = nothing,
+    pn_spin_order::Integer = -1,
+    pn_tidal_order::Integer = -1,
+    pn_phase_order::Integer = -1,
+    pn_amplitude_order::Integer = 0,
+    mode_array = nothing,
+)
     fns = lal()
     silent_errors!(fns)
     name = String(approximant)
 
     clear_errno!(fns)
-    code = ccall(
-        fns.XLALSimInspiralGetApproximantFromString, Cint, (Cstring,), name
-    )
+    code = ccall(fns.XLALSimInspiralGetApproximantFromString, Cint, (Cstring,), name)
     check(code < 0 ? -1 : 0, :XLALSimInspiralGetApproximantFromString, fns)
-    fd_native = ccall(
-        fns.XLALSimInspiralImplementedFDApproximants, Cint, (Cint,), code
-    ) != 0
+    fd_native = ccall(fns.XLALSimInspiralImplementedFDApproximants, Cint, (Cint,), code) !=
+        0
     spin = ccall(fns.XLALSimInspiralGetSpinSupportFromApproximant, Cint, (Cint,), code)
 
     dict = new_dict(
-        fns; pn_spin_order, pn_tidal_order, pn_phase_order, pn_amplitude_order, mode_array
+        fns;
+        pn_spin_order,
+        pn_tidal_order,
+        pn_phase_order,
+        pn_amplitude_order,
+        mode_array,
     )
     return LALWaveformGenerator(
-        name, code, fd_native, spin_support_symbol(spin),
-        reference_frequency, minimum_frequency,
+        name,
+        code,
+        fd_native,
+        spin_support_symbol(spin),
+        reference_frequency,
+        minimum_frequency,
         maximum_frequency === nothing ? nothing : Float64(maximum_frequency),
-        pn_amplitude_order, dict,
+        pn_amplitude_order,
+        dict,
     )
 end
 
-LALWaveformGenerator(; approximant, kwargs...) = LALWaveformGenerator(approximant; kwargs...)
+LALWaveformGenerator(; approximant, kwargs...) = LALWaveformGenerator(
+    approximant;
+    kwargs...,
+)
 
 # `SimInspiralSpinSupport` in LALSimInspiral.h: SPINLESS, SINGLESPIN, ALIGNEDSPIN,
 # PRECESSINGSPIN, CASEBYCASE_SPINSUPPORT. Single-spin and case-by-case models are not
@@ -102,9 +112,13 @@ is_differentiable(::LALWaveformGenerator) = false
 # Mirrors bilby's `set_waveform_dictionary` for the options we support: the four PN
 # orders, zero tidal deformabilities, and an optional mode array.
 function new_dict(
-        fns::LALFunctions; pn_spin_order, pn_tidal_order, pn_phase_order,
-        pn_amplitude_order, mode_array,
-    )
+    fns::LALFunctions;
+    pn_spin_order,
+    pn_tidal_order,
+    pn_phase_order,
+    pn_amplitude_order,
+    mode_array,
+)
     ptr = ccall(fns.XLALCreateDict, Ptr{Cvoid}, ())
     ptr == C_NULL && throw(LALError(:XLALCreateDict, 0, "could not allocate LALDict"))
     handle = LALDictHandle(ptr)
@@ -130,20 +144,28 @@ function new_dict(
 
     if mode_array !== nothing
         modes = ccall(fns.XLALSimInspiralCreateModeArray, Ptr{Cvoid}, ())
-        modes == C_NULL && throw(LALError(:XLALSimInspiralCreateModeArray, 0, "allocation failed"))
+        modes == C_NULL &&
+            throw(LALError(:XLALSimInspiralCreateModeArray, 0, "allocation failed"))
         try
             for (l, m) in mode_array
                 clear_errno!(fns)
                 r = ccall(
-                    fns.XLALSimInspiralModeArrayActivateMode, Ptr{Cvoid},
-                    (Ptr{Cvoid}, Cuint, Cint), modes, l, m,
+                    fns.XLALSimInspiralModeArrayActivateMode,
+                    Ptr{Cvoid},
+                    (Ptr{Cvoid}, Cuint, Cint),
+                    modes,
+                    l,
+                    m,
                 )
                 check(r == C_NULL ? -1 : 0, :XLALSimInspiralModeArrayActivateMode, fns)
             end
             clear_errno!(fns)
             rc = ccall(
-                fns.XLALSimInspiralWaveformParamsInsertModeArray, Cint,
-                (Ptr{Cvoid}, Ptr{Cvoid}), ptr, modes,
+                fns.XLALSimInspiralWaveformParamsInsertModeArray,
+                Cint,
+                (Ptr{Cvoid}, Ptr{Cvoid}),
+                ptr,
+                modes,
             )
             check(rc, :XLALSimInspiralWaveformParamsInsertModeArray, fns)
         finally

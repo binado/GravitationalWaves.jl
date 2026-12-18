@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_quality begin
-
     using Aqua
     using JET
 end

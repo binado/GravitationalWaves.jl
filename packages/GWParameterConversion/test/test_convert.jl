@@ -8,14 +8,20 @@ end
 
 @testitem "convert_parameters" setup = [Common, Setup_convert] begin
     m1, m2 = 36.0, 29.0
-    mc, mt, q, eta = chirp_mass(m1, m2), total_mass(m1, m2), mass_ratio(m1, m2), symmetric_mass_ratio(m1, m2)
+    mc, mt, q, eta = chirp_mass(m1, m2),
+        total_mass(m1, m2),
+        mass_ratio(m1, m2),
+        symmetric_mass_ratio(m1, m2)
     masses = (:mass_1, :mass_2)
 
     @testset "routes to component masses" begin
         for nt in (
-                (chirp_mass = mc, mass_ratio = q), (total_mass = mt, mass_ratio = q),
-                (chirp_mass = mc, total_mass = mt), (symmetric_mass_ratio = eta, total_mass = mt),
-                (mass_1 = m1, chirp_mass = mc), (mass_2 = m2, chirp_mass = mc),
+                (chirp_mass = mc, mass_ratio = q),
+                (total_mass = mt, mass_ratio = q),
+                (chirp_mass = mc, total_mass = mt),
+                (symmetric_mass_ratio = eta, total_mass = mt),
+                (mass_1 = m1, chirp_mass = mc),
+                (mass_2 = m2, chirp_mass = mc),
             )
             out = convert_parameters(nt, masses)
             @test out.mass_1 ≈ m1
@@ -39,10 +45,16 @@ end
     end
 
     @testset "source frame" begin
-        out = convert_parameters((mass_1_source = 30.0, mass_2_source = 20.0, redshift = 0.5), masses)
+        out = convert_parameters(
+            (mass_1_source = 30.0, mass_2_source = 20.0, redshift = 0.5),
+            masses,
+        )
         @test out.mass_1 == 45.0
         @test out.mass_2 == 30.0
-        out = convert_parameters((mass_1 = 45.0, mass_2 = 30.0, redshift = 0.5), (:mass_1_source, :mass_2_source))
+        out = convert_parameters(
+            (mass_1 = 45.0, mass_2 = 30.0, redshift = 0.5),
+            (:mass_1_source, :mass_2_source),
+        )
         @test out.mass_1_source ≈ 30.0
         # Chained: chirp mass and mass ratio in the source frame, to detector component masses.
         src = (chirp_mass_source = mc / 1.5, mass_ratio = q, redshift = 0.5)
@@ -58,7 +70,11 @@ end
     end
 
     @testset "redundant inputs are checked" begin
-        @test convert_parameters((mass_1 = m1, mass_2 = m2, chirp_mass = mc, mass_ratio = q), masses).mass_1 == m1
+        @test convert_parameters(
+            (mass_1 = m1, mass_2 = m2, chirp_mass = mc, mass_ratio = q),
+            masses,
+        ).mass_1 ==
+            m1
         err = try
             convert_parameters((mass_1 = m1, mass_2 = m2, chirp_mass = 1.1 * mc), masses)
         catch e
@@ -69,9 +85,18 @@ end
         @test err.from == (:mass_1, :mass_2)
         @test occursin("chirp_mass", sprint(showerror, err))
         # A loose enough tolerance accepts the same input.
-        @test convert_parameters((mass_1 = m1, mass_2 = m2, chirp_mass = 1.1 * mc), masses; rtol = 0.5).mass_1 == m1
+        @test convert_parameters(
+            (mass_1 = m1, mass_2 = m2, chirp_mass = 1.1 * mc),
+            masses;
+            rtol = 0.5,
+        ).mass_1 ==
+            m1
         # A zero that the other keys imply to within rounding is not flagged.
-        @test convert_parameters((a_1 = 0.5, tilt_1 = π / 2, spin_1z = 0.0), (:spin_1z,)).spin_1z == 0.0
+        @test convert_parameters(
+            (a_1 = 0.5, tilt_1 = π / 2, spin_1z = 0.0),
+            (:spin_1z,),
+        ).spin_1z ==
+            0.0
     end
 
     @testset "checks can be explicitly omitted" begin
@@ -79,7 +104,11 @@ end
         nt = (; mass_1 = 36.0, mass_2 = 29.0, chirp_mass = -1.0, mass_ratio = 0.8)
         out = convert_parameters(nt, (:total_mass,); check_consistency = false)
         @test out == merge(nt, (; total_mass = 65.0))
-        @test_throws ArgumentError convert_parameters((; mass_1 = 36.0), (:redshift,); check_consistency = false)
+        @test_throws ArgumentError convert_parameters(
+            (; mass_1 = 36.0),
+            (:redshift,);
+            check_consistency = false,
+        )
     end
 
     @testset "underdetermined targets" begin
@@ -101,6 +130,7 @@ end
         h = 1.0e-6
         @test ForwardDiff.derivative(f, mc) ≈ (f(mc + h) - f(mc - h)) / 2h rtol = 1.0e-6
         d(x) = convert_parameters((mass_1 = x, mass_2 = m2), (:chirp_mass,)).chirp_mass
-        @test ForwardDiff.derivative(d, m1) ≈ ForwardDiff.derivative(m -> chirp_mass(m, m2), m1)
+        @test ForwardDiff.derivative(d, m1) ≈
+            ForwardDiff.derivative(m -> chirp_mass(m, m2), m1)
     end
 end

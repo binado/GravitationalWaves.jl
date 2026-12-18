@@ -17,7 +17,7 @@ end
     # Piecewise-linear y on a unit grid: the trapezoid rule is exact, and every cell
     # integral is exact in Float64, so equality is bitwise.
     x = [0.0, 1.0, 2.0, 3.0]
-    y = [1.0, 3.0, 5.0, 7.0]  # y = 2x + 1, ∫₀³ = 12
+    y = [1.0, 3.0, 5.0, 7.0] # y = 2x + 1, ∫₀³ = 12
     @test GWDistributions._trapz(y, x) == 12.0
     cumulative = GWDistributions._cumtrapz(y, x)
     @test first(cumulative) == 0.0
@@ -25,7 +25,7 @@ end
 
     # Non-uniform grid, still linear: exact against the analytic integral.
     xu = [0.0, 0.5, 1.5, 4.0]
-    yu = [1.0, 2.0, 4.0, 9.0]  # y = 2x + 1, ∫₀⁴ = 20
+    yu = [1.0, 2.0, 4.0, 9.0] # y = 2x + 1, ∫₀⁴ = 20
     @test GWDistributions._trapz(yu, xu) ≈ 20.0 atol = 1.0e-14
     @test first(GWDistributions._cumtrapz(yu, xu)) == 0.0
 
@@ -54,10 +54,11 @@ end
     rule = gausslegendre(8)
     points, weights = GWDistributions._gauss_legendre_nodes_weights(1.0, 3.0, rule)
     @test sum(weights) ≈ 2.0
-    @test sum(weights .* points .^ 3) ≈ (3.0^4 - 1.0) / 4
+    @test sum(weights .* points.^3) ≈ (3.0^4 - 1.0) / 4
     # Differentiable in the endpoints.
     d = ForwardDiff.derivative(
-        b -> sum(GWDistributions._gauss_legendre_nodes_weights(0.0, b, rule)[2]), 2.0
+        b -> sum(GWDistributions._gauss_legendre_nodes_weights(0.0, b, rule)[2]),
+        2.0,
     )
     @test d ≈ 1.0
 end

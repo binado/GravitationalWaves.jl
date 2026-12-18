@@ -1,5 +1,8 @@
 using Test
-using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd, frequency_bounds
+using AbstractWaveforms:
+    AlignedSpinQuadrupolarWaveformGenerator,
+    amplitude_phase_fd,
+    frequency_bounds
 
 # Shared checks for frequency-domain generators, evaluated through `hphc` and `hphc!`.
 #
@@ -24,7 +27,11 @@ function test_generator_contract(g; params, f)
 
         @testset "parameter validation" begin
             @test validate_parameters(f, params, g) === nothing
-            @test_throws ArgumentError validate_parameters(f, merge(params, (; not_a_parameter = 1.0)), g)
+            @test_throws ArgumentError validate_parameters(
+                f,
+                merge(params, (; not_a_parameter = 1.0)),
+                g,
+            )
             if eltype(f) !== Float32
                 f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
                 @test validate_parameters(f32, params, g) === nothing
@@ -66,7 +73,11 @@ function test_frequency_output(g, params, f)
     test_hphc_series!(==, parent(h), similar(h), params, g)
     if eltype(f) !== Float32
         f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
-        f32_as_f64 = range(Float64(first(f32)); step = Float64(step(f32)), length = length(f32))
+        f32_as_f64 = range(
+            Float64(first(f32));
+            step = Float64(step(f32)),
+            length = length(f32),
+        )
         h32 = hphc(f32, params, g)
         @test h32 isa FrequencySeries
         @test size(h32) == (length(f32), 2)
@@ -95,7 +106,14 @@ function test_hphc_matrix!(compare, expected::AbstractMatrix, x, params, g; kwar
     return out
 end
 
-function test_hphc_series!(compare, expected::AbstractMatrix, out::Union{TimeSeries, FrequencySeries}, params, g; kwargs...)
+function test_hphc_series!(
+    compare,
+    expected::AbstractMatrix,
+    out::Union{TimeSeries, FrequencySeries},
+    params,
+    g;
+    kwargs...,
+)
     fill!(parent(out), unwritten(eltype(parent(out))))
     @test hphc!(out, params, g; kwargs...) === out
     @test compare(parent(out), expected)
@@ -128,10 +146,15 @@ function test_amplitude_phase_fd_contract(g; params, f)
         @test h[:, 2] ≈ (-im * c) .* strain
         if eltype(f) !== Float32
             f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
-            f32_as_f64 = range(Float64(first(f32)); step = Float64(step(f32)), length = length(f32))
+            f32_as_f64 = range(
+                Float64(first(f32));
+                step = Float64(step(f32)),
+                length = length(f32),
+            )
             a32 = amplitude_phase_fd(f32, params, g)
             a32_64 = amplitude_phase_fd(f32_as_f64, params, g)
-            @test a32.amplitude isa AbstractVector{<:Real} && a32.phase isa AbstractVector{<:Real}
+            @test a32.amplitude isa AbstractVector{<:Real} &&
+                a32.phase isa AbstractVector{<:Real}
             @test length(a32.amplitude) == length(a32.phase) == length(f32)
             @test all(isfinite, a32.amplitude) && all(isfinite, a32.phase)
             @test all(>=(0), a32.amplitude)
@@ -146,7 +169,12 @@ end
 
 # Domain-specific contracts: modes in both domains have explicit, ordered signed labels.
 # Backends choose alternate viewing parameters through `viewing_params` when necessary.
-function test_modes_td_contract(g; params, viewing_params = merge(params, (; theta_jn = 0.2)), kwargs...)
+function test_modes_td_contract(
+    g;
+    params,
+    viewing_params = merge(params, (; theta_jn = 0.2)),
+    kwargs...,
+)
     return @testset "TD mode contract" begin
         @test domain(g) == TimeDomain
         @test !supports_frequency_domain(g)
@@ -172,7 +200,12 @@ function test_modes_td_contract(g; params, viewing_params = merge(params, (; the
         # without them, the generator chooses its own span.
         t, out = if haskey(kwargs, :times)
             t = kwargs[:times]
-            (t, t isa AbstractRange ? hphc(t, params, g; call_kwargs...) : AbstractWaveforms.hphc_td(t, params, g; call_kwargs...))
+            (
+                t,
+                t isa AbstractRange ?
+                    hphc(t, params, g; call_kwargs...) :
+                    AbstractWaveforms.hphc_td(t, params, g; call_kwargs...),
+            )
         else
             span = hphc(params, g; kwargs...)
             @test span isa TimeSeries
@@ -185,7 +218,9 @@ function test_modes_td_contract(g; params, viewing_params = merge(params, (; the
         @test out[:, 1] ≈ real.(h)
         @test out[:, 2] ≈ -imag.(h)
         if t isa AbstractRange
-            sub, expected = length(t) >= 3 ? (t[2:(end - 1)], out[2:(end - 1), :]) : (t, out)
+            sub, expected = length(t) >= 3 ?
+                (t[2:(end - 1)], out[2:(end - 1), :]) :
+                (t, out)
             explicit = hphc(sub, params, g; call_kwargs...)
             @test explicit isa TimeSeries
             @test parent(explicit) ≈ expected
@@ -195,19 +230,36 @@ function test_modes_td_contract(g; params, viewing_params = merge(params, (; the
                 @test hphc(collect(sub), params, g; call_kwargs...) ≈ explicit
             end
             test_hphc_matrix!(==, parent(explicit), sub, params, g; call_kwargs...)
-            test_hphc_series!(==, parent(explicit), similar(explicit), params, g; call_kwargs...)
+            test_hphc_series!(
+                ==,
+                parent(explicit),
+                similar(explicit),
+                params,
+                g;
+                call_kwargs...,
+            )
         end
         if length(t) >= 3
             # Irregular times reach the backend hook directly: drop the second sample.
             kept = [firstindex(t); (firstindex(t) + 2):lastindex(t)]
-            irregular = AbstractWaveforms.hphc_td(collect(t)[kept], params, g; call_kwargs...)
+            irregular = AbstractWaveforms.hphc_td(
+                collect(t)[kept],
+                params,
+                g;
+                call_kwargs...,
+            )
             @test irregular isa AbstractMatrix{<:Real}
             @test irregular ≈ out[kept, :]
         end
     end
 end
 
-function test_modes_fd_contract(g; params, f, viewing_params = merge(params, (; theta_jn = 0.2)))
+function test_modes_fd_contract(
+    g;
+    params,
+    f,
+    viewing_params = merge(params, (; theta_jn = 0.2)),
+)
     return @testset "FD mode contract" begin
         @test supports_frequency_domain(g) === true
         @test !supports_time_domain(g)

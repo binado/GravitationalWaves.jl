@@ -3,7 +3,7 @@
 
 The interface shared by the waveform backends: the supertype
 [`AbstractWaveformGenerator`](@ref), the caller entry points [`hphc`](@ref) and
-[`hphc!`](@ref), the backend hooks [`hphc_fd`](@ref), [`hphc_td`](@ref),
+[`hphc!`](@ref), the opt-in transform wrapper [`FourierTransformed`](@ref), the backend hooks [`hphc_fd`](@ref), [`hphc_td`](@ref),
 [`hphc_fd!`](@ref) and [`hphc_td!`](@ref), [`amplitude_phase_fd`](@ref),
 [`validate_parameters`](@ref), and the accessors and capability queries every generator
 provides. Uses the MIT GWSeries types, so generic code can depend on it alone.
@@ -12,10 +12,11 @@ module AbstractWaveforms
 
 import GWSeries: minimum_frequency, maximum_frequency
 using GWSeries: TimeSeries, FrequencySeries, TimeGrid, SpectralGrid, times, channels, frequencies, grid_metadata, epoch, start_time, reference_time, sampling_interval
+using GWSeries: PlanckWindow, apply_window, pad, to_frequencydomain, to_timedomain, nsamples, time_samples
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td
-export hphc, hphc!, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
+export hphc, hphc!, FourierTransformed, amplitude_phase_fd, amplitude_phase_fd!, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_mode_array, is_differentiable
 export supports_frequency_domain, supports_time_domain, supports_tides, supports_amplitude_phase
@@ -336,15 +337,22 @@ hphc(series::TimeSeries{<:Any, 1}, params, g::AbstractWaveformGenerator; kwargs.
 
 function evaluate_series(series::FrequencySeries, params, g::AbstractWaveformGenerator)
     check_frequency_domain(g)
-    data = hphc_fd(frequencies(series), params, g)
+    return polarization_series(series, hphc_fd(frequencies(series), params, g))
+end
+
+function evaluate_series(series::TimeSeries, params, g::AbstractWaveformGenerator; kwargs...)
+    check_time_domain(g)
+    return polarization_series(series, hphc_td(times(series), params, g; kwargs...))
+end
+
+# Wrap a plus/cross matrix evaluated on the grid of `series`; its samples and channels are ignored.
+function polarization_series(series::FrequencySeries, data::AbstractMatrix)
     # A univariate series carries `channel`, which would clash with the output `channels`.
     metadata = Base.structdiff(grid_metadata(series), (; channel = nothing))
     return FrequencySeries(data; metadata..., start_time = 0.0, reference_time = 0.0, channels = (:plus, :cross))
 end
 
-function evaluate_series(series::TimeSeries, params, g::AbstractWaveformGenerator; kwargs...)
-    check_time_domain(g)
-    data = hphc_td(times(series), params, g; kwargs...)
+function polarization_series(series::TimeSeries, data::AbstractMatrix)
     return TimeSeries(data; start_time = start_time(series), reference_time = reference_time(series), sampling_interval = sampling_interval(series), channels = (:plus, :cross))
 end
 
@@ -398,9 +406,7 @@ function hphc!(out::AbstractMatrix, series::TimeSeries, params, g::AbstractWavef
 end
 
 function hphc!(out::FrequencySeries, params, g::AbstractWaveformGenerator)
-    check_polarization_channels(out)
-    iszero(start_time(out)) && iszero(reference_time(out)) ||
-        throw(ArgumentError("frequency-domain polarizations are referenced to merger; the destination needs start_time = 0 and reference_time = 0, got $(start_time(out)) and $(reference_time(out))"))
+    check_spectral_destination(out)
     write_fd!(parent(out), frequencies(out), params, g)
     return out
 end
@@ -431,6 +437,13 @@ function check_polarization_channels(out)
     return out
 end
 
+function check_spectral_destination(out::FrequencySeries)
+    check_polarization_channels(out)
+    iszero(start_time(out)) && iszero(reference_time(out)) ||
+        throw(ArgumentError("frequency-domain polarizations are referenced to merger; the destination needs start_time = 0 and reference_time = 0, got $(start_time(out)) and $(reference_time(out))"))
+    return out
+end
+
 function check_frequency_domain(g::AbstractWaveformGenerator)
     supports_frequency_domain(g) ||
         throw(ArgumentError("$(nameof(typeof(g))) does not natively support the frequency domain; evaluate it on a TimeGrid or TimeSeries, or wrap it in FourierTransformed"))
@@ -445,5 +458,6 @@ end
 
 include("spherical_harmonics.jl")
 include("modes.jl")
+include("fourier.jl")
 
 end

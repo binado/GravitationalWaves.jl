@@ -5,11 +5,18 @@ AbstractWaveforms owns the shared frequency- and time-domain waveform-generator 
 - Define shared generics, capability queries, validation/grid helpers, and default
   assembly here; keep backend model physics and restrictions in their packages.
   Frequency-domain support is backend-specific; do not impose FD-only scope on TD generators.
-- Coordinate-first polarization calls return ordinary `(sample, 2)` plus/cross
-  matrices. Series prototypes return series with `(:plus, :cross)` channels:
-  FD output uses epoch zero; TD output preserves peak-relative epoch and spacing.
-- TD `dt` and uniform `times` keyword conveniences return TimeSeries. Lower-level
-  mode APIs may retain native irregular grids; do not automatically FFT between domains.
+- Callers use only `hphc`, `hphc!` and `FourierTransformed`; the argument type
+  (`SpectralGrid`/`FrequencySeries`, `TimeGrid`/`TimeSeries`, or no grid for the
+  model span) names the domain. Grids return `(sample, 2)` plus/cross matrices;
+  series return series with `(:plus, :cross)` channels: FD output uses epoch zero,
+  TD output preserves the series' times, start and reference.
+- Backend hooks (`hphc_fd`, `hphc_td`, `hphc_fd!`, `hphc_td!`) are public, unexported
+  and take raw coordinates; they never wrap series and never transform. Mutating
+  calls check the destination explicitly, evaluate once and return it.
+- Never FFT implicitly: a bare generator evaluates only its native domains, else
+  `ArgumentError`. `FourierTransformed(g)` is the opt-in; it wraps exactly one
+  single-domain generator and runs every FFT through GWSeries (no FFTW dependency
+  here). Lower-level mode APIs may retain native irregular grids.
 - Preserve ordered, unique signed mode labels and `(sample, mode)` storage.
   FD modes provide both positive and negative frequency branches; assembly must
   not infer symmetry between signed modes. Modes exclude observer inclination.

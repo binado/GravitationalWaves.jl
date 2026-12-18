@@ -26,7 +26,7 @@ end
                 mass_1 = x[1], mass_2 = x[2], a_1 = x[3], a_2 = x[4],
                 luminosity_distance = 500.0, theta_jn = 0.4, phase = 0.2,
             )
-            h = hphc_fd(AD_GRID, p, generator)
+            h = hphc(AD_SPECTRAL_GRID, p, generator)
             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
         end
         # Cross component ordering, spline segments, waveform regions and cutoff bins.
@@ -47,4 +47,21 @@ end
         _, tangents = Mooncake.value_and_gradient!!(cache, isco_loss, [a])
         @test tangents[2][1] ≈ ForwardDiff.derivative(FrequencyDomainWaveforms.xas_isco, a) rtol = 1.0e-10
     end
+end
+
+@testitem "FourierTransformed IMRPhenomD Jacobian (FD → TD)" tags = [:integration, :ad, :slow] setup = [Common] begin
+    using AbstractWaveformsTests
+    using ADTypes: AutoForwardDiff, AutoMooncake
+    using FFTW: FFTW
+    using Mooncake: Mooncake
+
+    w = FourierTransformed(IMRPhenomD(; minimum_frequency = 20.0, maximum_frequency = 200.0))
+    p = default_cases()["bbh_aligned"]
+    x, scales = scaled_coordinates(p)
+    # 1 s at 512 Hz, peak-relative.
+    grid = TimeGrid(-0.75, 1 / 512, 512)
+    test_waveform_jacobian(
+        w, x, fd_adapter(p, scales); grid,
+        backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)), rtol = 1.0e-8, fd_rtol = 1.0e-5,
+    )
 end

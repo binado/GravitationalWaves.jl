@@ -90,6 +90,15 @@ end
     @test channels(sampled) == (:plus, :cross)
     @test times(sampled) == times(prototype)
     @test hphc(TimeGrid(times(prototype)), p, g) == evaluated
+    g.calls[] = 0
+    single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
+    @test_throws "hphc(series" hphc_td(single, p, g)
+    @test_throws "hphc(series" hphc_td(single, p, FourierTransformed(g))
+    @test_throws ArgumentError hphc(prototype, p, g; times = reverse(t))
+    @test_throws ArgumentError hphc(p, g; dt = 1.0, times = t)
+    @test_throws ArgumentError hphc!(buffer, TimeGrid(times(prototype)), p, g; times = t[1:3])
+    @test buffer == evaluated
+    @test g.calls[] == 0
     @test out[:, 1] ≈ real.(direct)
     @test out[:, 2] ≈ -imag.(direct)
     order = (3, 1, 4, 2)

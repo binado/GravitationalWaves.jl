@@ -10,6 +10,7 @@ the libraries are configured. Creating an `LALWaveformGenerator` loads them.
 
 ```julia
 using LALWaveforms
+using GWSeries: SpectralGrid
 
 generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
 grid = SpectralGrid(0.0:0.25:1024.0)  # A band such as 20.0:0.25:1024.0 also works when aligned with DC.

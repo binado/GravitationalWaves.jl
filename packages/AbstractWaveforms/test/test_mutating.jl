@@ -101,6 +101,8 @@ end
     @test_throws ArgumentError hphc!(referenced, p, g)
     td = TimeSeries(zeros(5, 2); sampling_interval = 0.5, channels = (:h1, :l1))
     @test_throws ArgumentError hphc!(td, p, g)
+    @test_throws ArgumentError hphc!(started, SpectralGrid(0.0:1.0:4.0), p, g)
+    @test_throws ArgumentError hphc!(td, td, p, g)
     univariate = TimeSeries(zeros(5); sampling_interval = 0.5, channel = :plus)
     @test_throws ArgumentError hphc!(univariate, p, g)
     @test g.calls[] == 0

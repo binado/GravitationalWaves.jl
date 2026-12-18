@@ -191,7 +191,8 @@ apply_taper(::Nothing, ht::TimeSeries) = ht
 function apply_taper(taper::NTuple{2, Float64}, ht::TimeSeries)
     # Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
     window = PlanckWindow(ht; start_width = taper[1], end_width = taper[2])
-    return apply_window(window, ht)
+    # Rebuilding a series is inferred as `Union{DimArray, TimeSeries}`; same grid, so a series.
+    return apply_window(window, ht)::TimeSeries
 end
 
 # TD → FD on the band `f` of an `n`-sample real FFT grid.

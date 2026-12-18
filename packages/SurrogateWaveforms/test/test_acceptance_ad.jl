@@ -1,3 +1,4 @@
+# fatou-ignore-file unused-import: imports serve @testitem scopes via the Setup snippet
 using TestItems
 
 @testsnippet Setup_acceptance_ad begin

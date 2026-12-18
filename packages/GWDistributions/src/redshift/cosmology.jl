@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, E, FlatLCDM, H₀, age, lookback_time, Ωₘ
+using BackgroundCosmology: AbstractCosmology, E, FlatLCDM, H₀, age, Ωₘ
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,

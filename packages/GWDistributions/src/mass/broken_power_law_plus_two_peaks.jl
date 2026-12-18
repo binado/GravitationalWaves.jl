@@ -390,7 +390,6 @@ function Random.rand(rng::AbstractRNG, d::DefaultBBHPrimaryMass)
         m1 < d.m_high || continue
         rand(rng) <= planck_taper(m1, d.m1_low, d.δm1) && return m1
     end
-    return
 end
 
 function _rand_q_power(rng::AbstractRNG, βq::Real, q_low::Real)
@@ -409,7 +408,6 @@ function _rand_q(rng::AbstractRNG, d::DefaultBBHMassPair, m1::Real)
         q = _rand_q_power(rng, d.βq, q_low)
         rand(rng) <= planck_taper(q * m1, d.m2_low, d.δm2) && return q
     end
-    return
 end
 
 function Random.rand(rng::AbstractRNG, d::DefaultBBHMassPair)

@@ -193,11 +193,7 @@ end
     Common,
     Setup_arrays,
 ] begin
-    using GWMatchedFiltering:
-        whiten,
-        complex_inner_product,
-        noise_weighted_inner_product,
-        optimal_snr_squared
+    using GWMatchedFiltering: whiten, complex_inner_product, optimal_snr_squared
     rng = Xoshiro(11)
     df = 0.25
     draws = 20_000

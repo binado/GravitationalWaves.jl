@@ -1,3 +1,4 @@
+# fatou-ignore-file unused-import: imports load the Mooncake/FFTW backends the test items use
 using TestItems
 
 @testitem "Turing likelihood contribution" tags = [:integration] begin

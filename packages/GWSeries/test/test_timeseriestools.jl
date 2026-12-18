@@ -34,6 +34,7 @@ end
 
 @testitem "TimeseriesTools multichannel analysis" setup = [Common] begin
     import TimeseriesTools as TT
+    # fatou-ignore unused-import: loading DSP registers the filter methods used below
     import DSP
     x = TimeSeries(
         randn(MersenneTwister(42), 256, 2);

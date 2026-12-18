@@ -6,7 +6,9 @@ using GWSeries
 using ForwardDiff
 using AbstractWaveformsTests
 using ADTypes: AutoForwardDiff, AutoMooncake
+# fatou-ignore unused-import: registers the FFT backend used below
 using FFTW: FFTW
+# fatou-ignore unused-import: registers the Mooncake backend used below
 using Mooncake: Mooncake
 
 const params = (

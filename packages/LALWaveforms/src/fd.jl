@@ -111,6 +111,7 @@ function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
         cross = copy_masked(hc[], f64, f_min, f_max, offset)
         if !g.fd_native
             # SimInspiralFD returns a series whose time origin is shifted; undo it as bilby does.
+            # fatou-ignore discouraged-function: series stays alive until destroyed in finally
             ts = unsafe_load(hp[])
             dt = 1 / ts.deltaF + (ts.epoch.gpsSeconds + ts.epoch.gpsNanoSeconds * 1.0e-9)
             time_shift!(plus, f64, f_min, f_max, dt)
@@ -143,6 +144,7 @@ end
 
 # LAL may return fewer samples than the grid (zero-pad) or more, when padded to a
 # power of two (truncate). Samples outside [f_min, f_max] are zeroed.
+# fatou-ignore discouraged-function: series is LAL-owned for the duration of this copy
 function copy_masked(series::Ptr{COMPLEX16FrequencySeries}, f, f_min, f_max, offset)
     ts = unsafe_load(series)
     seq = unsafe_load(ts.data)

@@ -809,7 +809,6 @@ end
 
 function xas_pn_amplitude(eta, delta, chi1, chi2)
     eta2 = eta * eta
-    eta3 = eta2 * eta
     A0 = 1.0
     A2 = (((-(969.0) + (1804.0 * eta)) / 672.0) * (Float64(π)^(2.0 / 3.0)))
     A3 = (

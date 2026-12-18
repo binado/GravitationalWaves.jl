@@ -17,7 +17,7 @@ orbital_x(t, ph) = (frequency(t, ph) / 2)^(2 / 3)
 merger_basis(t, alpha) = SVector(1, sech(alpha * t), sech(2alpha * t)^(1 / 7), t^2)
 
 function amplitude_model(args, chi1, chi2, qnm, ph)
-    eta, S, dchi, delta = args
+    eta, S, _, delta = args
     (; alpha, alpha2) = qnm
     pn = amplitude_pn(eta, delta, chi1, chi2)
     fac = 2eta * sqrt(16pi / 5)

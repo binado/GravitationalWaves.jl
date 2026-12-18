@@ -13,7 +13,7 @@ function test_compiled(g)
     for outputs in (enzyme_outputs, enzyme_inplace)
         # Allow scalar reads of the short parameter vector during tracing.
         forward = @allowscalar @compile outputs(x0, g)
-        reverse = @allowscalar @compile reverse_gradient(x0, g, outputs)
+        reverse_compiled = @allowscalar @compile reverse_gradient(x0, g, outputs)
         for x in cases
             input = Reactant.to_rarray(x)
             expected = enzyme_outputs(x, g)
@@ -23,7 +23,7 @@ function test_compiled(g)
                 @test all(iszero, host[iszero.(reference)])
             end
             ref = ForwardDiff.gradient(y -> enzyme_loss(y, g, enzyme_outputs), x)
-            actual = Array(reverse(input, g, outputs))
+            actual = Array(reverse_compiled(input, g, outputs))
             @test all(isfinite, actual)
             @test all(isapprox.(actual, ref; rtol = 1.0e-6, atol = 1.0e-9))
         end

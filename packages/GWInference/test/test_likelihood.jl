@@ -2,6 +2,7 @@ using TestItems
 
 @testitem "Gaussian ratio and expected information" begin
     using GWMatchedFiltering, LinearAlgebra, ForwardDiff, DifferentiationInterface
+    # fatou-ignore unused-import: loading FiniteDiff registers the AutoFiniteDiff backend
     import FiniteDiff
     import DimensionalData as DD
 

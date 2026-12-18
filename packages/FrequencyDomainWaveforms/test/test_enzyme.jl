@@ -31,6 +31,7 @@ end
 @testitem "Enzyme xas_solve reverse rule" tags = [:integration, :ad] setup = [Common] begin
     import Enzyme
     import ForwardDiff
+    # fatou-ignore duplicate-include: each test item evaluates the helpers afresh
     include("enzyme_helpers.jl")
 
     @testset "N = $N" for N in (3, 4, 5)

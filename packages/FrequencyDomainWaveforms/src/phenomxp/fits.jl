@@ -252,7 +252,6 @@ function _xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, ch
     eta4 = (eta3 * eta)
     eta5 = (eta4 * eta)
     eta6 = (eta5 * eta)
-    eta7 = (eta6 * eta)
     S2 = (S * S)
     S3 = (S2 * S)
     S4 = (S3 * S)
@@ -576,7 +575,6 @@ function _xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, ch
         )
         p4_uneqSpin = (((30.484 * dchi) * delta) * eta2)
         p4 = ((p4_noSpin + p4_eqSpin) + p4_uneqSpin)
-        eta7 = (eta6 * eta)
         p5_noSpin = (
             (
                 (
@@ -841,9 +839,6 @@ function _xhm_inter_phase_colloc_pts(modeInt, eta, STotR, dchi, delta, chi1L, ch
         )
         p5_uneqSpin = (((112.714 * dchi) * delta) * eta2)
         p5 = ((p5_noSpin + p5_eqSpin) + p5_uneqSpin)
-        p6_noSpin = p5_noSpin
-        p6_eqSpin = p5_eqSpin
-        p6_uneqSpin = p5_uneqSpin
         p6 = p5
     else
         p1_noSpin = (
@@ -4234,8 +4229,6 @@ function _xhm_inter_amp_colloc_pts(modeTag, eta, STotR, dchi_half, delta, chiPN)
     eta4 = (eta1 * eta3)
     eta5 = (eta1 * eta4)
     eta6 = (eta1 * eta5)
-    S1 = STotR
-    S2 = (S1 * S1)
     chidiff1 = dchi_half
     chidiff2 = (chidiff1 * chidiff1)
     sqroot = sqrt(eta)
@@ -6181,8 +6174,6 @@ function _xhm_rd_amp_fit_coeffs(modeTag, eta, STotR, dchi_half, delta, chiPN)
     eta4 = (eta1 * eta3)
     eta5 = (eta1 * eta4)
     eta6 = (eta1 * eta5)
-    S1 = STotR
-    S2 = (S1 * S1)
     chidiff1 = dchi_half
     chidiff2 = (chidiff1 * chidiff1)
     if (modeTag == 21)

@@ -331,7 +331,6 @@ end
 # Amplitude coefficients, `ComputeIMRPhenomDAmplitudeCoefficients`; masses are ordered
 # `m1 ≥ m2` and `chi1` is the spin on `m1`.
 function phenomd_amplitude_coefficients(eta, Seta, chi1, chi2, f_rd, f_dm)
-    eta_inv = 1.0 / eta
     chi12 = chi1 * chi1
     chi22 = chi2 * chi2
     eta2 = eta * eta

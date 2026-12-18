@@ -1,3 +1,4 @@
+# fatou-ignore-file unused-import: imports serve @testitem scopes via the Setup snippet
 using TestItems
 
 @testsnippet Setup_acceptance_assembly begin
@@ -48,7 +49,6 @@ using TestItems
         p,
         ::ADQuadrupole,
     )
-        n = length(f)
         amp = [p.x[1] * fi + p.x[2] for fi in f]
         phase = [p.x[3] * fi + p.x[4] for fi in f]
         return (; amplitude = amp, phase)

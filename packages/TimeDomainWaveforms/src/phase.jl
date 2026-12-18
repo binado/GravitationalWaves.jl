@@ -70,7 +70,7 @@ function merger_phase(t, alpha, w)
 end
 
 function phase_model(args, chi1, chi2, qnm)
-    eta, S, dchi, delta = args
+    eta, _, _, delta = args
     (; ring, alpha) = qnm
     pn = omega_pn(eta, delta, chi1, chi2)
     # In the three-region model t0 calibrates only the first collocation point.

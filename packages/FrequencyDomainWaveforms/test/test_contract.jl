@@ -99,6 +99,7 @@ end
 
 @testsnippet Setup_fourier begin
     using AbstractWaveformsTests
+    # fatou-ignore unused-import: registers the FFT backend used by the contract tests
     using FFTW: FFTW
 
     const FOURIER_PARAMS = (

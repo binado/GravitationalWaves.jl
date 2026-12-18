@@ -35,7 +35,7 @@ download. Tests compare against `gwsurrogate`; generate the fixtures with
 | `FitSet`, `fit_powers!`, `eval_fit`, `fit_params` | Parametric fits (sum of `coef * prod x_j^n_j` over 7 parameters) in flat, integer-indexed storage. |
 | `DynamicsSurrogate`, `load_dynamics`, `dynamics` | The 11-variable precession ODE: RK4 start-up then variable-step AB4 on the fixed node grid, forward and backward from `t_ref`, with per-step renormalization. Allocation-light (`SVector` state) and about 0.5 ms per trajectory. |
 | `PrecessingSurrogate`, `load_surrogate`, `inertial_modes`, `mode_sum` | The full pipeline: dynamics interpolated onto the coorbital grid, coorbital modes, Wigner-D rotation into the inertial frame, spline resampling and the `₋₂Y_ℓm` sum. |
-| `PrecessingGenerator`, `hphc_td` | SI-unit `h₊`, `h×` from total mass, distance, mass ratio, spin vectors, inclination and reference phase. |
+| `PrecessingGenerator` | SI-unit `h₊`, `h×` from total mass, distance, mass ratio, spin vectors, inclination and reference phase. |
 | `t_ref_from_omega` | Reference time from an orbital frequency by linear interpolation between nodes. Only C⁰: its derivative jumps at every node crossing, so fix `t_ref` for gradient-based work. |
 | `CoorbitalSurrogate`, `load_coorbital`, `coorbital_modes` | Coorbital-frame modes from node fits and the empirical-interpolation basis; v2 blends two time subdomains with stored masks. |
 
@@ -106,8 +106,9 @@ modes in the LAL source frame at the reference epoch; `init_orbphase` and `init_
 retain their existing frame interpretation. Modes exclude both `inclination` and `phi_ref`.
 The observer convention is `(theta, phi) = (inclination, π/2 - phi_ref)`.
 
-`hphc_td` uses shared harmonic assembly and requires `dt` or a uniform `times` range and returns a two-channel TimeSeries instead of `(t, hplus, hcross)`
-result. `inertial_modes`, `mode_sum(modes, ell_max, inclination, phi_ref)`, and `sylm_m2`
+Polarizations use shared harmonic assembly through `AbstractWaveforms.hphc`.
+`AbstractWaveforms.hphc(params, generator; dt)` returns a two-channel TimeSeries on the model's own
+span instead of a `(t, hplus, hcross)` result. `inertial_modes`, `mode_sum(modes, ell_max, inclination, phi_ref)`, and `sylm_m2`
 remain available. The generator reports precessing spin support and differentiable evaluation;
 its frequency accessors return `f_ref`, `f_low`, and `nothing` for the upper bound.
 It does not provide FD modes or arbitrary mode-array selection.
@@ -118,12 +119,15 @@ harmonic assembly separately from generation and compare the previous Wigner-D s
 For assembled strain use `times(h)`, `h[:, :plus]`, and `h[:, :cross]` from GWSeries.
 Lower-level `waveform_modes_td` and `inertial_modes` retain native irregular grids.
 
-`generator(times, params)` or `hphc_td(times, params, generator)` returns an ordinary matrix with
-plus/cross columns and supports the same time coordinates as `waveform_modes_td`.
-`generator(prototype::TimeSeries, params)` returns a TimeSeries on the
-prototype's peak-relative time grid with channels `(:plus, :cross)`. The existing
-`hphc_td(generator, params; dt=...)` and `times=uniform_range` conveniences still
-return TimeSeries. Detector GPS arrival-time placement is separate from these calls.
+`AbstractWaveforms.hphc(TimeGrid(times), params, generator)` returns an ordinary matrix with
+plus/cross columns on uniform peak-relative times. `AbstractWaveforms.hphc(series::TimeSeries, params, generator)`
+returns a TimeSeries on the series' peak-relative time grid with channels `(:plus, :cross)`.
+`AbstractWaveforms.hphc!` writes either result into an existing matrix or `(:plus, :cross)`
+TimeSeries; it evaluates once and copies, since there is no native in-place kernel.
+Irregular times, as supported by `waveform_modes_td`, use the qualified hook
+`SurrogateWaveforms.hphc_td(times, params, generator)`, which returns a matrix. To evaluate on a
+`SpectralGrid`, wrap the generator in `AbstractWaveforms.FourierTransformed`.
+Detector GPS arrival-time placement is separate from these calls.
 
 ## Local acceptance tests
 

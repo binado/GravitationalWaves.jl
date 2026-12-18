@@ -47,7 +47,7 @@ end
             end
             settings = LALWaveformGenerator(c["approximant"]; kw...)
 
-            h = hphc_fd(f, params, settings)
+            h = hphc(SpectralGrid(f), params, settings)
             rtol = Float64(get(c, "rtol", spec["default_rtol"]))
             @test isapprox(h[:, 1], ref["plus"]; rtol)
             @test isapprox(h[:, 2], ref["cross"]; rtol)

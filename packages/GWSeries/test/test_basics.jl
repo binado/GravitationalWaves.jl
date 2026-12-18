@@ -22,3 +22,23 @@ end
     out .= 2 .* a
     @test parent(out) == 2 .* a
 end
+
+@testitem "SpectralGrid wraps a frequency range" setup = [Common] begin
+    f = 0.0:0.25:4.0
+    g = SpectralGrid(f)
+    @test parent(g) === f
+    @test start_time(g) == 0.0 && reference_time(g) == 0.0
+    @test time_samples(g) === nothing
+    @test g == SpectralGrid(0.25, length(f), 0.0, nothing)
+    # A band above DC keeps its origin and records its metadata.
+    band = 1.0:0.25:3.0
+    h = SpectralGrid(band; start = -2.0, reference = 1.0e9, time_samples = 32)
+    @test parent(h) === band
+    @test start_time(h) == -2.0 && reference_time(h) == 1.0e9 && epoch(h) == 1.0e9 - 2.0
+    @test time_samples(h) == 32
+    @test h == SpectralGrid(0.25, length(band), -2.0, 32; minimum_frequency = 1.0, reference = 1.0e9)
+    # Other range types are wrapped as given.
+    r = range(0.0, 8.0; length = 33)
+    @test parent(SpectralGrid(r)) === r
+    @test parent(SpectralGrid(0:4)) === 0:4
+end

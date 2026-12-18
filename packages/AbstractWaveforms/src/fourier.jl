@@ -1,5 +1,3 @@
-# fatou-ignore-file undefined-name: TimeDomain and FrequencyDomain come from the @enum in
-# AbstractWaveforms.jl, which Fatou does not model.
 """
     FourierTransformed(generator; taper = nothing) <: AbstractWaveformGenerator
 

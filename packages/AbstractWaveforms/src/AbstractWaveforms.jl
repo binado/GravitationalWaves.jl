@@ -1,5 +1,3 @@
-# fatou-ignore-file undefined-name: TimeDomain and FrequencyDomain are defined by the @enum on
-# WaveformDomain below, and Fatou does not model macro-generated names.
 """
     AbstractWaveforms
 
@@ -34,7 +32,7 @@ using GWSeries:
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td
-export domain, WaveformDomain, TimeDomain, FrequencyDomain
+export domain, AbstractDomain, TimeDomain, FrequencyDomain
 export hphc,
     hphc!,
     FourierTransformed,
@@ -264,11 +262,17 @@ Falls back to `false`.
 supports_mode_array(::AbstractWaveformGenerator) = false
 supports_mode_array(::AlignedSpinQuadrupolarWaveformGenerator) = false
 
-"""Output domain of a waveform generator."""
-@enum WaveformDomain TimeDomain FrequencyDomain
+"""Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
+abstract type AbstractDomain end
+
+"""Time-domain output."""
+struct TimeDomain <: AbstractDomain end
+
+"""Frequency-domain output."""
+struct FrequencyDomain <: AbstractDomain end
 
 """
-    domain(generator) -> WaveformDomain
+    domain(generator) -> Type{<:AbstractDomain}
 
 Return `TimeDomain` or `FrequencyDomain`. Wrapping the generator in
 [`FourierTransformed`](@ref) reverses the output domain.

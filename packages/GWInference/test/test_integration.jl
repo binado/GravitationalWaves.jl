@@ -50,3 +50,39 @@ end
     Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
     @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
 end
+
+@testitem "Wrapped PhenomT network" tags = [:integration] begin
+    using AbstractWaveforms, GWDetectors, GWSeries, TimeDomainWaveforms, GWMatchedFiltering
+    using ForwardDiff, LinearAlgebra
+    import FiniteDiff
+    using FFTW: FFTW
+
+    # A 4 s segment at 512 Hz; the band starts above DC and records the segment length.
+    grid = SpectralGrid(20.0:0.25:256.0; reference = 1126259460.0, time_samples = 2048)
+    g = FourierTransformed(IMRPhenomT(reference_frequency = 30.0))
+    network = (detectors.H1, detectors.L1)
+    model = DetectorSignal(g, network, grid)
+    θ = (;
+        mass_1 = 36.0, mass_2 = 29.0, chi_1 = 0.1, chi_2 = -0.1, luminosity_distance = 500.0,
+        theta_jn = 0.4, phase = 1.3, ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25,
+    )
+    data = model(θ)
+    @test size(data) == (length(grid), 2)
+    @test all(isfinite, data) && !iszero(data)
+    pol = hphc(grid, θ, g)
+    for (i, d) in pairs(network)
+        @test data[:, i] == project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
+    end
+    # A series prototype keeps the recorded length the transform needs; a bare range has none.
+    prototype = FrequencySeries(data, grid, (:H1, :L1))
+    @test DetectorSignal(g, network, prototype)(θ) == data
+    @test_throws ArgumentError DetectorSignal(g, network, parent(grid); start_time = 0.0, reference_time = reference_time(grid))(θ)
+
+    metric = NoiseMetric(fill(1.0e23, length(grid), 2), step(grid))
+    ℓ = GaussianLikelihood(model, prototype, metric)
+    loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
+    x = [35.8, 1.2]
+    @test ForwardDiff.gradient(loss, x) ≈ FiniteDiff.finite_difference_gradient(loss, x) rtol = 1.0e-5
+    Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
+    @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
+end

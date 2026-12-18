@@ -58,6 +58,10 @@ function physical_rfft(a::AbstractVecOrMat{<:Real}, dt::Real)
     require_backend(a, false)
     return AbstractFFTs.rfft(a, 1) .* dt
 end
+function physical_irfft(a::AbstractVecOrMat{<:Complex}, n::Integer, scale::Real)
+    require_backend(a, true)
+    return AbstractFFTs.irfft(a, n, 1) .* scale
+end
 
 # Plan scales follow the storage precision, so a Float32 plan does not widen to Float64 and
 # narrow again on every application. Other metadata types (dual numbers) pass through.
@@ -83,10 +87,7 @@ AbstractFFTs.irfft(s::FrequencySeries) = AbstractFFTs.irfft(s, inverse_length(s,
 function AbstractFFTs.irfft(s::FrequencySeries, n::Integer, dims = 1)
     transform_dims(s, dims)
     check_fourier_domain(s; nsamples = n)
-    spectrum = complex.(parent(s))
-    require_backend(spectrum, true)
-    a = AbstractFFTs.irfft(spectrum, n, 1)
-    a .*= n * frequency_spacing(s)
+    a = physical_irfft(complex.(parent(s)), n, n * frequency_spacing(s))
     return TimeSeries(a, inverse_metadata(s, n), Validated())
 end
 # DimensionalData's AbstractFFTs methods apply an absolute-epoch phase and drop the series

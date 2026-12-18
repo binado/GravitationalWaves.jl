@@ -342,21 +342,22 @@ coefficients only. PSDs and ASDs have their own normalization.
 infers an even length and treats the first stored bin as DC. Restore missing
 bins before exchanging a spectrum for inversion.
 
-## Differentiating the forward Fourier transform
+## Differentiating the Fourier transforms
 
-The allocating `to_frequencydomain(::TimeSeries)` / `rfft(::TimeSeries)` path
-supports sample derivatives with ForwardDiff, or Mooncake together with
+The allocating `to_frequencydomain(::TimeSeries)` / `rfft(::TimeSeries)` path and
+the inverse `to_timedomain(::FrequencySeries)` / `irfft(::FrequencySeries)` path
+support sample derivatives with ForwardDiff, or Mooncake together with
 ChainRulesCore. Load an FFT backend (for example FFTW) separately. Metadata,
 window construction, and transform configuration remain fixed. ForwardDiff
 transforms the primal and tangent arrays with the same FFT; the Mooncake extension
 reuses AbstractFFTs' ChainRules pullback, including one-sided endpoint weights.
 Mooncake's bridge currently supports dense Float32/Float64 sample matrices with
-matching spacing precision. Inverse transforms and mutable prepared-plan AD are
+matching spacing precision. Mutable prepared-plan AD is
 not covered by this contract. See `just test-integration-series` for validation.
 
 ## Local acceptance tests
 
-Physical Fourier gradients are compared with explicit DFTs across odd/even lengths, multiple channels, DC/interior/final bins, cotangents, and prepared-gradient reuse. The unrecorded-spectrum metadata regression also runs here.
+Physical forward and inverse Fourier gradients are compared with explicit DFTs across odd/even lengths, multiple channels, DC/interior/final bins, cotangents, and prepared-gradient reuse. The unrecorded-spectrum metadata regression also runs here.
 
 From the repository root, run `just test-integration-series`. These `:integration` items are excluded
 from default `Pkg.test()` and CI. See the [selection and SNR conventions](../../README.md#development-and-tests).

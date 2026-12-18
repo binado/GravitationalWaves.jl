@@ -38,8 +38,8 @@ struct DetectorSignal{G, N <: Tuple, S <: SpectralGrid}
     end
 end
 
-DetectorSignal(g, network::Tuple, f::AbstractRange; start_time, reference_time = 0.0) =
-    DetectorSignal(g, network, SpectralGrid(f; start = start_time, reference = reference_time))
+DetectorSignal(g, network::Tuple, f::AbstractRange; start_time, reference_time = 0.0, time_samples = nothing) =
+    DetectorSignal(g, network, SpectralGrid(f; start = start_time, reference = reference_time, time_samples))
 DetectorSignal(g, network::Tuple, s::FrequencySeries) =
     DetectorSignal(g, network, SpectralGrid(frequencies(s); start = start_time(s), reference = reference_time(s), time_samples = time_samples(s)))
 

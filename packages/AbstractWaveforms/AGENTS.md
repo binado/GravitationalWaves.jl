@@ -14,7 +14,8 @@ AbstractWaveforms owns the shared frequency- and time-domain waveform-generator 
   and take raw coordinates; they never wrap series and never transform. Mutating
   calls check the destination explicitly, evaluate once and return it.
 - `FourierTransformed(g)` always reverses the output domain. Run FFTs through
-  GWSeries. Keep explicit `time_samples` for odd lengths and truncated bands.
+  GWSeries. Time to frequency requires explicit
+  `time_samples`; never infer it from the band.
   Lower-level modes may retain native irregular sampling.
 - Preserve ordered, unique signed mode labels and `(sample, mode)` storage.
   FD modes provide both positive and negative frequency branches; assembly must

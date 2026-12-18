@@ -73,10 +73,11 @@ end
     for (i, d) in pairs(network)
         @test data[:, i] == project_fd(pol, θ, d; frequencies = parent(grid), start_time = start_time(grid), reference_time = reference_time(grid))
     end
-    # The band ends at Nyquist, so the inferred even length matches the prototype.
     prototype = FrequencySeries(data, grid, (:H1, :L1))
     @test DetectorSignal(g, network, prototype)(θ) == data
-    @test DetectorSignal(g, network, parent(grid); start_time = 0.0, reference_time = reference_time(grid))(θ) == data
+    ranged = (; start_time = 0.0, reference_time = reference_time(grid))
+    @test DetectorSignal(g, network, parent(grid); ranged..., time_samples = time_samples(grid))(θ) == data
+    @test_throws "FFT length" DetectorSignal(g, network, parent(grid); ranged...)(θ)
     @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)
 
     metric = NoiseMetric(fill(1.0e23, length(grid), 2), step(grid))

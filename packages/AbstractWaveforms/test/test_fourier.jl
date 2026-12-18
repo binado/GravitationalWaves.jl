@@ -125,10 +125,9 @@ end
 
         full = range(0.0; step = fs / n, length = n ÷ 2 + 1)
         @test isapprox(parent(hphc(full, P, w; time_samples = n)), analytic_fd(full, P); atol = 1.0e-10)
-        if iseven(n)
-            @test hphc(full, P, w) == hphc(full, P, w; time_samples = n)
-            @test time_samples(hphc(full, P, w)) == n
-        end
+        # Never inferred from the band, even one ending at Nyquist.
+        @test_throws "FFT length" hphc(full, P, w)
+        @test_throws "FFT length" hphc!(zeros(ComplexF64, length(f), 2), f, P, w)
     end
 end
 
@@ -215,7 +214,7 @@ end
     @test hphc(t, P, td) isa TimeSeries
     @test hphc(t, P, v) isa TimeSeries
     @test hphc(f, P, fd) isa FrequencySeries
-    @test hphc(f, P, w) isa FrequencySeries
+    @test hphc(f, P, w; time_samples = 1024) isa FrequencySeries
     @test_throws "explicit output coordinates" hphc(P, w; dt = 1 / fs)
     @test_throws "explicit output coordinates" hphc(P, v; dt = 1 / fs)
 end
@@ -259,9 +258,13 @@ end
     f = range(0.0; step = fs / 512, length = 257)
     @test_throws "more than the 512 time samples" hphc(f, P, w; time_samples = 512)
     @test_throws DimensionMismatch hphc(f, P, w; time_samples = 256)
+    unrecorded = FrequencySeries(zeros(ComplexF64, length(f), 2), f, (:plus, :cross))
+    @test_throws "FFT length" hphc!(unrecorded, P, w)
+    off_bin = range(10.5 * fs / 512; step = fs / 512, length = 20)
+    @test_throws ArgumentError hphc(off_bin, P, w; time_samples = 512)
     @test_throws "taper widths must fit" hphc(band_frequencies(4096), P, FourierTransformed(PulseTD(); taper = (0.5, 0.5)); time_samples = 4096)
     opaque = FourierTransformed(OpaqueTD())
-    @test_throws "no AbstractFFTs backend" hphc(0.0:1.0:8.0, P, opaque)
+    @test_throws "no AbstractFFTs backend" hphc(0.0:1.0:8.0, P, opaque; time_samples = 16)
 end
 
 @testitem "FD → TD errors" setup = [Common, FourierMocks] begin
@@ -353,4 +356,14 @@ end
 
     @test_throws ArgumentError hphc(TimeGrid(t), P, w)
     @test_throws ArgumentError hphc(grid, P, v)
+end
+
+@testitem "validate_parameters receives the inner generator's coordinates" setup = [Common, FourierMocks] begin
+    v = FourierTransformed(Dummy(nothing))
+    t = range(-0.5; step = 1 / 1024, length = 1024)
+    # `Dummy` checks a frequency grid from DC, which these times are not.
+    @test validate_parameters(t, (;), v) === nothing
+    @test_throws ArgumentError validate_parameters(reverse(t), (;), v)
+    w = FourierTransformed(PulseTD())
+    @test_throws ArgumentError validate_parameters(-1.0:1.0:4.0, P, w)
 end

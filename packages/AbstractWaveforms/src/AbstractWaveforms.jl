@@ -43,7 +43,7 @@ and can specialize [`validate_parameters`](@ref).
 Aligned-spin quadrupole backends can instead subtype
 [`AlignedSpinQuadrupolarWaveformGenerator`](@ref) and implement [`amplitude_phase_fd`](@ref)
 to inherit polarization assembly. Higher-mode backends can subtype
-[`HigherModesWaveformGenerator`](@ref) and implement modes in either domain.
+[`HigherModesWaveformGenerator`](@ref) and implement modes in the generator's [`domain`](@ref).
 """
 abstract type AbstractWaveformGenerator end
 
@@ -394,12 +394,19 @@ function hphc!(out::AbstractMatrix, x::AbstractVector{<:Real}, params, g::Abstra
     check_grid(x, g)
     r = coordinates(x)
     if domain(g) == FrequencyDomain
-        isempty(kwargs) || throw(ArgumentError("native frequency-domain hphc! takes no keyword arguments"))
+        check_frequencies(r; kwargs...)
         hphc_fd!(out, r, params, g)
     else
+        TimeGrid(r)
         hphc_td!(out, r, params, g; kwargs...)
     end
     return out
+end
+
+# The checks `hphc` gets from building its result grid.
+function check_frequencies(f; time_samples = nothing)
+    SpectralGrid(f; time_samples)
+    return nothing
 end
 
 function hphc!(out::FrequencySeries, params, g::AbstractWaveformGenerator)

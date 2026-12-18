@@ -20,8 +20,9 @@ using AbstractWaveforms: AbstractWaveformGenerator, check_frequency_grid, freque
     FourierTransformed
 import AbstractWaveforms: domain, TimeDomain, FrequencyDomain
 import AbstractWaveforms: hphc_fd, validate_parameters, approximant, reference_frequency, minimum_frequency,
-    maximum_frequency, spin_support, supports_mode_array, is_differentiable, supports_frequency_domain,
-    supports_time_domain, supports_tides, supports_amplitude_phase
+    maximum_frequency, spin_support, supports_mode_array, is_differentiable,
+    supports_tides, supports_amplitude_phase
+using AbstractWaveforms: supports_frequency_domain, supports_time_domain
 using Libdl
 using Preferences
 

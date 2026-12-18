@@ -55,6 +55,25 @@ end
     end
 end
 
+@testitem "uniformity tolerance follows the input precision" setup = [Common] begin
+    td = GridProbe(TimeDomain)
+    for t in (collect(1.0e9 .+ (0:4095) ./ 4096), collect(0.0f0:0.1f0:100.0f0))
+        @test size(hphc(t, (;), td), 1) == length(t)
+    end
+end
+
+@testitem "hphc! rejects the coordinates hphc rejects" setup = [Common] begin
+    out = zeros(ComplexF64, 9, 2)
+    fd = GridProbe(FrequencyDomain)
+    td = GridProbe(TimeDomain)
+    for (x, g) in ((4:-0.5:0, fd), (-4.0:1.0:4.0, fd), (fill(2.0, 9), fd), (4:-0.5:0, td))
+        @test_throws ArgumentError hphc(x, (;), g)
+        @test_throws ArgumentError hphc!(out, x, (;), g)
+    end
+    @test fd.seen[] === nothing && td.seen[] === nothing
+    @test hphc!(out, 0:0.5:4, (;), fd; time_samples = 32) === out
+end
+
 @testitem "Aqua" setup = [Common, Setup_modes] begin
     Aqua.test_all(AbstractWaveforms)
 end

@@ -6,7 +6,7 @@ ForwardDiff and Mooncake.
 
 **Status: coorbital waveform and dynamics surrogates.** The package holds the kernels, the
 coorbital-frame waveform surrogate and the dynamics surrogate of NRSur7dq4 and NRSur7dq4v2; the
-inertial-frame assembly and the public waveform generator follow. The model is time-domain, so the first release returns time-domain modes on a
+`PrecessingGenerator` assembles them in the inertial frame. The model is time-domain, so the first release returns time-domain modes on a
 fixed time grid.
 
 ```julia

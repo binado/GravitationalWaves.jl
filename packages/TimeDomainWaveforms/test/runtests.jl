@@ -105,15 +105,15 @@ end
 @testset "FourierTransformed PhenomT" begin
     for g in (generator, higher), taper in (nothing, (0.2, 0.0))
         w = FourierTransformed(g; taper)
-        test_fourier_transformed_contract(w; params, grid = spectral)
-        h = hphc(spectral, params, w)
+        test_fourier_transformed_contract(w; params, grid = spectral, time_samples = 8192)
+        h = hphc(spectral, params, w; time_samples = 8192)
         @test h ≈ explicit_band(w, spectral, params)
-        @test hphc(spectral, CBCParameters(params), w) == h
+        @test hphc(spectral, CBCParameters(params), w; time_samples = 8192) == h
         @test domain(w) == FrequencyDomain
         @test_throws ArgumentError hphc(params, w; dt = 1 / 4096)
     end
     # The model span (about 0.8 s here) must fit in the segment.
-    @test_throws ArgumentError hphc(16.0:2.0:1024.0, params, FourierTransformed(generator))
+    @test_throws ArgumentError hphc(16.0:2.0:1024.0, params, FourierTransformed(generator); time_samples = 1024)
 end
 
 binary_parameters(x) = (; mass_1 = x[1], mass_2 = x[2], chi_1 = x[3], chi_2 = x[4], theta_jn = x[5], phase = x[6], luminosity_distance = x[7])

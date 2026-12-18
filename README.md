@@ -120,7 +120,7 @@ an [optional Reactant extension](packages/FrequencyDomainWaveforms#enzyme-and-re
 using FrequencyDomainWaveforms, GWSeries
 
 generator = IMRPhenomD()
-h = hphc(0.0:0.25:1024.0, params, generator)  # plus/cross columns
+h = hphc(0.0:0.25:1024.0, params, generator)  # FrequencySeries of plus and cross
 ```
 
 Both packages implement the interface of [`AbstractWaveforms`](packages/AbstractWaveforms): a concrete

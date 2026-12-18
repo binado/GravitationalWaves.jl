@@ -107,7 +107,7 @@ end
     @test_throws MethodError hphc!(zeros(ComplexF64, length(f), 2), f, (30.0, 30.0), Dummy(nothing))
     @test_throws MethodError hphc_fd!(zeros(ComplexF64, length(f), 2), f, (30.0, 30.0), Dummy(nothing))
     @test_throws MethodError hphc_td!(zeros(5, 2), 0.0:1.0:4.0, (1.0,), TimeOnly())
-    @test_throws "takes no keyword arguments" hphc!(zeros(ComplexF64, length(f), 2), f, (; mass_1 = 30.0), Dummy(nothing); scale = 2.0)
+    @test_throws MethodError hphc!(zeros(ComplexF64, length(f), 2), f, (; mass_1 = 30.0), Dummy(nothing); scale = 2.0)
     @test_throws InexactError hphc!(zeros(length(f), 2), f, (; mass_1 = 30.0), Dummy(nothing))
 end
 

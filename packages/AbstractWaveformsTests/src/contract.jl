@@ -1,7 +1,7 @@
 using Test
 using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd, frequency_bounds
 
-# Shared checks for every `AbstractWaveformGenerator`, evaluated through `hphc` and `hphc!`.
+# Shared checks for frequency-domain generators, evaluated through `hphc` and `hphc!`.
 #
 # `params` must be valid for `g`, `f` a valid frequency range, and the support of `g` must lie
 # inside `f` with some of it strictly inside, so the masking can be checked on both sides.
@@ -216,6 +216,7 @@ function test_fourier_transformed_contract(w; params, grid, kwargs...)
         @test domain(w) != domain(w.generator)
         @test !supports_mode_array(w) && !supports_amplitude_phase(w)
         @test is_differentiable(w) isa Bool
+        @test validate_parameters(grid, params, w) === nothing
         h = hphc(grid, params, w; kwargs...)
         @test size(h) == (length(grid), 2)
         @test channels(h) == (:plus, :cross)

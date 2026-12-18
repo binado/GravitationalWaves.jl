@@ -2,7 +2,8 @@
     HigherModesWaveformGenerator <: AbstractWaveformGenerator
 
 Generator exposing fixed-frame spin-weight -2 modes through [`waveform_modes_td`](@ref)
-or [`waveform_modes_fd`](@ref), inheriting polarization assembly in the supported domain.
+or [`waveform_modes_fd`](@ref), inheriting polarization assembly. [`domain`](@ref) selects
+the one [`hphc`](@ref) evaluates.
 No transform between domains is implied. Backends document their frame and reference phase.
 """
 abstract type HigherModesWaveformGenerator <: AbstractWaveformGenerator end

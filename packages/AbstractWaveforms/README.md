@@ -37,13 +37,14 @@ output. All transforms use GWSeries and require a loaded AbstractFFTs backend.
 using FFTW
 
 w = FourierTransformed(model; taper = (0.2, 0.0))
-H = hphc(f, params, w)
+H = hphc(f, params, w; time_samples = 8192)  # f must lie below 1/(2 dt)
 band = hphc(20.0:0.25:512.0, params, w; time_samples = 8192)
-h = hphc(t, params, FourierTransformed(g))
+long = range(-3.5; step = 1 / 4096, length = 16384)  # longer than the signal
+h = hphc(long, params, FourierTransformed(g))
 ```
 
-For time to frequency, the last frequency defaults to Nyquist for an even FFT.
-Supply `time_samples = N` for an odd length or a band ending below Nyquist.
+Time to frequency requires the FFT length `N`, as `time_samples = N` or recorded in a
+`SpectralGrid`, because a band alone does not determine the sampling rate.
 The model span must fit in `N` samples at `dt = 1/(N * step(f))`. The wrapper
 optionally applies a Planck taper (start and end widths in seconds), zero-pads,
 transforms and references the phase to merger at zero. Bins outside the model
@@ -55,16 +56,17 @@ wraps around. Both directions require explicit coordinates.
 
 `validate_parameters(f, params, generator)` checks FD inputs where supported and returns `nothing`
 on success. Run it on the host before evaluating a native FD waveform. The generic fallback
-accepts everything.
+accepts everything. For a `FourierTransformed` model, pass the coordinates you pass to
+`hphc`; the inner validator receives their dual.
 
 Every generator provides `approximant`, `reference_frequency`, `minimum_frequency` and `maximum_frequency`.
-Capability queries include `supports_frequency_domain`, `supports_time_domain`, `supports_tides`,
+Capability queries include `domain`, `supports_frequency_domain`, `supports_time_domain`, `supports_tides`,
 `supports_amplitude_phase`, `spin_support` (`:none`, `:aligned` or `:precessing`), `supports_mode_array`
 and `is_differentiable`. The AD query refers to allocating evaluation with fixed grids and model
 configuration. Each backend documents its supported AD engines and parameter coordinates.
 
 The [AbstractWaveformsTests](../AbstractWaveformsTests) package provides shared contract checks,
-including `test_generator_contract(g; params, f)`.
+including `test_generator_contract(g; params, f)` for frequency-domain generators.
 
 MIT; see [LICENSE](LICENSE).
 
@@ -92,14 +94,15 @@ returns a named tuple of the two real buffers. Each call overwrites the output, 
 
 ## Higher modes in either domain
 
-Subtype `HigherModesWaveformGenerator` and implement either or both:
+Subtype `HigherModesWaveformGenerator` and implement the method for `domain(generator)`:
 
 ```julia
 waveform_modes_td(generator, params; kwargs...) -> (; t, mode_indices, modes)
 waveform_modes_fd(f, params, generator) -> (; mode_indices, positive, negative)
 ```
 
-The default `hphc_td` and `hphc_fd` evaluate the corresponding method once. No automatic
+The default `hphc_td` and `hphc_fd` evaluate the corresponding method once. A second
+method, if provided, is reachable only through its qualified hook. No automatic
 FFT conversion is provided; wrap the generator in `FourierTransformed` to opt in. Modes are standard spin-weight -2 spherical modes in a fixed
 inertial/source frame, normalized by luminosity distance and excluding observer inclination.
 Each backend documents its frame and reference-phase convention. TD times are seconds and
@@ -131,7 +134,8 @@ Backends implement the public, unexported hooks with raw coordinates and import 
 `hphc_td(t::AbstractVector{<:Real}, params, generator; kwargs...)` (which may accept irregular
 times), the model-span `hphc_td(generator, params; dt, kwargs...)` returning a `TimeSeries`, and
 optionally the in-place `hphc_fd!`/`hphc_td!`, whose generic fallbacks check the shape,
-evaluate once and `copyto!`. Hooks never wrap series and never transform.
+evaluate once and `copyto!`. Apart from the model-span form, hooks never wrap series.
+They never transform.
 
 Define `AbstractWaveforms.domain(::MyGenerator) = FrequencyDomain` or
 `TimeDomain` for the implemented hook. Aligned-spin quadrupole generators
@@ -141,7 +145,7 @@ inherit `FrequencyDomain`.
 | --- | --- |
 | `SpectralGrid(f)` or `TimeGrid(t)` | Still accepted; the result is a series, so use `parent` for the matrix |
 | Frequency series prototype | `hphc(frequencies(s), p, g; time_samples = time_samples(s))` |
-| Time series prototype | `hphc(times(s), p, g)` |
+| Time series prototype | `hphc(TimeGrid(times(s); reference = reference_time(s)), p, g)` |
 | Irregular times supported by a backend | `AbstractWaveforms.hphc_td(t, p, g)` |
 
 Do not pass absolute detector GPS times as peak-relative waveform coordinates; detector

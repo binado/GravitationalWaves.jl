@@ -97,13 +97,14 @@ end
 """
     test_waveform_jacobian(generator, x, adapter; grid, backends, rtol, fd_rtol = 1e-5)
 
-Jacobians of `[real; imag]` of the flattened `hphc_fd(grid, adapter(x), generator)` with respect to `x`:
+Jacobians of `[real; imag]` of the flattened `hphc(grid, adapter(x), generator)` with respect to `x`,
+where `grid` is a typed `SpectralGrid` or `TimeGrid`:
 the AD backends must agree with each other and with `FiniteDifferences`, componentwise relative to
 the largest entry. Needs no PSD and no reference generator.
 """
 function test_waveform_jacobian(generator, x::AbstractVector, adapter; grid, backends, rtol, fd_rtol = 1.0e-5)
     function flat(z)
-        h = hphc_fd(grid, adapter(z), generator)
+        h = hphc(grid, adapter(z), generator)
         return vcat(real.(vec(h)), imag.(vec(h)))
     end
     fixed = FixedObjective(flat)

@@ -14,12 +14,12 @@ end
 # `prepare(::TimeSeries)` (window, padding, ...) and the physical rfft bring them to FD.
 function evaluate_polarizations(g, params, grid, domain::Symbol, prepare)
     if domain === :fd
-        return hphc_fd(grid, params, g), grid
+        return hphc(SpectralGrid(grid), params, g), grid
     elseif domain === :td
         prototype = TimeSeries(
             zeros(length(grid), 2); start_time = first(grid), sampling_interval = step(grid), channels = (:plus, :cross),
         )
-        spectrum = to_frequencydomain(prepare(hphc_td(prototype, params, g)))
+        spectrum = to_frequencydomain(prepare(hphc(prototype, params, g)))
         return parent(spectrum), frequencies(spectrum)
     end
     throw(ArgumentError("domain must be :fd or :td"))

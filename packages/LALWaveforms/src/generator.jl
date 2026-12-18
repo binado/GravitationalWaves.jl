@@ -105,7 +105,6 @@ reference_frequency(g::LALWaveformGenerator) = g.reference_frequency
 minimum_frequency(g::LALWaveformGenerator) = g.minimum_frequency
 maximum_frequency(g::LALWaveformGenerator) = g.maximum_frequency
 spin_support(g::LALWaveformGenerator) = g.spin_support
-supports_mode_array(::LALWaveformGenerator) = true
 domain(::LALWaveformGenerator) = FrequencyDomain
 is_differentiable(::LALWaveformGenerator) = false
 

@@ -19,8 +19,8 @@ using TestItems
         @test size(strain) == (length(x), 2)
     end
     @test fd.seen[] == x
-    @test supports_frequency_domain(fd) && !supports_time_domain(fd)
-    @test supports_time_domain(td) && !supports_frequency_domain(td)
+    @test domain(fd) == FrequencyDomain
+    @test domain(td) == TimeDomain
     @test_throws "uniformly spaced" hphc([0.0, 0.3, 1.0], (;), td)
     @test_throws "uniformly spaced" hphc([1.0e9, 1.0e9 + 0.3, 1.0e9 + 1], (;), td)
     @test_throws ArgumentError hphc(-1:0.5:4, (;), fd)
@@ -148,9 +148,7 @@ end
 @testitem "capability fallbacks" setup = [Common] begin
     g = FallbackGenerator()
     @test spin_support(g) === :aligned
-    @test supports_mode_array(g) === false
     @test supports_tides(g) === false
-    @test supports_amplitude_phase(g) === false
     @test is_differentiable(g) === false
     @test_throws MethodError hphc(0:0.5:10, (;), g)
 end
@@ -182,7 +180,7 @@ end
     p = (; theta_jn = 0.4)
     f = 0:0.5:100
     test_generator_contract(g; params = p, f)
-    @test supports_frequency_domain(g) && supports_amplitude_phase(g)
+    @test domain(g) == FrequencyDomain
     @test parent(hphc(f, p, g)) == hphc_fd(f, p, g)
     @inferred hphc(f, p, g)
     @test_throws MethodError hphc(f, p, g; dt = 0.1)

@@ -32,11 +32,8 @@ end
         @test AbstractWaveforms.reference_frequency(g) == 25.0
         @test AbstractWaveforms.spin_support(g) === :precessing
         @test !AbstractWaveforms.is_differentiable(g)
-        @test AbstractWaveforms.supports_mode_array(g)
-        @test AbstractWaveforms.supports_time_domain(g) &&
-            !AbstractWaveforms.supports_frequency_domain(g)
-        @test !AbstractWaveforms.supports_tides(g) &&
-            !AbstractWaveforms.supports_amplitude_phase(g)
+        @test AbstractWaveforms.domain(g) == AbstractWaveforms.TimeDomain
+        @test !AbstractWaveforms.supports_tides(g)
     else
         @test_skip READY
     end

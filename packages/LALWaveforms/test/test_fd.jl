@@ -137,14 +137,14 @@ end
         @test reference_frequency(g) == 30.0
         @test minimum_frequency(g) == 20.0
         @test maximum_frequency(g) === nothing
-        @test supports_mode_array(g) && !is_differentiable(g)
-        @test supports_frequency_domain(g) && !supports_time_domain(g)
-        @test !supports_tides(g) && !supports_amplitude_phase(g)
+        @test !is_differentiable(g)
+        @test domain(g) == FrequencyDomain
+        @test !supports_tides(g)
         @test spin_support(g) === :precessing
         @test spin_support(LALWaveformGenerator("IMRPhenomD")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorF2")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorT4")) === :none
-        @test supports_frequency_domain(LALWaveformGenerator("TaylorT4"))
+        @test domain(LALWaveformGenerator("TaylorT4")) == FrequencyDomain
         @test LW.spin_support_symbol(1) === :precessing
         @test LW.spin_support_symbol(4) === :precessing
     end

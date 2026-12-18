@@ -19,8 +19,7 @@ end
         @testset "$G" begin
             @test G <: AlignedSpinQuadrupolarWaveformGenerator
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
-            @test supports_frequency_domain(g) && supports_amplitude_phase(g)
-            @test !supports_time_domain(g)
+            @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
             test_amplitude_phase_fd_contract(g; params, f)
             a = @inferred amplitude_phase_fd(f, params, g)

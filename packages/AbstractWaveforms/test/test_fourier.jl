@@ -4,17 +4,8 @@ using TestItems
 # sine) and its closed-form continuous Fourier transform.
 @testsnippet FourierMocks begin
     using FFTW
-    using AbstractWaveforms:
-        approximant,
-        reference_frequency,
-        supports_time_domain,
-        supports_frequency_domain
-    using AbstractWaveforms:
-        spin_support,
-        supports_tides,
-        is_differentiable,
-        supports_mode_array,
-        supports_amplitude_phase
+    using AbstractWaveforms: approximant, reference_frequency
+    using AbstractWaveforms: spin_support, supports_tides, is_differentiable
 
     const σ = 0.05
     const f0 = 40.0
@@ -262,8 +253,6 @@ end
     v = FourierTransformed(fd)
     @test domain(td) == domain(v) == TimeDomain
     @test domain(fd) == domain(w) == FrequencyDomain
-    @test supports_frequency_domain(w) && !supports_time_domain(w)
-    @test supports_time_domain(v) && !supports_frequency_domain(v)
 
     t = range(SPAN_START; step = 1 / fs, length = 1000)
     f = range(0.0; step = 1.0, length = 500)
@@ -285,8 +274,6 @@ end
     @test spin_support(w) === :precessing
     @test supports_tides(w) === true
     @test is_differentiable(w) === true
-    @test supports_mode_array(w) === false
-    @test supports_amplitude_phase(w) === false
     f = 0.0:1.0:10.0
     @test validate_parameters(f, P, w) === nothing
     @test_throws "amplitude a" validate_parameters(f, (; τ = 0.0), w)

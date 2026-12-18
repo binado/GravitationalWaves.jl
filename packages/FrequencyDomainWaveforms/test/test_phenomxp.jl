@@ -27,8 +27,6 @@ end
             g = G()
             test_generator_contract(G(; maximum_frequency = 500); params = binary, f)
             @test spin_support(g) == :precessing
-            @test !supports_amplitude_phase(g)
-            @test !supports_mode_array(g)
             @test is_differentiable(g)
             h = @inferred hphc(f, binary, g)
             @test all(isfinite, h)

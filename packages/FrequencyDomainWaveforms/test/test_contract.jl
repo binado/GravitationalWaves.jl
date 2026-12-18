@@ -269,7 +269,7 @@ end
             @test parent(hi32) ≈ parent(hi64) rtol = 1.0e-6
             @test eltype(hphc(fint, p64, g)) === ComplexF64
 
-            if supports_amplitude_phase(g)
+            if g isa AlignedSpinQuadrupolarWaveformGenerator
                 ap32 = amplitude_phase_fd(f32, p32, g)
                 ap64 = amplitude_phase_fd(f64, p64, g)
                 @test ap32.amplitude isa Vector{Float32}

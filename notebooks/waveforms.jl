@@ -43,7 +43,7 @@ prototype = FrequencySeries(
 # ╔═╡ 61d813ee-20a9-4c5a-ae2e-85a23bd0cf01
 begin
     validate_parameters(frequency_grid, params, waveform_generator)
-    waveform = hphc_fd(prototype, params, waveform_generator)
+    waveform = hphc(prototype, params, waveform_generator)
 end
 
 # ╔═╡ 46a7670e-2380-4b30-99f6-041dfe14e123

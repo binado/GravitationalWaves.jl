@@ -71,7 +71,7 @@ f = 0.0:0.25:512.0
 p = (; mass_1=36.0, mass_2=29.0, luminosity_distance=500.0, theta_jn=0.4, phase=1.3)
 sky = (; ra=1.2, dec=-0.4, psi=0.7, geocent_time=1126259462.25)
 prototype = FrequencySeries(zeros(ComplexF64, length(f)); start_time=1126259460.0, frequencies=f, channels=(:H1,))
-polarizations = hphc_fd(prototype, p, IMRPhenomD())
+polarizations = hphc(prototype, p, IMRPhenomD())
 strain = project_fd(polarizations, sky, detectors.H1; start_time=1126259460.0, channel=:H1)
 ```
 
@@ -82,10 +82,12 @@ in the projection phase, so FFT-converted TD waveforms retain their first-sample
 reference. Subtracting the destination reference and start precedes source-offset addition to retain GPS precision.
 
 For repeated projections, use the two-column matrix from a frequency-domain generator directly.
-The mutating method fills a caller-owned strain vector.
+`hphc!` refills a caller-owned polarization matrix, and `project_fd!` fills a caller-owned strain vector.
 
 ```julia
-pol = hphc_fd(f, p, IMRPhenomD())
+grid = SpectralGrid(f)
+pol = hphc(grid, p, IMRPhenomD())
+hphc!(pol, grid, p, IMRPhenomD())  # reuse the polarization buffer
 h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
 project_fd!(h, pol, sky, detectors.L1; frequencies = f, start_time = 1126259460.0)
 ```

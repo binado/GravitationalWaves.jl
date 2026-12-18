@@ -591,11 +591,12 @@ end
 # IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`) kernel preparation: zero outside `[f_start, f_max]`
 # and above `min(f_max, 0.2 / M)`. The upper edge is rounded down to a multiple of `step(f)` and
 # excluded, as in LAL. Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomD, f_start, f_max)
+function build_kernel(f::AbstractRange{<:Real}, p, g::IMRPhenomD, f_start, f_max)
     m1 = p.mass_1
     m2 = p.mass_2
     f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)
-    f_max_eff = ifelse(f_cut < f_max, f_cut, f_max)
+    f_max_val = f_max + zero(f_cut)
+    f_max_eff = ifelse(f_cut < f_max_val, f_cut, f_max_val)
     delta_f = Float64(step(f))
     cutoff = floor(f_max_eff / delta_f) * delta_f
 

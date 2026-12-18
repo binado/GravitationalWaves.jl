@@ -18,7 +18,7 @@ function check_waveform_inputs(
 end
 
 # Nyquist-style point one bin past the grid, then the merger frequency when it is earlier.
-function nrtidalv3_alignment_frequency(f::AbstractRange{Float64}, f_merger)
+function nrtidalv3_alignment_frequency(f::AbstractRange{<:Real}, f_merger)
     f_end = last(f) + step(f)
     if f_merger < f_end
         return f_merger
@@ -81,7 +81,7 @@ end
 # Nonnegative amplitude and unwrapped phase. Zero outside `[f_start, f_max]`, above the
 # inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
 # Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
+function build_kernel(f::AbstractRange{<:Real}, p, g::IMRPhenomXAS_NRTidalv3, f_start, f_max)
     f_ref = phenom_reference_frequency(g, f_start)
     remnant = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
     bbh_amplitude = xas_amplitude_coefficients(remnant, p.chi_1, p.chi_2)

@@ -271,7 +271,7 @@ end
 # LAL stores the coalescence time shift -1/delta_f in a `LIGOTimeGPS`, whole seconds plus
 # nanoseconds rounded to the nearest integer, and builds the phase shift from that.
 function gps_time_shift(delta_f)
-    t = -1 / delta_f
+    t = -1 / Float64(delta_f)
     ns = round(Int64, rem(t, 1.0) * 1.0e9)
     total = Int64(trunc(t)) * 1_000_000_000 + ns
     seconds = fld(total, 1_000_000_000)
@@ -318,7 +318,7 @@ end
 # TaylorF2 (`XLALSimInspiralTaylorF2`) kernel preparation on the supplied frequencies.
 # Grids may start above zero; the kernel never evaluates the model at `f = 0`. Inputs are
 # trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{Float64}, p, g::TaylorF2, f_start, f_max)
+function build_kernel(f::AbstractRange{<:Real}, p, g::TaylorF2, f_start, f_max)
     delta_f = step(f)
     m1 = p.mass_1
     m2 = p.mass_2

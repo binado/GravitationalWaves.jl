@@ -21,7 +21,7 @@ end
 F.planck_taper(x::TracedRNumber, a, b) = first(traced_taper(x, a, b))
 F.planck_taper_derivative(x::TracedRNumber, a, b) = last(traced_taper(x, a, b))
 
-F.nrtidalv3_alignment_frequency(f::AbstractRange{Float64}, merger::TracedRNumber) = min(last(f) + step(f), merger)
+F.nrtidalv3_alignment_frequency(f::AbstractRange{<:Real}, merger::TracedRNumber) = min(last(f) + step(f), merger)
 F.nrtidalv3_blend(k, Mf::TracedRNumber, v, nr) = F.nrtidalv3_blend_pn(k, Mf, v, nr)
 
 # Mirrors `nrtidalv3_grid_phase` and `nrtidalv3_freeze_minimum!`: the first rise
@@ -37,7 +37,7 @@ function F.nrtidalv3_grid_phase(f, M_sec::TracedRNumber, tidal, cutoff, amplitud
     # First rise after the threshold freezes all subsequent bins at the
     # previous sample. A last-bin anchor leaves a decreasing curve intact.
     rise = (fr[2:end] .>= 0.9 * merger) .& (raw[2:end] .>= raw[1:(end - 1)])
-    anchor = minimum(ifelse.(rise, fr[1:(end - 1)], last(f)))
+    anchor = minimum(ifelse.(rise, fr[1:(end - 1)], last(f) + zero(M_sec)))
     frozen = sum(ifelse.(fr .== anchor, raw, zero(M_sec)))
     return ifelse.(fr .>= anchor, frozen, raw)
 end

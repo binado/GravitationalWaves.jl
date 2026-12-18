@@ -26,8 +26,9 @@ for the (anti-)aligned spins the models support.
 """
 function aligned_parameters(params::NamedTuple)
     nt = convert_parameters(params, (:mass_1, :mass_2); check_consistency = false)
+    z = zero(nt.theta_jn)
     spins = aligned_spins_to_lal_frame(
-        nt.theta_jn, get(nt, :a_1, 0.0), get(nt, :tilt_1, 0.0), get(nt, :a_2, 0.0), get(nt, :tilt_2, 0.0)
+        nt.theta_jn, get(nt, :a_1, z), get(nt, :tilt_1, z), get(nt, :a_2, z), get(nt, :tilt_2, z)
     )
     return (;
         mass_1 = nt.mass_1, mass_2 = nt.mass_2, luminosity_distance = nt.luminosity_distance,
@@ -132,7 +133,7 @@ end
 tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
 
 """
-    validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
+    validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
 
 For the aligned generators, everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
 or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
@@ -148,7 +149,7 @@ narrowing conversion to apply. These are the combinations [`hphc_fd`](@ref) disp
 Call it on the host with the parameters of one draw, before differentiating or sampling `hphc_fd`.
 """
 function validate_parameters(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters},
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters},
         g::Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3},
     )
     Base.require_one_based_indexing(f)

@@ -117,11 +117,11 @@ function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs
     return TimeSeries(assemble_td(r, params, g); start_time = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
 end
 
-function hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::HigherModesWaveformGenerator)
+function hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator)
     r = waveform_modes_fd(f, params, g)
     theta, phi = mode_angles(params, g)
     coefficients = mode_coefficients(r.mode_indices, theta, phi)
     hp = sum_modes(r.positive, coefficients)
     hn = sum_modes(r.negative, coefficients)
-    return hcat((hp .+ conj.(hn)) ./ 2, (im / 2) .* (hp .- conj.(hn)))
+    return hcat((hp .+ conj.(hn)) ./ 2, (im .* (hp .- conj.(hn))) ./ 2)
 end

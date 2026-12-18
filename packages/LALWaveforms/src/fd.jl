@@ -1,5 +1,5 @@
 """
-    hphc_fd(f::AbstractRange{Float64}, params, generator::LALWaveformGenerator) -> Matrix
+    hphc_fd(f::AbstractRange{<:Real}, params, generator::LALWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz), following
 bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names and
@@ -15,15 +15,21 @@ Throws [`LALError`](@ref) when LAL rejects the input, and `ArgumentError` for
 malformed `params` or `f`; mass parameters other than `mass_1`, `mass_2` are converted
 with `GWParameterConversion.convert_parameters`.
 """
-function hphc_fd(f::AbstractRange{Float64}, params, g::LALWaveformGenerator)
+# LAL evaluates in double precision. Keep Float64 ranges verbatim for exact bin arithmetic.
+function lal_frequencies(f::AbstractRange{<:Real})
+    return eltype(f) === Float64 ? f : range(Float64(first(f)); step = Float64(step(f)), length = length(f))
+end
+
+function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
     p = bilby_parameters(params)
     offset = lal_bin_offset(f)
-    df = step(f)
+    f64 = lal_frequencies(f)
+    df = step(f64)
 
     fns = lal()
     silent_errors!(fns)
 
-    f_min, f_max = frequency_bounds(g, f)
+    f_min, f_max = frequency_bounds(g, f64)
     f_ref = g.reference_frequency
     approx = g.code
 
@@ -62,14 +68,14 @@ function hphc_fd(f::AbstractRange{Float64}, params, g::LALWaveformGenerator)
         )
         check(rc, g.fd_native ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD, fns)
 
-        plus = copy_masked(hp[], f, f_min, f_max, offset)
-        cross = copy_masked(hc[], f, f_min, f_max, offset)
+        plus = copy_masked(hp[], f64, f_min, f_max, offset)
+        cross = copy_masked(hc[], f64, f_min, f_max, offset)
         if !g.fd_native
             # SimInspiralFD returns a series whose time origin is shifted; undo it as bilby does.
             ts = unsafe_load(hp[])
             dt = 1 / ts.deltaF + (ts.epoch.gpsSeconds + ts.epoch.gpsNanoSeconds * 1.0e-9)
-            time_shift!(plus, f, f_min, f_max, dt)
-            time_shift!(cross, f, f_min, f_max, dt)
+            time_shift!(plus, f64, f_min, f_max, dt)
+            time_shift!(cross, f64, f_min, f_max, dt)
         end
         return hcat(plus, cross)
     finally
@@ -88,7 +94,7 @@ end
 function lal_bin_offset(f)
     check_frequency_grid(f; require_dc = false)
     offset = round(Int, first(f) / step(f))
-    abs(first(f) - offset * step(f)) <= 4 * eps(first(f)) ||
+    abs(first(f) - offset * step(f)) <= 4 * eps(float(first(f))) ||
         throw(ArgumentError("LAL requires a starting frequency aligned with DC"))
     return offset
 end
@@ -122,14 +128,14 @@ function time_shift!(h, f, f_min, f_max, dt)
 end
 
 """
-    validate_parameters(f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, generator::LALWaveformGenerator) -> nothing
+    validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::LALWaveformGenerator) -> nothing
 
 Check the grid and the parameter names and redundant mass parameters, as [`hphc_fd`](@ref) does
 before calling LAL (which itself rejects unphysical values with a [`LALError`](@ref)). Provided
 so generic code can validate with any backend.
 """
 function validate_parameters(
-        f::AbstractRange{Float64}, params::Union{NamedTuple, CBCParameters}, ::LALWaveformGenerator,
+        f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, ::LALWaveformGenerator,
     )
     lal_bin_offset(f)
     bilby_parameters(params)

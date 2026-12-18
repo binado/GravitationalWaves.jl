@@ -58,7 +58,7 @@ Generators retain fixed configuration; parameter-dependent coefficients are eval
 abstract type AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator end
 
 """
-    amplitude_phase_fd(f::AbstractRange{Float64}, params,
+    amplitude_phase_fd(f::AbstractRange{<:Real}, params,
                     generator::AlignedSpinQuadrupolarWaveformGenerator) -> (; amplitude, phase)
 
 Inclination-independent frequency-domain strain represented as `amplitude .* exp.(im .* phase)`.
@@ -87,7 +87,7 @@ can represent the waveform's amplitude and phase. Available with native FD gener
 function amplitude_phase_fd! end
 
 """
-    hphc_fd(f::AbstractRange{Float64}, params, generator::AbstractWaveformGenerator) -> Matrix
+    hphc_fd(f::AbstractRange{<:Real}, params, generator::AbstractWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
 
@@ -117,14 +117,14 @@ once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for plus and
 function hphc_fd end
 
 """
-    hphc_fd!(out::AbstractMatrix, f::AbstractRange{Float64}, params, generator) -> out
+    hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params, generator) -> out
 
 Write [`hphc_fd`](@ref) into the writable, one-based `(length(f), 2)` matrix `out`, with
 plus and cross columns and zeros outside waveform support. Use an element type that can
 represent the complex polarizations. Native backends write in place; the generic fallback
 checks the shape, evaluates [`hphc_fd`](@ref) once and copies the result with `copyto!`.
 """
-function hphc_fd!(out::AbstractMatrix, f::AbstractRange{Float64}, params, g::AbstractWaveformGenerator)
+function hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params, g::AbstractWaveformGenerator)
     check_destination(out, length(f))
     copyto!(out, hphc_fd(f, params, g))
     return out
@@ -156,7 +156,7 @@ function assemble_hphc(amplitude, phase, theta_jn)
     return h
 end
 
-function hphc_fd(f::AbstractRange{Float64}, params, g::AlignedSpinQuadrupolarWaveformGenerator)
+function hphc_fd(f::AbstractRange{<:Real}, params, g::AlignedSpinQuadrupolarWaveformGenerator)
     a = amplitude_phase_fd(f, params, g)
     return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
 end
@@ -171,7 +171,7 @@ a more specific error) on invalid input and returns `nothing` otherwise.
 Meant to run once on the host, before compiling `hphc_fd` or sampling with it, for the backends
 whose `hphc_fd` does not check parameter values. The fallback accepts everything.
 """
-validate_parameters(f::AbstractRange{Float64}, params, ::AbstractWaveformGenerator) = nothing
+validate_parameters(f::AbstractRange{<:Real}, params, ::AbstractWaveformGenerator) = nothing
 validate_parameters(f::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator) =
     validate_parameters(coordinates(f), params, g)
 
@@ -273,11 +273,11 @@ is_differentiable(::AbstractWaveformGenerator) = false
 Require a nonnegative uniform grid with positive spacing and at least two points.
 By default the grid must start at DC.
 """
-function check_frequency_grid(f::AbstractRange{Float64}; require_dc = true)
+function check_frequency_grid(f::AbstractRange{<:Real}; require_dc = true)
     isfinite(first(f)) && first(f) >= 0 || throw(ArgumentError("invalid starting frequency"))
     require_dc && !iszero(first(f)) && throw(ArgumentError("frequency grid must start at 0, got $(first(f))"))
     df = step(f)
-    df > 0 || throw(ArgumentError("frequency grid must have a positive step, got $df"))
+    isfinite(df) && df > 0 || throw(ArgumentError("frequency grid must have a positive step, got $df"))
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
     return f
 end
@@ -287,8 +287,8 @@ end
 
 Support `[f_min, f_max]` of the waveform on the grid `f`.
 """
-function frequency_bounds(g::AbstractWaveformGenerator, f::AbstractRange{Float64})
-    return (minimum_frequency(g), something(maximum_frequency(g), Float64(last(f))))
+function frequency_bounds(g::AbstractWaveformGenerator, f::AbstractRange{<:Real})
+    return (minimum_frequency(g), something(maximum_frequency(g), float(last(f))))
 end
 
 function Base.show(io::IO, g::AbstractWaveformGenerator)
@@ -300,16 +300,10 @@ function Base.show(io::IO, g::AbstractWaveformGenerator)
     )
 end
 
-# Frequency hooks and `validate_parameters` take Float64 ranges. Preserve their exact bin
-# arithmetic. Time hooks accept any real type, so `time_coordinates` keeps the input's.
-function coordinates(x::AbstractRange{<:Real})
-    r = x isa Union{TimeGrid, SpectralGrid} ? parent(x) : x
-    return eltype(r) === Float64 ? r : range(Float64(first(r)); step = Float64(step(r)), length = length(r))
-end
-coordinates(x::AbstractVector{<:Real}) = uniform_range(x, Float64(first(x)), Float64(last(x)))
-
-time_coordinates(t::AbstractRange{<:Real}) = t
-time_coordinates(t::AbstractVector{<:Real}) = uniform_range(t, first(t), last(t))
+# Keep the input's number type for both frequency and time coordinates, and preserve
+# exact bin arithmetic on uniform ranges.
+coordinates(x::AbstractRange{<:Real}) = x isa Union{TimeGrid, SpectralGrid} ? parent(x) : x
+coordinates(x::AbstractVector{<:Real}) = uniform_range(x, first(x), last(x))
 
 # The range from `lo` to `hi` that `x` samples, or an error if `x` is not uniformly spaced.
 function uniform_range(x, lo, hi)
@@ -369,7 +363,7 @@ end
 grid_keywords(::AbstractVector) = (;)
 grid_keywords(grid::SpectralGrid) = (; time_samples = time_samples(grid))
 
-time_grid(t::AbstractVector) = TimeGrid(time_coordinates(t))
+time_grid(t::AbstractVector) = TimeGrid(coordinates(t))
 time_grid(grid::TimeGrid) = grid
 
 function frequency_waveform(f, params, g; time_samples = nothing)

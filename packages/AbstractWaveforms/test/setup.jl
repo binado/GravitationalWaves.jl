@@ -21,14 +21,14 @@ using TestItems
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
     AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
 
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Dummy)
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::Dummy)
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)
         h = [f_min <= fi <= f_max ? complex(1.0, fi) : 0.0im for fi in f]
         return hcat(h, h)
     end
 
-    function AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::Dummy)
+    function AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::Dummy)
         foreach(k -> k in (:mass_1, :mass_2) || throw(ArgumentError("unknown parameter $k")), keys(params))
         return nothing
     end
@@ -40,7 +40,7 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
 
-    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{Float64}, params::NamedTuple, g::DummyQuadrupole)
+    function AbstractWaveforms.amplitude_phase_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::DummyQuadrupole)
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
         amplitude = [lo <= fi <= hi ? 2.0 : 0.0 for fi in f]
@@ -48,7 +48,7 @@ using TestItems
         return (; amplitude, phase)
     end
 
-    function AbstractWaveforms.validate_parameters(f::AbstractRange{Float64}, params::NamedTuple, ::DummyQuadrupole)
+    function AbstractWaveforms.validate_parameters(f::AbstractRange{<:Real}, params::NamedTuple, ::DummyQuadrupole)
         check_frequency_grid(f)
         foreach(k -> k == :theta_jn || throw(ArgumentError("unknown parameter $k")), keys(params))
         return nothing
@@ -60,7 +60,7 @@ using TestItems
     end
     GridProbe(d) = GridProbe{d}(Ref{Any}(nothing))
     AbstractWaveforms.domain(::GridProbe{D}) where {D} = D
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::GridProbe{FrequencyDomain})
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::GridProbe{FrequencyDomain})
         g.seen[] = f
         return zeros(ComplexF64, length(f), 2)
     end
@@ -77,9 +77,9 @@ using TestItems
     end
     Counting(d) = Counting{d}(Ref(0))
     AbstractWaveforms.domain(::Counting{D}) where {D} = D
-    function AbstractWaveforms.hphc_fd(f::AbstractRange{Float64}, params::NamedTuple, g::Counting{FrequencyDomain})
+    function AbstractWaveforms.hphc_fd(f::AbstractRange{<:Real}, params::NamedTuple, g::Counting{FrequencyDomain})
         g.calls[] += 1
-        return hcat(complex.(params.a .* f, 1.0), complex.(1.0, -params.a .* f))
+        return hcat(complex.(params.a .* f, one(eltype(f))), complex.(one(eltype(f)), -params.a .* f))
     end
     function AbstractWaveforms.hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::Counting{TimeDomain}; scale = 1.0)
         g.calls[] += 1

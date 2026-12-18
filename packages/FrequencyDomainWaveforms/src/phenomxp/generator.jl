@@ -89,14 +89,35 @@ domain(::XPGenerator) = FrequencyDomain
 # ForwardDiff only. Mooncake, Enzyme and Reactant are not verified for the precessing models.
 is_differentiable(::XPGenerator) = true
 
+function xp_input_eltype(p::NamedTuple)
+    base = float(promote_type(typeof(p.mass_1), typeof(p.mass_2), typeof(p.luminosity_distance), typeof(p.theta_jn), typeof(p.phase)))
+    z = zero(base)
+    return promote_type(
+        base,
+        typeof(get(p, :a_1, z)),
+        typeof(get(p, :a_2, z)),
+        typeof(get(p, :tilt_1, z)),
+        typeof(get(p, :tilt_2, z)),
+        typeof(get(p, :phi_12, z)),
+        typeof(get(p, :phi_jl, z)),
+    )
+end
+xp_spin_eltype(s::AlignedSpins) = typeof(s.chi_1)
+xp_spin_eltype(s::PrecessingSpins) = typeof(s.a_1)
+xp_input_eltype(p::CBCParameters) = float(promote_type(typeof(p.mass_1), xp_spin_eltype(p.spins)))
+
 function prepare_parameters(params::NamedTuple, g::XPGenerator)
     p = convert_parameters(params, (:mass_1, :mass_2); check_consistency = false)
+    T = xp_input_eltype(p)
     spins = spins_to_lal_frame(p, phenom_reference_frequency(g, g.minimum_frequency))
-    return promote_parameters((; p.mass_1, p.mass_2, p.luminosity_distance, p.phase, spins...))
+    _, kernel_p = promote_parameters((; p.mass_1, p.mass_2, p.luminosity_distance, p.phase, spins...))
+    return T, promote_kernel_parameters(kernel_p)
 end
 
 function prepare_parameters(p::CBCParameters, g::XPGenerator)
-    return prepare_parameters(NamedTuple(CBCParameters(p; spins = PrecessingSpins(p.spins))), g)
+    T = xp_input_eltype(p)
+    _, kernel_p = prepare_parameters(NamedTuple(CBCParameters(p; spins = PrecessingSpins(p.spins))), g)
+    return T, kernel_p
 end
 
 """
@@ -111,7 +132,7 @@ most 1000, a positive distance and spin magnitudes of at most 1. Both models acc
 precessing or aligned spins, circular orbits and no tides, and a `NamedTuple` needs the
 required keys listed in [`IMRPhenomXP`](@ref).
 """
-function validate_parameters(f::AbstractRange{Float64}, p::Union{NamedTuple, CBCParameters}, g::XPGenerator)
+function validate_parameters(f::AbstractRange{<:Real}, p::Union{NamedTuple, CBCParameters}, g::XPGenerator)
     Base.require_one_based_indexing(f)
     length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
     isfinite(first(f)) && isfinite(last(f)) && first(f) >= 0 && step(f) > 0 ||
@@ -137,8 +158,8 @@ function validate_parameters(f::AbstractRange{Float64}, p::Union{NamedTuple, CBC
     return nothing
 end
 
-hphc_fd(f::AbstractRange{Float64}, p::XPParameters, g::XPGenerator) = _hphc_fd(f, p, g)
-hphc_fd!(h::AbstractMatrix, f::AbstractRange{Float64}, p::XPParameters, g::XPGenerator) =
+hphc_fd(f::AbstractRange{<:Real}, p::XPParameters, g::XPGenerator) = _hphc_fd(f, p, g)
+hphc_fd!(h::AbstractMatrix, f::AbstractRange{<:Real}, p::XPParameters, g::XPGenerator) =
     _hphc_fd!(h, f, p, g)
 
 # `h` is zero on entry. Samples above the LAL cutoff `k.cutoff` stay zero.

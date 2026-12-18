@@ -77,7 +77,7 @@ function aligned_binary(p::CBCParameters)
     return CBCParameters(p; spins = AlignedSpins(p.spins), orbit = QuasiCircular(p.orbit))
 end
 
-function validate_parameters(t::AbstractRange{Float64}, params::Union{NamedTuple, BBH}, g::PhenomTGenerator)
+function validate_parameters(t::AbstractRange{<:Real}, params::Union{NamedTuple, BBH}, g::PhenomTGenerator)
     !isempty(t) && step(t) > 0 || throw(ArgumentError("expected increasing times"))
     p = strict_binary(params)
     p.mass_1 >= p.mass_2 > 0 && p.luminosity_distance > 0 || throw(ArgumentError("expected ordered positive masses and positive distance"))

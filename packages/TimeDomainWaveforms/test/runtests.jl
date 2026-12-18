@@ -34,6 +34,9 @@ end
     @test is_differentiable(g)
     @test validate_parameters(grid, params, g) === nothing
     @test_throws ArgumentError validate_parameters(grid, merge(params, (lambda_1 = 1.0,)), g)
+    grid32 = range(Float32(first(grid)); step = Float32(step(grid)), length = length(grid))
+    @test validate_parameters(grid32, params, g) === nothing
+    @test_throws ArgumentError validate_parameters(grid32, merge(params, (lambda_1 = 1.0,)), g)
     h = @inferred hphc(grid, params, g)
     @test h == hphc(grid, CBCParameters(params), g)
     # Evaluation ignores sky and time keys shared with detector projection; validation does not.

@@ -49,7 +49,7 @@ supports_tides(w::FourierTransformed) = supports_tides(w.generator)
 is_differentiable(w::FourierTransformed) = is_differentiable(w.generator)
 domain(w::FourierTransformed) = domain(w.generator) == FrequencyDomain ? TimeDomain : FrequencyDomain
 # `x` is in the wrapper's output domain; the inner validator expects the dual coordinates.
-function validate_parameters(x::AbstractRange{Float64}, params, w::FourierTransformed)
+function validate_parameters(x::AbstractRange{<:Real}, params, w::FourierTransformed)
     return validate_parameters(inner_coordinates(x, w), params, w.generator)
 end
 
@@ -61,12 +61,13 @@ function inner_coordinates(x, w)
     end
     check_frequency_grid(x; require_dc = false)
     # A nominal time grid: the FFT length is not known here, and does not affect parameters.
-    return range(0.0; step = inv(2 * last(x)), length = round(Int, 2 * last(x) / step(x)))
+    return range(zero(float(step(x))); step = inv(2 * float(last(x))), length = round(Int, 2 * last(x) / step(x)))
 end
 
 function dual_frequencies(t)
     n = length(t)
-    return range(0.0; step = inv(n * Float64(step(t))), length = n ÷ 2 + 1)
+    df = inv(n * float(step(t)))
+    return range(zero(df); step = df, length = n ÷ 2 + 1)
 end
 
 function Base.show(io::IO, w::FourierTransformed)
@@ -94,7 +95,7 @@ function hphc!(out::FrequencySeries, params, w::FourierTransformed)
 end
 
 # Phase factor of a time shift by `t`: bin `fk` is multiplied by `exp(2πi fk t)`.
-shift_phase(h, fk, t) = h * cis(2π * fk * t)
+shift_phase(h, fk, t) = h * cis(oftype(float(fk * t), 2π) * fk * t)
 function shift_phase_in_support(h, fk, t, lo, hi)
     x = shift_phase(h, fk, t)
     return lo <= fk <= hi ? x : zero(x)

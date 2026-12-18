@@ -353,7 +353,8 @@ function hphc(params, g::AbstractWaveformGenerator; dt, kwargs...)
     return hphc_td(g, params; dt, kwargs...)
 end
 
-function hphc(coords::AbstractVector, params, g::AbstractWaveformGenerator; kwargs...)
+# No keywords: otherwise keyword calls on the keyword-free FD methods would land here.
+function hphc(coords::AbstractVector, params, g::AbstractWaveformGenerator)
     throw(ArgumentError("hphc needs a typed grid, got $(typeof(coords)); use SpectralGrid(f) for frequencies or TimeGrid(t) for times"))
 end
 

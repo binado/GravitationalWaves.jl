@@ -346,6 +346,8 @@ end
     g = PulseTD()
     w = FourierTransformed(g; taper = (0.1, 0.1))
     fseries = FrequencySeries(fill(complex(NaN, NaN), length(f), 2); frequency_spacing = step(f), minimum_frequency = first(f), time_samples = n, channels = (:plus, :cross))
+    @test_throws ArgumentError hphc!(fseries, grid, P, w)
+    @test g.calls[] == 0
     hphc(grid, P, w)
     @test g.calls[] == 1
     hphc(fseries, P, w)
@@ -363,6 +365,8 @@ end
     v = FourierTransformed(fd)
     tgrid = TimeGrid(-0.37, 1 / fs, 1000)
     tseries = TimeSeries(fill(NaN, 1000, 2); start_time = -0.37, sampling_interval = 1 / fs, channels = (:plus, :cross))
+    @test_throws ArgumentError hphc!(tseries, tgrid, P, v)
+    @test fd.calls[] == 0
     hphc(tgrid, P, v)
     @test fd.calls[] == 1
     hphc(tseries, P, v)

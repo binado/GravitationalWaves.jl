@@ -60,7 +60,9 @@ function physical_rfft(a::AbstractVecOrMat{<:Real}, dt::Real)
 end
 function physical_irfft(a::AbstractVecOrMat{<:Complex}, n::Integer, scale::Real)
     require_backend(a, true)
-    return AbstractFFTs.irfft(a, n, 1) .* scale
+    samples = AbstractFFTs.irfft(a, n, 1)
+    samples .*= scale
+    return samples
 end
 
 # Plan scales follow the storage precision, so a Float32 plan does not widen to Float64 and

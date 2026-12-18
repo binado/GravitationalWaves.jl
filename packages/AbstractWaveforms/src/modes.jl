@@ -96,6 +96,9 @@ end
 
 """Evaluate plus/cross columns at backend-supported, peak-relative time coordinates."""
 function hphc_td(t::AbstractVector{<:Real}, params::NamedTuple, g::HigherModesWaveformGenerator; kwargs...)
+    t isa Union{TimeSeries, FrequencySeries} &&
+        throw(ArgumentError("hphc_td expects raw time coordinates; use hphc(series, params, generator) for a series"))
+    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
     r = waveform_modes_td(g, params; times = t, kwargs...)
     return assemble_td(r, params, g)
 end
@@ -108,6 +111,7 @@ end
 
 function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs...)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
+    haskey(kwargs, :times) && throw(ArgumentError("pass sample times as a positional argument instead of the times keyword"))
     r = waveform_modes_td(g, params; dt, kwargs...)
     return TimeSeries(assemble_td(r, params, g); start_time = first(r.t), sampling_interval = dt, channels = (:plus, :cross))
 end

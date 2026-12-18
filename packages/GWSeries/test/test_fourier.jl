@@ -10,6 +10,11 @@ using TestItems
 end
 
 @testitem "Physical AbstractFFTs transforms" setup = [Common, Setup_fourier] begin
+    h32 = FrequencySeries(ones(ComplexF32, 5, 2); frequency_spacing = 0.5, time_samples = 8, channels = (:plus, :cross))
+    x32 = irfft(h32)
+    @test eltype(x32) == Float32
+    @test parent(x32) ≈ parent(plan_irfft(h32) * h32)
+
     rng = MersenneTwister(37)
     for T in (Float32, Float64), n in (7, 8, 17, 32), nc in (1, 3)
         a = randn(rng, T, n, nc)

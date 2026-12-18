@@ -132,6 +132,8 @@ end
 
 # Explicit, never by broadcasting: a destination must be exactly a one-based (n, 2) matrix.
 function check_destination(out::AbstractMatrix, n::Integer)
+    out isa Union{TimeSeries, FrequencySeries} &&
+        throw(ArgumentError("a series destination supplies its own grid; use hphc!(out, params, generator)"))
     axes(out) == (Base.OneTo(n), Base.OneTo(2)) ||
         throw(DimensionMismatch("polarization destination must be a one-based ($n, 2) matrix, got axes $(axes(out))"))
     return out
@@ -379,7 +381,7 @@ backend is evaluated once, through [`hphc_fd!`](@ref) or [`hphc_td!`](@ref): nat
 backends write in place, other generators allocate and copy.
 
 `out` must be a one-based `(length(grid), 2)` matrix, else `DimensionMismatch`. A series
-destination supplies its own grid, its storage receives the result, and it must have
+destination supplies its own grid. Omit the grid or series argument. It must have
 channels `(:plus, :cross)`; a `FrequencySeries` destination must also have
 `start_time == 0` and `reference_time == 0`. Otherwise `ArgumentError`. Domains, keyword
 arguments and errors follow [`hphc`](@ref); element-conversion errors propagate, and

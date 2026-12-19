@@ -105,6 +105,7 @@ function LALWaveformGenerator{D}(
         mode_array,
         lal_dict,
     )
+    clear_errno!(fns)
     amplitude_order = GC.@preserve dict ccall(
         fns.XLALDictLookupINT4Value,
         Int32,
@@ -112,6 +113,7 @@ function LALWaveformGenerator{D}(
         dict.ptr,
         "ampO",
     )
+    check(0, :XLALDictLookupINT4Value, fns)
     return LALWaveformGenerator{D}(
         name,
         code,

@@ -12,6 +12,7 @@ const LIBLAL_SYMBOLS = (
     :XLALDictInsertStringValue,
     :XLALDictLookupINT4Value,
     :XLALDictLookupREAL8Value,
+    :XLALDictLookupStringValue,
     :XLALDestroyValue,
     :XLALDestroyCOMPLEX16FrequencySeries,
     :XLALGetErrnoPtr,

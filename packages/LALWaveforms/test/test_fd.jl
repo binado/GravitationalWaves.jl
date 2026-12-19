@@ -193,28 +193,59 @@ end
             g = LALWaveformGenerator("IMRPhenomXPHM"; lal_dict = opts)
             @test g.pn_amplitude_order == 2
             GC.@preserve g begin
-                @test ccall(
+                LW.clear_errno!(fns)
+                order = ccall(
                     fns.XLALDictLookupINT4Value,
                     Int32,
                     (Ptr{Cvoid}, Cstring),
                     g.dict.ptr,
                     "ampO",
-                ) ==
-                    2
+                )
+                @test LW.check(0, :XLALDictLookupINT4Value, fns) === nothing
+                @test order == 2
                 for key in ("ThresholdMband", "PrecThresholdMband")
-                    @test ccall(
+                    LW.clear_errno!(fns)
+                    value = ccall(
                         fns.XLALDictLookupREAL8Value,
                         Float64,
                         (Ptr{Cvoid}, Cstring),
                         g.dict.ptr,
                         key,
-                    ) ==
-                        0.0
+                    )
+                    @test LW.check(0, :XLALDictLookupREAL8Value, fns) === nothing
+                    @test value == 0.0
                 end
             end
         end
-        @test LALWaveformGenerator("IMRPhenomD"; lal_dict = ["custom" => "value"]) isa
-            LALWaveformGenerator{FrequencyDomain}
+        g = LALWaveformGenerator("IMRPhenomD"; lal_dict = ["custom" => "value"])
+        GC.@preserve g begin
+            LW.clear_errno!(fns)
+            value = ccall(
+                fns.XLALDictLookupStringValue,
+                Cstring,
+                (Ptr{Cvoid}, Cstring),
+                g.dict.ptr,
+                "custom",
+            )
+            @test LW.check(0, :XLALDictLookupStringValue, fns) === nothing
+            @test value != C_NULL
+            # fatou-ignore discouraged-function: value is owned by the preserved dictionary
+            @test unsafe_string(value) == "value"
+        end
+        @test LALWaveformGenerator(
+            "IMRPhenomD";
+            lal_dict = ["ampO" => -1],
+        ).pn_amplitude_order ==
+            -1
+        err = try
+            LALWaveformGenerator("IMRPhenomD"; lal_dict = ["ampO" => "invalid"])
+            nothing
+        catch e
+            e
+        end
+        @test err isa LALError
+        @test err.func === :XLALDictLookupINT4Value
+        @test LW.check(0, :after_failed_lookup, fns) === nothing
         for value in (true, 1 + 2im, [1], Int64(typemax(Int32)) + 1)
             @test_throws ArgumentError LALWaveformGenerator(
                 "IMRPhenomD";

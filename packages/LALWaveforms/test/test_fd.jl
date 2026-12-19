@@ -32,7 +32,7 @@ end
             maximum_frequency = 500.0,
         )
         h = hphc(f, p, s)
-        @test h == LW.hphc(FrequencyDomain, f, p, s)
+        @test h == AbstractWaveforms.polarizations(f, p, s)
         band = h[161:801, :]
         @test validate_parameters(frequencies(band), p, s) === nothing
         @test parent(hphc(frequencies(band), p, s)) == parent(band)
@@ -75,26 +75,14 @@ end
             maximum_frequency = 500.0,
         )
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
-        # No native in-place kernel: `hphc!` resolves to the generic allocate-and-copy fallback.
+        # No native in-place kernel: `polarizations!` resolves to the generic allocate-and-copy fallback.
         fallback = which(
-            AbstractWaveforms.hphc!,
-            Tuple{
-                AbstractMatrix,
-                Type{FrequencyDomain},
-                AbstractRange{<:Real},
-                Any,
-                AbstractWaveformGenerator,
-            },
+            AbstractWaveforms.polarizations!,
+            Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
         )
         @test which(
-            AbstractWaveforms.hphc!,
-            Tuple{
-                Matrix{ComplexF64},
-                Type{FrequencyDomain},
-                typeof(f),
-                typeof(q),
-                typeof(s),
-            },
+            AbstractWaveforms.polarizations!,
+            Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)},
         ) ===
             fallback
         expected = hphc(f, q, s)
@@ -102,7 +90,7 @@ end
         @test hphc!(out, f, q, s) === out
         @test out == expected
         fill!(out, complex(NaN, NaN))
-        @test AbstractWaveforms.hphc!(out, FrequencyDomain, f, q, s) === out
+        @test AbstractWaveforms.polarizations!(out, f, q, s) === out
         @test out == expected
         series = FrequencySeries(fill(complex(NaN, NaN), length(f), 2), f, (:plus, :cross))
         @test hphc!(series, q, s) === series

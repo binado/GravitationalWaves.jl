@@ -10,11 +10,13 @@ AbstractWaveforms owns the shared frequency- and time-domain waveform-generator 
   with channels `(:plus, :cross)`. A typed grid must match that domain and keeps
   its metadata (`time_samples`, time reference). A series destination supplies its own
   coordinates for `hphc!`. Keep the native model-span form for TD generators.
-- Backends implement the matrix form `hphc(D, x, params, g)`, with `D` the domain type, directly or
-  by inheriting assembly from `spherical_modes` or `amplitude_phase`. It takes raw coordinates,
-  never wraps series and never transforms. `hphc!(out, D, x, params, g)` checks the destination
-  explicitly, evaluates once and returns it. The `AbstractWaveformGenerator` docstring is the
-  contract: update it with any interface change.
+- Backends subtype `AbstractWaveformGenerator{D}` (or a subfamily with `{D}`), so `domain(g)`
+  derives `D`, and implement `AbstractWaveforms.polarizations(x, params, g)` directly or by
+  inheriting assembly from `spherical_modes` (either domain) or `amplitude_phase` (FD quadrupole).
+  It takes raw coordinates, never wraps series and never transforms.
+  `AbstractWaveforms.polarizations!(out, x, params, g)` checks the destination explicitly, evaluates
+  once and returns it. The `AbstractWaveformGenerator` docstring is the contract: update it with
+  any interface change.
 - An override must equal the inherited assembly up to rounding.
 - `FourierTransformed(g)` always reverses the output domain. Run FFTs through
   GWSeries. Time to frequency requires explicit

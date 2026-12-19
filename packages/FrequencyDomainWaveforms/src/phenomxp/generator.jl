@@ -11,7 +11,7 @@ dimensionless spin magnitudes `a_1` and `a_2` (at most 1), the tilts `tilt_1` an
 the azimuths `phi_jl` and `phi_12`, all defined at the reference frequency. Aligned spins
 (tilts of 0 or π) are accepted.
 
-`hphc(FrequencyDomain, f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
+`AbstractWaveforms.polarizations(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
 complex matrix. The strain is zero outside `[minimum_frequency, min(maximum_frequency, cutoff)]`,
 where `cutoff = 0.3 / M_sec`, or `0.33 / M_sec` when the mass-weighted aligned spin component
 `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99, as in LALSimulation. A grid that does not overlap
@@ -34,7 +34,7 @@ LALSimulation's `IMRPhenomXP` (multiple-scale-analysis angles, `PrecVersion` 223
 
 $(XP_PARAMETERS_DOC)
 """
-struct IMRPhenomXP <: AbstractWaveformGenerator
+struct IMRPhenomXP <: AbstractWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}
@@ -49,7 +49,7 @@ It takes the same parameters and grids as [`IMRPhenomXP`](@ref).
 
 $(XP_PARAMETERS_DOC)
 """
-struct IMRPhenomXPHM <: AbstractWaveformGenerator
+struct IMRPhenomXPHM <: AbstractWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}
@@ -97,7 +97,6 @@ reference_frequency(g::XPGenerator) = g.reference_frequency
 minimum_frequency(g::XPGenerator) = g.minimum_frequency
 maximum_frequency(g::XPGenerator) = g.maximum_frequency
 spin_support(::XPGenerator) = :precessing
-domain(::XPGenerator) = FrequencyDomain
 # ForwardDiff only. Mooncake, Enzyme and Reactant are not verified for the precessing models.
 is_differentiable(::XPGenerator) = true
 
@@ -196,15 +195,13 @@ function validate_parameters(
     return nothing
 end
 
-hphc(
-    ::Type{FrequencyDomain},
-    f::AbstractRange{<:Real},
-    p::XPParameters,
-    g::XPGenerator,
-) = _hphc_kernel(f, p, g)
-hphc!(
+polarizations(f::AbstractRange{<:Real}, p::XPParameters, g::XPGenerator) = _hphc_kernel(
+    f,
+    p,
+    g,
+)
+polarizations!(
     h::AbstractMatrix,
-    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     p::XPParameters,
     g::XPGenerator,

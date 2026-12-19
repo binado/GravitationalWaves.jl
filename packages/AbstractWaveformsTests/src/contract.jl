@@ -201,7 +201,7 @@ function test_modes_td_contract(
                 t,
                 t isa AbstractRange ?
                     hphc(t, params, g; call_kwargs...) :
-                    hphc(TimeDomain, t, params, g; call_kwargs...),
+                    polarizations(t, params, g; call_kwargs...),
             )
         else
             span = hphc(params, g; kwargs...)
@@ -239,7 +239,7 @@ function test_modes_td_contract(
         if length(t) >= 3
             # Irregular times reach the matrix form directly: drop the second sample.
             kept = [firstindex(t); (firstindex(t) + 2):lastindex(t)]
-            irregular = hphc(TimeDomain, collect(t)[kept], params, g; call_kwargs...)
+            irregular = polarizations(collect(t)[kept], params, g; call_kwargs...)
             @test irregular isa AbstractMatrix{<:Real}
             @test irregular ≈ out[kept, :]
         end

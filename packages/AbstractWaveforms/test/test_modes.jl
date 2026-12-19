@@ -3,12 +3,11 @@ using TestItems
 @testsnippet Setup_modes begin
     using AbstractWaveforms: mode_sum, sylm_m2
 
-    struct SyntheticModes{D, T} <: HigherModesWaveformGenerator
+    struct SyntheticModes{D <: AbstractDomain, T} <: HigherModesWaveformGenerator{D}
         data::T
         calls::Base.RefValue{Int}
     end
     SyntheticModes(d, data) = SyntheticModes{d, typeof(data)}(data, Ref(0))
-    AbstractWaveforms.domain(::SyntheticModes{D}) where {D} = D
     function AbstractWaveforms.spherical_modes(p, g::SyntheticModes{TimeDomain}; dt)
         g.calls[] += 1
         return g.data
@@ -28,10 +27,9 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
 
-    struct QuadrupoleModes <: HigherModesWaveformGenerator end
+    struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
-    AbstractWaveforms.domain(::QuadrupoleModes) = AbstractWaveforms.FrequencyDomain
     function AbstractWaveforms.spherical_modes(f, p, ::QuadrupoleModes)
         a = amplitude_phase(f, p, DummyQuadrupole())
         h = a.amplitude .* cis.(a.phase)
@@ -90,7 +88,7 @@ end
         for k in 1:n
     ]
     @test collect(times(out)) == t
-    evaluated = hphc(TimeDomain, t, p, g)
+    evaluated = AbstractWaveforms.polarizations(t, p, g)
     @test evaluated isa Matrix
     @test evaluated == parent(out)
     sampled = hphc(t, p, g)
@@ -102,7 +100,7 @@ end
     @test buffer == evaluated
     g.calls[] = 0
     single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
-    @test_throws "pass times(series)" hphc(TimeDomain, single, p, g)
+    @test_throws "pass times(series)" AbstractWaveforms.polarizations(single, p, g)
     @test_throws MethodError hphc(t, p, g; times = reverse(t))
     @test_throws MethodError hphc(p, g; dt = 1.0, times = t)
     @test_throws MethodError hphc!(buffer, t, p, g; times = t[1:3])
@@ -124,7 +122,7 @@ end
     negative = hcat((dft(modes[:, j], -f) for j in eachindex(labels))...)
     fd = (; mode_indices = labels, positive, negative)
     gfd = SyntheticModes(FrequencyDomain, fd)
-    outfd = hphc(FrequencyDomain, f, p, gfd)
+    outfd = AbstractWaveforms.polarizations(f, p, gfd)
     @test gfd.calls[] == 1
     polarizations = hphc(f, p, gfd)
     @test parent(polarizations) == outfd
@@ -138,7 +136,11 @@ end
         positive = positive[:, collect(order)],
         negative = negative[:, collect(order)],
     )
-    reordered_out = hphc(FrequencyDomain, f, p, SyntheticModes(FrequencyDomain, reordered))
+    reordered_out = AbstractWaveforms.polarizations(
+        f,
+        p,
+        SyntheticModes(FrequencyDomain, reordered),
+    )
     @test outfd[:, 1] ≈ reordered_out[:, 1]
     @test outfd[:, 2] ≈ reordered_out[:, 2]
     @test isreal(outfd[:, 1][1]) && isreal(outfd[:, 2][1])
@@ -150,10 +152,10 @@ end
         f = 0:0.5:100
         for theta_jn in (0.0, 0.4, π / 2, Float64(π)), phase in (0.0, 0.37, 1.2)
             p = (; theta_jn, phase)
-            r = hphc(FrequencyDomain, f, p, QuadrupoleModes())
+            r = AbstractWaveforms.polarizations(f, p, QuadrupoleModes())
             a = amplitude_phase(f, p, DummyQuadrupole())
             h = a.amplitude .* cis.(a.phase)
-            quadrupole = hphc(FrequencyDomain, f, p, DummyQuadrupole())
+            quadrupole = AbstractWaveforms.polarizations(f, p, DummyQuadrupole())
             @test r[:, 1] ≈ quadrupole[:, 1]
             @test r[:, 2] ≈ quadrupole[:, 2] atol = 1.0e-14 rtol = 1.0e-13
             @test r[:, 1] ≈ ((1 + cos(theta_jn)^2) / 2) .* h
@@ -176,7 +178,11 @@ end
             FrequencyDomain,
             (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32),
         )
-        h32 = hphc(FrequencyDomain, f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
+        h32 = AbstractWaveforms.polarizations(
+            f32,
+            (; theta_jn = 0.4f0, azimuth = 0.2f0),
+            g32,
+        )
         @test eltype(h32) === ComplexF32
         s32 = hphc(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
         @test eltype(s32) === ComplexF32

@@ -1,6 +1,6 @@
 name = "SurrogatePyCallWaveforms"
 uuid = "b7d1b15a-c8df-4d2a-83d4-0e856d6d4e31"
-version = "0.1.1"
+version = "0.2.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -20,10 +20,10 @@ TestItemRunner = "1"
 FFTW = "1"
 GWMatchedFiltering = "0.3"
 GWSeries = "0.3.1"
-AbstractWaveforms = "0.4"
-AbstractWaveformsTests = "0.2"
+AbstractWaveforms = "0.5"
+AbstractWaveformsTests = "0.3"
 PyCall = "1"
-SurrogateWaveforms = "0.2"
+SurrogateWaveforms = "0.3"
 Test = "1"
 julia = "1.12"
 

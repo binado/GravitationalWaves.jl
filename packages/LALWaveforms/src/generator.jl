@@ -33,7 +33,7 @@ Defaults are those of bilby's `lal_binary_black_hole`.
   `pn_amplitude_order = 0`
 - `mode_array = nothing`: vector of `(l, m)` tuples restricting the modes used
 """
-struct LALWaveformGenerator <: AbstractWaveformGenerator
+struct LALWaveformGenerator <: AbstractWaveformGenerator{FrequencyDomain}
     name::String
     code::Cint
     fd_native::Bool
@@ -105,7 +105,6 @@ reference_frequency(g::LALWaveformGenerator) = g.reference_frequency
 minimum_frequency(g::LALWaveformGenerator) = g.minimum_frequency
 maximum_frequency(g::LALWaveformGenerator) = g.maximum_frequency
 spin_support(g::LALWaveformGenerator) = g.spin_support
-domain(::LALWaveformGenerator) = FrequencyDomain
 is_differentiable(::LALWaveformGenerator) = false
 
 # Mirrors bilby's `set_waveform_dictionary` for the options we support: the four PN

@@ -1,5 +1,5 @@
 """
-    hphc(FrequencyDomain, f::AbstractRange{<:Real}, params, generator::LALWaveformGenerator) -> Matrix
+    AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, generator::LALWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz), following
 bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names and
@@ -22,12 +22,7 @@ function lal_frequencies(f::AbstractRange{<:Real})
         range(Float64(first(f)); step = Float64(step(f)), length = length(f))
 end
 
-function hphc(
-    ::Type{FrequencyDomain},
-    f::AbstractRange{<:Real},
-    params,
-    g::LALWaveformGenerator,
-)
+function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
     p = bilby_parameters(params)
     offset = lal_bin_offset(f)
     f64 = lal_frequencies(f)

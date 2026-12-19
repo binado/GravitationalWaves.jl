@@ -28,7 +28,7 @@ using TestItems
     in_band(f, lo, hi) = lo <= f <= hi
 
     # Time-domain only; counts every backend evaluation.
-    struct PulseTD <: AbstractWaveformGenerator
+    struct PulseTD <: AbstractWaveformGenerator{TimeDomain}
         minimum::Float64
         maximum::Union{Nothing, Float64}
         calls::Base.RefValue{Int}
@@ -42,7 +42,6 @@ using TestItems
     AbstractWaveforms.reference_frequency(::PulseTD) = 20.0
     AbstractWaveforms.minimum_frequency(g::PulseTD) = g.minimum
     AbstractWaveforms.maximum_frequency(g::PulseTD) = g.maximum
-    AbstractWaveforms.domain(::PulseTD) = AbstractWaveforms.TimeDomain
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
     AbstractWaveforms.is_differentiable(::PulseTD) = true
@@ -54,8 +53,7 @@ using TestItems
         haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
         return nothing
     end
-    function AbstractWaveforms.hphc(
-        ::Type{TimeDomain},
+    function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::PulseTD,
@@ -75,7 +73,7 @@ using TestItems
     end
 
     # Frequency-domain only, with the closed-form spectrum; counts every backend evaluation.
-    struct PulseFD <: AbstractWaveformGenerator
+    struct PulseFD <: AbstractWaveformGenerator{FrequencyDomain}
         calls::Base.RefValue{Int}
     end
     PulseFD() = PulseFD(Ref(0))
@@ -83,9 +81,7 @@ using TestItems
     AbstractWaveforms.reference_frequency(::PulseFD) = 20.0
     AbstractWaveforms.minimum_frequency(::PulseFD) = 0.0
     AbstractWaveforms.maximum_frequency(::PulseFD) = nothing
-    AbstractWaveforms.domain(::PulseFD) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc(
-        ::Type{FrequencyDomain},
+    function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::PulseFD,
@@ -97,12 +93,11 @@ using TestItems
     end
 
     # Replays a stored time series as its model span, to close the FD → TD → FD round trip.
-    struct Tabulated{S <: TimeSeries} <: AbstractWaveformGenerator
+    struct Tabulated{S <: TimeSeries} <: AbstractWaveformGenerator{TimeDomain}
         series::S
     end
     AbstractWaveforms.minimum_frequency(::Tabulated) = 0.0
     AbstractWaveforms.maximum_frequency(::Tabulated) = nothing
-    AbstractWaveforms.domain(::Tabulated) = AbstractWaveforms.TimeDomain
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
         dt ≈ sampling_interval(g.series) ||
             throw(ArgumentError("tabulated at a different sampling interval"))
@@ -120,10 +115,9 @@ using TestItems
         Float64,
     }(undef, dims))
 
-    struct OpaqueTD <: AbstractWaveformGenerator end
+    struct OpaqueTD <: AbstractWaveformGenerator{TimeDomain} end
     AbstractWaveforms.minimum_frequency(::OpaqueTD) = 0.0
     AbstractWaveforms.maximum_frequency(::OpaqueTD) = nothing
-    AbstractWaveforms.domain(::OpaqueTD) = AbstractWaveforms.TimeDomain
     function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
         data = OpaqueMatrix(zeros(8, 2))
         return TimeSeries(
@@ -251,8 +245,12 @@ end
 @testitem "a wrapper changes the output domain" setup = [Common, FourierMocks] begin
     td = PulseTD()
     fd = PulseFD()
-    w = FourierTransformed(td)
-    v = FourierTransformed(fd)
+    w = @inferred FourierTransformed(td)
+    v = @inferred FourierTransformed(fd)
+    wt = @inferred FourierTransformed(td; taper = (0.1, 0.2))
+    @test w isa FourierTransformed{FrequencyDomain, PulseTD, Nothing}
+    @test v isa FourierTransformed{TimeDomain, PulseFD, Nothing}
+    @test wt isa FourierTransformed{FrequencyDomain, PulseTD, NTuple{2, Float64}}
     @test domain(td) == domain(v) == TimeDomain
     @test domain(fd) == domain(w) == FrequencyDomain
 
@@ -287,7 +285,10 @@ end
 end
 
 @testitem "FourierTransformed construction errors" setup = [Common, FourierMocks] begin
-    @test_throws MethodError FourierTransformed(FallbackGenerator())
+    struct OtherDomain <: AbstractDomain end
+    struct OtherDomainGenerator <: AbstractWaveformGenerator{OtherDomain} end
+    @test_throws MethodError FourierTransformed(OtherDomainGenerator())
+    @test_throws MethodError FourierTransformed(nothing)
     @test_throws ArgumentError FourierTransformed(FourierTransformed(PulseTD()))
     @test_throws ArgumentError FourierTransformed(FourierTransformed(PulseFD()))
     @test_throws "only to time-domain" FourierTransformed(PulseFD(); taper = (0.1, 0.0))

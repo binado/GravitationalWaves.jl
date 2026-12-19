@@ -176,14 +176,12 @@ end
 end
 
 @testitem "waveform Jacobian" setup = [Common] begin
-    struct Parametrized <: AbstractWaveformGenerator end
+    struct Parametrized <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::Parametrized) = "Parametrized"
     AbstractWaveforms.reference_frequency(::Parametrized) = 50.0
     AbstractWaveforms.minimum_frequency(::Parametrized) = 20.0
     AbstractWaveforms.maximum_frequency(::Parametrized) = nothing
-    AbstractWaveforms.domain(::Parametrized) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc(
-        ::Type{FrequencyDomain},
+    function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         p::NamedTuple,
         g::Parametrized,

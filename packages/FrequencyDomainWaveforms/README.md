@@ -38,7 +38,7 @@ Use [FourierTransformed](#time-domain-output) for time samples.
 Each model is its own generator type with only the options it uses; the generators, `hphc` and
 `hphc!` are the ones `LALWaveforms` shares, so code can switch between the native and the
 LAL-backed implementation. The models implement the matrix forms
-`hphc(FrequencyDomain, f, params, generator)` and `hphc!(out, FrequencyDomain, f, params, generator)` natively, so `hphc!` writes into the destination
+`AbstractWaveforms.polarizations(f, params, generator)` and `AbstractWaveforms.polarizations!(out, f, params, generator)` natively, so `hphc!` writes into the destination
 without allocating a copy.
 
 ### Time-domain output
@@ -86,7 +86,7 @@ Reactant have not been verified for XP or XPHM.
 
 ### Aligned binaries
 
-The four aligned generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
+The four aligned generators subtype `AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`. Their
 `amplitude_phase` methods return nonnegative amplitude (including distance normalization)
 and analytic, unwrapped phase in radians. The inclination-independent strain is
 `amplitude .* exp.(im .* phase)`; `hphc` applies the shared inclination factors.

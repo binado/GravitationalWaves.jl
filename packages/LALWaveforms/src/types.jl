@@ -13,6 +13,20 @@ struct LALUnit
     unitDenominatorMinusOne::NTuple{7, UInt16}
 end
 
+struct REAL8Sequence
+    length::UInt32
+    data::Ptr{Float64}
+end
+
+struct REAL8TimeSeries
+    name::NTuple{64, UInt8}
+    epoch::LIGOTimeGPS
+    deltaT::Float64
+    f0::Float64
+    sampleUnits::LALUnit
+    data::Ptr{REAL8Sequence}
+end
+
 struct COMPLEX16Sequence
     length::UInt32
     data::Ptr{ComplexF64}

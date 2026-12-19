@@ -202,6 +202,9 @@ end
 end
 
 @testitem "capability fixtures and waveform AD" setup = [Common] begin
+    using ADTypes: AbstractADType
+    using DifferentiationInterface
+
     struct MockWaveform{D} <: AbstractWaveformGenerator{D}
         support::Symbol
         tides::Bool
@@ -224,6 +227,37 @@ end
             0.1get(p, :phi_jl, 0)
         h = [amp * (1 + 0.001t) * cis(phase + 0.01t) for t in grid]
         return hcat(h, 0.5 .* h)
+    end
+
+    # Divergent finite gradients expose accidental pairwise comparisons. The captured
+    # inputs also prove overrides are applied before coordinates are built.
+    struct ProbeBackend <: AbstractADType
+        offset::Float64
+        seen::Vector{Any}
+    end
+    DifferentiationInterface.prepare_gradient(f, b::ProbeBackend, x) = nothing
+    function DifferentiationInterface.value_and_gradient(f, ::Nothing, b::ProbeBackend, x)
+        grad = ForwardDiff.gradient(f, x)
+        push!(b.seen, (f.f.adapter, copy(x), copy(grad)))
+        return f(x), grad .+ b.offset
+    end
+
+    # Central finite differences perturb the equal masses, unlike the AD evaluations.
+    struct EqualMassOnly <: AbstractWaveformGenerator{FrequencyDomain} end
+    AbstractWaveforms.spin_support(::EqualMassOnly) = :aligned
+    function AbstractWaveforms.polarizations(
+        grid::AbstractVector{<:Real},
+        p::NamedTuple,
+        ::EqualMassOnly,
+    )
+        if !(p.mass_1 isa ForwardDiff.Dual) && p.mass_1 != p.mass_2
+            error("finite differences must not run on this boundary")
+        end
+        return AbstractWaveforms.polarizations(
+            grid,
+            p,
+            MockWaveform{FrequencyDomain}(:aligned, false),
+        )
     end
     cases = default_cases()
     @test cases["bns"].lambda_1 == 400 && cases["bns"].lambda_2 == 300
@@ -288,6 +322,48 @@ end
     @test !smooth(precessing, zero)
     @test smooth(precessing, p)
     selected = [("bbh_unequal", cases["bbh_unequal"]), ("bbh_equal", cases["bbh_equal"])]
+    fd_mock = MockWaveform{FrequencyDomain}(:aligned, false)
+    @test_throws ArgumentError test_waveform_ad(
+        fd_mock,
+        [];
+        grids = (0.0:1.0:3.0,),
+        backends = (AutoForwardDiff(),),
+    )
+    @test_throws ArgumentError test_waveform_ad(
+        fd_mock,
+        selected;
+        grids = (),
+        backends = (AutoForwardDiff(),),
+    )
+    @test_throws ArgumentError test_waveform_ad(
+        fd_mock,
+        [selected[2]];
+        grids = (0.0:1.0:3.0,),
+        backends = (),
+    )
+
+    seen = Any[]
+    test_waveform_ad(
+        fd_mock,
+        [selected[1]];
+        grids = (0.0:1.0:3.0,),
+        backends = (ProbeBackend(0.0, seen),),
+        parameters = c -> (; mass_1 = 38.0, phase = 0.4),
+    )
+    adapter, coordinates, grad = only(seen)
+    @test adapter(coordinates).mass_1 == 38.0
+    @test adapter(coordinates).phase == 0.4
+    @test !iszero(grad[1])
+    @test abs(grad[end]) > 1.0e-6 # Fixed shifted template makes phase observable.
+
+    seen = Any[]
+    test_waveform_ad(
+        EqualMassOnly(),
+        [selected[2]];
+        grids = (0.0:1.0:3.0,),
+        backends = (ProbeBackend(0.0, seen), ProbeBackend(1.0, seen)),
+    )
+    @test length(seen) == 2
     for domain in (FrequencyDomain, TimeDomain)
         g = MockWaveform{domain}(:aligned, false)
         test_waveform_ad(

@@ -51,3 +51,5 @@ Cartesian. `test_waveform_ad` accepts fixed grids and optionally a per-case call
 returning partial bilby parameter overrides. By default equal-mass, zero-tide and
 singular precession cases are checked for finiteness only; use `smooth_ids` to
 specify comparisons and exclude grid-dependent cutoff boundaries.
+When a case has a cutoff boundary on only one grid, run separate grid groups with
+different `smooth_ids` so its other grids retain smooth-gradient comparisons.

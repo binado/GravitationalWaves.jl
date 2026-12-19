@@ -186,6 +186,8 @@ end
 Check finite gradients for every case and fixed grid. Smooth cases additionally compare backends
 and central finite differences. `parameters(case)` may override bilby-named case defaults;
 `smooth_ids` explicitly selects cases suitable for comparisons, including grid-specific boundaries.
+If a case has a cutoff boundary on only one grid, call the driver separately for each grid
+group with the appropriate `smooth_ids`.
 """
 function test_waveform_ad(
     g::AbstractWaveformGenerator,
@@ -198,6 +200,9 @@ function test_waveform_ad(
     smooth_ids = nothing,
     parameters = nothing,
 )
+    isempty(cases) && throw(ArgumentError("no waveform cases supplied"))
+    isempty(grids) && throw(ArgumentError("no waveform grids supplied"))
+    isempty(backends) && throw(ArgumentError("no differentiation backends supplied"))
     for (id, case) in cases
         p = waveform_parameters(g, case)
         parameters === nothing || (p = merge(p, parameters(case)))

@@ -71,8 +71,10 @@ MIT; see [LICENSE](LICENSE).
 
 ## Aligned-spin quadrupole interface
 
-Generators for aligned-spin, quadrupole-only radiation may subtype
-`AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator` and implement
+Generators for aligned-spin, quadrupole-only radiation subtype
+`AlignedSpinQuadrupolarWaveformGenerator{D} <: AbstractWaveformGenerator{D}`.
+Frequency-domain generators (`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`)
+implement
 
 ```julia
 amplitude_phase(f, params, generator) -> (; amplitude, phase)
@@ -84,8 +86,10 @@ phase is analytic and unwrapped, including reference-phase alignment and model t
 Both vectors are zero at DC and outside configured or intrinsic model support. Phase is zero
 wherever amplitude vanishes. Frequencies are in Hz and phase is in radians.
 
-The inherited `hphc` evaluates `amplitude_phase` once and applies the inclination factors
+The inherited `polarizations` evaluates `amplitude_phase` once and applies the inclination factors
 `(1 + cos(theta_jn)^2)/2` for plus and `-im * cos(theta_jn)` for cross.
+Time-domain quadrupolar generators (`AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}`) supply
+their own `AbstractWaveforms.polarizations` method.
 Generators continue to store fixed configuration.
 
 Native FD generators also write caller-owned buffers in place through `hphc!`, and `amplitude_phase!(amplitude, phase, f, params, generator)`
@@ -93,7 +97,7 @@ returns a named tuple of the two real buffers. Each call overwrites the output, 
 
 ## Higher modes in either domain
 
-Subtype `HigherModesWaveformGenerator` and implement `spherical_modes` for `domain(generator)`:
+Subtype `HigherModesWaveformGenerator{D}` and implement `spherical_modes` for `D`:
 
 ```julia
 # time domain: at given times, and over the model's own span
@@ -129,28 +133,30 @@ The small committed `test/harmonics.csv` oracle is regenerated with
 
 ## Implementing a backend
 
-The `AbstractWaveformGenerator` docstring states the full contract. Every generator defines
-`domain`, `approximant`, `reference_frequency`, `minimum_frequency`, `maximum_frequency` and
-`spin_support`, and gets its polarizations from modes, from amplitude and phase, or from a direct
-implementation of the matrix form:
+The `AbstractWaveformGenerator` docstring states the full contract. Every generator subtypes
+`AbstractWaveformGenerator{D}` (or one of its subfamilies with `{D}`), which derives `domain`,
+defines `approximant`, `reference_frequency`, `minimum_frequency`, `maximum_frequency` and
+`spin_support`, and gets its polarizations from modes, from amplitude and phase (FD quadrupole),
+or from a direct implementation of `AbstractWaveforms.polarizations`:
 
 ```julia
-import AbstractWaveforms: domain, hphc
-domain(::MyGenerator) = FrequencyDomain
-hphc(::Type{FrequencyDomain}, f::AbstractRange{<:Real}, params::NamedTuple, g::MyGenerator) = ...
+import AbstractWaveforms: FrequencyDomain, AbstractWaveformGenerator, polarizations
+struct MyGenerator <: AbstractWaveformGenerator{FrequencyDomain} end
+polarizations(f::AbstractRange{<:Real}, params::NamedTuple, g::MyGenerator) = ...
 ```
 
-The matrix form takes raw coordinates and returns a plain plus/cross matrix; `hphc(x, params, g)`
+`polarizations` takes raw coordinates and returns a plain plus/cross matrix; `hphc(x, params, g)`
 checks the grid, calls it and wraps the result. It never transforms between domains. In the time
 domain it may accept irregular times. A backend may override an inherited method if the result is
-the same up to rounding, and may add `hphc!(out, D, x, params, g)` to write in place.
+the same up to rounding, and may add `AbstractWaveforms.polarizations!(out, x, params, g)` to
+write in place.
 
 ## Migration
 
 | Previous name | Current name |
 | --- | --- |
-| `hphc_fd(f, p, g)`, `hphc_td(t, p, g)` | `hphc(FrequencyDomain, f, p, g)`, `hphc(TimeDomain, t, p, g)` |
-| `hphc_fd!(out, f, p, g)`, `hphc_td!(out, t, p, g)` | `hphc!(out, FrequencyDomain, f, p, g)`, `hphc!(out, TimeDomain, t, p, g)` |
+| `hphc_fd(f, p, g)`, `hphc_td(t, p, g)` | `AbstractWaveforms.polarizations(f, p, g)`, `AbstractWaveforms.polarizations(t, p, g)` |
+| `hphc_fd!(out, f, p, g)`, `hphc_td!(out, t, p, g)` | `AbstractWaveforms.polarizations!(out, f, p, g)`, `AbstractWaveforms.polarizations!(out, t, p, g)` |
 | `hphc_td(g, p; dt)` | `hphc(p, g; dt)` |
 | `waveform_modes_fd(f, p, g)` | `spherical_modes(f, p, g)` |
 | `waveform_modes_td(g, p; times = t)`, `waveform_modes_td(g, p; dt)` | `spherical_modes(t, p, g)`, `spherical_modes(p, g; dt)` |
@@ -161,7 +167,7 @@ the same up to rounding, and may add `hphc!(out, D, x, params, g)` to write in p
 | `SpectralGrid(f)` or `TimeGrid(t)` | Still accepted; the result is a series, so use `parent` for the matrix |
 | Frequency series prototype | `hphc(frequencies(s), p, g; time_samples = time_samples(s))` |
 | Time series prototype | `hphc(TimeGrid(times(s); reference = reference_time(s)), p, g)` |
-| Irregular times supported by a backend | `AbstractWaveforms.hphc(TimeDomain, t, p, g)` |
+| Irregular times supported by a backend | `AbstractWaveforms.polarizations(t, p, g)` |
 
 Do not pass absolute detector GPS times as peak-relative waveform coordinates; detector
 projection applies arrival-time placement separately. Use `h[:, :plus]` on series, `h[:, 1]`

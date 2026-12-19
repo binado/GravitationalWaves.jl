@@ -32,6 +32,11 @@ end
         @testset "$G" begin
             g = G()
             cases = applicable_cases(g; ids)
+            # Equal masses and differentiated zero tides are finite-only.
+            # XP/XPHM also treat zero-spin and aligned-spin angle singularities
+            # as finite-only; bbh_precessing supplies their smooth comparison.
+            # The aligned models compare smooth unequal-mass inputs, including
+            # zero spin with fixed tilts; NRTidalv3 uses nonzero BNS tides.
             test_waveform_ad(
                 g,
                 cases;

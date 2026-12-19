@@ -25,12 +25,10 @@ end
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
             g = G()
-            # The same integer-Hz samples avoid Mooncake's TwicePrecision range
-            # capture error; the original floating-grid integration tests remain.
             test_waveform_ad(
                 g,
                 applicable_cases(g; ids);
-                grids = (0:1:512, 20:1:512),
+                grids = (0.0:1.0:512.0, 20.0:1.0:512.0),
                 backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)),
             )
         end

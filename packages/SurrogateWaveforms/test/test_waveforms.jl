@@ -285,9 +285,8 @@ end
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing
                 @test SurrogateWaveforms.AbstractWaveforms.is_differentiable(gen)
-                @test SurrogateWaveforms.AbstractWaveforms.supports_mode_array(gen)
-                @test supports_time_domain(gen) && !supports_frequency_domain(gen)
-                @test !supports_tides(gen) && !supports_amplitude_phase(gen)
+                @test domain(gen) == TimeDomain
+                @test !supports_tides(gen)
                 @test reference_frequency(gen) == gen.f_ref
                 @test minimum_frequency(gen) == gen.f_low
                 @test maximum_frequency(gen) === nothing

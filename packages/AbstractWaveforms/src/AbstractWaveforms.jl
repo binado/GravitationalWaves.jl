@@ -40,11 +40,7 @@ export hphc,
     amplitude_phase_fd!,
     validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_mode_array, is_differentiable
-export supports_frequency_domain,
-    supports_time_domain,
-    supports_tides,
-    supports_amplitude_phase
+export spin_support, supports_tides, is_differentiable
 
 # Backend hooks: implemented by backends, called qualified.
 public hphc_fd, hphc_td, hphc_fd!, hphc_td!
@@ -252,16 +248,6 @@ momentum) or `:precessing`. Falls back to `:aligned`.
 """
 spin_support(::AbstractWaveformGenerator) = :aligned
 
-"""
-    supports_mode_array(generator) -> Bool
-
-Whether the generator exposes individual harmonic modes or can restrict the modes it sums.
-Higher-mode generators return `true`; aligned-spin quadrupole generators return `false`.
-Falls back to `false`.
-"""
-supports_mode_array(::AbstractWaveformGenerator) = false
-supports_mode_array(::AlignedSpinQuadrupolarWaveformGenerator) = false
-
 """Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
 abstract type AbstractDomain end
 
@@ -280,28 +266,12 @@ Return `TimeDomain` or `FrequencyDomain`. Wrapping the generator in
 function domain end
 domain(::AlignedSpinQuadrupolarWaveformGenerator) = FrequencyDomain
 
-"""Return whether [`domain(generator)`](@ref domain) is `FrequencyDomain`."""
-supports_frequency_domain(g::AbstractWaveformGenerator) = domain(g) == FrequencyDomain
-
-"""Return whether [`domain(generator)`](@ref domain) is `TimeDomain`."""
-supports_time_domain(g::AbstractWaveformGenerator) = domain(g) == TimeDomain
-
 """
     supports_tides(generator) -> Bool
 
 Whether the generator accepts tidal deformabilities. Falls back to `false`.
 """
 supports_tides(::AbstractWaveformGenerator) = false
-
-"""
-    supports_amplitude_phase(generator) -> Bool
-
-Whether the generator evaluates analytic frequency-domain amplitude and phase through
-[`amplitude_phase_fd`](@ref). Aligned-spin quadrupole generators return `true`.
-Falls back to `false`.
-"""
-supports_amplitude_phase(::AbstractWaveformGenerator) = false
-supports_amplitude_phase(::AlignedSpinQuadrupolarWaveformGenerator) = true
 
 """
     is_differentiable(generator) -> Bool

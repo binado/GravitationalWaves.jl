@@ -58,11 +58,8 @@ import AbstractWaveforms:
     minimum_frequency,
     reference_frequency,
     spin_support,
-    supports_amplitude_phase,
-    supports_mode_array,
     supports_tides,
     validate_parameters
-using AbstractWaveforms: supports_frequency_domain, supports_time_domain
 
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
@@ -73,11 +70,7 @@ export hphc,
     amplitude_phase_fd!,
     validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_mode_array, is_differentiable
-export supports_frequency_domain,
-    supports_time_domain,
-    supports_tides,
-    supports_amplitude_phase
+export spin_support, supports_tides, is_differentiable
 export IMRPhenomXP, IMRPhenomXPHM
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
 export CBCParameters,

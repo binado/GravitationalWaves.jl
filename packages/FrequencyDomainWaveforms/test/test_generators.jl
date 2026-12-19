@@ -23,7 +23,7 @@ end
         @test approximant(g) == "IMRPhenomD"
         @test approximant(TaylorF2()) == "TaylorF2"
         @test spin_support(g) === :aligned
-        @test is_differentiable(g) && !supports_mode_array(g)
+        @test is_differentiable(g)
         @test TaylorF2(; reference_frequency = 20).reference_frequency === 20.0
         @test_throws ArgumentError TaylorF2(; pn_amplitude_order = 1)
         @test_throws ArgumentError TaylorF2(; pn_phase_order = 8)

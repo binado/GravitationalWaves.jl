@@ -16,11 +16,8 @@ function test_generator_contract(g; params, f)
             @test minimum_frequency(g) isa Real
             @test maximum_frequency(g) isa Union{Nothing, Real}
             @test spin_support(g) in (:none, :aligned, :precessing)
-            @test supports_mode_array(g) isa Bool
-            @test supports_frequency_domain(g) === true
-            @test !supports_time_domain(g)
+            @test domain(g) == FrequencyDomain
             @test supports_tides(g) isa Bool
-            @test supports_amplitude_phase(g) isa Bool
             @test is_differentiable(g) isa Bool
             @test occursin(approximant(g), sprint(show, g))
         end
@@ -123,7 +120,6 @@ end
 # Additional contract for the optional aligned-spin quadrupole interface.
 function test_amplitude_phase_fd_contract(g; params, f)
     return @testset "amplitude/phase contract" begin
-        @test supports_amplitude_phase(g) === true
         a = amplitude_phase_fd(f, params, g)
         @test keys(a) == (:amplitude, :phase)
         @test a.amplitude isa AbstractVector{<:Real}
@@ -177,10 +173,7 @@ function test_modes_td_contract(
 )
     return @testset "TD mode contract" begin
         @test domain(g) == TimeDomain
-        @test !supports_frequency_domain(g)
         @test supports_tides(g) isa Bool
-        @test supports_amplitude_phase(g) isa Bool
-        @test supports_mode_array(g) === true
         r = AbstractWaveforms.waveform_modes_td(g, params; kwargs...)
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
@@ -261,11 +254,8 @@ function test_modes_fd_contract(
     viewing_params = merge(params, (; theta_jn = 0.2)),
 )
     return @testset "FD mode contract" begin
-        @test supports_frequency_domain(g) === true
-        @test !supports_time_domain(g)
+        @test domain(g) == FrequencyDomain
         @test supports_tides(g) isa Bool
-        @test supports_amplitude_phase(g) isa Bool
-        @test supports_mode_array(g) === true
         check_frequency_grid(f; require_dc = false)
         r = AbstractWaveforms.waveform_modes_fd(f, params, g)
         @test r.mode_indices isa Tuple
@@ -298,7 +288,6 @@ function test_fourier_transformed_contract(w; params, grid, kwargs...)
         @test approximant(w) isa String
         @test occursin(approximant(w), sprint(show, w))
         @test domain(w) != domain(w.generator)
-        @test !supports_mode_array(w) && !supports_amplitude_phase(w)
         @test is_differentiable(w) isa Bool
         @test validate_parameters(grid, params, w) === nothing
         h = hphc(grid, params, w; kwargs...)

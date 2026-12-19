@@ -41,7 +41,7 @@ end
 @testset "IMRPhenomT interface" begin
     g = generator
     test_modes_td_contract(g; params, times = grid)
-    @test supports_time_domain(g) && !supports_frequency_domain(g)
+    @test domain(g) == TimeDomain
     @test is_differentiable(g)
     @test validate_parameters(grid, params, g) === nothing
     @test_throws ArgumentError validate_parameters(

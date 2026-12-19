@@ -46,11 +46,8 @@ import AbstractWaveforms:
     minimum_frequency,
     reference_frequency,
     spin_support,
-    supports_amplitude_phase,
-    supports_mode_array,
     supports_tides,
     validate_parameters
-using AbstractWaveforms: supports_frequency_domain, supports_time_domain
 using Libdl
 using Preferences
 
@@ -58,11 +55,7 @@ export domain, TimeDomain, FrequencyDomain
 export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
 export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed, validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_mode_array, is_differentiable
-export supports_frequency_domain,
-    supports_time_domain,
-    supports_tides,
-    supports_amplitude_phase
+export spin_support, supports_tides, is_differentiable
 export CBCParameters,
     AbstractSpins,
     AlignedSpins,

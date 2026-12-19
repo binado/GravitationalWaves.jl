@@ -60,8 +60,7 @@ accepts everything. For a `FourierTransformed` model, pass the coordinates you p
 `hphc`; the inner validator receives their dual.
 
 Every generator provides `approximant`, `reference_frequency`, `minimum_frequency` and `maximum_frequency`.
-Capability queries include `domain`, `supports_frequency_domain`, `supports_time_domain`, `supports_tides`,
-`supports_amplitude_phase`, `spin_support` (`:none`, `:aligned` or `:precessing`), `supports_mode_array`
+Capability queries are `domain`, `supports_tides`, `spin_support` (`:none`, `:aligned` or `:precessing`)
 and `is_differentiable`. The AD query refers to allocating evaluation with fixed grids and model
 configuration. Each backend documents its supported AD engines and parameter coordinates.
 

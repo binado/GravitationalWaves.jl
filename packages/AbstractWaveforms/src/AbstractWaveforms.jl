@@ -43,6 +43,7 @@ export spin_support, supports_tides, is_differentiable
 
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
+public polarizations, polarizations!
 
 """Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
 abstract type AbstractDomain end
@@ -54,31 +55,32 @@ struct TimeDomain <: AbstractDomain end
 struct FrequencyDomain <: AbstractDomain end
 
 """
-    AbstractWaveformGenerator
+    AbstractWaveformGenerator{D <: AbstractDomain}
 
-Supertype of waveform generators in either domain. Build a generator once and reuse its fixed
-configuration across parameter draws. Callers evaluate it with [`hphc`](@ref) or
-[`hphc!`](@ref), which check the grid, call the backend and wrap the result in a series.
+Supertype of waveform generators in domain `D` (`FrequencyDomain` or `TimeDomain`). Build a
+generator once and reuse its fixed configuration across parameter draws. Callers evaluate it with
+[`hphc`](@ref) or [`hphc!`](@ref), which check the grid, call the backend and wrap the result in a
+series.
 
 # Interface
 
-Every generator defines
+Every generator subtypes `AbstractWaveformGenerator{D}` (or one of its subfamilies with `{D}`),
+which fixes [`domain`](@ref) to `D`, and defines
 
-- [`domain`](@ref), which fixes whether coordinates are frequencies in Hz or times in seconds;
 - [`approximant`](@ref), [`reference_frequency`](@ref), [`minimum_frequency`](@ref),
   [`maximum_frequency`](@ref) and [`spin_support`](@ref);
 - the polarization matrix in its domain, by one of these routes:
 
 | Route | Subtype | Implement | Inherited |
 | --- | --- | --- | --- |
-| Modes | [`HigherModesWaveformGenerator`](@ref) | [`spherical_modes`](@ref) | sum over harmonics |
-| Amplitude and phase | [`AlignedSpinQuadrupolarWaveformGenerator`](@ref) | [`amplitude_phase`](@ref) | inclination factors |
-| Direct | any | `hphc(D, x, params, generator)` | nothing |
+| Modes | [`HigherModesWaveformGenerator{D}`](@ref) | [`spherical_modes`](@ref) | sum over harmonics |
+| Amplitude and phase | [`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`](@ref) | [`amplitude_phase`](@ref) | inclination factors |
+| Direct | any | [`polarizations`](@ref) | nothing |
 
-where `D` is `::Type{FrequencyDomain}` or `::Type{TimeDomain}`, matching `domain(generator)`:
+where `polarizations` has the domain-appropriate signature:
 
-    hphc(::Type{FrequencyDomain}, f::AbstractRange{<:Real}, params, g::MyGenerator) -> Matrix
-    hphc(::Type{TimeDomain}, t::AbstractVector{<:Real}, params, g::MyGenerator; kwargs...) -> Matrix
+    AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::MyGenerator) -> Matrix
+    AbstractWaveforms.polarizations(t::AbstractVector{<:Real}, params, g::MyGenerator; kwargs...) -> Matrix
 
 These methods take raw coordinates and return a plain `(length(x), 2)` plus/cross matrix. They
 never wrap series and never transform between domains.
@@ -89,7 +91,8 @@ direct implementation, under the same condition.
 
 Optional methods:
 
-- `hphc!(out, D, x, params, generator)` writes in place. The fallback evaluates once and copies.
+- `AbstractWaveforms.polarizations!(out, x, params, generator; kwargs...)` writes in place. The
+  fallback evaluates once and copies.
 - `hphc(params, generator; dt)` returns a `TimeSeries` over the model's own span. Time-domain
   generators without one accept explicit times only, and cannot be wrapped in
   [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
@@ -97,19 +100,42 @@ Optional methods:
 
 Unsupported parameter types should be a `MethodError`, so restrict `params` in the signature.
 """
-abstract type AbstractWaveformGenerator end
+abstract type AbstractWaveformGenerator{D <: AbstractDomain} end
 
 """
-    AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator
+    AlignedSpinQuadrupolarWaveformGenerator{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
 
-Generator for aligned-spin, quadrupole-only radiation. Implement [`amplitude_phase`](@ref)
-with the usual generator accessors to obtain the default [`hphc`](@ref) assembly.
+Generator for aligned-spin, quadrupole-only radiation in domain `D`. Frequency-domain generators
+(`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`) implement [`amplitude_phase`](@ref)
+with the usual generator accessors to obtain the default [`polarizations`](@ref) assembly.
 The default evaluates it once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for
 plus and `-im * cos(theta_jn)` for cross.
 The inclination is `params.theta_jn`, since the orbital and total angular momenta are aligned.
+Time-domain quadrupolar generators (`AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}`) supply
+their own [`polarizations`](@ref) matrix method.
 Generators retain fixed configuration; parameter-dependent coefficients are evaluated per call.
 """
-abstract type AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator end
+abstract type AlignedSpinQuadrupolarWaveformGenerator{D <: AbstractDomain} <:
+    AbstractWaveformGenerator{D} end
+
+"""
+    polarizations(x, params, generator; kwargs...) -> Matrix
+
+Evaluate raw plus and cross polarizations as a `(length(x), 2)` matrix without grid checks or
+series wrapping. Backends implement this method (or inherit it from [`amplitude_phase`](@ref) or
+[`spherical_modes`](@ref)). Frequency-domain generators take `f::AbstractRange{<:Real}`;
+time-domain generators take `t::AbstractVector{<:Real}` and may accept irregular times and
+keywords.
+"""
+function polarizations end
+
+"""
+    polarizations!(out::AbstractMatrix, x, params, generator; kwargs...) -> out
+
+Write raw plus and cross polarizations into a one-based `(length(x), 2)` matrix `out` and return
+it. The fallback checks the destination, evaluates [`polarizations`](@ref) once and copies.
+"""
+function polarizations! end
 
 """
     amplitude_phase(f::AbstractRange{<:Real}, params,
@@ -141,16 +167,15 @@ can represent the waveform's amplitude and phase. Available with native FD gener
 function amplitude_phase! end
 
 # Backends with native kernels write in place; the rest allocate and copy.
-function hphc!(
+function polarizations!(
     out::AbstractMatrix,
-    ::Type{D},
     x::AbstractVector{<:Real},
     params,
     g::AbstractWaveformGenerator;
     kwargs...,
-) where {D <: AbstractDomain}
+)
     check_destination(out, length(x))
-    copyto!(out, hphc(D, x, params, g; kwargs...))
+    copyto!(out, polarizations(x, params, g; kwargs...))
     return out
 end
 
@@ -184,11 +209,10 @@ function assemble_hphc(amplitude, phase, theta_jn)
     return h
 end
 
-function hphc(
-    ::Type{FrequencyDomain},
+function polarizations(
     f::AbstractRange{<:Real},
     params,
-    g::AlignedSpinQuadrupolarWaveformGenerator,
+    g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
 )
     a = amplitude_phase(f, params, g)
     return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
@@ -251,11 +275,10 @@ function spin_support end
 """
     domain(generator) -> Type{<:AbstractDomain}
 
-Return `TimeDomain` or `FrequencyDomain`. Wrapping the generator in
-[`FourierTransformed`](@ref) reverses the output domain.
+Return `TimeDomain` or `FrequencyDomain`, derived from `AbstractWaveformGenerator{D}`.
+Wrapping the generator in [`FourierTransformed`](@ref) reverses the output domain.
 """
-function domain end
-domain(::AlignedSpinQuadrupolarWaveformGenerator) = FrequencyDomain
+domain(::AbstractWaveformGenerator{D}) where {D} = D
 
 """
     supports_tides(generator) -> Bool
@@ -342,7 +365,6 @@ end
 """
     hphc(x, params, generator; kwargs...) -> FrequencySeries or TimeSeries
     hphc(params, generator; dt, kwargs...) -> TimeSeries
-    hphc(D, x, params, generator; kwargs...) -> Matrix
 
 Evaluate plus and cross on an increasing uniform range or vector. [`domain`](@ref)
 determines the units and result. Frequencies in Hz give a merger-referenced
@@ -373,28 +395,27 @@ Backends that avoid runtime checks trust the parameter values and leave the chec
 
 # Matrix form
 
-With the domain `D` (`FrequencyDomain` or `TimeDomain`) as first argument, `hphc` evaluates the
-backend directly and returns a plain `(length(x), 2)` plus/cross matrix, with no grid checks and
-no series. This is the method backends implement; see [`AbstractWaveformGenerator`](@ref). `D`
-must be the generator's domain, otherwise there is no method. Time-domain backends may accept
-irregular times here. Frequency-domain output is zero outside
+To evaluate the backend directly without grid checks or series wrapping, call the unexported public
+function `AbstractWaveforms.polarizations(x, params, generator; kwargs...)`, which returns a plain
+`(length(x), 2)` plus/cross matrix. This is the method backends implement; see
+[`AbstractWaveformGenerator`](@ref). Time-domain backends may accept irregular times here.
+Frequency-domain output is zero outside
 `minimum_frequency(generator) ≤ f ≤ maximum_frequency(generator)`, where a `nothing` maximum
 means the last grid point ([`frequency_bounds`](@ref)). Grid requirements depend on the backend;
 [`check_frequency_grid`](@ref) checks the zero-start convention.
 """
 function hphc(x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
     check_grid(x, g)
-    return hphc_series(domain(g), x, params, g; kwargs...)
+    return hphc_series(x, params, g; kwargs...)
 end
 
-hphc_series(::Type{FrequencyDomain}, x, params, g; kwargs...) = frequency_waveform(
-    coordinates(x),
+hphc_series(
+    x,
     params,
-    g;
-    grid_keywords(x)...,
+    g::AbstractWaveformGenerator{FrequencyDomain};
     kwargs...,
-)
-hphc_series(::Type{TimeDomain}, x, params, g; kwargs...) = time_waveform(
+) = frequency_waveform(coordinates(x), params, g; grid_keywords(x)..., kwargs...)
+hphc_series(x, params, g::AbstractWaveformGenerator{TimeDomain}; kwargs...) = time_waveform(
     time_grid(x),
     params,
     g;
@@ -402,19 +423,17 @@ hphc_series(::Type{TimeDomain}, x, params, g; kwargs...) = time_waveform(
 )
 
 # Typed grids state a domain and carry metadata; plain coordinates do neither.
-check_grid(::AbstractVector, g) = nothing
-function check_grid(::TimeGrid, g)
-    domain(g) == TimeDomain ||
-        throw(ArgumentError(
-            "a TimeGrid holds times, but the generator evaluates frequencies",
-        ))
-    return nothing
+check_grid(::AbstractVector, ::AbstractWaveformGenerator) = nothing
+function check_grid(::TimeGrid, ::AbstractWaveformGenerator{FrequencyDomain})
+    throw(ArgumentError("a TimeGrid holds times, but the generator evaluates frequencies"))
 end
-function check_grid(grid::SpectralGrid, g)
-    domain(g) == FrequencyDomain ||
-        throw(ArgumentError(
-            "a SpectralGrid holds frequencies, but the generator evaluates times",
-        ))
+check_grid(::TimeGrid, ::AbstractWaveformGenerator{TimeDomain}) = nothing
+function check_grid(::SpectralGrid, ::AbstractWaveformGenerator{TimeDomain})
+    throw(ArgumentError(
+        "a SpectralGrid holds frequencies, but the generator evaluates times",
+    ))
+end
+function check_grid(grid::SpectralGrid, ::AbstractWaveformGenerator{FrequencyDomain})
     iszero(start_time(grid)) && iszero(reference_time(grid)) ||
         throw(ArgumentError(
             "frequency-domain polarizations are referenced to merger; the grid needs start_time = 0 and reference_time = 0, got $(start_time(grid)) and $(reference_time(grid))",
@@ -430,29 +449,25 @@ time_grid(grid::TimeGrid) = grid
 
 function frequency_waveform(f, params, g; time_samples = nothing)
     grid = SpectralGrid(f; time_samples)
-    return FrequencySeries(hphc(FrequencyDomain, f, params, g), grid, (:plus, :cross))
+    return FrequencySeries(polarizations(f, params, g), grid, (:plus, :cross))
 end
 
 function time_waveform(grid, params, g; kwargs...)
-    h = hphc(TimeDomain, parent(grid), params, g; kwargs...)
+    h = polarizations(parent(grid), params, g; kwargs...)
     return TimeSeries(h, grid, (:plus, :cross))
 end
 
 # Generators with a model span add a method of their own.
-function hphc(params, g::AbstractWaveformGenerator; dt, kwargs...)
-    check_model_span(domain(g))
+function hphc(params, g::AbstractWaveformGenerator{TimeDomain}; dt, kwargs...)
     throw(MethodError(hphc, (params, g)))
 end
-
-check_model_span(::Type{TimeDomain}) = nothing
-check_model_span(::Type{FrequencyDomain}) = throw(ArgumentError(
-    "a frequency-domain generator needs explicit frequencies",
-))
+function hphc(params, ::AbstractWaveformGenerator{FrequencyDomain}; dt, kwargs...)
+    throw(ArgumentError("a frequency-domain generator needs explicit frequencies"))
+end
 
 """
     hphc!(out::AbstractMatrix, x, params, generator; kwargs...)
     hphc!(out::Union{TimeSeries, FrequencySeries}, params, generator; kwargs...)
-    hphc!(out::AbstractMatrix, D, x, params, generator; kwargs...)
 
 Write [`hphc`](@ref) into a one-based `(length(x), 2)` matrix and return it.
 A series destination supplies its own coordinates and must match the generator's
@@ -460,9 +475,9 @@ domain and polarization channels. A typed grid passed as `x` must match the
 generator's domain, as for `hphc`. Frequency destinations must have zero start
 and reference times. Transforms allocate a temporary result.
 
-With the domain `D` first, `hphc!` writes the matrix form of [`hphc`](@ref). Use an element type
-that can represent the polarizations. Backends may implement this method to write in place; the
-fallback checks the shape, evaluates once and copies.
+To write the matrix form directly without grid checks, call
+`AbstractWaveforms.polarizations!(out, x, params, generator; kwargs...)`. Backends may implement
+that method to write in place; the fallback checks the shape, evaluates once and copies.
 """
 function hphc!(
     out::AbstractMatrix,
@@ -473,23 +488,28 @@ function hphc!(
 )
     check_destination(out, length(x))
     check_grid(x, g)
-    hphc_matrix!(domain(g), out, x, params, g; kwargs...)
+    hphc_matrix!(out, x, params, g; kwargs...)
     return out
 end
 
-function hphc_matrix!(::Type{FrequencyDomain}, out, x, params, g; kwargs...)
-    r = coordinates(x)
-    check_frequencies(r; kwargs...)
-    return hphc!(out, FrequencyDomain, r, params, g)
-end
-hphc_matrix!(::Type{TimeDomain}, out, x, params, g; kwargs...) = hphc!(
+function hphc_matrix!(
     out,
-    TimeDomain,
-    parent(time_grid(x)),
+    x,
     params,
-    g;
+    g::AbstractWaveformGenerator{FrequencyDomain};
     kwargs...,
 )
+    r = coordinates(x)
+    check_frequencies(r; kwargs...)
+    return polarizations!(out, r, params, g)
+end
+hphc_matrix!(
+    out,
+    x,
+    params,
+    g::AbstractWaveformGenerator{TimeDomain};
+    kwargs...,
+) = polarizations!(out, parent(time_grid(x)), params, g; kwargs...)
 
 # The checks `hphc` gets from building its result grid.
 function check_frequencies(f; time_samples = nothing)
@@ -497,20 +517,27 @@ function check_frequencies(f; time_samples = nothing)
     return nothing
 end
 
-function hphc!(out::FrequencySeries, params, g::AbstractWaveformGenerator)
-    domain(g) == FrequencyDomain ||
-        throw(ArgumentError("expected a time-domain destination"))
+function hphc!(out::FrequencySeries, params, g::AbstractWaveformGenerator{FrequencyDomain})
     check_spectral_destination(out)
     hphc!(parent(out), frequencies(out), params, g)
     return out
 end
+function hphc!(::FrequencySeries, params, ::AbstractWaveformGenerator{TimeDomain})
+    throw(ArgumentError("expected a time-domain destination"))
+end
 
-function hphc!(out::TimeSeries, params, g::AbstractWaveformGenerator; kwargs...)
-    domain(g) == TimeDomain ||
-        throw(ArgumentError("expected a frequency-domain destination"))
+function hphc!(out::TimeSeries, params, g::AbstractWaveformGenerator{TimeDomain}; kwargs...)
     check_polarization_channels(out)
     hphc!(parent(out), times(out), params, g; kwargs...)
     return out
+end
+function hphc!(
+    ::TimeSeries,
+    params,
+    ::AbstractWaveformGenerator{FrequencyDomain};
+    kwargs...,
+)
+    throw(ArgumentError("expected a frequency-domain destination"))
 end
 
 function check_polarization_channels(out)

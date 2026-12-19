@@ -1,13 +1,15 @@
 """
-    HigherModesWaveformGenerator <: AbstractWaveformGenerator
+    HigherModesWaveformGenerator{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
 
-Generator that provides [`spherical_modes`](@ref) in its [`domain`](@ref) and inherits the
-polarizations, H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of [`mode_angles`](@ref).
+Generator that provides [`spherical_modes`](@ref) in domain `D` and inherits
+[`polarizations`](@ref), H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of
+[`mode_angles`](@ref).
 The inherited methods take `NamedTuple` parameters; a backend that accepts other types forwards
 them. Labels and matrix dimensions are assumed to satisfy the `spherical_modes` contract and are
 not revalidated. Backends document their frame and reference phase.
 """
-abstract type HigherModesWaveformGenerator <: AbstractWaveformGenerator end
+abstract type HigherModesWaveformGenerator{D <: AbstractDomain} <:
+    AbstractWaveformGenerator{D} end
 
 """
     spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
@@ -74,14 +76,15 @@ function sum_modes(modes, coefficients)
     return h
 end
 
-function hphc(
-    ::Type{TimeDomain},
+function polarizations(
     t::AbstractVector{<:Real},
     params::NamedTuple,
-    g::HigherModesWaveformGenerator,
+    g::HigherModesWaveformGenerator{TimeDomain},
 )
     t isa Union{TimeSeries, FrequencySeries} &&
-        throw(ArgumentError("hphc expects raw time coordinates; pass times(series)"))
+        throw(ArgumentError(
+            "polarizations expects raw time coordinates; pass times(series)",
+        ))
     return assemble_td(spherical_modes(t, params, g), params, g)
 end
 
@@ -91,8 +94,7 @@ function assemble_td(r, params, g)
     return hcat(real.(h), -imag.(h))
 end
 
-function hphc(params::NamedTuple, g::HigherModesWaveformGenerator; dt)
-    check_model_span(domain(g))
+function hphc(params::NamedTuple, g::HigherModesWaveformGenerator{TimeDomain}; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
     r = spherical_modes(params, g; dt)
     return TimeSeries(
@@ -103,11 +105,10 @@ function hphc(params::NamedTuple, g::HigherModesWaveformGenerator; dt)
     )
 end
 
-function hphc(
-    ::Type{FrequencyDomain},
+function polarizations(
     f::AbstractRange{<:Real},
     params::NamedTuple,
-    g::HigherModesWaveformGenerator,
+    g::HigherModesWaveformGenerator{FrequencyDomain},
 )
     r = spherical_modes(f, params, g)
     theta, phi = mode_angles(params, g)

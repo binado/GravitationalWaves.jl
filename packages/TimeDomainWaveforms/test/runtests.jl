@@ -34,8 +34,8 @@ const generator = IMRPhenomT(reference_frequency = 30.0)
     f = td.frequency(early, model.ph) / (2pi * model.seconds)
     below = IMRPhenomT(reference_frequency = f - 1.0e-9)
     above = IMRPhenomT(reference_frequency = f + 1.0e-9)
-    @test AbstractWaveforms.hphc(TimeDomain, [0.0], p, below) ≈
-        AbstractWaveforms.hphc(TimeDomain, [0.0], p, above) rtol = 1.0e-6
+    @test AbstractWaveforms.polarizations([0.0], p, below) ≈
+        AbstractWaveforms.polarizations([0.0], p, above) rtol = 1.0e-6
 end
 
 @testset "IMRPhenomT interface" begin
@@ -64,7 +64,7 @@ end
     @test_throws ArgumentError validate_parameters(grid, merge(params, sky), g)
     @test size(h) == (length(grid), 2)
     @test hphc(grid, merge(params, (luminosity_distance = 1000.0,)), g) ≈ h / 2
-    @test iszero(AbstractWaveforms.hphc(TimeDomain, [-2.0, 1.0], params, g))
+    @test iszero(AbstractWaveforms.polarizations([-2.0, 1.0], params, g))
     r = spherical_modes(grid, params, g)
     @test r.mode_indices == ((2, 2), (2, -2))
     @test r.modes[:, 2] == conj.(r.modes[:, 1])
@@ -93,25 +93,13 @@ end
 
 @testset "In-place evaluation reaches the generic fallback" begin
     fallback = which(
-        AbstractWaveforms.hphc!,
-        Tuple{
-            AbstractMatrix,
-            Type{TimeDomain},
-            AbstractVector{<:Real},
-            Any,
-            AbstractWaveformGenerator,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
     )
     for g in (generator, higher)
         @test which(
-            AbstractWaveforms.hphc!,
-            Tuple{
-                Matrix{Float64},
-                Type{TimeDomain},
-                typeof(grid),
-                typeof(params),
-                typeof(g),
-            },
+            AbstractWaveforms.polarizations!,
+            Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(g)},
         ) ==
             fallback
         expected = hphc(grid, params, g)
@@ -178,8 +166,7 @@ binary_parameters(x) = (;
 )
 
 function strain(x, g = generator)
-    return vec(AbstractWaveforms.hphc(
-        TimeDomain,
+    return vec(AbstractWaveforms.polarizations(
         [-0.12, -0.04, -0.01, 0.003],
         binary_parameters(x),
         g,
@@ -214,7 +201,7 @@ if "integration" in ARGS
     end
     @testset "transformed Jacobians" begin
         x = collect(values(params))
-        band = 20.0:0.25:256.0
+        band = SpectralGrid(20.0:0.25:256.0; time_samples = 4096)
         backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
         for taper in (nothing, (0.2, 0.0))
             w = FourierTransformed(generator; taper)

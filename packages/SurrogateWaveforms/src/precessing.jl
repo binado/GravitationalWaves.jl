@@ -276,7 +276,8 @@ fixed across draws. `f_ref` and `f_low` are the reference and starting frequenci
 (2, 2) mode in Hz (`f_low = 0` returns the whole surrogate); the reference epoch is where the
 coprecessing-frame orbital frequency equals `f_ref / 2`.
 """
-struct PrecessingGenerator{S <: PrecessingSurrogate} <: HigherModesWaveformGenerator
+struct PrecessingGenerator{S <: PrecessingSurrogate} <:
+    HigherModesWaveformGenerator{TimeDomain}
     surrogate::S
     ell_max::Int
     f_ref::Float64
@@ -311,7 +312,7 @@ reference epoch, with optional `init_orbphase` and `init_quat` fixing the initia
 Polarizations use shared assembly at `(inclination, π/2 - phi_ref)` through
 `AbstractWaveforms.hphc`. Both uniform times and the model span
 `hphc(params, generator; dt)` give a TimeSeries. The matrix form
-`hphc(TimeDomain, times, params, generator)` returns a matrix on irregular times.
+`AbstractWaveforms.polarizations(times, params, generator)` returns a matrix on irregular times.
 """
 spherical_modes(
     t::AbstractVector{<:Real},
@@ -360,7 +361,6 @@ AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
-AbstractWaveforms.domain(::PrecessingGenerator) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true
 AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (
     params.inclination,

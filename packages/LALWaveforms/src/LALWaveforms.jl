@@ -43,6 +43,7 @@ import AbstractWaveforms:
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
+    polarizations,
     reference_frequency,
     spin_support,
     supports_tides,

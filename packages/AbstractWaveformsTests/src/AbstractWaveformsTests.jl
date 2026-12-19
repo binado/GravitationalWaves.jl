@@ -7,7 +7,8 @@ using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
     amplitude_phase,
     check_frequency_grid,
-    frequency_bounds
+    frequency_bounds,
+    polarizations
 using GWSeries
 using GWMatchedFiltering
 using GWMatchedFiltering: complex_inner_product, optimal_snr_squared

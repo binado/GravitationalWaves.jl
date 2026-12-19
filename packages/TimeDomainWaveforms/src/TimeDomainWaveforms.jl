@@ -19,6 +19,7 @@ import AbstractWaveforms:
     maximum_frequency,
     minimum_frequency,
     mode_angles,
+    polarizations,
     reference_frequency,
     spherical_modes,
     spin_support,
@@ -48,7 +49,7 @@ Frequencies are in Hz. Evaluate with `hphc(t, params, g)` on increasing,
 peak-relative times `t` in seconds, or `hphc(params, g; dt)` for the model's own duration.
 The reference frequency fixes the orbital phase and must be at or below peak.
 """
-struct IMRPhenomT <: HigherModesWaveformGenerator
+struct IMRPhenomT <: HigherModesWaveformGenerator{TimeDomain}
     minimum_frequency::Float64
     reference_frequency::Float64
 end
@@ -64,7 +65,7 @@ end
 IMRPhenomT with the additional (2, ±1), (3, ±3), (4, ±4) and (5, ±5)
 harmonics. The frequency settings and time origin refer to the (2,2) mode.
 """
-struct IMRPhenomTHM <: HigherModesWaveformGenerator
+struct IMRPhenomTHM <: HigherModesWaveformGenerator{TimeDomain}
     minimum_frequency::Float64
     reference_frequency::Float64
 end
@@ -80,7 +81,6 @@ approximant(::IMRPhenomT) = "IMRPhenomT"
 minimum_frequency(g::PhenomTGenerator) = g.minimum_frequency
 maximum_frequency(::PhenomTGenerator) = nothing
 reference_frequency(g::PhenomTGenerator) = g.reference_frequency
-domain(::PhenomTGenerator) = TimeDomain
 spin_support(::PhenomTGenerator) = :aligned
 is_differentiable(::PhenomTGenerator) = true
 mode_angles(p, ::PhenomTGenerator) = (p.theta_jn, pi / 2 - p.phase)
@@ -204,8 +204,7 @@ function sample_modes(times, m, g)
     return (; t = times, mode_indices = labels, modes)
 end
 
-hphc(::Type{TimeDomain}, t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc(
-    TimeDomain,
+polarizations(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = polarizations(
     t,
     NamedTuple(p),
     g,

@@ -9,7 +9,7 @@ module SurrogatePyCallWaveforms
 
 using PyCall
 import AbstractWaveforms
-using AbstractWaveforms: HigherModesWaveformGenerator
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
 import AbstractWaveforms: mode_angles, spherical_modes
 
 export PyCallGenerator, load_generator, spherical_modes
@@ -19,7 +19,7 @@ const SPEED_OF_LIGHT = 299792458.0
 const PARSEC = 3.085677581491367e16
 
 """A fixed configuration wrapper for an upstream NRSur7dq4 model."""
-struct PyCallGenerator{P} <: HigherModesWaveformGenerator
+struct PyCallGenerator{P} <: HigherModesWaveformGenerator{TimeDomain}
     model::P
     name::String
     ell_max::Int
@@ -106,7 +106,6 @@ AbstractWaveforms.reference_frequency(g::PyCallGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PyCallGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PyCallGenerator) = nothing
 AbstractWaveforms.spin_support(::PyCallGenerator) = :precessing
-AbstractWaveforms.domain(::PyCallGenerator) = AbstractWaveforms.TimeDomain
 AbstractWaveforms.is_differentiable(::PyCallGenerator) = false
 mode_angles(params, ::PyCallGenerator) = (
     params.inclination,

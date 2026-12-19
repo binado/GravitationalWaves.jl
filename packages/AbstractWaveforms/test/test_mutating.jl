@@ -65,9 +65,9 @@ end
     @test fd.calls[] == 1
     hphc!(zeros(length(t), 2), t, p, td)
     @test td.calls[] == 1
-    hphc!(zeros(ComplexF64, length(f), 2), FrequencyDomain, f, p, fd)
+    AbstractWaveforms.polarizations!(zeros(ComplexF64, length(f), 2), f, p, fd)
     @test fd.calls[] == 2
-    hphc!(zeros(length(t), 2), TimeDomain, t, p, td)
+    AbstractWaveforms.polarizations!(zeros(length(t), 2), t, p, td)
     @test td.calls[] == 2
 end
 
@@ -81,14 +81,18 @@ end
     for dims in ((n, 1), (n, 3), (n + 1, 2), (n - 1, 2), (1, 2), (2n, 1), (1, 2n))
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, dims), f, p, fd)
         @test_throws DimensionMismatch hphc!(zeros(dims), t, p, td)
-        @test_throws DimensionMismatch hphc!(
+        @test_throws DimensionMismatch AbstractWaveforms.polarizations!(
             zeros(ComplexF64, dims),
-            FrequencyDomain,
             f,
             p,
             fd,
         )
-        @test_throws DimensionMismatch hphc!(zeros(dims), TimeDomain, t, p, td)
+        @test_throws DimensionMismatch AbstractWaveforms.polarizations!(
+            zeros(dims),
+            t,
+            p,
+            td,
+        )
     end
     @test fd.calls[] == td.calls[] == 0
     @test_throws MethodError hphc!(zeros(ComplexF64, n, 2, 1), f, p, fd)
@@ -142,14 +146,18 @@ end
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError hphc!(
+    @test_throws MethodError AbstractWaveforms.polarizations!(
         zeros(ComplexF64, length(f), 2),
-        FrequencyDomain,
         f,
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError hphc!(zeros(5, 2), TimeDomain, 0.0:1.0:4.0, (1.0,), TimeOnly())
+    @test_throws MethodError AbstractWaveforms.polarizations!(
+        zeros(5, 2),
+        0.0:1.0:4.0,
+        (1.0,),
+        TimeOnly(),
+    )
     @test_throws MethodError hphc!(
         zeros(ComplexF64, length(f), 2),
         f,
@@ -168,64 +176,44 @@ end
 @testitem "mutating hooks resolve to the generic fallbacks" setup = [Common] begin
     f = 0:0.5:4
     fallback_fd = which(
-        hphc!,
-        Tuple{
-            Matrix{ComplexF64},
-            Type{FrequencyDomain},
-            typeof(f),
-            NamedTuple,
-            AbstractWaveformGenerator,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        hphc!,
-        Tuple{Matrix{ComplexF64}, Type{FrequencyDomain}, typeof(f), NamedTuple, Dummy},
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, Dummy},
     ) ==
         fallback_fd
     @test which(
-        hphc!,
-        Tuple{
-            Matrix{ComplexF64},
-            Type{FrequencyDomain},
-            typeof(f),
-            NamedTuple,
-            DummyQuadrupole,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, DummyQuadrupole},
     ) ==
         fallback_fd
     fallback_td = which(
-        hphc!,
-        Tuple{
-            Matrix{Float64},
-            Type{TimeDomain},
-            Vector{Float64},
-            NamedTuple,
-            AbstractWaveformGenerator,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        hphc!,
-        Tuple{Matrix{Float64}, Type{TimeDomain}, Vector{Float64}, NamedTuple, TimeOnly},
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, TimeOnly},
     ) ==
         fallback_td
     # Irregular times reach the TD fallback.
     t = [0.0, 0.5, 2.0]
     out = fill(NaN, 3, 2)
-    @test hphc!(out, TimeDomain, t, (; a = 2.0), TimeOnly()) === out
-    @test out == hphc(TimeDomain, t, (; a = 2.0), TimeOnly())
+    @test AbstractWaveforms.polarizations!(out, t, (; a = 2.0), TimeOnly()) === out
+    @test out == AbstractWaveforms.polarizations(t, (; a = 2.0), TimeOnly())
 end
 
 @testitem "native hphc! writes in place" setup = [Common] begin
     # Implements the mutating hook natively; the allocating hook is built on top of it.
-    struct InPlace <: AbstractWaveformGenerator
+    struct InPlace <: AbstractWaveformGenerator{FrequencyDomain}
         native::Base.RefValue{Int}
         allocating::Base.RefValue{Int}
     end
     InPlace() = InPlace(Ref(0), Ref(0))
-    AbstractWaveforms.domain(::InPlace) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc!(
+    function AbstractWaveforms.polarizations!(
         out::AbstractMatrix,
-        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::InPlace,
@@ -235,14 +223,18 @@ end
         out[:, 2] .= complex.(1.0, -params.a .* f)
         return out
     end
-    function AbstractWaveforms.hphc(
-        ::Type{FrequencyDomain},
+    function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::InPlace,
     )
         g.allocating[] += 1
-        return hphc!(Matrix{ComplexF64}(undef, length(f), 2), FrequencyDomain, f, params, g)
+        return AbstractWaveforms.polarizations!(
+            Matrix{ComplexF64}(undef, length(f), 2),
+            f,
+            params,
+            g,
+        )
     end
 
     g = InPlace()
@@ -250,18 +242,12 @@ end
     f = 0:0.5:4
     n = length(f)
     fallback = which(
-        hphc!,
-        Tuple{
-            Matrix{ComplexF64},
-            Type{FrequencyDomain},
-            typeof(f),
-            NamedTuple,
-            AbstractWaveformGenerator,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        hphc!,
-        Tuple{Matrix{ComplexF64}, Type{FrequencyDomain}, typeof(f), typeof(p), InPlace},
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace},
     ) !=
         fallback
     expected = parent(hphc(f, p, g))

@@ -98,7 +98,7 @@ MIT; see [LICENSE](LICENSE).
 
 ### Shared waveform interface
 
-`PrecessingGenerator <: AbstractWaveforms.HigherModesWaveformGenerator` implements
+`PrecessingGenerator <: AbstractWaveforms.HigherModesWaveformGenerator{AbstractWaveforms.TimeDomain}` implements
 `spherical_modes(t, params, generator)` and `spherical_modes(params, generator; dt=nothing)`, returning seconds, an
 ordered tuple of signed `(l,m)` labels, and a `(sample, mode)` complex matrix in physical
 strain. Columns run from `l=2` through `ell_max`, with `m=-l:l`. These are the inertial
@@ -122,7 +122,7 @@ Lower-level `spherical_modes` and `inertial_modes` retain native irregular grids
 `AbstractWaveforms.hphc(t, params, generator)` returns a TimeSeries with channels
 `(:plus, :cross)` on uniform peak-relative times. `AbstractWaveforms.hphc!` writes
 into an existing matrix or TimeSeries by evaluating once and copying.
-For irregular times use `AbstractWaveforms.hphc(TimeDomain, t, params, generator)`, which
+For irregular times use `AbstractWaveforms.polarizations(t, params, generator)`, which
 returns a matrix. For frequency output use `AbstractWaveforms.FourierTransformed`.
 Detector GPS arrival-time placement is separate from these calls.
 

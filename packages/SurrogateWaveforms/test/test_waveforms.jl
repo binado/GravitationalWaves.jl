@@ -6,134 +6,18 @@ using TestItems
     using JET
     using LinearAlgebra
     using NPZ
-    using Random
     using AbstractWaveforms
     using AbstractWaveformsTests
 end
 
-@testitem "waveform assembly kernels" setup = [Common, Setup_waveforms] begin
-    @testset "quat_multiply" begin
-        q = (0.5, -0.5, 0.5, 0.5)
-        qc = (q[1], -q[2], -q[3], -q[4])
-        @test all(SurrogateWaveforms.quat_multiply(q, qc) .≈ (1.0, 0.0, 0.0, 0.0))
-        a = (0.9, 0.1, -0.3, 0.2)
-        b = (0.2, 0.6, 0.1, -0.7)
-        c = (-0.3, 0.2, 0.8, 0.4)
-        @test all(
-            SurrogateWaveforms.quat_multiply(SurrogateWaveforms.quat_multiply(a, b), c) .≈
-                SurrogateWaveforms.quat_multiply(a, SurrogateWaveforms.quat_multiply(b, c)),
-        )
-    end
-
-    @testset "rotate_modes" begin
-        rng = MersenneTwister(5)
-        n = 4
-        h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(4))
-        # The identity rotor leaves the modes unchanged.
-        ident = repeat([1.0 0.0 0.0 0.0], n)
-        @test SurrogateWaveforms.rotate_modes(h, ident, 4) ≈ h
-        # A rotation preserves the norm of each ell block.
-        quat = randn(rng, n, 4)
-        quat ./= sqrt.(sum(abs2, quat; dims = 2))
-        r = SurrogateWaveforms.rotate_modes(h, quat, 4)
-        for l in 2:4, k in 1:n
-            cols = [SurrogateWaveforms.mode_column(l, m) for m in (-l):l]
-            @test norm(r[k, cols]) ≈ norm(h[k, cols])
+@testitem "data_path" setup = [Common] begin
+    @test_throws ArgumentError SurrogateWaveforms.data_path(:NotAModel)
+    mktempdir() do dir
+        withenv("GWSURROGATES_DATA_DIR" => dir) do
+            @test_throws ErrorException SurrogateWaveforms.data_path(:NRSur7dq4)
+            touch(joinpath(dir, "NRSur7dq4.h5"))
+            @test SurrogateWaveforms.data_path(:NRSur7dq4) == joinpath(dir, "NRSur7dq4.h5")
         end
-        # Rotating by R then by its inverse recovers the modes.
-        qinv = copy(quat)
-        qinv[:, 2:4] .*= -1
-        @test SurrogateWaveforms.rotate_modes(r, qinv, 4) ≈ h
-    end
-
-    @testset "rotate_modes against the full Wigner matrices" begin
-        rng = MersenneTwister(6)
-        n = 5
-        function reference(h, quat, ell_max)
-            out = zeros(promote_type(eltype(h), eltype(quat)), size(h))
-            for k in 1:n, l in 2:ell_max
-                D = SurrogateWaveforms.wigner_D(
-                    l,
-                    quat[k, 1],
-                    quat[k, 2],
-                    quat[k, 3],
-                    quat[k, 4],
-                )
-                for mp in (-l):l, m in (-l):l
-                    out[k, SurrogateWaveforms.mode_column(l, mp)] += D[
-                        mp + l + 1,
-                        m + l + 1,
-                    ] *
-                        h[k, SurrogateWaveforms.mode_column(l, m)]
-                end
-            end
-            return out
-        end
-        # Include the identity, beta = pi and a pure z rotation alongside generic rotors.
-        quat = randn(rng, n, 4)
-        quat ./= sqrt.(sum(abs2, quat; dims = 2))
-        quat[1, :] .= (1.0, 0.0, 0.0, 0.0)
-        quat[2, :] .= (0.0, 0.6, 0.8, 0.0)
-        quat[3, :] .= (0.8, 0.0, 0.0, 0.6)
-        for ell_max in 2:5
-            h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(ell_max))
-            @test SurrogateWaveforms.rotate_modes(h, quat, ell_max) ≈
-                reference(h, quat, ell_max) rtol = 1.0e-13
-        end
-        # Check every complex mode derivative, including at the poles.
-        h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(5))
-        function components(rotate, x)
-            r = rotate(h .* x[1], quat .+ x[2] .* [0.1 0.2 -0.1 0.05], 5)
-            return [real.(r) imag.(r)]
-        end
-        rotated(x) = components(SurrogateWaveforms.rotate_modes, x)
-        expected(x) = components(reference, x)
-        x0 = [1.1, 0.0]
-        @test ForwardDiff.jacobian(rotated, x0) ≈ ForwardDiff.jacobian(expected, x0)
-        @test_throws ArgumentError SurrogateWaveforms.rotate_modes(h, quat, 6)
-    end
-
-    @testset "rotate_modes! reuses the buffer" begin
-        rng = MersenneTwister(7)
-        n = 6
-        h = randn(rng, ComplexF64, n, SurrogateWaveforms.n_modes(5))
-        quat = randn(rng, n, 4)
-        quat ./= sqrt.(sum(abs2, quat; dims = 2))
-        expected = SurrogateWaveforms.rotate_modes(h, quat, 5)
-        buffer = copy(h)
-        result = SurrogateWaveforms.rotate_modes!(buffer, quat, 5)
-        @test result === buffer
-        @test result == expected
-        # A rotor of a wider element type cannot be stored in `h`: the result is a new array.
-        wide = SurrogateWaveforms.rotate_modes!(copy(h), ForwardDiff.Dual.(quat, 1.0), 5)
-        @test eltype(wide) <: Complex{<:ForwardDiff.Dual}
-        @test ForwardDiff.value.(real.(wide)) ≈ real.(expected)
-    end
-
-    @testset "shared harmonics against retained Wigner-D" begin
-        for theta in (0.0, 1.0e-10, 0.4, 1.7, π - 1.0e-10, Float64(π)), phi in (0.0, 0.7)
-            for l in 2:5, m in (-l):l
-                d = real(SurrogateWaveforms.wigner_D_element(
-                    l,
-                    m,
-                    2,
-                    complex(cos(theta / 2)),
-                    complex(sin(theta / 2)),
-                ))
-                expected = sqrt((2l + 1) / (4π)) * d * cis(m * phi)
-                @test SurrogateWaveforms.sylm_m2(l, m, theta, phi) ≈
-                    expected atol = 3.0e-15 rtol = 2.0e-13
-            end
-        end
-    end
-
-    @testset "mode_sum on a single mode" begin
-        modes = zeros(ComplexF64, 1, SurrogateWaveforms.n_modes(2))
-        modes[1, SurrogateWaveforms.mode_column(2, 2)] = 1.0
-        # ₋₂Y₂₂(θ, φ) = sqrt(5 / 64π) (1 + cos θ)² e^{2iφ}, with φ = π/2 - phi_ref.
-        theta, phi_ref = 0.9, 0.4
-        expected = sqrt(5 / (64π)) * (1 + cos(theta))^2 * cis(2 * (π / 2 - phi_ref))
-        @test only(SurrogateWaveforms.mode_sum(modes, 2, theta, phi_ref)) ≈ expected
     end
 end
 

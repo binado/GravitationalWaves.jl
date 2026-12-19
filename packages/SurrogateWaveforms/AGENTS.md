@@ -6,8 +6,7 @@ SurrogateWaveforms is a differentiable time-domain port of the NRSur7dq4 family 
   corrected natural spline in the final interval of short knot windows; do not
   copy gwsurrogate's isolated-point interval-selection defect.
 - Store model data in flat integer-indexed vectors with plain loops, without
-  dictionaries, closures, or generators over loaded arrays. Keep test oracles
-  SphericalFunctions and DataInterpolations out of runtime dependencies.
+  dictionaries, closures, or generators over loaded arrays.
 - Avoid branches on differentiated values inside recurrences; use `element_type`
   for mixed dual/float spin tuples. Preserve guarded zero-spin norms and use fixed
   `t_ref` for gradients because `t_ref_from_omega` is only C⁰.

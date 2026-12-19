@@ -4,9 +4,35 @@ using TestItems
     using GWSeries
     using Test
     using FrequencyDomainWaveforms
+    using AbstractWaveformsTests
     using Mooncake: Mooncake
 
     include("ad_helpers.jl")
+end
+
+@testitem "Shared aligned waveform AD matrix" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_ad,
+] begin
+    ids = (
+        "bbh_equal",
+        "bbh_unequal",
+        "bbh_aligned",
+        "bbh_antialigned",
+        "bbh_heavy",
+        "bns",
+        "bns_aligned",
+    )
+    for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
+        @testset "$G" begin
+            g = G()
+            test_waveform_ad(
+                g,
+                applicable_cases(g; ids);
+                grids = (0.0:1.0:512.0, 20.0:1.0:512.0),
+                backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)),
+            )
+        end
+    end
 end
 
 @testitem "Waveform parameter gradients (acceptance)" tags = [

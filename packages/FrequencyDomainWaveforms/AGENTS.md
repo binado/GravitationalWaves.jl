@@ -23,8 +23,9 @@ FrequencyDomainWaveforms implements native differentiable FD models with LALSimu
   (traced replacements, including a pivoted elimination for `xas_solve`) mirror
   `src`. Keep them in sync with `xas_solve`, the `*_sample`/`*_amplitude_phase`
   split, `xas_isco`, `xas_peak_shift`, `planck_taper` and `nrtidalv3_grid_phase`.
-- `Pkg.test()` needs no LAL libraries. Run `just test-reference-waveforms` with
-  configured LAL libraries for reference acceptance,
+- Default `Pkg.test()` runs LAL reference checks when libraries are available and
+  warns and skips them locally when they are missing. CI and explicit
+  `just test-reference-waveforms` require configured LAL libraries. Run
   `just test-integration-waveforms` for ForwardDiff/Mooncake/Enzyme acceptance, and
   `just test-reactant-waveforms` for the optional Reactant suite (not in CI).
 

@@ -22,6 +22,17 @@ end
         test_generator_contract(g; params, f)
         test_generator_contract(g; params, f = 35.0:0.25:512.0)
     end
+    precessing = merge(
+        params,
+        (; a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_jl = 2.5, phi_12 = 1.1),
+    )
+    fp = range(0.0, 1024.0; step = 1.0)
+    for g in (
+            IMRPhenomXP(; maximum_frequency = 500.0),
+            IMRPhenomXPHM(; maximum_frequency = 500.0),
+        )
+        test_generator_contract(g; params = precessing, f = fp)
+    end
 end
 
 @testitem "native in-place dispatch" setup = [Common] begin

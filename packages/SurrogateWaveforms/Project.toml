@@ -1,6 +1,6 @@
 name = "SurrogateWaveforms"
 uuid = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -27,8 +27,8 @@ FFTW = "1"
 GWNoise = "0.3"
 DifferentiationInterface = "0.7"
 Mooncake = "0.5"
-AbstractWaveforms = "0.4"
-AbstractWaveformsTests = "0.2"
+AbstractWaveforms = "0.5"
+AbstractWaveformsTests = "0.3"
 Aqua = "0.8"
 DataInterpolations = "10"
 Downloads = "1"

@@ -79,7 +79,10 @@ jobs:
           echo "GWSURROGATES_DATA_DIR=$RUNNER_TEMP/surrogate-data" >> "$GITHUB_ENV"
       - name: Locate LAL libraries
         if: matrix.package == 'LALWaveforms' || matrix.package == 'FrequencyDomainWaveforms' || matrix.package == 'TimeDomainWaveforms'
-        run: echo "LALWAVEFORMS_LIBDIR=$(uv run --project python --locked python python/libdir.py)" >> "$GITHUB_ENV"
+        run: |
+          libdir="$(uv run --project python --locked python python/libdir.py)"
+          test -d "$libdir"
+          echo "LALWAVEFORMS_LIBDIR=$libdir" >> "$GITHUB_ENV"
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.julia }}

@@ -201,7 +201,7 @@ if "integration" in ARGS
     end
     @testset "transformed Jacobians" begin
         x = collect(values(params))
-        band = 20.0:0.25:256.0
+        band = SpectralGrid(20.0:0.25:256.0; time_samples = 4096)
         backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
         for taper in (nothing, (0.2, 0.0))
             w = FourierTransformed(generator; taper)

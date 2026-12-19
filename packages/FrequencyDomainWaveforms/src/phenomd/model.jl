@@ -798,7 +798,7 @@ function phenomd_sample(frequency, model, amp0)
     return canonical_amplitude_phase(amp, -phi)
 end
 
-# Inputs `amplitude_phase_fd` does not check; run by `validate_parameters`.
+# Inputs `amplitude_phase` does not check; run by `validate_parameters`.
 function check_waveform_inputs(g::IMRPhenomD, delta_f, params::NamedTuple, f_start, f_max)
     m1 = params.mass_1
     m2 = params.mass_2

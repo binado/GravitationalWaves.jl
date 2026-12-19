@@ -155,7 +155,7 @@ end
     end
 end
 
-@testitem "TaylorF2 amplitude_phase_fd is zero outside the band" setup = [
+@testitem "TaylorF2 amplitude_phase is zero outside the band" setup = [
     Common,
     Setup_internals,
 ] begin
@@ -186,7 +186,7 @@ end
             ),
         )
         f_min, f_max = FrequencyDomainWaveforms.frequency_bounds(g, f)
-        ap = amplitude_phase_fd(f, params, g)
+        ap = amplitude_phase(f, params, g)
         inband = [f_min <= fi <= f_max for fi in f]
         @test all(iszero, ap.amplitude[.!inband]) && all(iszero, ap.phase[.!inband])
         @test all(>(0), ap.amplitude[inband])
@@ -194,7 +194,7 @@ end
     # Nothing in band.
     @test all(
         iszero,
-        amplitude_phase_fd(
+        amplitude_phase(
             f,
             params,
             TaylorF2(; minimum_frequency = 300.0, maximum_frequency = 400.0),
@@ -215,7 +215,7 @@ end
     )
 end
 
-@testitem "IMRPhenomD amplitude_phase_fd band and cutoff" setup = [
+@testitem "IMRPhenomD amplitude_phase band and cutoff" setup = [
     Common,
     Setup_internals,
 ] begin
@@ -246,7 +246,7 @@ end
             )
             f_min, f_max = FrequencyDomainWaveforms.frequency_bounds(g, f)
             fcut(m1, m2) > f_min || continue
-            ap = amplitude_phase_fd(f, merge(base, (; mass_1 = m1, mass_2 = m2)), g)
+            ap = amplitude_phase(f, merge(base, (; mass_1 = m1, mass_2 = m2)), g)
             # LAL excludes the rounded-down upper edge.
             upper = floor(min(fcut(m1, m2), f_max) / df) * df
             for (i, fi) in enumerate(f)
@@ -262,6 +262,6 @@ end
     g = IMRPhenomD(; minimum_frequency = 300.0, maximum_frequency = 400.0)
     @test all(
         iszero,
-        amplitude_phase_fd(f, merge(base, (; mass_1 = 36.0, mass_2 = 29.0)), g).amplitude,
+        amplitude_phase(f, merge(base, (; mass_1 = 36.0, mass_2 = 29.0)), g).amplitude,
     )
 end

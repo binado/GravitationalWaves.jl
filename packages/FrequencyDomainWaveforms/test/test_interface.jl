@@ -44,7 +44,7 @@ end
     strain_norm(g) = sqrt(sum(abs2, hphc(f, params, g)[:, 1]))
 
     @test AbstractWaveformGenerator === LALWaveforms.AbstractWaveformGenerator
-    @test FrequencyDomainWaveforms.hphc_fd === LALWaveforms.hphc_fd
+    @test FrequencyDomainWaveforms.hphc === LALWaveforms.hphc
     @test FrequencyDomainWaveforms.validate_parameters === LALWaveforms.validate_parameters
     if lal_available()
         native, lal = IMRPhenomD(), LALWaveformGenerator("IMRPhenomD")

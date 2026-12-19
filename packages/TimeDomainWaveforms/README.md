@@ -15,11 +15,11 @@ validate_parameters(t, p, g)
 h = hphc(t, p, g)             # real plus and cross columns
 hphc!(h, p, g)             # overwrite a reused buffer
 series = hphc(p, g; dt = 1/4096)        # model duration, TimeSeries
-r = waveform_modes_td(g, p; times = t)  # complex (2,2) and (2,-2)
+r = spherical_modes(t, p, g)  # complex (2,2) and (2,-2)
 ```
 
-Irregular times reach the qualified backend hook,
-`AbstractWaveforms.hphc_td([-0.1, -0.02, 0.0], p, g)` with [AbstractWaveforms](../AbstractWaveforms) loaded.
+For irregular times use the matrix form,
+`AbstractWaveforms.hphc(TimeDomain, [-0.1, -0.02, 0.0], p, g)` with [AbstractWaveforms](../AbstractWaveforms) loaded.
 
 Frequency-domain consumers wrap the model in `FourierTransformed`. It evaluates the
 model's own duration at `dt = 1/(N df)`, optionally applies a Planck taper

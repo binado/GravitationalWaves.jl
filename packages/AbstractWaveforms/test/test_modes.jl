@@ -9,23 +9,22 @@ using TestItems
     end
     SyntheticModes(d, data) = SyntheticModes{d, typeof(data)}(data, Ref(0))
     AbstractWaveforms.domain(::SyntheticModes{D}) where {D} = D
-    function AbstractWaveforms.waveform_modes_td(
-        g::SyntheticModes{TimeDomain},
-        p;
-        times = nothing,
-        kwargs...,
-    )
+    function AbstractWaveforms.spherical_modes(p, g::SyntheticModes{TimeDomain}; dt)
+        g.calls[] += 1
+        return g.data
+    end
+    function AbstractWaveforms.spherical_modes(t, p, g::SyntheticModes{TimeDomain})
         g.calls[] += 1
         td = g.data
-        times === nothing && return td
-        idx = [findfirst(==(ti), td.t) for ti in times]
+        idx = [findfirst(==(ti), td.t) for ti in t]
         return (; t = td.t[idx], mode_indices = td.mode_indices, modes = td.modes[idx, :])
     end
-    function AbstractWaveforms.waveform_modes_fd(f, p, g::SyntheticModes{FrequencyDomain})
+    function AbstractWaveforms.spherical_modes(f, p, g::SyntheticModes{FrequencyDomain})
         g.calls[] += 1
         return g.data
     end
     AbstractWaveforms.mode_angles(p, ::SyntheticModes) = (p.theta_jn, get(p, :azimuth, 0.0))
+    AbstractWaveforms.spin_support(::SyntheticModes) = :precessing
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
 
@@ -33,8 +32,8 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
     AbstractWaveforms.domain(::QuadrupoleModes) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.waveform_modes_fd(f, p, ::QuadrupoleModes)
-        a = amplitude_phase_fd(f, p, DummyQuadrupole())
+    function AbstractWaveforms.spherical_modes(f, p, ::QuadrupoleModes)
+        a = amplitude_phase(f, p, DummyQuadrupole())
         h = a.amplitude .* cis.(a.phase)
         # Each branch contains one helicity; sqrt(16π/5) makes the usual face-on strain.
         z = zero.(h)
@@ -91,7 +90,7 @@ end
         for k in 1:n
     ]
     @test collect(times(out)) == t
-    evaluated = hphc_td(t, p, g)
+    evaluated = hphc(TimeDomain, t, p, g)
     @test evaluated isa Matrix
     @test evaluated == parent(out)
     sampled = hphc(t, p, g)
@@ -103,10 +102,10 @@ end
     @test buffer == evaluated
     g.calls[] = 0
     single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
-    @test_throws "pass times(series)" hphc_td(single, p, g)
-    @test_throws ArgumentError hphc(t, p, g; times = reverse(t))
-    @test_throws ArgumentError hphc(p, g; dt = 1.0, times = t)
-    @test_throws ArgumentError hphc!(buffer, t, p, g; times = t[1:3])
+    @test_throws "pass times(series)" hphc(TimeDomain, single, p, g)
+    @test_throws MethodError hphc(t, p, g; times = reverse(t))
+    @test_throws MethodError hphc(p, g; dt = 1.0, times = t)
+    @test_throws MethodError hphc!(buffer, t, p, g; times = t[1:3])
     @test buffer == evaluated
     @test g.calls[] == 0
     @test out[:, 1] ≈ real.(direct)
@@ -125,7 +124,7 @@ end
     negative = hcat((dft(modes[:, j], -f) for j in eachindex(labels))...)
     fd = (; mode_indices = labels, positive, negative)
     gfd = SyntheticModes(FrequencyDomain, fd)
-    outfd = hphc_fd(f, p, gfd)
+    outfd = hphc(FrequencyDomain, f, p, gfd)
     @test gfd.calls[] == 1
     polarizations = hphc(f, p, gfd)
     @test parent(polarizations) == outfd
@@ -139,7 +138,7 @@ end
         positive = positive[:, collect(order)],
         negative = negative[:, collect(order)],
     )
-    reordered_out = hphc_fd(f, p, SyntheticModes(FrequencyDomain, reordered))
+    reordered_out = hphc(FrequencyDomain, f, p, SyntheticModes(FrequencyDomain, reordered))
     @test outfd[:, 1] ≈ reordered_out[:, 1]
     @test outfd[:, 2] ≈ reordered_out[:, 2]
     @test isreal(outfd[:, 1][1]) && isreal(outfd[:, 2][1])
@@ -151,17 +150,17 @@ end
         f = 0:0.5:100
         for theta_jn in (0.0, 0.4, π / 2, Float64(π)), phase in (0.0, 0.37, 1.2)
             p = (; theta_jn, phase)
-            r = hphc_fd(f, p, QuadrupoleModes())
-            a = amplitude_phase_fd(f, p, DummyQuadrupole())
+            r = hphc(FrequencyDomain, f, p, QuadrupoleModes())
+            a = amplitude_phase(f, p, DummyQuadrupole())
             h = a.amplitude .* cis.(a.phase)
-            quadrupole = hphc_fd(f, p, DummyQuadrupole())
+            quadrupole = hphc(FrequencyDomain, f, p, DummyQuadrupole())
             @test r[:, 1] ≈ quadrupole[:, 1]
             @test r[:, 2] ≈ quadrupole[:, 2] atol = 1.0e-14 rtol = 1.0e-13
             @test r[:, 1] ≈ ((1 + cos(theta_jn)^2) / 2) .* h
             @test r[:, 2] ≈ (-im * cos(theta_jn)) .* h atol = 1.0e-14 rtol = 1.0e-13
             test_modes_fd_contract(QuadrupoleModes(); params = p, f)
-            quadrupole_modes = waveform_modes_fd(f, p, QuadrupoleModes())
-            face = waveform_modes_fd(f, merge(p, (; theta_jn = 0.0)), QuadrupoleModes())
+            quadrupole_modes = spherical_modes(f, p, QuadrupoleModes())
+            face = spherical_modes(f, merge(p, (; theta_jn = 0.0)), QuadrupoleModes())
             @test quadrupole_modes == face
             for branch in (quadrupole_modes.positive, quadrupole_modes.negative)
                 @test all(iszero, branch[(f .< 20) .| (f .> 60), :])
@@ -177,7 +176,7 @@ end
             FrequencyDomain,
             (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32),
         )
-        h32 = hphc_fd(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
+        h32 = hphc(FrequencyDomain, f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
         @test eltype(h32) === ComplexF32
         s32 = hphc(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
         @test eltype(s32) === ComplexF32

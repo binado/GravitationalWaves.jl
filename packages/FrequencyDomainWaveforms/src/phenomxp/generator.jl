@@ -11,13 +11,13 @@ dimensionless spin magnitudes `a_1` and `a_2` (at most 1), the tilts `tilt_1` an
 the azimuths `phi_jl` and `phi_12`, all defined at the reference frequency. Aligned spins
 (tilts of 0 or π) are accepted.
 
-`hphc_fd(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
+`hphc(FrequencyDomain, f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
 complex matrix. The strain is zero outside `[minimum_frequency, min(maximum_frequency, cutoff)]`,
 where `cutoff = 0.3 / M_sec`, or `0.33 / M_sec` when the mass-weighted aligned spin component
 `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99, as in LALSimulation. A grid that does not overlap
 this band gives zeros without an error.
 
-Like the other generators, `hphc_fd` and `hphc_fd!` trust their input: call
+Like the other generators, `hphc` and `hphc!` trust their input: call
 [`validate_parameters`](@ref) on the host first. Without it, a negative distance flips the
 sign of the strain, spin magnitudes above 1 are clipped in the final spin, and mass ratios beyond
 the calibration range run through the fits unchecked. Only ForwardDiff differentiation is
@@ -196,13 +196,19 @@ function validate_parameters(
     return nothing
 end
 
-hphc_fd(f::AbstractRange{<:Real}, p::XPParameters, g::XPGenerator) = _hphc_fd(f, p, g)
-hphc_fd!(
-    h::AbstractMatrix,
+hphc(
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     p::XPParameters,
     g::XPGenerator,
-) = _hphc_fd!(h, f, p, g)
+) = _hphc_kernel(f, p, g)
+hphc!(
+    h::AbstractMatrix,
+    ::Type{FrequencyDomain},
+    f::AbstractRange{<:Real},
+    p::XPParameters,
+    g::XPGenerator,
+) = _hphc_kernel!(h, f, p, g)
 
 # `h` is zero on entry. Samples above the LAL cutoff `k.cutoff` stay zero.
 function write_polarizations!(h, f, p, g::XPGenerator)

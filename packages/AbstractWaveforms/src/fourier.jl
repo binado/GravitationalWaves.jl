@@ -16,8 +16,8 @@ from DC, shifts to the first time and inverts with GWSeries. Content longer than
 
 Wrappers cannot nest. `taper` must be a tuple of two finite, nonnegative widths and
 applies only to time-domain models. A wrapper has a [`domain`](@ref) but is the
-exception to the hook contract: it implements neither `hphc_fd` nor `hphc_td`, has no
-model-span form, and offers no mode or amplitude/phase interface.
+exception to the interface of [`AbstractWaveformGenerator`](@ref): it has no matrix form
+`hphc(D, x, params, wrapper)`, no model span, and no modes or amplitude and phase.
 """
 struct FourierTransformed{
     G <: AbstractWaveformGenerator,
@@ -145,7 +145,7 @@ function frequency_waveform(f, params, w::FourierTransformed; time_samples = not
     n = time_samples
     grid = SpectralGrid(f; time_samples = n)
     dt = inv(n * df)
-    ht = hphc_td(w.generator, params; dt)
+    ht = hphc(params, w.generator; dt)
     m = nsamples(ht)
     m <= n ||
         throw(ArgumentError(
@@ -172,7 +172,7 @@ function time_waveform(grid, params, w::FourierTransformed)
         ))
     f = dual_frequencies(t)
     df = step(f)
-    shifted = shift_phase.(hphc_fd(f, params, w.generator), f, first(t))
+    shifted = shift_phase.(hphc(FrequencyDomain, f, params, w.generator), f, first(t))
     spectrum = FrequencySeries(
         shifted;
         frequency_spacing = df,

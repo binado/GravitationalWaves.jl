@@ -1,12 +1,11 @@
 """
     AbstractWaveforms
 
-The interface shared by the waveform backends includes the supertype
-[`AbstractWaveformGenerator`](@ref), the caller entry points [`hphc`](@ref) and
-[`hphc!`](@ref), and the opt-in transform wrapper [`FourierTransformed`](@ref). Backend
-hooks include [`hphc_fd`](@ref), [`hphc_td`](@ref), [`hphc_fd!`](@ref), [`hphc_td!`](@ref), [`amplitude_phase_fd`](@ref),
-[`validate_parameters`](@ref), and the accessors and capability queries every generator
-provides. Uses the MIT GWSeries types, so generic code can depend on it alone.
+The interface shared by the waveform backends: the supertype
+[`AbstractWaveformGenerator`](@ref), whose docstring states the contract, the caller entry
+points [`hphc`](@ref) and [`hphc!`](@ref), the optional [`amplitude_phase`](@ref) and
+[`spherical_modes`](@ref), and the opt-in transform wrapper [`FourierTransformed`](@ref).
+Uses the MIT GWSeries types, so generic code can depend on it alone.
 """
 module AbstractWaveforms
 
@@ -31,54 +30,89 @@ using GWSeries:
     to_timedomain
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
-export HigherModesWaveformGenerator, waveform_modes_fd, waveform_modes_td
+export HigherModesWaveformGenerator, spherical_modes
 export domain, AbstractDomain, TimeDomain, FrequencyDomain
 export hphc,
     hphc!,
     FourierTransformed,
-    amplitude_phase_fd,
-    amplitude_phase_fd!,
+    amplitude_phase,
+    amplitude_phase!,
     validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable
 
-# Backend hooks: implemented by backends, called qualified.
-public hphc_fd, hphc_td, hphc_fd!, hphc_td!
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
+
+"""Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
+abstract type AbstractDomain end
+
+"""Time-domain output."""
+struct TimeDomain <: AbstractDomain end
+
+"""Frequency-domain output."""
+struct FrequencyDomain <: AbstractDomain end
 
 """
     AbstractWaveformGenerator
 
 Supertype of waveform generators in either domain. Build a generator once and reuse its fixed
-configuration across parameter draws. Evaluate it with [`hphc`](@ref) or [`hphc!`](@ref); the
-generator determines whether coordinates are frequencies in Hz or times in seconds.
+configuration across parameter draws. Callers evaluate it with [`hphc`](@ref) or
+[`hphc!`](@ref), which check the grid, call the backend and wrap the result in a series.
 
-A concrete subtype declares its output with [`domain`](@ref) and provides the corresponding
-hook [`hphc_fd`](@ref) or [`hphc_td`](@ref). It may
-also provide the in-place hooks [`hphc_fd!`](@ref) and [`hphc_td!`](@ref), whose generic
-fallbacks allocate and copy. It provides the accessors [`approximant`](@ref),
-[`reference_frequency`](@ref), [`minimum_frequency`](@ref) and [`maximum_frequency`](@ref),
-and can specialize [`validate_parameters`](@ref).
-Aligned-spin quadrupole backends can instead subtype
-[`AlignedSpinQuadrupolarWaveformGenerator`](@ref) and implement [`amplitude_phase_fd`](@ref)
-to inherit polarization assembly. Higher-mode backends can subtype
-[`HigherModesWaveformGenerator`](@ref) and implement modes in the generator's [`domain`](@ref).
+# Interface
+
+Every generator defines
+
+- [`domain`](@ref), which fixes whether coordinates are frequencies in Hz or times in seconds;
+- [`approximant`](@ref), [`reference_frequency`](@ref), [`minimum_frequency`](@ref),
+  [`maximum_frequency`](@ref) and [`spin_support`](@ref);
+- the polarization matrix in its domain, by one of these routes:
+
+| Route | Subtype | Implement | Inherited |
+| --- | --- | --- | --- |
+| Modes | [`HigherModesWaveformGenerator`](@ref) | [`spherical_modes`](@ref) | sum over harmonics |
+| Amplitude and phase | [`AlignedSpinQuadrupolarWaveformGenerator`](@ref) | [`amplitude_phase`](@ref) | inclination factors |
+| Direct | any | `hphc(D, x, params, generator)` | nothing |
+
+where `D` is `::Type{FrequencyDomain}` or `::Type{TimeDomain}`, matching `domain(generator)`:
+
+    hphc(::Type{FrequencyDomain}, f::AbstractRange{<:Real}, params, g::MyGenerator) -> Matrix
+    hphc(::Type{TimeDomain}, t::AbstractVector{<:Real}, params, g::MyGenerator; kwargs...) -> Matrix
+
+These methods take raw coordinates and return a plain `(length(x), 2)` plus/cross matrix. They
+never wrap series and never transform between domains.
+
+A generator may override an inherited method, for example to avoid temporaries. The result must
+equal the inherited assembly up to rounding. Modes or amplitude and phase may also accompany a
+direct implementation, under the same condition.
+
+Optional methods:
+
+- `hphc!(out, D, x, params, generator)` writes in place. The fallback evaluates once and copies.
+- `hphc(params, generator; dt)` returns a `TimeSeries` over the model's own span. Time-domain
+  generators without one accept explicit times only, and cannot be wrapped in
+  [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
+- [`validate_parameters`](@ref), [`supports_tides`](@ref) and [`is_differentiable`](@ref).
+
+Unsupported parameter types should be a `MethodError`, so restrict `params` in the signature.
 """
 abstract type AbstractWaveformGenerator end
 
 """
     AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator
 
-Generator for aligned-spin, quadrupole-only radiation. Implement [`amplitude_phase_fd`](@ref)
-with the usual generator accessors to obtain the default [`hphc_fd`](@ref) assembly.
+Generator for aligned-spin, quadrupole-only radiation. Implement [`amplitude_phase`](@ref)
+with the usual generator accessors to obtain the default [`hphc`](@ref) assembly.
+The default evaluates it once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for
+plus and `-im * cos(theta_jn)` for cross.
 The inclination is `params.theta_jn`, since the orbital and total angular momenta are aligned.
 Generators retain fixed configuration; parameter-dependent coefficients are evaluated per call.
 """
 abstract type AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator end
 
 """
-    amplitude_phase_fd(f::AbstractRange{<:Real}, params,
+    amplitude_phase(f::AbstractRange{<:Real}, params,
                     generator::AlignedSpinQuadrupolarWaveformGenerator) -> (; amplitude, phase)
 
 Inclination-independent frequency-domain strain represented as `amplitude .* exp.(im .* phase)`.
@@ -91,67 +125,32 @@ Both arrays are zero at DC, outside the configured frequency bounds, and outside
 support. Phase is also zero wherever amplitude vanishes. This is a finite placeholder: phase
 and its derivatives there have no physical meaning. Never evaluate singular formulas at DC.
 
-Parameters, grid requirements and host validation follow [`hphc_fd`](@ref). The arrays exclude
+Parameters, grid requirements and host validation follow [`hphc`](@ref). The arrays exclude
 inclination factors; changing `theta_jn` does not change their values. Differentiable backends
-must support this method under the same conditions as their `hphc_fd` implementation.
+must support this method under the same conditions as their `hphc` implementation.
 """
-function amplitude_phase_fd end
+function amplitude_phase end
 
 """
-    amplitude_phase_fd!(amplitude, phase, f, params, generator) -> (; amplitude, phase)
+    amplitude_phase!(amplitude, phase, f, params, generator) -> (; amplitude, phase)
 
-Write [`amplitude_phase_fd`](@ref) into two distinct, writable, one-based vectors of
+Write [`amplitude_phase`](@ref) into two distinct, writable, one-based vectors of
 length `length(f)`, including zeros outside waveform support. Use element types that
 can represent the waveform's amplitude and phase. Available with native FD generators.
 """
-function amplitude_phase_fd! end
+function amplitude_phase! end
 
-"""
-    hphc_fd(f::AbstractRange{<:Real}, params, generator::AbstractWaveformGenerator) -> Matrix
-
-Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz).
-
-`params` is a `NamedTuple` with bilby's parameter names and units. The required keys are `mass_1`, `mass_2`
-(detector-frame solar masses, or other mass parameters that convert to them),
-`luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`, `tilt_1`,
-`tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. Tidal generators also accept dimensionless
-`lambda_1` and `lambda_2` (default 0); other generators reject those keys. Backends may also
-accept `GWParameterConversion.CBCParameters`, dispatching on its spin, tide and orbit components
-so that unsupported physics is a `MethodError`.
-
-Whether `hphc_fd` checks the parameter values is up to the backend. Backends that avoid runtime
-checks trust them and leave the checks to [`validate_parameters`](@ref), which
-callers run once on the host. The shared polarization assemblers assume valid inputs and
-backend outputs without performing runtime validation.
-
-Grid requirements depend on the backend. The zero-start uniform-grid convention is checked
-by [`check_frequency_grid`](@ref); backends may also support ranges starting above zero.
-The returned matrix has `length(f)` rows and plus/cross columns and is zero outside
-`minimum_frequency(generator) ≤ f ≤ maximum_frequency(generator)`, where a `nothing` maximum
-means the last grid point ([`frequency_bounds`](@ref)).
-
-For [`AlignedSpinQuadrupolarWaveformGenerator`](@ref), the default calls [`amplitude_phase_fd`](@ref)
-once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for plus and
-`-im * cos(theta_jn)` for cross.
-"""
-function hphc_fd end
-
-"""
-    hphc_fd!(out::AbstractMatrix, f::AbstractRange{<:Real}, params, generator) -> out
-
-Write [`hphc_fd`](@ref) into the writable, one-based `(length(f), 2)` matrix `out`, with
-plus and cross columns and zeros outside waveform support. Use an element type that can
-represent the complex polarizations. Native backends write in place; the generic fallback
-checks the shape, evaluates [`hphc_fd`](@ref) once and copies the result with `copyto!`.
-"""
-function hphc_fd!(
+# Backends with native kernels write in place; the rest allocate and copy.
+function hphc!(
     out::AbstractMatrix,
-    f::AbstractRange{<:Real},
+    ::Type{D},
+    x::AbstractVector{<:Real},
     params,
-    g::AbstractWaveformGenerator,
-)
-    check_destination(out, length(f))
-    copyto!(out, hphc_fd(f, params, g))
+    g::AbstractWaveformGenerator;
+    kwargs...,
+) where {D <: AbstractDomain}
+    check_destination(out, length(x))
+    copyto!(out, hphc(D, x, params, g; kwargs...))
     return out
 end
 
@@ -168,7 +167,7 @@ function check_destination(out::AbstractMatrix, n::Integer)
     return out
 end
 
-# `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase_fd`.
+# `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase`.
 function assemble_hphc(amplitude, phase, theta_jn)
     cfac = cos(theta_jn)
     pfac = oftype(cfac, 0.5) * (one(cfac) + cfac * cfac)
@@ -185,24 +184,25 @@ function assemble_hphc(amplitude, phase, theta_jn)
     return h
 end
 
-function hphc_fd(
+function hphc(
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params,
     g::AlignedSpinQuadrupolarWaveformGenerator,
 )
-    a = amplitude_phase_fd(f, params, g)
+    a = amplitude_phase(f, params, g)
     return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
 end
 
 """
     validate_parameters(f, params, generator::AbstractWaveformGenerator) -> nothing
 
-Check that `hphc_fd(f, params, generator)` is well defined: the grid, the parameter names, and the
+Check that `hphc(f, params, generator)` is well defined: the grid, the parameter names, and the
 parameter values (positive masses and distance, aligned spins, ...). Throws `ArgumentError` (or
 a more specific error) on invalid input and returns `nothing` otherwise.
 
-Meant to run once on the host, before compiling `hphc_fd` or sampling with it, for the backends
-whose `hphc_fd` does not check parameter values. The fallback accepts everything.
+Meant to run once on the host, before compiling `hphc` or sampling with it, for the backends
+whose `hphc` does not check parameter values. The fallback accepts everything.
 """
 validate_parameters(f::AbstractRange{<:Real}, params, ::AbstractWaveformGenerator) = nothing
 validate_parameters(
@@ -244,18 +244,9 @@ maximum_frequency
     spin_support(generator) -> Symbol
 
 Spin degrees of freedom the model evolves: `:none`, `:aligned` (spins along the orbital angular
-momentum) or `:precessing`. Falls back to `:aligned`.
+momentum) or `:precessing`. Every generator defines it.
 """
-spin_support(::AbstractWaveformGenerator) = :aligned
-
-"""Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
-abstract type AbstractDomain end
-
-"""Time-domain output."""
-struct TimeDomain <: AbstractDomain end
-
-"""Frequency-domain output."""
-struct FrequencyDomain <: AbstractDomain end
+function spin_support end
 
 """
     domain(generator) -> Type{<:AbstractDomain}
@@ -349,8 +340,9 @@ function uniform_range(x, lo, hi)
 end
 
 """
-    hphc(x, params, generator; kwargs...)
+    hphc(x, params, generator; kwargs...) -> FrequencySeries or TimeSeries
     hphc(params, generator; dt, kwargs...) -> TimeSeries
+    hphc(D, x, params, generator; kwargs...) -> Matrix
 
 Evaluate plus and cross on an increasing uniform range or vector. [`domain`](@ref)
 determines the units and result. Frequencies in Hz give a merger-referenced
@@ -365,14 +357,49 @@ start and reference times, since frequency output is referenced to merger.
 For frequency output, `time_samples` optionally records the real FFT length.
 For native time output, extra keywords go to the backend. Omit coordinates and
 supply `dt` to sample the model's own time span.
+
+# Parameters
+
+`params` is a `NamedTuple` with bilby's parameter names and units. The required keys are `mass_1`, `mass_2`
+(detector-frame solar masses, or other mass parameters that convert to them),
+`luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`, `tilt_1`,
+`tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. Tidal generators also accept dimensionless
+`lambda_1` and `lambda_2` (default 0); other generators reject those keys. Backends may also
+accept `GWParameterConversion.CBCParameters`, dispatching on its spin, tide and orbit components
+so that unsupported physics is a `MethodError`. Backends document any other parameter names.
+
+Backends that avoid runtime checks trust the parameter values and leave the checks to
+[`validate_parameters`](@ref), which callers run once on the host.
+
+# Matrix form
+
+With the domain `D` (`FrequencyDomain` or `TimeDomain`) as first argument, `hphc` evaluates the
+backend directly and returns a plain `(length(x), 2)` plus/cross matrix, with no grid checks and
+no series. This is the method backends implement; see [`AbstractWaveformGenerator`](@ref). `D`
+must be the generator's domain, otherwise there is no method. Time-domain backends may accept
+irregular times here. Frequency-domain output is zero outside
+`minimum_frequency(generator) ≤ f ≤ maximum_frequency(generator)`, where a `nothing` maximum
+means the last grid point ([`frequency_bounds`](@ref)). Grid requirements depend on the backend;
+[`check_frequency_grid`](@ref) checks the zero-start convention.
 """
 function hphc(x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
     check_grid(x, g)
-    if domain(g) == FrequencyDomain
-        return frequency_waveform(coordinates(x), params, g; grid_keywords(x)..., kwargs...)
-    end
-    return time_waveform(time_grid(x), params, g; kwargs...)
+    return hphc_series(domain(g), x, params, g; kwargs...)
 end
+
+hphc_series(::Type{FrequencyDomain}, x, params, g; kwargs...) = frequency_waveform(
+    coordinates(x),
+    params,
+    g;
+    grid_keywords(x)...,
+    kwargs...,
+)
+hphc_series(::Type{TimeDomain}, x, params, g; kwargs...) = time_waveform(
+    time_grid(x),
+    params,
+    g;
+    kwargs...,
+)
 
 # Typed grids state a domain and carry metadata; plain coordinates do neither.
 check_grid(::AbstractVector, g) = nothing
@@ -403,28 +430,39 @@ time_grid(grid::TimeGrid) = grid
 
 function frequency_waveform(f, params, g; time_samples = nothing)
     grid = SpectralGrid(f; time_samples)
-    return FrequencySeries(hphc_fd(f, params, g), grid, (:plus, :cross))
+    return FrequencySeries(hphc(FrequencyDomain, f, params, g), grid, (:plus, :cross))
 end
 
 function time_waveform(grid, params, g; kwargs...)
-    return TimeSeries(hphc_td(parent(grid), params, g; kwargs...), grid, (:plus, :cross))
+    h = hphc(TimeDomain, parent(grid), params, g; kwargs...)
+    return TimeSeries(h, grid, (:plus, :cross))
 end
 
+# Generators with a model span add a method of their own.
 function hphc(params, g::AbstractWaveformGenerator; dt, kwargs...)
-    domain(g) == TimeDomain ||
-        throw(ArgumentError("a frequency-domain generator needs explicit frequencies"))
-    return hphc_td(g, params; dt, kwargs...)
+    check_model_span(domain(g))
+    throw(MethodError(hphc, (params, g)))
 end
+
+check_model_span(::Type{TimeDomain}) = nothing
+check_model_span(::Type{FrequencyDomain}) = throw(ArgumentError(
+    "a frequency-domain generator needs explicit frequencies",
+))
 
 """
     hphc!(out::AbstractMatrix, x, params, generator; kwargs...)
     hphc!(out::Union{TimeSeries, FrequencySeries}, params, generator; kwargs...)
+    hphc!(out::AbstractMatrix, D, x, params, generator; kwargs...)
 
 Write [`hphc`](@ref) into a one-based `(length(x), 2)` matrix and return it.
 A series destination supplies its own coordinates and must match the generator's
 domain and polarization channels. A typed grid passed as `x` must match the
 generator's domain, as for `hphc`. Frequency destinations must have zero start
 and reference times. Transforms allocate a temporary result.
+
+With the domain `D` first, `hphc!` writes the matrix form of [`hphc`](@ref). Use an element type
+that can represent the polarizations. Backends may implement this method to write in place; the
+fallback checks the shape, evaluates once and copies.
 """
 function hphc!(
     out::AbstractMatrix,
@@ -435,16 +473,23 @@ function hphc!(
 )
     check_destination(out, length(x))
     check_grid(x, g)
-    if domain(g) == FrequencyDomain
-        r = coordinates(x)
-        check_frequencies(r; kwargs...)
-        hphc_fd!(out, r, params, g)
-    else
-        r = parent(time_grid(x))
-        hphc_td!(out, r, params, g; kwargs...)
-    end
+    hphc_matrix!(domain(g), out, x, params, g; kwargs...)
     return out
 end
+
+function hphc_matrix!(::Type{FrequencyDomain}, out, x, params, g; kwargs...)
+    r = coordinates(x)
+    check_frequencies(r; kwargs...)
+    return hphc!(out, FrequencyDomain, r, params, g)
+end
+hphc_matrix!(::Type{TimeDomain}, out, x, params, g; kwargs...) = hphc!(
+    out,
+    TimeDomain,
+    parent(time_grid(x)),
+    params,
+    g;
+    kwargs...,
+)
 
 # The checks `hphc` gets from building its result grid.
 function check_frequencies(f; time_samples = nothing)

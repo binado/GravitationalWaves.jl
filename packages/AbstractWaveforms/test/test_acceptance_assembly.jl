@@ -11,10 +11,8 @@ using TestItems
         HigherModesWaveformGenerator,
         TimeDomain,
         FrequencyDomain,
-        waveform_modes_fd,
-        waveform_modes_td,
-        hphc,
-        hphc_fd
+        spherical_modes,
+        hphc
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad
     using ForwardDiff: ForwardDiff
@@ -27,7 +25,7 @@ using TestItems
 
     struct ADModes{D} <: HigherModesWaveformGenerator end
     AbstractWaveforms.domain(::ADModes{D}) where {D} = D
-    function AbstractWaveforms.waveform_modes_fd(f, p, ::ADModes{FrequencyDomain})
+    function AbstractWaveforms.spherical_modes(f, p, ::ADModes{FrequencyDomain})
         modes = complex.(p.x[1] .* collect(f), p.x[2] .* collect(f) .+ collect(f).^2)
         return (;
             mode_indices = ((2, 0), (3, -1)),
@@ -35,7 +33,7 @@ using TestItems
             negative = hcat(conj.(modes), modes .* 0.3),
         )
     end
-    function AbstractWaveforms.waveform_modes_td(::ADModes{TimeDomain}, p; kwargs...)
+    function AbstractWaveforms.spherical_modes(t, p, ::ADModes{TimeDomain})
         return (;
             t = [0.0, 1.0],
             mode_indices = ((2, 0), (3, -1)),
@@ -44,11 +42,7 @@ using TestItems
     end
 
     struct ADQuadrupole <: AbstractWaveforms.AlignedSpinQuadrupolarWaveformGenerator end
-    function AbstractWaveforms.amplitude_phase_fd(
-        f::AbstractRange{<:Real},
-        p,
-        ::ADQuadrupole,
-    )
+    function AbstractWaveforms.amplitude_phase(f::AbstractRange{<:Real}, p, ::ADQuadrupole)
         amp = [p.x[1] * fi + p.x[2] for fi in f]
         phase = [p.x[3] * fi + p.x[4] for fi in f]
         return (; amplitude = amp, phase)
@@ -85,7 +79,12 @@ end
     for theta in (0.0, 0.7, Float64(π))
         check_gradients(
             x -> begin
-                h = hphc_fd(0.0:1.0:4.0, (; x, theta_jn = x[3]), ADModes{FrequencyDomain}())
+                h = hphc(
+                    FrequencyDomain,
+                    0.0:1.0:4.0,
+                    (; x, theta_jn = x[3]),
+                    ADModes{FrequencyDomain}(),
+                )
                 sum(real, h[:, 1]) + 0.2 * sum(imag, h[:, 2])
             end,
             [0.7, 0.2, theta],
@@ -99,7 +98,12 @@ end
         )
         check_gradients(
             x -> begin
-                h = hphc_fd(0.0:1.0:4.0, (; x = x[1:4], theta_jn = x[5]), ADQuadrupole())
+                h = hphc(
+                    FrequencyDomain,
+                    0.0:1.0:4.0,
+                    (; x = x[1:4], theta_jn = x[5]),
+                    ADQuadrupole(),
+                )
                 sum(real, h[:, 1]) + 0.2 * sum(imag, h[:, 2])
             end,
             [0.3, 0.5, 0.7, 0.2, theta],

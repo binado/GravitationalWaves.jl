@@ -21,25 +21,25 @@ end
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
-            test_amplitude_phase_fd_contract(g; params, f)
-            a = @inferred amplitude_phase_fd(f, params, g)
+            test_amplitude_phase_contract(g; params, f)
+            a = @inferred amplitude_phase(f, params, g)
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
             amplitude = fill(NaN, length(f))
             phase = fill(NaN, length(f))
-            @test (@inferred amplitude_phase_fd!(amplitude, phase, f, params, g)) ===
+            @test (@inferred amplitude_phase!(amplitude, phase, f, params, g)) ===
                 (; amplitude, phase)
             @test (; amplitude, phase) == a
             h = fill(ComplexF64(NaN, NaN), length(f), 2)
             @test (@inferred hphc!(h, f, params, g)) === h
             @test h == (@inferred hphc(f, params, g))
-            @test_throws DimensionMismatch amplitude_phase_fd!(
+            @test_throws DimensionMismatch amplitude_phase!(
                 zeros(length(f) - 1),
                 phase,
                 f,
                 params,
                 g,
             )
-            @test_throws DimensionMismatch amplitude_phase_fd!(
+            @test_throws DimensionMismatch amplitude_phase!(
                 amplitude,
                 zeros(length(f) - 1),
                 f,
@@ -58,15 +58,9 @@ end
                 params,
                 g,
             )
-            @test_throws ArgumentError amplitude_phase_fd!(
-                amplitude,
-                amplitude,
-                f,
-                params,
-                g,
-            )
+            @test_throws ArgumentError amplitude_phase!(amplitude, amplitude, f, params, g)
             buf = fill(NaN, length(f) + 1)
-            @test_throws ArgumentError amplitude_phase_fd!(
+            @test_throws ArgumentError amplitude_phase!(
                 view(buf, 1:length(f)),
                 view(buf, 2:(length(f) + 1)),
                 f,
@@ -74,24 +68,20 @@ end
                 g,
             )
             cols = fill(NaN, length(f), 2)
-            @test amplitude_phase_fd!(view(cols, :, 1), view(cols, :, 2), f, params, g) == a
+            @test amplitude_phase!(view(cols, :, 1), view(cols, :, 2), f, params, g) == a
             active = a.amplitude .> 0
             @test any(abs.(a.phase[active]) .> 2π)
-            shifted = amplitude_phase_fd(f, merge(params, (; phase = 0.4)), g)
+            shifted = amplitude_phase(f, merge(params, (; phase = 0.4)), g)
             @test shifted.amplitude == a.amplitude
             @test all(
                 isapprox.(shifted.phase[active] .- a.phase[active], 0.4; atol = 1.0e-10),
             )
-            distant = amplitude_phase_fd(
-                f,
-                merge(params, (; luminosity_distance = 1000.0)),
-                g,
-            )
+            distant = amplitude_phase(f, merge(params, (; luminosity_distance = 1000.0)), g)
             @test distant.amplitude == a.amplitude ./ 2
             @test distant.phase == a.phase
             empty = G(; minimum_frequency = 600.0, maximum_frequency = 700.0)
-            @test all(iszero, amplitude_phase_fd(f, params, empty).amplitude)
-            amplitude_phase_fd!(amplitude, phase, f, params, empty)
+            @test all(iszero, amplitude_phase(f, params, empty).amplitude)
+            amplitude_phase!(amplitude, phase, f, params, empty)
             @test all(iszero, amplitude) && all(iszero, phase)
             @test all(iszero, hphc!(h, f, params, empty))
             @test_throws ArgumentError validate_parameters(
@@ -121,8 +111,8 @@ end
         full = 0.0:0.125:512.0
         cropped = full[164:end]
         @test validate_parameters(cropped, params, g) === nothing
-        a = amplitude_phase_fd(full, params, g)
-        b = @inferred amplitude_phase_fd(cropped, params, g)
+        a = amplitude_phase(full, params, g)
+        b = @inferred amplitude_phase(cropped, params, g)
         @test b.amplitude == a.amplitude[164:end]
         @test b.phase == a.phase[164:end]
         h = hphc(full, params, g)
@@ -134,8 +124,8 @@ end
         # TaylorF2's phase carries LAL's `-1/Δf` time shift, so it needs the same step as `fine`.
         offset = G === TaylorF2 ? (20.0625:0.0625:399.9375) : (20.0625:0.125:399.9375)
         fine = 0.0:0.0625:512.0
-        expected = amplitude_phase_fd(fine, params, g)
-        actual = amplitude_phase_fd(offset, params, g)
+        expected = amplitude_phase(fine, params, g)
+        actual = amplitude_phase(offset, params, g)
         indices = [searchsortedfirst(fine, fi) for fi in offset]
         @test actual.amplitude ≈ expected.amplitude[indices] rtol = 1.0e-12
         @test actual.phase ≈ expected.phase[indices] rtol = 1.0e-12

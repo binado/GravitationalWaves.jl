@@ -49,7 +49,7 @@ end
 
 @testitem "units" tags = [:python] setup = [Common, ModelFixture] begin
     if READY
-        base = waveform_modes_td(g, params; times)
+        base = spherical_modes(times, params, g)
         # Time scales with the total mass; the strain amplitude with mass over distance.
         # The reference frequency is in Hz, so halve it to keep the same dimensionless initial condition.
         heavier = merge(params, (; total_mass = 2params.total_mass))
@@ -59,13 +59,13 @@ end
             ell_max = 4,
             f_ref = 12.5,
         )
-        scaled = waveform_modes_td(g_half, heavier; times = 2 .* times)
+        scaled = spherical_modes(2 .* times, heavier, g_half)
         @test scaled.t ≈ 2 .* base.t
         @test scaled.modes ≈ 2 .* base.modes rtol = 1.0e-10
-        farther = waveform_modes_td(
-            g,
-            merge(params, (; luminosity_distance = 2params.luminosity_distance));
+        farther = spherical_modes(
             times,
+            merge(params, (; luminosity_distance = 2params.luminosity_distance)),
+            g,
         )
         @test farther.modes ≈ base.modes ./ 2 rtol = 1.0e-12
         @test base.mode_indices == Tuple((l, m) for l in 2:4 for m in (-l):l)
@@ -76,7 +76,7 @@ end
 
 @testitem "argument validation" tags = [:python] setup = [Common, ModelFixture] begin
     if READY
-        @test_throws ArgumentError waveform_modes_td(g, params; dt = 1 / 2048, times)
+        @test_throws MethodError spherical_modes(times, params, g; dt = 1 / 2048)
         @test_throws ArgumentError load_generator(
             data_path(:NRSur7dq4);
             model = :nonsense,

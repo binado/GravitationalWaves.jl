@@ -57,16 +57,20 @@ end
                     FrequencyDomainWaveforms,
                     AbstractWaveforms,
                 ) hphc(f, params, generator)
-                JET.@test_opt target_modules = (
-                    FrequencyDomainWaveforms,
-                ) amplitude_phase_fd(f, params, generator)
+                JET.@test_opt target_modules = (FrequencyDomainWaveforms,) amplitude_phase(
+                    f,
+                    params,
+                    generator,
+                )
                 JET.@test_opt target_modules = (
                     FrequencyDomainWaveforms,
                     AbstractWaveforms,
                 ) hphc(f32, params32, generator)
-                JET.@test_opt target_modules = (
-                    FrequencyDomainWaveforms,
-                ) amplitude_phase_fd(f32, params32, generator)
+                JET.@test_opt target_modules = (FrequencyDomainWaveforms,) amplitude_phase(
+                    f32,
+                    params32,
+                    generator,
+                )
                 JET.@test_opt target_modules = (
                     FrequencyDomainWaveforms,
                     AbstractWaveforms,

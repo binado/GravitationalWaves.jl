@@ -11,7 +11,7 @@ FrequencyDomainWaveforms implements native differentiable FD models with LALSimu
 - Run `validate_parameters` on the host; keep grids and generators fixed and
   `maximum_frequency` positive. Kernels remain generic over `Real`, type stable,
   and free of `try`/`catch`; ordinary indexing and parameter branches are allowed.
-- Each model owns `amplitude_phase_fd`: prepare coefficients once, then loop over
+- Each model owns `amplitude_phase`: prepare coefficients once, then loop over
   one scalar amplitude/phase kernel. Use lazy piecewise branches; zero amplitude
   and phase outside support and preserve the shared polarization convention.
 - Preserve PhenomD's exclusive edge `f < Δf * floor(min(0.2 / M, f_max) / Δf)`

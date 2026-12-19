@@ -35,12 +35,11 @@ using AbstractWaveforms:
     FourierTransformed,
     check_frequency_grid,
     frequency_bounds,
-    hphc,
     hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,
-    hphc_fd,
+    hphc,
     is_differentiable,
     maximum_frequency,
     minimum_frequency,

@@ -245,6 +245,44 @@ end
         dt,
         max_mismatch = 1.0e-6,
     )
+    empty!(ref.calls)
+    empty!(target.calls)
+    for invalid_dt in (0.0, -dt, Inf, NaN)
+        @test_throws ArgumentError test_td_reference(
+            target,
+            ref,
+            cases;
+            dt = invalid_dt,
+            max_mismatch = 1.0,
+            parameters = identity,
+        )
+    end
+    @test_throws ArgumentError test_td_reference(
+        target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0,
+        parameters = identity,
+        skip_first = -1,
+    )
+    @test isempty(ref.calls)
+    @test isempty(target.calls)
+    for skip in (256, 257, 258)
+        @test_throws ArgumentError AbstractWaveformsTests.test_td_reference_case(
+            target,
+            ref,
+            cases[1].second;
+            dt,
+            max_mismatch = 1.0,
+            skip_first = skip,
+            rtol = nothing,
+            whitening = nothing,
+            maximize = :none,
+            max_shift = 0.05,
+        )
+    end
+    @test isempty(target.calls)
     function captured_failures(f)
         ts = Test.DefaultTestSet("expected failures")
         @static if VERSION >= v"1.13.0-DEV"

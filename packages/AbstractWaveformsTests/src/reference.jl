@@ -116,6 +116,8 @@ Compare TD waveforms on the reference generator's own span. The original case an
 always tested, followed by the Cartesian product of any supplied angle overrides. Pointwise
 errors are normalized by one peak shared by both reference polarizations. Mismatch uses
 the FFT of the trimmed time series and the same whitening and maximization as `test_reference`.
+`dt` must be finite and positive, and `skip_first` must be nonnegative and leave at
+least two reference samples for the FFT.
 """
 function test_td_reference(
     target::AbstractWaveformGenerator{TimeDomain},
@@ -133,6 +135,8 @@ function test_td_reference(
     phases = nothing,
 )
     isempty(cases) && throw(ArgumentError("no cases are supported by both generators"))
+    isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
+    skip_first >= 0 || throw(ArgumentError("skip_first must be nonnegative"))
     return @testset "TD reference: $(approximant(target)) vs $(approximant(reference))" begin
         for (id, case) in cases
             @testset "$id" begin
@@ -186,6 +190,8 @@ function test_td_reference_case(
     max_shift,
 )
     h_ref = hphc(params, reference; dt)
+    skip_first <= nsamples(h_ref) - 2 ||
+        throw(ArgumentError("skip_first must leave at least two reference samples"))
     h_span = hphc(params, target; dt)
     @test abs(start_time(h_span) - start_time(h_ref)) < dt
     @test abs(nsamples(h_span) - nsamples(h_ref)) <= 1

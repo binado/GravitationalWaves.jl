@@ -41,3 +41,13 @@ The shared SNR preparation is test support at `test/support/snr.jl`; consumers l
 with `include(joinpath(pkgdir(AbstractWaveformsTests), "test", "support", "snr.jl"))`
 in an explicit test setup. It requires GWNoise and GWMatchedFiltering in the consumer's
 test environment. See [repository testing](../../README.md#development-and-tests) for all conventions.
+
+Generator-aware `waveform_parameters`, `scaled_coordinates(g, case)`, and
+`waveform_adapter` select spin and tidal inputs using generator capabilities. The
+precessing bilby angles are synthetic: spin magnitudes and tilts are derived from
+Cartesian spins, `phi_12` is the wrapped difference of their azimuths, and `phi_jl`
+is zero. They do not invert the original source frame; surrogate inputs remain
+Cartesian. `test_waveform_ad` accepts fixed grids and optionally a per-case callable
+returning partial bilby parameter overrides. By default equal-mass, zero-tide and
+singular precession cases are checked for finiteness only; use `smooth_ids` to
+specify comparisons and exclude grid-dependent cutoff boundaries.

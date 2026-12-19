@@ -10,7 +10,10 @@ const FIELDS = (
     :distance_mpc,
     :inclination_rad,
     :phase_rad,
+    :lambda_1,
+    :lambda_2,
 )
+const SURROGATE_FIELDS = FIELDS[1:11]
 
 """
     load_cases(path = <bundled parameters.csv>)
@@ -22,10 +25,10 @@ function load_cases(path = joinpath((@__DIR__), "..", "data", "parameters.csv"))
     lines = readlines(path)
     split(first(lines), ',') == ["id"; string.(FIELDS)...] ||
         error("unexpected waveform CSV schema")
-    cases = Dict{String, NamedTuple{FIELDS, NTuple{11, Float64}}}()
+    cases = Dict{String, NamedTuple{FIELDS, NTuple{13, Float64}}}()
     for line in lines[2:end]
         row = split(line, ',')
-        length(row) == 12 || error("expected 12 columns")
+        length(row) == 14 || error("expected 14 columns")
         id = String(row[1])
         isempty(id) && error("empty case ID")
         haskey(cases, id) && error("duplicate case ID: $id")
@@ -35,12 +38,13 @@ function load_cases(path = joinpath((@__DIR__), "..", "data", "parameters.csv"))
         p.distance_mpc > 0 || error("nonpositive distance: $id")
         sum(abs2, (p.spin_1x, p.spin_1y, p.spin_1z)) <= 1 || error("invalid spin: $id")
         sum(abs2, (p.spin_2x, p.spin_2y, p.spin_2z)) <= 1 || error("invalid spin: $id")
+        p.lambda_1 >= 0 && p.lambda_2 >= 0 || error("negative tides: $id")
         cases[id] = p
     end
     return cases
 end
 
-const DEFAULT_CASES = Ref{Dict{String, NamedTuple{FIELDS, NTuple{11, Float64}}}}()
+const DEFAULT_CASES = Ref{Dict{String, NamedTuple{FIELDS, NTuple{13, Float64}}}}()
 
 """The bundled cases, loaded once on first use."""
 function default_cases()
@@ -125,7 +129,7 @@ values, spins and angles are untouched. This avoids polar spin-coordinate singul
 """
 function scaled_coordinates(p; precessing = false)
     x = precessing ?
-        collect(values(p)) :
+        collect(values(p))[1:11] :
         [
             p.mass_1_msun,
             p.mass_2_msun,
@@ -161,6 +165,88 @@ function fd_adapter(p, scales)
     end
 end
 """Map scaled full-spin coordinates to surrogate parameters."""
-surrogate_adapter(scales) = z -> surrogate_parameters(NamedTuple{FIELDS}(Tuple(
+surrogate_adapter(scales) = z -> surrogate_parameters(NamedTuple{SURROGATE_FIELDS}(Tuple(
     z .* scales,
 )))
+
+"""Map a supported fixture to bilby parameters; precessing angles are synthetic, not a frame inversion."""
+function waveform_parameters(g::AbstractWaveformGenerator, p::NamedTuple)
+    supports_case(g, p) || throw(ArgumentError("case has unsupported spins"))
+    support = spin_support(g)
+    base = (;
+        mass_1 = p.mass_1_msun,
+        mass_2 = p.mass_2_msun,
+        luminosity_distance = p.distance_mpc,
+        theta_jn = p.inclination_rad,
+        phase = p.phase_rad,
+    )
+    if support === :aligned
+        base = merge(base, fd_parameters(p))
+    elseif support === :precessing
+        a1 = hypot(p.spin_1x, p.spin_1y, p.spin_1z)
+        a2 = hypot(p.spin_2x, p.spin_2y, p.spin_2z)
+        tilt1 = iszero(a1) ? 0.0 : acos(clamp(p.spin_1z / a1, -1.0, 1.0))
+        tilt2 = iszero(a2) ? 0.0 : acos(clamp(p.spin_2z / a2, -1.0, 1.0))
+        az1 = iszero(p.spin_1x) && iszero(p.spin_1y) ? 0.0 : atan(p.spin_1y, p.spin_1x)
+        az2 = iszero(p.spin_2x) && iszero(p.spin_2y) ? 0.0 : atan(p.spin_2y, p.spin_2x)
+        base = merge(
+            base,
+            (;
+                a_1 = a1,
+                a_2 = a2,
+                tilt_1 = tilt1,
+                tilt_2 = tilt2,
+                phi_12 = mod(az2 - az1, 2π),
+                phi_jl = 0.0,
+            ),
+        )
+    end
+    return supports_tides(g) ?
+        merge(base, (; lambda_1 = p.lambda_1, lambda_2 = p.lambda_2)) :
+        base
+end
+
+function coordinate_names(g)
+    support = spin_support(g)
+    spins = support === :aligned ?
+        (:a_1, :a_2) :
+        support === :precessing ? (:a_1, :a_2, :tilt_1, :tilt_2, :phi_12, :phi_jl) : ()
+    tides = supports_tides(g) ? (:lambda_1, :lambda_2) : ()
+    return (:mass_1, :mass_2, spins..., tides..., :luminosity_distance, :theta_jn, :phase)
+end
+
+function coordinates(g, p::NamedTuple)
+    names = coordinate_names(g)
+    values = Float64[getproperty(p, name) for name in names]
+    scales = ones(length(values))
+    for name in (:mass_1, :mass_2, :luminosity_distance, :lambda_1, :lambda_2)
+        i = findfirst(==(name), names)
+        i === nothing || iszero(values[i]) || (scales[i] = abs(values[i]))
+    end
+    return values ./ scales, scales
+end
+
+"""Dimensionless coordinates for a generator and supported fixture."""
+scaled_coordinates(g::AbstractWaveformGenerator, p::NamedTuple) = coordinates(
+    g,
+    waveform_parameters(g, p),
+)
+
+struct WaveformAdapter{N, P, S}
+    names::N
+    parameters::P
+    scales::S
+end
+function (adapter::WaveformAdapter)(z)
+    values = z .* adapter.scales
+    return merge(adapter.parameters, NamedTuple{adapter.names}(Tuple(values)))
+end
+
+"""Reconstruct bilby parameters from scaled coordinates, retaining fixed tilts."""
+function waveform_adapter(
+    g::AbstractWaveformGenerator,
+    p::NamedTuple,
+    scales::AbstractVector{<:Real},
+)
+    return WaveformAdapter(coordinate_names(g), waveform_parameters(g, p), scales)
+end

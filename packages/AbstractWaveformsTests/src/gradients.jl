@@ -153,3 +153,88 @@ function test_waveform_jacobian(
     @test maximum(abs, fd .- jacobians[1]) <= fd_rtol * scale
     return jacobians[1]
 end
+
+struct WaveformObjective{G, R, A, T, S}
+    generator::G
+    grid::R
+    adapter::A
+    template::T
+    scale::S
+end
+function (objective::WaveformObjective)(x)
+    h = parent(hphc(objective.grid, objective.adapter(x), objective.generator))
+    return (sum(abs2, h) + sum(real, h .* objective.template)) / objective.scale
+end
+
+function smooth_waveform_case(g, p)
+    p.mass_1 == p.mass_2 && return false
+    if supports_tides(g) && (iszero(p.lambda_1) || iszero(p.lambda_2))
+        return false
+    end
+    if spin_support(g) === :precessing
+        for (a, tilt) in ((p.a_1, p.tilt_1), (p.a_2, p.tilt_2))
+            (iszero(a) || iszero(sin(tilt)) || isapprox(tilt, π)) && return false
+        end
+    end
+    return true
+end
+
+"""
+    test_waveform_ad(g, cases = applicable_cases(g); grids, backends, rtol = 1e-6,
+                     fd_rtol = 1e-4, atol = 1e-8, smooth_ids = nothing, parameters = nothing)
+
+Check finite gradients for every case and fixed grid. Smooth cases additionally compare backends
+and central finite differences. `parameters(case)` may override bilby-named case defaults;
+`smooth_ids` explicitly selects cases suitable for comparisons, including grid-specific boundaries.
+If a case has a cutoff boundary on only one grid, call the driver separately for each grid
+group with the appropriate `smooth_ids`.
+"""
+function test_waveform_ad(
+    g::AbstractWaveformGenerator,
+    cases = applicable_cases(g);
+    grids,
+    backends,
+    rtol::Real = 1.0e-6,
+    fd_rtol::Real = 1.0e-4,
+    atol::Real = 1.0e-8,
+    smooth_ids = nothing,
+    parameters = nothing,
+)
+    isempty(cases) && throw(ArgumentError("no waveform cases supplied"))
+    isempty(grids) && throw(ArgumentError("no waveform grids supplied"))
+    isempty(backends) && throw(ArgumentError("no differentiation backends supplied"))
+    for (id, case) in cases
+        p = waveform_parameters(g, case)
+        parameters === nothing || (p = merge(p, parameters(case)))
+        x, scales = coordinates(g, p)
+        adapter = WaveformAdapter(coordinate_names(g), p, scales)
+        smooth = smooth_ids === nothing ? smooth_waveform_case(g, p) : id in smooth_ids
+        for grid in grids
+            shifted = copy(x)
+            shifted[end] += 0.2
+            template = conj.(parent(hphc(grid, adapter(shifted), g)))
+            scale = sum(abs2, template)
+            @test isfinite(scale) && scale > 0
+            loss = FixedObjective(WaveformObjective(g, grid, adapter, template, scale))
+            reference = loss(x)
+            @test isfinite(reference)
+            gradients = map(backends) do backend
+                prep = prepare_gradient(loss, backend, x)
+                value, grad = value_and_gradient(loss, prep, backend, x)
+                @test isfinite(value)
+                @test value ≈ reference rtol = 1.0e-10 atol = atol
+                @test all(isfinite, grad)
+                grad
+            end
+            if smooth
+                for grad in gradients[2:end]
+                    @test all(isapprox.(grad, gradients[1]; rtol, atol))
+                end
+                fd = gradient(loss, finite_difference_backend(), x)
+                @test all(isfinite, fd)
+                @test all(isapprox.(fd, gradients[1]; rtol = fd_rtol, atol))
+            end
+        end
+    end
+    return nothing
+end

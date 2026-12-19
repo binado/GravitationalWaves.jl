@@ -99,3 +99,207 @@ using TestItems
         time_samples = 2048,
     )
 end
+
+@testitem "TD reference owns the grid" setup = [Common] begin
+    module TDReferenceMock
+    using AbstractWaveforms
+    using GWSeries
+
+    struct Generator <: AbstractWaveformGenerator{TimeDomain}
+        reference::Bool
+        start_offset::Float64
+        extra_samples::Int
+        shift::Float64
+        cross_error::Float64
+        calls::Vector{Any}
+    end
+    AbstractWaveforms.approximant(g::Generator) = g.reference ? "reference" : "target"
+    AbstractWaveforms.reference_frequency(::Generator) = 0.0
+    AbstractWaveforms.minimum_frequency(::Generator) = 0.0
+    AbstractWaveforms.maximum_frequency(::Generator) = nothing
+    AbstractWaveforms.spin_support(::Generator) = :aligned
+    function values(t, p, g)
+        plus = [
+            exp(-((x - g.shift) / 0.06)^2) * cos(2π * 32 * (x - g.shift) + p.phase)
+            for x in t
+        ]
+        return hcat(plus, cos(p.theta_jn) .* plus .+ g.cross_error .* plus)
+    end
+    function AbstractWaveforms.hphc(p::NamedTuple, g::Generator; dt::Real)
+        push!(g.calls, (:span, p))
+        t = range(-0.25 + g.start_offset; step = dt, length = 257 + g.extra_samples)
+        return TimeSeries(
+            values(t, p, g);
+            start_time = first(t),
+            sampling_interval = dt,
+            channels = (:plus, :cross),
+        )
+    end
+    function AbstractWaveforms.hphc(t::AbstractVector{<:Real}, p::NamedTuple, g::Generator)
+        g.reference && error("reference must not be evaluated on a grid")
+        push!(g.calls, (:grid, p, t))
+        return TimeSeries(
+            values(t, p, g);
+            start_time = first(t),
+            sampling_interval = step(t),
+            channels = (:plus, :cross),
+        )
+    end
+    end
+    makegen(;
+        reference = false,
+        start_offset = 0.0,
+        extra_samples = 0,
+        shift = 0.0,
+        cross_error = 0.0,
+    ) = TDReferenceMock.Generator(
+        reference,
+        start_offset,
+        extra_samples,
+        shift,
+        cross_error,
+        Any[],
+    )
+    cases = ["mock" => (; theta_jn = π / 2, phase = 0.3)]
+    ref = makegen(; reference = true)
+    target = makegen(; start_offset = 1 / 2048, extra_samples = 1, cross_error = 1.0e-7)
+    dt = 1 / 512
+    test_td_reference(
+        target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0e-12,
+        parameters = identity,
+        rtol = 1.0e-6,
+        inclinations = (0.0, 1.0),
+        phases = (0.1, 0.7),
+        maximize = :none,
+    )
+    @test length(ref.calls) == 5
+    @test length(target.calls) == 10
+    @test [(call[2].theta_jn, call[2].phase) for call in ref.calls] ==
+        [(π / 2, 0.3), (0.0, 0.1), (0.0, 0.7), (1.0, 0.1), (1.0, 0.7)]
+    @test all(
+        call[3] == range(-0.25 + dt; step = dt, length = 256)
+        for call in target.calls
+        if call[1] == :grid
+    )
+    empty!(target.calls)
+    test_td_reference(
+        target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0e-12,
+        parameters = identity,
+        skip_first = 0,
+        whitening = f -> flat_whitening(f),
+        maximize = :phase,
+    )
+    @test length(target.calls[2][3]) == 257
+    empty!(ref.calls)
+    test_td_reference(
+        target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0e-12,
+        parameters = identity,
+        inclinations = (0.2, 0.8),
+        maximize = :none,
+    )
+    @test [(call[2].theta_jn, call[2].phase) for call in ref.calls] ==
+        [(π / 2, 0.3), (0.2, 0.3), (0.8, 0.3)]
+    empty!(ref.calls)
+    test_td_reference(
+        target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0e-12,
+        parameters = identity,
+        phases = (0.2, 0.8),
+        maximize = :none,
+    )
+    @test [(call[2].theta_jn, call[2].phase) for call in ref.calls] ==
+        [(π / 2, 0.3), (π / 2, 0.2), (π / 2, 0.8)]
+    shifted_target = makegen(; shift = dt)
+    f = range(0.0; step = 1 / (256dt), length = 129)
+    W = flat_whitening(f)
+    test_td_reference(
+        shifted_target,
+        ref,
+        cases;
+        dt,
+        max_mismatch = 1.0e-6,
+        parameters = identity,
+        whitening = W,
+        maximize = :time_phase,
+        max_shift = 0.01,
+    )
+    @test_throws ArgumentError test_td_reference(
+        target,
+        ref,
+        Pair[];
+        dt,
+        max_mismatch = 1.0e-6,
+    )
+    function captured_failures(f)
+        ts = Test.DefaultTestSet("expected failures")
+        @static if VERSION >= v"1.13.0-DEV"
+            Test.@with_testset ts begin
+                f()
+            end
+        else
+            Test.push_testset(ts)
+            try
+                f()
+            finally
+                Test.pop_testset()
+            end
+        end
+        counts = Test.get_test_counts(ts)
+        @test counts.cumulative_errors == 0
+        return counts.cumulative_fails
+    end
+    @test captured_failures() do
+        test_td_reference(
+            makegen(; start_offset = dt, extra_samples = 2),
+            ref,
+            cases;
+            dt,
+            max_mismatch = 1.0e-12,
+            parameters = identity,
+            maximize = :none,
+        )
+    end ==
+        2
+    @test captured_failures() do
+        test_td_reference(
+            shifted_target,
+            ref,
+            cases;
+            dt,
+            max_mismatch = 1.0e-6,
+            parameters = identity,
+            whitening = W,
+            maximize = :time_phase,
+            max_shift = 0.0,
+        )
+    end >=
+        1
+    @test captured_failures() do
+        test_td_reference(
+            makegen(; cross_error = 1.0e-3),
+            ref,
+            cases;
+            dt,
+            max_mismatch = 1.0,
+            parameters = identity,
+            rtol = 1.0e-6,
+            maximize = :none,
+        )
+    end >=
+        1
+end

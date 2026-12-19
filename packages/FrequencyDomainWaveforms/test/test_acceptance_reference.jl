@@ -37,6 +37,27 @@ using TestItems
     end
     (f::FixtureParameters)(case) = waveform_parameters(f.generator, case)
 
+    function report_reference_measurement(g, twin, id, params, grid; pointwise = false)
+        actual = parent(hphc(grid, params, g))
+        expected = parent(hphc(grid, params, twin))
+        W = AbstractWaveformsTests.resolve_whitening(nothing, grid, 2, (g, twin))
+        mm = mismatch(actual, expected, W, grid; maximize = :time_phase)
+        if pointwise
+            errors = [
+                maximum(abs, actual[:, i] .- expected[:, i]) / maximum(abs, expected[:, i])
+                for i in axes(actual, 2)
+            ]
+            @info "LAL reference measurement" model = approximant(
+                g,
+            ) case = id reference_frequency = reference_frequency(
+                g,
+            ) mismatch = mm pointwise = maximum(errors)
+        else
+            @info "LAL reference measurement" model = approximant(g) case = id mismatch = mm
+        end
+        return nothing
+    end
+
     const CASES_BY_ID = default_cases()
     const BBH = fd_parameters(CASES_BY_ID["bbh_unequal"])
     const BNS = fd_parameters(CASES_BY_ID["bns"])
@@ -337,14 +358,25 @@ end
         for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
             g = G(; reference_frequency = ref)
             twin = lal_twin(g)
+            cases = applicable_cases(
+                g,
+                twin;
+                ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
+            )
+            for (id, case) in cases
+                report_reference_measurement(
+                    g,
+                    twin,
+                    id,
+                    waveform_parameters(g, case),
+                    grid;
+                    pointwise = true,
+                )
+            end
             test_reference(
                 g,
                 twin,
-                applicable_cases(
-                    g,
-                    twin;
-                    ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
-                );
+                cases;
                 grid,
                 parameters = FixtureParameters(g),
                 max_mismatch = G === IMRPhenomXP ? 1.0e-14 : 5.0e-12,
@@ -364,6 +396,7 @@ end
             )
             p = waveform_parameters(tidal, case)
             lambdas === nothing || (p = merge(p, lambdas))
+            report_reference_measurement(tidal, tidal_twin, "$id lambdas=$lambdas", p, grid)
             test_reference(
                 tidal,
                 tidal_twin,

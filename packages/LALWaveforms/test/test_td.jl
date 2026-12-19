@@ -46,7 +46,9 @@ using TestItems
 end
 
 @testitem "time-domain polarizations" setup = [Common, Setup_td] begin
+    using FFTW
     LW = LALWaveforms
+    @test FFTW.get_num_threads() > 0
     @test sizeof(LW.REAL8Sequence) == 16
     @test fieldoffset(LW.REAL8Sequence, 2) == 8
     @test sizeof(LW.REAL8TimeSeries) == 128
@@ -101,7 +103,7 @@ end
         g = LALWaveformGenerator{TimeDomain}(name)
         @test g.native_domain == native
         @test validate_parameters(p, g; dt) === nothing
-        for bad in (0.0, -1.0, Inf, NaN)
+        for bad in (0.0, -1.0, Inf, NaN, big"1e1000", big"1e-1000")
             @test_throws ArgumentError validate_parameters(p, g; dt = bad)
             @test_throws ArgumentError hphc(p, g; dt = bad)
         end
@@ -118,7 +120,27 @@ end
         GC.gc()
         @test parent(h) == saved
         @test parent(hphc(p, g; dt)) == saved
-        @test domain(FourierTransformed(g)) == FrequencyDomain
+        transformed = FourierTransformed(g)
+        @test domain(transformed) == FrequencyDomain
+        spectrum = hphc(0.0:0.25:4096.0, p, transformed; time_samples = 32768)
+        @test size(spectrum) == (16385, 2)
+        @test all(isfinite, parent(spectrum))
+        @test any(!iszero, parent(spectrum))
+        fft_dt = 1 / 8192
+        @test validate_parameters(p, g; dt = fft_dt) === nothing
+        source = hphc(p, g; dt = fft_dt)
+        unshifted = TimeSeries(
+            parent(source);
+            sampling_interval = fft_dt,
+            channels = channels(source),
+        )
+        raw = parent(to_frequencydomain(pad(unshifted; after = 32768 - size(source, 1))))
+        freqs = 0.0:0.25:4096.0
+        phase = [
+            f < minimum_frequency(g) ? 0.0im : cis(-2π * f * start_time(source))
+            for f in freqs
+        ]
+        @test parent(spectrum) ≈ raw .* phase
     end
     g1 = LALWaveformGenerator{TimeDomain}("TaylorT4"; pn_amplitude_order = 2)
     g2 = LALWaveformGenerator{TimeDomain}("TaylorT4"; lal_dict = Dict("ampO" => 2))

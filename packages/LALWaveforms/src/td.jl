@@ -1,6 +1,8 @@
 function validate_td_dt(dt)
-    isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
-    return nothing
+    dt64 = Float64(dt)
+    isfinite(dt64) && dt64 > 0 ||
+        throw(ArgumentError("dt must be finite and positive as Float64"))
+    return dt64
 end
 
 function validate_parameters(
@@ -31,7 +33,7 @@ function hphc(
     g::LALWaveformGenerator{TimeDomain};
     dt::Real,
 )
-    validate_td_dt(dt)
+    dt64 = validate_td_dt(dt)
     p = bilby_parameters(params)
     fns = lal()
     silent_errors!(fns)
@@ -97,7 +99,7 @@ function hphc(
             0.0,
             p.eccentricity,
             0.0,
-            Float64(dt),
+            dt64,
             start_frequency,
             g.reference_frequency,
             dict_ptr,

@@ -12,7 +12,7 @@ Post-Newtonian stationary-phase inspiral (`XLALSimInspiralTaylorF2`), aligned sp
 
 Tidal parameters are not supported.
 """
-struct TaylorF2 <: AlignedSpinQuadrupolarWaveformGenerator
+struct TaylorF2 <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}

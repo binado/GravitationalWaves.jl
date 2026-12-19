@@ -15,7 +15,7 @@ module SurrogateWaveforms
 
 using StaticArrays: SVector
 import AbstractWaveforms
-using AbstractWaveforms: HigherModesWaveformGenerator
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
 import AbstractWaveforms: spherical_modes
 
 public NaturalCubicSpline,

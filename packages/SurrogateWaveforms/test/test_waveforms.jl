@@ -210,45 +210,36 @@ end
                 @test times(sampled) == grid
                 @test channels(sampled) == (:plus, :cross)
                 irregular = collect(grid)[[1, 3, 8, 9]]
-                @test AbstractWaveforms.hphc(TimeDomain, irregular, params, gen) ≈
+                @test AbstractWaveforms.polarizations(irregular, params, gen) ≈
                     explicit[[1, 3, 8, 9], :]
                 @testset "mutating fallback" begin
                     # Higher-mode generators have no native in-place kernel.
                     fallback = which(
-                        AbstractWaveforms.hphc!,
+                        AbstractWaveforms.polarizations!,
                         Tuple{
                             AbstractMatrix,
-                            Type{TimeDomain},
                             AbstractVector{<:Real},
                             Any,
                             AbstractWaveforms.AbstractWaveformGenerator,
                         },
                     )
                     @test which(
-                        AbstractWaveforms.hphc!,
-                        Tuple{
-                            Matrix{Float64},
-                            Type{TimeDomain},
-                            typeof(grid),
-                            typeof(params),
-                            typeof(gen),
-                        },
+                        AbstractWaveforms.polarizations!,
+                        Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)},
                     ) ===
                         fallback
                     dest = fill(NaN, length(grid), 2)
                     @test AbstractWaveforms.hphc!(dest, grid, params, gen) === dest
                     @test dest == explicit
                     sparse = fill(NaN, length(irregular), 2)
-                    @test AbstractWaveforms.hphc!(
+                    @test AbstractWaveforms.polarizations!(
                         sparse,
-                        TimeDomain,
                         irregular,
                         params,
                         gen,
                     ) ===
                         sparse
-                    @test sparse ==
-                        AbstractWaveforms.hphc(TimeDomain, irregular, params, gen)
+                    @test sparse == AbstractWaveforms.polarizations(irregular, params, gen)
                     fill!(dest, NaN)
                     @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
                     @test dest == parent(sampled)

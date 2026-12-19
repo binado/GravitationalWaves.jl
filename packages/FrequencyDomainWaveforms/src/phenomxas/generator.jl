@@ -7,7 +7,7 @@ Frequencies are in Hz; `maximum_frequency=nothing` uses the grid endpoint.
 The intrinsic cutoff is `0.3 / M_sec`. No tides, precession, higher modes, or
 alternative LAL calibration-version flags are supported.
 """
-struct IMRPhenomXAS <: AlignedSpinQuadrupolarWaveformGenerator
+struct IMRPhenomXAS <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}
@@ -51,7 +51,7 @@ deformabilities still apply that taper, so the strain is not `IMRPhenomXAS`.
 There is no separate NRTidalv2 generator: the amplitude correction is the
 NRTidalv2 term that NRTidalv3 reuses.
 """
-struct IMRPhenomXAS_NRTidalv3 <: AlignedSpinQuadrupolarWaveformGenerator
+struct IMRPhenomXAS_NRTidalv3 <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}

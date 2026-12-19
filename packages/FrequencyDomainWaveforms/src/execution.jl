@@ -102,8 +102,7 @@ function amplitude_phase(
     return _amplitude_phase(f, params, g)
 end
 
-function hphc(
-    ::Type{FrequencyDomain},
+function polarizations(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
@@ -111,8 +110,7 @@ function hphc(
     return _hphc_kernel(f, params, g)
 end
 
-function hphc(
-    ::Type{FrequencyDomain},
+function polarizations(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,
@@ -140,9 +138,8 @@ function amplitude_phase!(
     return _amplitude_phase!(amplitude, phase, f, params, g)
 end
 
-function hphc!(
+function polarizations!(
     h::AbstractMatrix,
-    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
@@ -150,9 +147,8 @@ function hphc!(
     return _hphc_kernel!(h, f, params, g)
 end
 
-function hphc!(
+function polarizations!(
     h::AbstractMatrix,
-    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,

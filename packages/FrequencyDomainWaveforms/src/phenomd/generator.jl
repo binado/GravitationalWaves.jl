@@ -9,7 +9,7 @@ Aligned-spin inspiral-merger-ringdown model of Husa et al. and Khan et al.
 - `maximum_frequency = nothing`: the last frequency of the grid
 - `pn_amplitude_order = 0`: only shifts the start frequency, as in LAL.
 """
-struct IMRPhenomD <: AlignedSpinQuadrupolarWaveformGenerator
+struct IMRPhenomD <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
     reference_frequency::Float64
     minimum_frequency::Float64
     maximum_frequency::Union{Nothing, Float64}

@@ -17,7 +17,7 @@ end
     )
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
-            @test G <: AlignedSpinQuadrupolarWaveformGenerator
+            @test G <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)

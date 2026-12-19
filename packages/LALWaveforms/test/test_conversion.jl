@@ -93,6 +93,8 @@ end
                 :phi_12,
                 :phi_jl,
                 :eccentricity,
+                :lambda_1,
+                :lambda_2,
             )
 
         @testset "other mass parameterisations" begin
@@ -151,9 +153,6 @@ end
     f = range(0, 64; step = 1.0)
     g = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
     @test validate_parameters(f, typed, g) === nothing
-    @test_throws ArgumentError validate_parameters(
-        f,
-        CBCParameters(merge(base, (lambda_1 = 1.0,))),
-        g,
-    )
+    @test validate_parameters(f, CBCParameters(merge(base, (lambda_1 = 1.0,))), g) ===
+        nothing
 end

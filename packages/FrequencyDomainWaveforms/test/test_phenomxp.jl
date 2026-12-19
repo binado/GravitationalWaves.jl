@@ -453,42 +453,52 @@ end
 ] begin
     using LALWaveforms: LALWaveformGenerator
     using LinearAlgebra
-    f = 0.0:1.0:1300.0
-    cases = (
-        (binary, 50.0),
-        (merge(binary, (; mass_2 = 10.0)), 50.0),
-        (
-            merge(
-                binary,
-                (;
-                    mass_1 = 54.0,
-                    mass_2 = 6.75,
-                    a_1 = 0.9,
-                    a_2 = 0.8,
-                    tilt_1 = 1.4,
-                    tilt_2 = 1.7,
+    include("lal_availability.jl")
+    if !lal_available()
+        if get(ENV, "CI", "") == "true" || (!isempty(ARGS) && only(ARGS) == "reference")
+            error(
+                "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
+            )
+        end
+        @warn "Skipping LAL comparisons: set LALWAVEFORMS_LIBDIR to run them"
+    else
+        f = 0.0:1.0:1300.0
+        cases = (
+            (binary, 50.0),
+            (merge(binary, (; mass_2 = 10.0)), 50.0),
+            (
+                merge(
+                    binary,
+                    (;
+                        mass_1 = 54.0,
+                        mass_2 = 6.75,
+                        a_1 = 0.9,
+                        a_2 = 0.8,
+                        tilt_1 = 1.4,
+                        tilt_2 = 1.7,
+                    ),
                 ),
+                50.0,
             ),
-            50.0,
-        ),
-        (merge(binary, (; tilt_1 = 0.0, tilt_2 = 0.0)), 50.0),
-        (merge(binary, (; tilt_1 = Float64(π), tilt_2 = 0.0)), 50.0),
-        (merge(binary, (; a_1 = 0.995, a_2 = 0.995, tilt_1 = 0.0, tilt_2 = 0.0)), 50.0),
-        (merge(binary, (; a_1 = 0.0, a_2 = 0.0)), 50.0),
-        (merge(binary, (; mass_2 = 36.0)), 50.0),
-        (merge(binary, (; theta_jn = 0.3, phi_jl = 5.0)), 30.0),
-        (binary, 30.0),
-    )
-    for G in (IMRPhenomXP, IMRPhenomXPHM), (p, fref) in cases
-        g = G(; reference_frequency = fref)
-        lal = LALWaveformGenerator(
-            approximant(g);
-            reference_frequency = fref,
-            minimum_frequency = 20.0,
+            (merge(binary, (; tilt_1 = 0.0, tilt_2 = 0.0)), 50.0),
+            (merge(binary, (; tilt_1 = Float64(π), tilt_2 = 0.0)), 50.0),
+            (merge(binary, (; a_1 = 0.995, a_2 = 0.995, tilt_1 = 0.0, tilt_2 = 0.0)), 50.0),
+            (merge(binary, (; a_1 = 0.0, a_2 = 0.0)), 50.0),
+            (merge(binary, (; mass_2 = 36.0)), 50.0),
+            (merge(binary, (; theta_jn = 0.3, phi_jl = 5.0)), 30.0),
+            (binary, 30.0),
         )
-        h = hphc(f, p, g)
-        ref = hphc(f, p, lal)
-        # LAL interpolates angles and modes in XPHM by default.
-        @test norm(h - ref) / norm(ref) < (g isa IMRPhenomXP ? 1.0e-7 : 2.0e-3)
+        for G in (IMRPhenomXP, IMRPhenomXPHM), (p, fref) in cases
+            g = G(; reference_frequency = fref)
+            lal = LALWaveformGenerator(
+                approximant(g);
+                reference_frequency = fref,
+                minimum_frequency = 20.0,
+            )
+            h = hphc(f, p, g)
+            ref = hphc(f, p, lal)
+            # LAL interpolates angles and modes in XPHM by default.
+            @test norm(h - ref) / norm(ref) < (g isa IMRPhenomXP ? 1.0e-7 : 2.0e-3)
+        end
     end
 end

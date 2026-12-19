@@ -397,6 +397,11 @@ end
             p = waveform_parameters(tidal, case)
             lambdas === nothing || (p = merge(p, lambdas))
             report_reference_measurement(tidal, tidal_twin, "$id lambdas=$lambdas", p, grid)
+            if lambdas !== nothing && iszero(lambdas.lambda_1)
+                # LAL's tidal approximant excludes this requested upper bin.
+                @test all(iszero, parent(hphc(grid, p, tidal_twin))[end, :])
+                @test any(!iszero, parent(hphc(grid, p, tidal))[end, :])
+            end
             test_reference(
                 tidal,
                 tidal_twin,

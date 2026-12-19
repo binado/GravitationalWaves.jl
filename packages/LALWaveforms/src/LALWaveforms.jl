@@ -31,6 +31,7 @@ using GWParameterConversion:
     QuasiCircular,
     Tides
 using AbstractWaveforms:
+    AbstractDomain,
     AbstractWaveformGenerator,
     FourierTransformed,
     check_frequency_grid,

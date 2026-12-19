@@ -17,7 +17,11 @@ end
     # through the time-domain path.
     for name in ("IMRPhenomD", "IMRPhenomXPHM", "TaylorT4")
         test_generator_contract(
-            LALWaveformGenerator(name; minimum_frequency = 30.0, maximum_frequency = 400.0);
+            LALWaveformGenerator{FrequencyDomain}(
+                name;
+                minimum_frequency = 30.0,
+                maximum_frequency = 400.0,
+            );
             params,
             f,
         )

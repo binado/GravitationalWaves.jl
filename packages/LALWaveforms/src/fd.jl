@@ -22,7 +22,11 @@ function lal_frequencies(f::AbstractRange{<:Real})
         range(Float64(first(f)); step = Float64(step(f)), length = length(f))
 end
 
-function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
+function polarizations(
+    f::AbstractRange{<:Real},
+    params,
+    g::LALWaveformGenerator{FrequencyDomain},
+)
     p = bilby_parameters(params)
     offset = lal_bin_offset(f)
     f64 = lal_frequencies(f)
@@ -50,12 +54,14 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
 
     spins = bilby_to_lalsimulation_spins(p, f_ref)
 
-    fn = g.fd_native ? fns.XLALSimInspiralChooseFDWaveform : fns.XLALSimInspiralFD
+    fn = g.native_domain ? fns.XLALSimInspiralChooseFDWaveform : fns.XLALSimInspiralFD
     hp = Ref{Ptr{COMPLEX16FrequencySeries}}(C_NULL)
     hc = Ref{Ptr{COMPLEX16FrequencySeries}}(C_NULL)
+    dict_copy = tidal_dict(fns, g, p)
+    dict_ptr = dict_copy == C_NULL ? g.dict.ptr : dict_copy
     try
         clear_errno!(fns)
-        rc = ccall(
+        rc = GC.@preserve g ccall(
             fn,
             Cint,
             (
@@ -102,14 +108,18 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
             start_frequency,
             f_max,
             f_ref,
-            g.dict.ptr,
+            dict_ptr,
             approx,
         )
-        check(rc, g.fd_native ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD, fns)
+        check(
+            rc,
+            g.native_domain ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD,
+            fns,
+        )
 
         plus = copy_masked(hp[], f64, f_min, f_max, offset)
         cross = copy_masked(hc[], f64, f_min, f_max, offset)
-        if !g.fd_native
+        if !g.native_domain
             # SimInspiralFD returns a series whose time origin is shifted; undo it as bilby does.
             # fatou-ignore discouraged-function: series stays alive until destroyed in finally
             ts = unsafe_load(hp[])
@@ -128,8 +138,7 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
                     h[],
                 )
         end
-        # The generator owns the dictionary; keep it alive across the ccall.
-        GC.@preserve g nothing
+        dict_copy == C_NULL || ccall(fns.XLALDestroyDict, Cvoid, (Ptr{Cvoid},), dict_copy)
     end
 end
 
@@ -181,7 +190,7 @@ so generic code can validate with any backend.
 function validate_parameters(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, CBCParameters},
-    ::LALWaveformGenerator,
+    ::LALWaveformGenerator{FrequencyDomain},
 )
     lal_bin_offset(f)
     bilby_parameters(params)

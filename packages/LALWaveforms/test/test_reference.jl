@@ -48,7 +48,7 @@ end
             if haskey(kw, :mode_array)
                 kw[:mode_array] = [(Int(m[1]), Int(m[2])) for m in kw[:mode_array]]
             end
-            settings = LALWaveformGenerator(c["approximant"]; kw...)
+            settings = LALWaveformGenerator{FrequencyDomain}(c["approximant"]; kw...)
 
             h = hphc(f, params, settings)
             rtol = Float64(get(c, "rtol", spec["default_rtol"]))

@@ -1,7 +1,7 @@
 """
     LALWaveforms
 
-Frequency-domain compact-binary waveforms from LALSimulation, called directly
+Frequency- and time-domain compact-binary waveforms from LALSimulation, called directly
 through `ccall` with bilby's parameter names, units and parameter conversions. A
 [`LALWaveformGenerator`](@ref) implements the `AbstractWaveforms` interface shared with
 `FrequencyDomainWaveforms`.
@@ -50,6 +50,7 @@ import AbstractWaveforms:
     supports_tides,
     validate_parameters
 using Libdl
+using GWSeries: TimeSeries
 using Preferences
 
 export domain, TimeDomain, FrequencyDomain
@@ -75,5 +76,6 @@ include("generator.jl")
 include("parameters.jl")
 include("conversion.jl")
 include("fd.jl")
+include("td.jl")
 
 end

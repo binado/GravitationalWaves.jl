@@ -15,6 +15,7 @@ const LIBLAL_SYMBOLS = (
     :XLALDictLookupStringValue,
     :XLALDestroyValue,
     :XLALDestroyCOMPLEX16FrequencySeries,
+    :XLALDestroyREAL8TimeSeries,
     :XLALGetErrnoPtr,
     :XLALGetBaseErrno,
     :XLALClearErrno,
@@ -26,6 +27,8 @@ const LIBLAL_SYMBOLS = (
 const LIBSIM_SYMBOLS = (
     :XLALSimInspiralChooseFDWaveform,
     :XLALSimInspiralFD,
+    :XLALSimInspiralChooseTDWaveform,
+    :XLALSimInspiralTD,
     :XLALSimInspiralImplementedFDApproximants,
     :XLALSimInspiralImplementedTDApproximants,
     :XLALSimInspiralGetSpinSupportFromApproximant,

@@ -8,8 +8,7 @@ using TestItems
         mode_sum,
         sylm_m2,
         HigherModesWaveformGenerator,
-        waveform_modes_fd,
-        waveform_modes_td,
+        spherical_modes,
         hphc
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad

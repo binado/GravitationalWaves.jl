@@ -16,7 +16,7 @@ module SurrogateWaveforms
 using StaticArrays: SVector
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator
-import AbstractWaveforms: hphc_td, waveform_modes_td
+import AbstractWaveforms: spherical_modes
 
 public NaturalCubicSpline,
     spline_eval,
@@ -38,8 +38,7 @@ public PrecessingSurrogate,
     inertial_modes,
     mode_sum,
     PrecessingGenerator,
-    hphc_td,
-    waveform_modes_td
+    spherical_modes
 
 include("spline.jl")
 include("wignerd.jl")

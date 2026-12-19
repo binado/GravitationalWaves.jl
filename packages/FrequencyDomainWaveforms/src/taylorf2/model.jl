@@ -330,7 +330,7 @@ function gps_time_shift(delta_f)
     return 2 * Float64(π) * (seconds + 1.0e-9 * nanoseconds)
 end
 
-# Inputs `amplitude_phase_fd` does not check; run by `validate_parameters`.
+# Inputs `amplitude_phase` does not check; run by `validate_parameters`.
 function check_waveform_inputs(g::TaylorF2, delta_f, params::NamedTuple, f_start, f_max)
     m1 = params.mass_1
     m2 = params.mass_2

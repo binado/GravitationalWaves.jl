@@ -4,7 +4,7 @@
 Pure-Julia frequency-domain compact-binary waveforms with the AbstractWaveforms
 interface. All models provide plus and cross polarizations through `hphc` and `hphc!` on
 a uniform frequency range or vector, for bilby-style named tuples and typed `CBCParameters`;
-they implement the backend hooks `hphc_fd` and `hphc_fd!` natively. `FourierTransformed`
+they implement the matrix forms of `hphc` and `hphc!` natively. `FourierTransformed`
 evaluates them at uniform times. The generators are
 `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic
 amplitude and phase), and `IMRPhenomXP` and `IMRPhenomXPHM` (precessing spins). They are ports of
@@ -43,16 +43,14 @@ using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
     FourierTransformed,
     frequency_bounds,
-    hphc,
-    hphc!,
     sylm_m2
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
-    amplitude_phase_fd,
-    amplitude_phase_fd!,
+    amplitude_phase,
+    amplitude_phase!,
     approximant,
-    hphc_fd,
-    hphc_fd!,
+    hphc,
+    hphc!,
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
@@ -66,8 +64,8 @@ export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export hphc,
     hphc!,
     FourierTransformed,
-    amplitude_phase_fd,
-    amplitude_phase_fd!,
+    amplitude_phase,
+    amplitude_phase!,
     validate_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable

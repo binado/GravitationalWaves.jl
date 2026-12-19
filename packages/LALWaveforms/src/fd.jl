@@ -1,5 +1,5 @@
 """
-    hphc_fd(f::AbstractRange{<:Real}, params, generator::LALWaveformGenerator) -> Matrix
+    hphc(FrequencyDomain, f::AbstractRange{<:Real}, params, generator::LALWaveformGenerator) -> Matrix
 
 Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz), following
 bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names and
@@ -22,7 +22,12 @@ function lal_frequencies(f::AbstractRange{<:Real})
         range(Float64(first(f)); step = Float64(step(f)), length = length(f))
 end
 
-function hphc_fd(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
+function hphc(
+    ::Type{FrequencyDomain},
+    f::AbstractRange{<:Real},
+    params,
+    g::LALWaveformGenerator,
+)
     p = bilby_parameters(params)
     offset = lal_bin_offset(f)
     f64 = lal_frequencies(f)
@@ -174,7 +179,7 @@ end
 """
     validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::LALWaveformGenerator) -> nothing
 
-Check the grid and the parameter names and redundant mass parameters, as [`hphc_fd`](@ref) does
+Check the grid and the parameter names and redundant mass parameters, as [`hphc`](@ref) does
 before calling LAL (which itself rejects unphysical values with a [`LALError`](@ref)). Provided
 so generic code can validate with any backend.
 """

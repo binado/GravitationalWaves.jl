@@ -31,7 +31,7 @@ end
 
 function enzyme_outputs(x, g)
     p = enzyme_parameters(x, g)
-    a, phi = amplitude_phase_fd(ENZYME_GRID, p, g)
+    a, phi = amplitude_phase(ENZYME_GRID, p, g)
     return parent(hphc(ENZYME_GRID, p, g)), a, phi
 end
 
@@ -43,7 +43,7 @@ function enzyme_inplace(x, g)
     a = zeros(eltype(x), n)
     phi = similar(a)
     hphc!(h, ENZYME_GRID, p, g)
-    amplitude_phase_fd!(a, phi, ENZYME_GRID, p, g)
+    amplitude_phase!(a, phi, ENZYME_GRID, p, g)
     return h, a, phi
 end
 

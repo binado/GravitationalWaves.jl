@@ -34,8 +34,8 @@ const generator = IMRPhenomT(reference_frequency = 30.0)
     f = td.frequency(early, model.ph) / (2pi * model.seconds)
     below = IMRPhenomT(reference_frequency = f - 1.0e-9)
     above = IMRPhenomT(reference_frequency = f + 1.0e-9)
-    @test AbstractWaveforms.hphc_td([0.0], p, below) ≈
-        AbstractWaveforms.hphc_td([0.0], p, above) rtol = 1.0e-6
+    @test AbstractWaveforms.hphc(TimeDomain, [0.0], p, below) ≈
+        AbstractWaveforms.hphc(TimeDomain, [0.0], p, above) rtol = 1.0e-6
 end
 
 @testset "IMRPhenomT interface" begin
@@ -64,8 +64,8 @@ end
     @test_throws ArgumentError validate_parameters(grid, merge(params, sky), g)
     @test size(h) == (length(grid), 2)
     @test hphc(grid, merge(params, (luminosity_distance = 1000.0,)), g) ≈ h / 2
-    @test iszero(AbstractWaveforms.hphc_td([-2.0, 1.0], params, g))
-    r = waveform_modes_td(g, params; times = grid)
+    @test iszero(AbstractWaveforms.hphc(TimeDomain, [-2.0, 1.0], params, g))
+    r = spherical_modes(grid, params, g)
     @test r.mode_indices == ((2, 2), (2, -2))
     @test r.modes[:, 2] == conj.(r.modes[:, 1])
     s = hphc(params, g; dt = 1 / 4096)
@@ -79,13 +79,9 @@ end
 const higher = IMRPhenomTHM(reference_frequency = 30.0)
 @testset "IMRPhenomTHM modes" begin
     test_modes_td_contract(higher; params, times = grid)
-    r = @inferred waveform_modes_td(higher, params; times = grid)
-    @test r.modes[:, 1:2] == waveform_modes_td(generator, params; times = grid).modes
-    equal = waveform_modes_td(
-        higher,
-        fd_parameters(default_cases()["bbh_equal"]);
-        times = grid,
-    )
+    r = @inferred spherical_modes(grid, params, higher)
+    @test r.modes[:, 1:2] == spherical_modes(grid, params, generator).modes
+    equal = spherical_modes(grid, fd_parameters(default_cases()["bbh_equal"]), higher)
     for (j, (l, m)) in pairs(r.mode_indices)
         m < 0 && continue
         @test r.modes[:, j + 1] == (-1)^l * conj.(r.modes[:, j])
@@ -97,13 +93,25 @@ end
 
 @testset "In-place evaluation reaches the generic fallback" begin
     fallback = which(
-        AbstractWaveforms.hphc_td!,
-        Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
+        AbstractWaveforms.hphc!,
+        Tuple{
+            AbstractMatrix,
+            Type{TimeDomain},
+            AbstractVector{<:Real},
+            Any,
+            AbstractWaveformGenerator,
+        },
     )
     for g in (generator, higher)
         @test which(
-            AbstractWaveforms.hphc_td!,
-            Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(g)},
+            AbstractWaveforms.hphc!,
+            Tuple{
+                Matrix{Float64},
+                Type{TimeDomain},
+                typeof(grid),
+                typeof(params),
+                typeof(g),
+            },
         ) ==
             fallback
         expected = hphc(grid, params, g)
@@ -170,7 +178,8 @@ binary_parameters(x) = (;
 )
 
 function strain(x, g = generator)
-    return vec(AbstractWaveforms.hphc_td(
+    return vec(AbstractWaveforms.hphc(
+        TimeDomain,
         [-0.12, -0.04, -0.01, 0.003],
         binary_parameters(x),
         g,

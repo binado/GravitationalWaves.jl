@@ -1,5 +1,5 @@
 const MAX_FREQUENCY_ISCO_MESSAGE = "maximum_frequency must be positive: the default cutoff " *
-    "is not exposed by hphc_fd; set an explicit upper frequency bound"
+    "is not exposed by hphc; set an explicit upper frequency bound"
 
 # `XLALSimInspiralfLow2fStart`: the amplitude corrections of
 # TaylorF2 start earlier than the requested frequency.

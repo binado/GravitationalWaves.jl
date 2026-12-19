@@ -16,7 +16,7 @@ output_eltype(::Type{T}, f::AbstractRange{<:Real}) where {T} = typeof(
     zero(T) + zero(eltype(f)),
 )
 
-function _amplitude_phase_fd(f::AbstractRange{<:Real}, params, g)
+function _amplitude_phase(f::AbstractRange{<:Real}, params, g)
     T, p = prepare_parameters(params, g)
     S = output_eltype(T, f)
     amplitude = zeros(S, length(f))
@@ -24,7 +24,7 @@ function _amplitude_phase_fd(f::AbstractRange{<:Real}, params, g)
     return write_amplitude_phase!(amplitude, phase, f, p, g)
 end
 
-function _amplitude_phase_fd!(amplitude, phase, f, params, g)
+function _amplitude_phase!(amplitude, phase, f, params, g)
     Base.require_one_based_indexing(amplitude, phase)
     length(amplitude) == length(phase) == length(f) ||
         throw(DimensionMismatch("amplitude and phase must each have length(f) entries"))
@@ -50,7 +50,7 @@ function write_amplitude_phase!(amplitude, phase, f, p, g)
     return (; amplitude, phase)
 end
 
-function _hphc_fd(f::AbstractRange{<:Real}, params, g)
+function _hphc_kernel(f::AbstractRange{<:Real}, params, g)
     T, p = prepare_parameters(params, g)
     S = output_eltype(T, f)
     # `complex(zero(S))`, not `Complex{S}`: `S` may be a traced number type.
@@ -58,7 +58,7 @@ function _hphc_fd(f::AbstractRange{<:Real}, params, g)
     return write_polarizations!(h, f, p, g)
 end
 
-function _hphc_fd!(h, f, params, g)
+function _hphc_kernel!(h, f, params, g)
     Base.require_one_based_indexing(h)
     size(h) == (length(f), 2) ||
         throw(DimensionMismatch("polarization output must have size (length(f), 2)"))
@@ -86,72 +86,76 @@ function write_polarizations!(h, f, p, g)
     return h
 end
 
-function amplitude_phase_fd(
+function amplitude_phase(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
 )
-    return _amplitude_phase_fd(f, params, g)
+    return _amplitude_phase(f, params, g)
 end
 
-function amplitude_phase_fd(
+function amplitude_phase(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,
 )
-    return _amplitude_phase_fd(f, params, g)
+    return _amplitude_phase(f, params, g)
 end
 
-function hphc_fd(
+function hphc(
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
 )
-    return _hphc_fd(f, params, g)
+    return _hphc_kernel(f, params, g)
 end
 
-function hphc_fd(
+function hphc(
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,
 )
-    return _hphc_fd(f, params, g)
+    return _hphc_kernel(f, params, g)
 end
 
-function amplitude_phase_fd!(
+function amplitude_phase!(
     amplitude::AbstractVector,
     phase::AbstractVector,
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
 )
-    return _amplitude_phase_fd!(amplitude, phase, f, params, g)
+    return _amplitude_phase!(amplitude, phase, f, params, g)
 end
 
-function amplitude_phase_fd!(
+function amplitude_phase!(
     amplitude::AbstractVector,
     phase::AbstractVector,
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,
 )
-    return _amplitude_phase_fd!(amplitude, phase, f, params, g)
+    return _amplitude_phase!(amplitude, phase, f, params, g)
 end
 
-function hphc_fd!(
+function hphc!(
     h::AbstractMatrix,
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedBBHParameters},
     g::AlignedBBHGenerator,
 )
-    return _hphc_fd!(h, f, params, g)
+    return _hphc_kernel!(h, f, params, g)
 end
 
-function hphc_fd!(
+function hphc!(
     h::AbstractMatrix,
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, AlignedTidalParameters},
     g::IMRPhenomXAS_NRTidalv3,
 )
-    return _hphc_fd!(h, f, params, g)
+    return _hphc_kernel!(h, f, params, g)
 end

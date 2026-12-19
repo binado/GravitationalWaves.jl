@@ -1,69 +1,41 @@
 """
     HigherModesWaveformGenerator <: AbstractWaveformGenerator
 
-Generator exposing fixed-frame spin-weight -2 modes through [`waveform_modes_td`](@ref)
-or [`waveform_modes_fd`](@ref), inheriting polarization assembly. [`domain`](@ref) selects
-the one [`hphc`](@ref) evaluates.
-No transform between domains is implied. Backends document their frame and reference phase.
+Generator that provides [`spherical_modes`](@ref) in its [`domain`](@ref) and inherits the
+polarizations, H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of [`mode_angles`](@ref).
+The inherited methods take `NamedTuple` parameters; a backend that accepts other types forwards
+them. Labels and matrix dimensions are assumed to satisfy the `spherical_modes` contract and are
+not revalidated. Backends document their frame and reference phase.
 """
 abstract type HigherModesWaveformGenerator <: AbstractWaveformGenerator end
 
 """
-    waveform_modes_fd(f, params, generator) -> (; mode_indices, positive, negative)
+    spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
+    spherical_modes(params, generator; dt) -> (; t, mode_indices, modes)
+    spherical_modes(f, params, generator) -> (; mode_indices, positive, negative)
 
-Distance-normalized, inclination-independent complex modes on the nonnegative uniform grid
-`f`. `mode_indices` is an ordered tuple of unique signed `(l,m)` labels with `2 ≤ l ≤ 5`.
-Matrices have shape `(length(f), length(mode_indices))`; `positive[i,j]` is h̃ⱼ(f[i])
-and `negative[i,j]` is h̃ⱼ(-f[i]), in the same row order. DC entries agree. Both branches
-vanish outside configured frequency bounds and intrinsic model support. Reference phase
-belongs in the modes by default; a backend may override [`mode_angles`](@ref).
+Complex spin-weight -2 spherical-harmonic modes hₗₘ of the strain, in a fixed inertial frame,
+normalized by luminosity distance. Summed at [`mode_angles`](@ref) they give the polarizations
+of the same `params`.
+The generator's [`domain`](@ref) determines the units of the coordinates and the result.
+`mode_indices` is a nonempty ordered tuple of unique signed `(l,m)` labels with `2 ≤ l ≤ 5`, and
+matrices have shape `(sample, mode)`.
+
+Time domain: `t` holds peak-relative seconds and may be irregular, or `dt` samples the model's
+own span. A generator with `hphc(params, generator; dt)` needs the second form.
+
+Frequency domain: `positive[i,j]` is h̃ⱼ(f[i]) and `negative[i,j]` is h̃ⱼ(-f[i]) on the nonnegative
+uniform grid `f`, in the same row order. Both are needed because the modes are complex in time.
+DC entries agree. Both branches vanish outside configured frequency bounds and intrinsic model
+support.
+
+Reference phase belongs in the modes by default; a backend may override [`mode_angles`](@ref).
+The modes exclude the observer's inclination, so one evaluation serves many viewing angles,
+provided the parameters describe the source without reference to the line of sight. Where they do
+not, as for precessing binaries whose `phase` is measured from the line of sight, the modes may
+depend on it and the backend documents this.
 """
-function waveform_modes_fd end
-
-"""
-    waveform_modes_td(generator, params; kwargs...) -> (; t, mode_indices, modes)
-
-Fixed inertial/source-frame spherical modes in physical strain, excluding observer inclination.
-`t` is a vector of seconds; complex `modes` has shape `(length(t), length(mode_indices))`.
-Labels follow [`waveform_modes_fd`](@ref). The backend documents its reference-phase convention.
-"""
-function waveform_modes_td end
-
-"""
-    hphc_td(t::AbstractVector{<:Real}, params, generator; kwargs...) -> Matrix
-    hphc_td(generator, params; dt, kwargs...) -> TimeSeries
-
-Time-domain polarizations in seconds and physical strain. The first form samples the
-peak-relative times `t`, which may be irregular, and returns a `(length(t), 2)` plus/cross
-matrix. The second uses the model's own span with sampling interval `dt` and returns a
-`TimeSeries` with channels `(:plus, :cross)`. Callers use [`hphc`](@ref) with a uniform
-range or vector of times, or supply `dt` for the model span.
-
-Higher-mode generators evaluate [`waveform_modes_td`](@ref) once and assemble
-H = Σ ₋₂Yₗₘ hₗₘ, hplus = real(H), hcross = -imag(H), with angles from [`mode_angles`](@ref).
-Times, mode labels and matrix dimensions are assumed to satisfy the [`waveform_modes_td`](@ref)
-contract and are not revalidated during assembly.
-"""
-function hphc_td end
-
-"""
-    hphc_td!(out::AbstractMatrix, t::AbstractVector{<:Real}, params, generator; kwargs...) -> out
-
-Write [`hphc_td`](@ref) at the times `t` into the writable, one-based `(length(t), 2)`
-matrix `out`. Native backends may write in place; the generic fallback checks the shape,
-evaluates [`hphc_td`](@ref) once and copies the result with `copyto!`.
-"""
-function hphc_td!(
-    out::AbstractMatrix,
-    t::AbstractVector{<:Real},
-    params,
-    g::AbstractWaveformGenerator;
-    kwargs...,
-)
-    check_destination(out, length(t))
-    copyto!(out, hphc_td(t, params, g; kwargs...))
-    return out
-end
+function spherical_modes end
 
 """
     mode_angles(params, generator) -> (theta, phi)
@@ -102,21 +74,15 @@ function sum_modes(modes, coefficients)
     return h
 end
 
-"""Evaluate plus/cross columns at backend-supported, peak-relative time coordinates."""
-function hphc_td(
+function hphc(
+    ::Type{TimeDomain},
     t::AbstractVector{<:Real},
     params::NamedTuple,
-    g::HigherModesWaveformGenerator;
-    kwargs...,
+    g::HigherModesWaveformGenerator,
 )
     t isa Union{TimeSeries, FrequencySeries} &&
-        throw(ArgumentError("hphc_td expects raw time coordinates; pass times(series)"))
-    haskey(kwargs, :times) &&
-        throw(ArgumentError(
-            "pass sample times as a positional argument instead of the times keyword",
-        ))
-    r = waveform_modes_td(g, params; times = t, kwargs...)
-    return assemble_td(r, params, g)
+        throw(ArgumentError("hphc expects raw time coordinates; pass times(series)"))
+    return assemble_td(spherical_modes(t, params, g), params, g)
 end
 
 function assemble_td(r, params, g)
@@ -125,13 +91,10 @@ function assemble_td(r, params, g)
     return hcat(real.(h), -imag.(h))
 end
 
-function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs...)
+function hphc(params::NamedTuple, g::HigherModesWaveformGenerator; dt)
+    check_model_span(domain(g))
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
-    haskey(kwargs, :times) &&
-        throw(ArgumentError(
-            "pass sample times as a positional argument instead of the times keyword",
-        ))
-    r = waveform_modes_td(g, params; dt, kwargs...)
+    r = spherical_modes(params, g; dt)
     return TimeSeries(
         assemble_td(r, params, g);
         start_time = first(r.t),
@@ -140,12 +103,13 @@ function hphc_td(g::HigherModesWaveformGenerator, params::NamedTuple; dt, kwargs
     )
 end
 
-function hphc_fd(
+function hphc(
+    ::Type{FrequencyDomain},
     f::AbstractRange{<:Real},
     params::NamedTuple,
     g::HigherModesWaveformGenerator,
 )
-    r = waveform_modes_fd(f, params, g)
+    r = spherical_modes(f, params, g)
     theta, phi = mode_angles(params, g)
     coefficients = mode_coefficients(r.mode_indices, theta, phi)
     hp = sum_modes(r.positive, coefficients)

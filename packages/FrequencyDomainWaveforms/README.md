@@ -29,7 +29,7 @@ params = (
 )
 h = hphc(f, params, generator)  # FrequencySeries with plus and cross channels
 hphc!(h, params, generator)  # in place
-(; amplitude, phase) = amplitude_phase_fd(f, params, generator)
+(; amplitude, phase) = amplitude_phase(f, params, generator)
 ```
 
 `domain(generator) == FrequencyDomain` for each model. Pass a uniform frequency range
@@ -37,8 +37,8 @@ or vector to obtain a `FrequencySeries` with channels `(:plus, :cross)`.
 Use [FourierTransformed](#time-domain-output) for time samples.
 Each model is its own generator type with only the options it uses; the generators, `hphc` and
 `hphc!` are the ones `LALWaveforms` shares, so code can switch between the native and the
-LAL-backed implementation. The models implement the backend hooks `hphc_fd` and `hphc_fd!`
-(public in `AbstractWaveforms`, not exported) natively, so `hphc!` writes into the destination
+LAL-backed implementation. The models implement the matrix forms
+`hphc(FrequencyDomain, f, params, generator)` and `hphc!(out, FrequencyDomain, f, params, generator)` natively, so `hphc!` writes into the destination
 without allocating a copy.
 
 ### Time-domain output
@@ -87,7 +87,7 @@ Reactant have not been verified for XP or XPHM.
 ### Aligned binaries
 
 The four aligned generators subtype `AlignedSpinQuadrupolarWaveformGenerator`. Their
-`amplitude_phase_fd` methods return nonnegative amplitude (including distance normalization)
+`amplitude_phase` methods return nonnegative amplitude (including distance normalization)
 and analytic, unwrapped phase in radians. The inclination-independent strain is
 `amplitude .* exp.(im .* phase)`; `hphc` applies the shared inclination factors.
 Both vectors are zero at DC and outside waveform support, with phase set to zero wherever
@@ -95,13 +95,13 @@ amplitude vanishes. TaylorF2's signed LAL amplitude is absorbed into the phase b
 Changing the inclination does not change amplitude or phase.
 
 Each model implements `build_kernel` once per call and shares a fused frequency-loop driver for
-`amplitude_phase_fd` and `hphc_fd`: coefficients are prepared once, then a plain loop evaluates one
+`amplitude_phase` and `hphc`: coefficients are prepared once, then a plain loop evaluates one
 scalar kernel per active frequency bin and writes directly to the output arrays. The methods trust
 their inputs; run
 `validate_parameters` on the host first.
 
 Reuse output buffers across draws with `hphc!(h, params, generator)` and
-`amplitude_phase_fd!(amplitude, phase, f, params, generator)`. The output arrays have the
+`amplitude_phase!(amplitude, phase, f, params, generator)`. The output arrays have the
 same shapes as their allocating counterparts. Each call sets inactive bins to zero.
 
 The element type of the output follows the parameters, so dual numbers pass through:
@@ -113,7 +113,7 @@ loss(x) = sum(abs2, hphc(f, merge(params, (; chirp_mass = x[1], mass_ratio = x[2
 ForwardDiff.gradient(loss, [28.0, 0.8])
 ```
 
-Parameter values are not checked by `hphc` or `amplitude_phase_fd`. Call
+Parameter values are not checked by `hphc` or `amplitude_phase`. Call
 `validate_parameters(f, params, generator)` once on the host: it throws `ArgumentError` for unknown
 keys, spins that are not (anti-)aligned, a nonzero `eccentricity`, non-positive masses or distance,
 and frequency ranges the model cannot produce, and returns `nothing` otherwise.
@@ -152,7 +152,7 @@ and the right-hand side while retaining the native pivoted StaticArrays solve. T
 covers reverse mode at batch width 1; forward mode and wider batches differentiate the
 StaticArrays LU directly. Under Reactant the traced elimination replaces the rule.
 
-| Backend | Allocating (`hphc`, `amplitude_phase_fd`) | In place (`hphc!`, `amplitude_phase_fd!`) |
+| Backend | Allocating (`hphc`, `amplitude_phase`) | In place (`hphc!`, `amplitude_phase!`) |
 |---|---|---|
 | ForwardDiff, Mooncake | yes | not covered by the AD tests |
 | Enzyme (native, forward and reverse) | yes | yes |
@@ -176,7 +176,7 @@ native = derivative(x)
 Loading [Reactant](https://github.com/EnzymeAD/Reactant.jl) activates the extension.
 Traced arrays select the broadcast implementation automatically. Ordinary Julia calls
 keep the fused loops and StaticArrays solves. The compiled paths are `hphc`, `hphc!`,
-`amplitude_phase_fd` and `amplitude_phase_fd!`; `TaylorF2` has no Reactant-specific methods
+`amplitude_phase` and `amplitude_phase!`; `TaylorF2` has no Reactant-specific methods
 and compiles through the generic kernel call. To compile the example above on CPU:
 
 ```julia

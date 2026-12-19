@@ -75,7 +75,7 @@ Generators for aligned-spin, quadrupole-only radiation may subtype
 `AlignedSpinQuadrupolarWaveformGenerator <: AbstractWaveformGenerator` and implement
 
 ```julia
-amplitude_phase_fd(f, params, generator) -> (; amplitude, phase)
+amplitude_phase(f, params, generator) -> (; amplitude, phase)
 ```
 
 The returned real vectors describe the inclination-independent strain
@@ -84,25 +84,27 @@ phase is analytic and unwrapped, including reference-phase alignment and model t
 Both vectors are zero at DC and outside configured or intrinsic model support. Phase is zero
 wherever amplitude vanishes. Frequencies are in Hz and phase is in radians.
 
-The default `hphc_fd` evaluates `amplitude_phase_fd` once and applies the inclination factors
+The inherited `hphc` evaluates `amplitude_phase` once and applies the inclination factors
 `(1 + cos(theta_jn)^2)/2` for plus and `-im * cos(theta_jn)` for cross.
 Generators continue to store fixed configuration.
 
-Native FD generators also write caller-owned buffers in place through `hphc!`, and `amplitude_phase_fd!(amplitude, phase, f, params, generator)`
+Native FD generators also write caller-owned buffers in place through `hphc!`, and `amplitude_phase!(amplitude, phase, f, params, generator)`
 returns a named tuple of the two real buffers. Each call overwrites the output, including inactive bins.
 
 ## Higher modes in either domain
 
-Subtype `HigherModesWaveformGenerator` and implement the method for `domain(generator)`:
+Subtype `HigherModesWaveformGenerator` and implement `spherical_modes` for `domain(generator)`:
 
 ```julia
-waveform_modes_td(generator, params; kwargs...) -> (; t, mode_indices, modes)
-waveform_modes_fd(f, params, generator) -> (; mode_indices, positive, negative)
+# time domain: at given times, and over the model's own span
+spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
+spherical_modes(params, generator; dt) -> (; t, mode_indices, modes)
+# frequency domain
+spherical_modes(f, params, generator) -> (; mode_indices, positive, negative)
 ```
 
-The default `hphc_td` and `hphc_fd` evaluate the corresponding method once. A second
-method, if provided, is reachable only through its qualified hook. No automatic
-FFT conversion is provided; wrap the generator in `FourierTransformed` to opt in. Modes are standard spin-weight -2 spherical modes in a fixed
+The inherited `hphc` evaluates it once and sums H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross. Wrap the
+generator in `FourierTransformed` to change domain. Modes are standard spin-weight -2 spherical modes in a fixed
 inertial/source frame, normalized by luminosity distance and excluding observer inclination.
 Each backend documents its frame and reference-phase convention. TD times are seconds and
 modes are physical strain. `mode_indices` is a nonempty ordered tuple of unique signed `(l,m)`
@@ -125,32 +127,45 @@ Use `viewing_params` to check mode independence with a second observer configura
 The small committed `test/harmonics.csv` oracle is regenerated with
 `uv run --project python/surrogates python python/surrogates/generate_harmonics.py`.
 
-## Backend hooks and migration
+## Implementing a backend
 
-Backends implement the public, unexported hooks with raw coordinates and import them qualified
-(`import AbstractWaveforms: hphc_fd, hphc_fd!, hphc_td, hphc_td!`):
-`hphc_fd(f::AbstractRange{<:Real}, params, generator)`,
-`hphc_td(t::AbstractVector{<:Real}, params, generator; kwargs...)` (which may accept irregular
-times), the model-span `hphc_td(generator, params; dt, kwargs...)` returning a `TimeSeries`, and
-optionally the in-place `hphc_fd!`/`hphc_td!`, whose generic fallbacks check the shape,
-evaluate once and `copyto!`. Apart from the model-span form, hooks never wrap series.
-They never transform.
+The `AbstractWaveformGenerator` docstring states the full contract. Every generator defines
+`domain`, `approximant`, `reference_frequency`, `minimum_frequency`, `maximum_frequency` and
+`spin_support`, and gets its polarizations from modes, from amplitude and phase, or from a direct
+implementation of the matrix form:
 
-Define `AbstractWaveforms.domain(::MyGenerator) = FrequencyDomain` or
-`TimeDomain` for the implemented hook. Aligned-spin quadrupole generators
-inherit `FrequencyDomain`.
+```julia
+import AbstractWaveforms: domain, hphc
+domain(::MyGenerator) = FrequencyDomain
+hphc(::Type{FrequencyDomain}, f::AbstractRange{<:Real}, params::NamedTuple, g::MyGenerator) = ...
+```
+
+The matrix form takes raw coordinates and returns a plain plus/cross matrix; `hphc(x, params, g)`
+checks the grid, calls it and wraps the result. It never transforms between domains. In the time
+domain it may accept irregular times. A backend may override an inherited method if the result is
+the same up to rounding, and may add `hphc!(out, D, x, params, g)` to write in place.
+
+## Migration
+
+| Previous name | Current name |
+| --- | --- |
+| `hphc_fd(f, p, g)`, `hphc_td(t, p, g)` | `hphc(FrequencyDomain, f, p, g)`, `hphc(TimeDomain, t, p, g)` |
+| `hphc_fd!(out, f, p, g)`, `hphc_td!(out, t, p, g)` | `hphc!(out, FrequencyDomain, f, p, g)`, `hphc!(out, TimeDomain, t, p, g)` |
+| `hphc_td(g, p; dt)` | `hphc(p, g; dt)` |
+| `waveform_modes_fd(f, p, g)` | `spherical_modes(f, p, g)` |
+| `waveform_modes_td(g, p; times = t)`, `waveform_modes_td(g, p; dt)` | `spherical_modes(t, p, g)`, `spherical_modes(p, g; dt)` |
+| `amplitude_phase_fd`, `amplitude_phase_fd!` | `amplitude_phase`, `amplitude_phase!` |
 
 | Previous input | Current call |
 | --- | --- |
 | `SpectralGrid(f)` or `TimeGrid(t)` | Still accepted; the result is a series, so use `parent` for the matrix |
 | Frequency series prototype | `hphc(frequencies(s), p, g; time_samples = time_samples(s))` |
 | Time series prototype | `hphc(TimeGrid(times(s); reference = reference_time(s)), p, g)` |
-| Irregular times supported by a backend | `AbstractWaveforms.hphc_td(t, p, g)` |
+| Irregular times supported by a backend | `AbstractWaveforms.hphc(TimeDomain, t, p, g)` |
 
 Do not pass absolute detector GPS times as peak-relative waveform coordinates; detector
 projection applies arrival-time placement separately. Use `h[:, :plus]` on series, `h[:, 1]`
-on matrices, and `flatten(h)` for series storage plus reconstructible metadata. Lower-level
-mode and amplitude/phase APIs are unchanged.
+on matrices, and `flatten(h)` for series storage plus reconstructible metadata.
 
 ## Local acceptance tests
 

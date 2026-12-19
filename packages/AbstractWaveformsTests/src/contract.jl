@@ -1,7 +1,7 @@
 using Test
 using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
-    amplitude_phase_fd,
+    amplitude_phase,
     frequency_bounds
 
 # Shared checks for frequency-domain generators, evaluated through `hphc` and `hphc!`.
@@ -36,7 +36,7 @@ function test_generator_contract(g; params, f)
         end
 
         if g isa AlignedSpinQuadrupolarWaveformGenerator
-            test_amplitude_phase_fd_contract(g; params, f)
+            test_amplitude_phase_contract(g; params, f)
         end
 
         @testset "output" begin
@@ -118,9 +118,9 @@ function test_hphc_series!(
 end
 
 # Additional contract for the optional aligned-spin quadrupole interface.
-function test_amplitude_phase_fd_contract(g; params, f)
+function test_amplitude_phase_contract(g; params, f)
     return @testset "amplitude/phase contract" begin
-        a = amplitude_phase_fd(f, params, g)
+        a = amplitude_phase(f, params, g)
         @test keys(a) == (:amplitude, :phase)
         @test a.amplitude isa AbstractVector{<:Real}
         @test a.phase isa AbstractVector{<:Real}
@@ -132,7 +132,7 @@ function test_amplitude_phase_fd_contract(g; params, f)
         f_min, f_max = frequency_bounds(g, f)
         outside = [!(f_min <= fi <= f_max) for fi in f]
         @test all(iszero, a.amplitude[outside]) && all(iszero, a.phase[outside])
-        face = amplitude_phase_fd(f, merge(params, (; theta_jn = 0.0)), g)
+        face = amplitude_phase(f, merge(params, (; theta_jn = 0.0)), g)
         @test a.amplitude == face.amplitude
         @test a.phase == face.phase
         h = hphc(f, params, g)
@@ -147,8 +147,8 @@ function test_amplitude_phase_fd_contract(g; params, f)
                 step = Float64(step(f32)),
                 length = length(f32),
             )
-            a32 = amplitude_phase_fd(f32, params, g)
-            a32_64 = amplitude_phase_fd(f32_as_f64, params, g)
+            a32 = amplitude_phase(f32, params, g)
+            a32_64 = amplitude_phase(f32_as_f64, params, g)
             @test a32.amplitude isa AbstractVector{<:Real} &&
                 a32.phase isa AbstractVector{<:Real}
             @test length(a32.amplitude) == length(a32.phase) == length(f32)
@@ -173,8 +173,12 @@ function test_modes_td_contract(
 )
     return @testset "TD mode contract" begin
         @test domain(g) == TimeDomain
+        @test spin_support(g) in (:none, :aligned, :precessing)
         @test supports_tides(g) isa Bool
-        r = AbstractWaveforms.waveform_modes_td(g, params; kwargs...)
+        modes(p) = haskey(kwargs, :times) ?
+            spherical_modes(kwargs[:times], p, g) :
+            spherical_modes(p, g; kwargs...)
+        r = modes(params)
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
         @test all(label -> label isa Tuple{Integer, Integer}, r.mode_indices)
@@ -184,12 +188,12 @@ function test_modes_td_contract(
         @test r.modes isa AbstractMatrix{<:Complex}
         @test size(r.modes) == (length(r.t), length(r.mode_indices))
         @test all(isfinite, r.t) && all(isfinite, r.modes)
-        other = AbstractWaveforms.waveform_modes_td(g, viewing_params; kwargs...)
+        other = modes(viewing_params)
         @test r == other
         theta, phi = AbstractWaveforms.mode_angles(params, g)
         h = AbstractWaveforms.mode_sum(r.modes, r.mode_indices, theta, phi)
         call_kwargs = Base.structdiff(NamedTuple(kwargs), (; dt = nothing, times = nothing))
-        # Explicit times use hphc when uniform and the qualified hook otherwise;
+        # Explicit times use hphc when uniform and the matrix form otherwise;
         # without them, the generator chooses its own span.
         t, out = if haskey(kwargs, :times)
             t = kwargs[:times]
@@ -197,7 +201,7 @@ function test_modes_td_contract(
                 t,
                 t isa AbstractRange ?
                     hphc(t, params, g; call_kwargs...) :
-                    AbstractWaveforms.hphc_td(t, params, g; call_kwargs...),
+                    hphc(TimeDomain, t, params, g; call_kwargs...),
             )
         else
             span = hphc(params, g; kwargs...)
@@ -233,14 +237,9 @@ function test_modes_td_contract(
             )
         end
         if length(t) >= 3
-            # Irregular times reach the backend hook directly: drop the second sample.
+            # Irregular times reach the matrix form directly: drop the second sample.
             kept = [firstindex(t); (firstindex(t) + 2):lastindex(t)]
-            irregular = AbstractWaveforms.hphc_td(
-                collect(t)[kept],
-                params,
-                g;
-                call_kwargs...,
-            )
+            irregular = hphc(TimeDomain, collect(t)[kept], params, g; call_kwargs...)
             @test irregular isa AbstractMatrix{<:Real}
             @test irregular ≈ out[kept, :]
         end
@@ -257,7 +256,7 @@ function test_modes_fd_contract(
         @test domain(g) == FrequencyDomain
         @test supports_tides(g) isa Bool
         check_frequency_grid(f; require_dc = false)
-        r = AbstractWaveforms.waveform_modes_fd(f, params, g)
+        r = spherical_modes(f, params, g)
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
         @test all(label -> label isa Tuple{Integer, Integer}, r.mode_indices)
@@ -273,7 +272,7 @@ function test_modes_fd_contract(
             @test all(isfinite, branch)
             @test all(iszero, branch[outside, :])
         end
-        @test r == AbstractWaveforms.waveform_modes_fd(f, viewing_params, g)
+        @test r == spherical_modes(f, viewing_params, g)
         test_frequency_output(g, params, f)
     end
 end

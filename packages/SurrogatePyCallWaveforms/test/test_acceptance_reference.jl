@@ -4,7 +4,6 @@ using TestItems
     using Test
     using FFTW
     using GWSeries
-    import AbstractWaveforms
     import SurrogateWaveforms
     import SurrogatePyCallWaveforms
     using AbstractWaveformsTests
@@ -58,17 +57,13 @@ end
             for (id, case) in cases
                 params = surrogate_parameters(case)
                 @testset "modes: $id" begin
-                    for grid in ((;), (; dt = 1 / 2048), (; times = TIMES))
-                        expected = AbstractWaveforms.waveform_modes_td(
-                            reference,
-                            params;
-                            grid...,
+                    for evaluate in (
+                            g -> spherical_modes(params, g),
+                            g -> spherical_modes(params, g; dt = 1 / 2048),
+                            g -> spherical_modes(TIMES, params, g),
                         )
-                        actual = AbstractWaveforms.waveform_modes_td(
-                            native,
-                            params;
-                            grid...,
-                        )
+                        expected = evaluate(reference)
+                        actual = evaluate(native)
                         @test actual.t ≈ expected.t
                         @test actual.mode_indices == expected.mode_indices == labels
                         # Upstream's C++ spline mis-evaluates isolated points in the last coorbital

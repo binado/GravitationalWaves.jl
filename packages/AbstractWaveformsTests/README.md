@@ -6,7 +6,7 @@ packages and depend on this one. MIT licensed.
 
 ## Suites
 
-- **Contract**: `test_generator_contract`, `test_amplitude_phase_fd_contract`,
+- **Contract**: `test_generator_contract`, `test_amplitude_phase_contract`,
   `test_modes_td_contract`, `test_modes_fd_contract`. Light enough for `Pkg.test()`.
 - **Reference**: `test_reference(target, reference, cases; grid, max_mismatch, ...)` compares a
   target generator with a trusted reference generator (`LALWaveforms`, the PyCall `gwsurrogate`

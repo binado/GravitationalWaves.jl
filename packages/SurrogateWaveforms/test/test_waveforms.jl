@@ -210,31 +210,45 @@ end
                 @test times(sampled) == grid
                 @test channels(sampled) == (:plus, :cross)
                 irregular = collect(grid)[[1, 3, 8, 9]]
-                @test SurrogateWaveforms.hphc_td(irregular, params, gen) ≈
+                @test AbstractWaveforms.hphc(TimeDomain, irregular, params, gen) ≈
                     explicit[[1, 3, 8, 9], :]
                 @testset "mutating fallback" begin
                     # Higher-mode generators have no native in-place kernel.
                     fallback = which(
-                        AbstractWaveforms.hphc_td!,
+                        AbstractWaveforms.hphc!,
                         Tuple{
                             AbstractMatrix,
+                            Type{TimeDomain},
                             AbstractVector{<:Real},
                             Any,
                             AbstractWaveforms.AbstractWaveformGenerator,
                         },
                     )
                     @test which(
-                        AbstractWaveforms.hphc_td!,
-                        Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)},
+                        AbstractWaveforms.hphc!,
+                        Tuple{
+                            Matrix{Float64},
+                            Type{TimeDomain},
+                            typeof(grid),
+                            typeof(params),
+                            typeof(gen),
+                        },
                     ) ===
                         fallback
                     dest = fill(NaN, length(grid), 2)
                     @test AbstractWaveforms.hphc!(dest, grid, params, gen) === dest
                     @test dest == explicit
                     sparse = fill(NaN, length(irregular), 2)
-                    @test AbstractWaveforms.hphc_td!(sparse, irregular, params, gen) ===
+                    @test AbstractWaveforms.hphc!(
+                        sparse,
+                        TimeDomain,
+                        irregular,
+                        params,
+                        gen,
+                    ) ===
                         sparse
-                    @test sparse == SurrogateWaveforms.hphc_td(irregular, params, gen)
+                    @test sparse ==
+                        AbstractWaveforms.hphc(TimeDomain, irregular, params, gen)
                     fill!(dest, NaN)
                     @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
                     @test dest == parent(sampled)
@@ -254,9 +268,9 @@ end
                         gen,
                     )
                 end
-                modes_si = SurrogateWaveforms.waveform_modes_td(
-                    gen,
-                    params;
+                modes_si = SurrogateWaveforms.spherical_modes(
+                    params,
+                    gen;
                     dt = ref["mks_dt"],
                 )
                 @test all(
@@ -276,11 +290,7 @@ end
                     viewing_params = unseen,
                     dt = ref["mks_dt"],
                 )
-                @test SurrogateWaveforms.waveform_modes_td(
-                    gen,
-                    unseen;
-                    dt = ref["mks_dt"],
-                ) ==
+                @test SurrogateWaveforms.spherical_modes(unseen, gen; dt = ref["mks_dt"]) ==
                     modes_si
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing

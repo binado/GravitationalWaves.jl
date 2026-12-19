@@ -182,7 +182,8 @@ end
     AbstractWaveforms.minimum_frequency(::Parametrized) = 20.0
     AbstractWaveforms.maximum_frequency(::Parametrized) = nothing
     AbstractWaveforms.domain(::Parametrized) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         p::NamedTuple,
         g::Parametrized,

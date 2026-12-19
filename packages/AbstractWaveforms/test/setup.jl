@@ -9,8 +9,7 @@ using TestItems
     using JET
     using AbstractWaveforms
     using AbstractWaveforms: check_frequency_grid, frequency_bounds
-    using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase_fd
-    using AbstractWaveforms: hphc_fd, hphc_td, hphc_fd!, hphc_td!
+    using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase
     using AbstractWaveformsTests
 
     struct Dummy <: AbstractWaveformGenerator
@@ -18,11 +17,13 @@ using TestItems
     end
     AbstractWaveforms.approximant(::Dummy) = "Dummy"
     AbstractWaveforms.reference_frequency(::Dummy) = 50.0
+    AbstractWaveforms.spin_support(::Dummy) = :aligned
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
     AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
 
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Dummy,
@@ -45,14 +46,15 @@ using TestItems
         return nothing
     end
 
-    # Implements only amplitude_phase_fd; polarization assembly comes from the interface.
+    # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator end
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
     AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
+    AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
 
-    function AbstractWaveforms.amplitude_phase_fd(
+    function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::DummyQuadrupole,
@@ -83,7 +85,8 @@ using TestItems
     end
     GridProbe(d) = GridProbe{d}(Ref{Any}(nothing))
     AbstractWaveforms.domain(::GridProbe{D}) where {D} = D
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::GridProbe{FrequencyDomain},
@@ -91,7 +94,8 @@ using TestItems
         g.seen[] = f
         return zeros(ComplexF64, length(f), 2)
     end
-    function AbstractWaveforms.hphc_td(
+    function AbstractWaveforms.hphc(
+        ::Type{TimeDomain},
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::GridProbe{TimeDomain},
@@ -108,7 +112,8 @@ using TestItems
     end
     Counting(d) = Counting{d}(Ref(0))
     AbstractWaveforms.domain(::Counting{D}) where {D} = D
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Counting{FrequencyDomain},
@@ -119,7 +124,8 @@ using TestItems
             complex.(one(eltype(f)), -params.a .* f),
         )
     end
-    function AbstractWaveforms.hphc_td(
+    function AbstractWaveforms.hphc(
+        ::Type{TimeDomain},
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::Counting{TimeDomain};
@@ -128,15 +134,15 @@ using TestItems
         g.calls[] += 1
         return hcat(scale .* params.a .* t, scale .* params.a .* t.^2)
     end
-    function AbstractWaveforms.hphc_td(
-        g::Counting{TimeDomain},
-        params::NamedTuple;
+    function AbstractWaveforms.hphc(
+        params::NamedTuple,
+        g::Counting{TimeDomain};
         dt,
         scale = 1.0,
     )
         t = range(-1.0; step = dt, length = 5)
         return TimeSeries(
-            hphc_td(t, params, g; scale);
+            hphc(TimeDomain, t, params, g; scale);
             start_time = first(t),
             sampling_interval = dt,
             channels = (:plus, :cross),
@@ -146,7 +152,8 @@ using TestItems
     # Time-domain only, through the allocating hook.
     struct TimeOnly <: AbstractWaveformGenerator end
     AbstractWaveforms.domain(::TimeOnly) = AbstractWaveforms.TimeDomain
-    AbstractWaveforms.hphc_td(
+    AbstractWaveforms.hphc(
+        ::Type{TimeDomain},
         t::AbstractVector{<:Real},
         params::NamedTuple,
         ::TimeOnly,

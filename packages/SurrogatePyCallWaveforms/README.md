@@ -45,7 +45,7 @@ g = SurrogatePyCallWaveforms.load_generator(path; model=:NRSur7dq4, ell_max=4, f
 
 The resulting generator accepts `total_mass`, `luminosity_distance`, `mass_ratio`, `spin_1`,
 `spin_2`, `inclination`, and `phi_ref` parameters, with optional `init_orbphase` and `init_quat`.
-`waveform_modes_td` returns the contract's ordered signed labels and `(sample, mode)` matrix in
+`spherical_modes` returns the contract's ordered signed labels and `(sample, mode)` matrix in
 physical strain. Polarizations come from `AbstractWaveforms`' shared assembly and use the LAL
 sky-angle convention `(inclination, π/2 - phi_ref)`. Use
 `AbstractWaveforms.hphc(t, params, g)` for a TimeSeries at uniform times, or

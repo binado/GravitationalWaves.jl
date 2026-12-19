@@ -54,7 +54,8 @@ using TestItems
         haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
         return nothing
     end
-    function AbstractWaveforms.hphc_td(
+    function AbstractWaveforms.hphc(
+        ::Type{TimeDomain},
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::PulseTD,
@@ -62,7 +63,7 @@ using TestItems
         g.calls[] += 1
         return analytic_td(t, params)
     end
-    function AbstractWaveforms.hphc_td(g::PulseTD, params::NamedTuple; dt)
+    function AbstractWaveforms.hphc(params::NamedTuple, g::PulseTD; dt)
         g.calls[] += 1
         t = range(SPAN_START; step = dt, length = round(Int, SPAN / dt))
         return TimeSeries(
@@ -83,7 +84,8 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::PulseFD) = 0.0
     AbstractWaveforms.maximum_frequency(::PulseFD) = nothing
     AbstractWaveforms.domain(::PulseFD) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::PulseFD,
@@ -101,7 +103,7 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::Tabulated) = 0.0
     AbstractWaveforms.maximum_frequency(::Tabulated) = nothing
     AbstractWaveforms.domain(::Tabulated) = AbstractWaveforms.TimeDomain
-    function AbstractWaveforms.hphc_td(g::Tabulated, params::NamedTuple; dt)
+    function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
         dt ≈ sampling_interval(g.series) ||
             throw(ArgumentError("tabulated at a different sampling interval"))
         return g.series
@@ -122,7 +124,7 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::OpaqueTD) = 0.0
     AbstractWaveforms.maximum_frequency(::OpaqueTD) = nothing
     AbstractWaveforms.domain(::OpaqueTD) = AbstractWaveforms.TimeDomain
-    function AbstractWaveforms.hphc_td(::OpaqueTD, params::NamedTuple; dt)
+    function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
         data = OpaqueMatrix(zeros(8, 2))
         return TimeSeries(
             data;

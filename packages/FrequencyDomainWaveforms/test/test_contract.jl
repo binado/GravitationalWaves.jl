@@ -26,7 +26,6 @@ end
 
 @testitem "native in-place dispatch" setup = [Common] begin
     import AbstractWaveforms
-    using AbstractWaveforms: hphc_fd!
 
     f = range(0, 512; step = 0.25)
     bbh = (
@@ -60,21 +59,39 @@ end
     )
     f32 = 0.0f0:0.25f0:512.0f0
     fallback = which(
-        hphc_fd!,
-        Tuple{AbstractMatrix, AbstractRange{<:Real}, Any, AbstractWaveformGenerator},
+        hphc!,
+        Tuple{
+            AbstractMatrix,
+            Type{FrequencyDomain},
+            AbstractRange{<:Real},
+            Any,
+            AbstractWaveformGenerator,
+        },
     )
     @test fallback.module === AbstractWaveforms
     for (g, params) in families, p in params
         @testset "$(approximant(g)) / $(nameof(typeof(p)))" begin
             native = which(
-                hphc_fd!,
-                Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), typeof(g)},
+                hphc!,
+                Tuple{
+                    Matrix{ComplexF64},
+                    Type{FrequencyDomain},
+                    typeof(f),
+                    typeof(p),
+                    typeof(g),
+                },
             )
             @test native.module === FrequencyDomainWaveforms
             @test native !== fallback
             native32 = which(
-                hphc_fd!,
-                Tuple{Matrix{ComplexF32}, typeof(f32), typeof(p), typeof(g)},
+                hphc!,
+                Tuple{
+                    Matrix{ComplexF32},
+                    Type{FrequencyDomain},
+                    typeof(f32),
+                    typeof(p),
+                    typeof(g),
+                },
             )
             @test native32.module === FrequencyDomainWaveforms
             @test native32 !== fallback
@@ -85,8 +102,14 @@ end
     end
     # Parameters outside a model's families reach the fallback, which propagates the MethodError.
     @test which(
-        hphc_fd!,
-        Tuple{Matrix{ComplexF64}, typeof(f), typeof(CBCParameters(precessing)), IMRPhenomD},
+        hphc!,
+        Tuple{
+            Matrix{ComplexF64},
+            Type{FrequencyDomain},
+            typeof(f),
+            typeof(CBCParameters(precessing)),
+            IMRPhenomD,
+        },
     ) ===
         fallback
     @test_throws MethodError hphc!(
@@ -270,8 +293,8 @@ end
             @test eltype(hphc(fint, p64, g)) === ComplexF64
 
             if g isa AlignedSpinQuadrupolarWaveformGenerator
-                ap32 = amplitude_phase_fd(f32, p32, g)
-                ap64 = amplitude_phase_fd(f64, p64, g)
+                ap32 = amplitude_phase(f32, p32, g)
+                ap64 = amplitude_phase(f64, p64, g)
                 @test ap32.amplitude isa Vector{Float32}
                 @test ap32.phase isa Vector{Float32}
                 @test ap32.amplitude ≈ ap64.amplitude rtol = 1.0e-6

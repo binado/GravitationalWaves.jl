@@ -9,7 +9,12 @@ AbstractWaveforms.approximant(::LALSamples) = "LALSimulation"
 AbstractWaveforms.minimum_frequency(::LALSamples) = 20.0
 AbstractWaveforms.maximum_frequency(::LALSamples) = nothing
 AbstractWaveforms.domain(::LALSamples) = AbstractWaveforms.TimeDomain
-AbstractWaveforms.hphc_td(t::AbstractVector, p::NamedTuple, g::LALSamples) = g.data
+AbstractWaveforms.hphc(
+    ::Type{TimeDomain},
+    t::AbstractVector,
+    p::NamedTuple,
+    g::LALSamples,
+) = g.data
 
 function compare_lal(g, id, case)
     project = joinpath((@__DIR__), "../../../python")
@@ -42,7 +47,7 @@ function compare_lal(g, id, case)
     t = range(start + dt; step = dt, length = size(ref.data, 1))
     @test hphc(t, p, g) ≈ ref.data rtol = 2.0e-4
     if g isa IMRPhenomTHM
-        r = waveform_modes_td(g, p; times = t)
+        r = spherical_modes(t, p, g)
         for j in 1:2:length(r.mode_indices)
             expected = complex.(samples[:, j + 2], samples[:, j + 3])
             @test r.modes[:, j] ≈ expected rtol = 6.0e-4

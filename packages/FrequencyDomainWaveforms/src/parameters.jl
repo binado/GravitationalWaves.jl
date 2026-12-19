@@ -20,7 +20,7 @@ end
 """
     aligned_parameters(params::NamedTuple) -> NamedTuple
 
-Convert `params` (bilby's names and units, as for `LALWaveforms.hphc_fd`) to
+Convert `params` (bilby's names and units, as for `LALWaveforms.hphc`) to
 `(; mass_1, mass_2, luminosity_distance, inclination, phase, chi_1, chi_2)`: detector-frame
 masses in solar masses, distance in Mpc, and the dimensionless spin components along the
 orbital angular momentum. Element types are promoted from the inputs, so dual numbers pass through.
@@ -155,7 +155,7 @@ tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
 """
     validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator) -> nothing
 
-For the aligned generators, everything [`hphc_fd`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
+For the aligned generators, everything [`hphc`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
 or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
 masses, distance and frequencies. Throws `ArgumentError` (`InconsistentParametersError` for
 redundant mass parameters that disagree) and returns `nothing` otherwise. The aligned models require
@@ -164,9 +164,9 @@ quasi-circular orbits and aligned spins. `IMRPhenomXAS_NRTidalv3` also accepts n
 
 For aligned generators with `CBCParameters`, the components must be `AlignedSpins` and `QuasiCircular`, and
 `Tides` are accepted only by `IMRPhenomXAS_NRTidalv3`; otherwise `ArgumentError` names the
-narrowing conversion to apply. These are the combinations [`hphc_fd`](@ref) dispatches on.
+narrowing conversion to apply. These are the combinations [`hphc`](@ref) dispatches on.
 
-Call it on the host with the parameters of one draw, before differentiating or sampling `hphc_fd`.
+Call it on the host with the parameters of one draw, before differentiating or sampling `hphc`.
 """
 function validate_parameters(
     f::AbstractRange{<:Real},

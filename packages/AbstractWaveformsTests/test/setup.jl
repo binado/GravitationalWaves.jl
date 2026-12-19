@@ -26,10 +26,12 @@ using TestItems
     end
     AbstractWaveforms.approximant(g::Shifted) = "Shifted"
     AbstractWaveforms.reference_frequency(::Shifted) = 50.0
+    AbstractWaveforms.spin_support(::Shifted) = :aligned
     AbstractWaveforms.minimum_frequency(::Shifted) = 20.0
     AbstractWaveforms.maximum_frequency(::Shifted) = nothing
     AbstractWaveforms.domain(::Shifted) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Shifted,
@@ -51,10 +53,12 @@ using TestItems
     end
     AbstractWaveforms.approximant(::Pulse) = "Pulse"
     AbstractWaveforms.reference_frequency(::Pulse) = 0.0
+    AbstractWaveforms.spin_support(::Pulse) = :aligned
     AbstractWaveforms.minimum_frequency(::Pulse) = 0.0
     AbstractWaveforms.maximum_frequency(::Pulse) = nothing
     AbstractWaveforms.domain(::Pulse) = AbstractWaveforms.TimeDomain
-    function AbstractWaveforms.hphc_td(
+    function AbstractWaveforms.hphc(
+        ::Type{TimeDomain},
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::Pulse,
@@ -71,10 +75,12 @@ using TestItems
     end
     AbstractWaveforms.approximant(::Dummy) = "Dummy"
     AbstractWaveforms.reference_frequency(::Dummy) = 50.0
+    AbstractWaveforms.spin_support(::Dummy) = :aligned
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
     AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Dummy,
@@ -96,13 +102,14 @@ using TestItems
         return nothing
     end
 
-    # Implements only amplitude_phase_fd; polarization assembly comes from the interface.
+    # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator end
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
     AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
+    AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
-    function AbstractWaveforms.amplitude_phase_fd(
+    function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::DummyQuadrupole,

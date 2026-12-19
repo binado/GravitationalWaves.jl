@@ -10,9 +10,9 @@ module SurrogatePyCallWaveforms
 using PyCall
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator
-import AbstractWaveforms: mode_angles, waveform_modes_td
+import AbstractWaveforms: mode_angles, spherical_modes
 
-export PyCallGenerator, load_generator, waveform_modes_td
+export PyCallGenerator, load_generator, spherical_modes
 
 const MSUN_IN_SECONDS = 4.925491025543576e-6
 const SPEED_OF_LIGHT = 299792458.0
@@ -55,15 +55,25 @@ function load_generator(
     )
 end
 
-"""Return signed inertial modes in seconds and physical strain."""
-function waveform_modes_td(
+"""
+    spherical_modes(t, params, generator::PyCallGenerator)
+    spherical_modes(params, generator::PyCallGenerator; dt = nothing)
+
+Return signed inertial modes in seconds and physical strain. `dt = nothing` keeps the native
+model grid.
+"""
+spherical_modes(
+    t::AbstractVector{<:Real},
+    params::NamedTuple,
     g::PyCallGenerator,
-    params::NamedTuple;
-    dt = nothing,
-    times = nothing,
+) = upstream_modes(params, g; times = t)
+spherical_modes(params::NamedTuple, g::PyCallGenerator; dt = nothing) = upstream_modes(
+    params,
+    g;
+    dt,
 )
-    (dt === nothing || times === nothing) ||
-        throw(ArgumentError("specify at most one of dt and times"))
+
+function upstream_modes(params, g; dt = nothing, times = nothing)
     M = params.total_mass
     tscale = MSUN_IN_SECONDS * M
     ascale = tscale * SPEED_OF_LIGHT / (1.0e6 * params.luminosity_distance * PARSEC)

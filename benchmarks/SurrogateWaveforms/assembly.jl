@@ -1,6 +1,6 @@
 # Run with --project=packages/SurrogateWaveforms. Model data is needed only for generation timings.
 using SurrogateWaveforms
-using AbstractWaveforms: hphc, mode_sum, waveform_modes_td
+using AbstractWaveforms: hphc, mode_sum, spherical_modes
 
 function previous_sum(modes, ell_max, theta, phi_ref)
     phi = π / 2 - phi_ref
@@ -80,7 +80,7 @@ for model in (:NRSur7dq4, :NRSur7dq4v2)
     println((;
         model,
         previous = measure(old),
-        modes = measure(() -> waveform_modes_td(g, params; dt = 1 / 4096)),
+        modes = measure(() -> spherical_modes(params, g; dt = 1 / 4096)),
         strain = measure(() -> hphc(params, g; dt = 1 / 4096)),
     ))
 end

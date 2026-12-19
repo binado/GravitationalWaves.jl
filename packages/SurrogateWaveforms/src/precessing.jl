@@ -296,27 +296,35 @@ function PrecessingGenerator(
 end
 
 """
-    waveform_modes_td(generator, params; dt = nothing, times = nothing) -> (; t, mode_indices, modes)
+    spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
+    spherical_modes(params, generator; dt = nothing) -> (; t, mode_indices, modes)
 
 Inertial-frame modes in SI units (seconds, strain) of the binary `params`, a named tuple
 with `total_mass` (solar masses), `luminosity_distance` (Mpc), `mass_ratio` (`q >= 1`),
 `spin_1`, `spin_2` (3-vectors in the LAL source frame at the reference epoch), `inclination`
 (angle between the orbital angular momentum at the reference epoch and the line of sight) and
 `phi_ref`; optional `init_orbphase` and `init_quat`. Time is zero at the peak of the waveform.
-Specify the grid with the step `dt` (s) or the array `times` (s); the default is the model grid.
+Pass the times `t` (s), or sample the model span with the step `dt` (s); the default `dt = nothing`
+keeps the native, irregular model grid.
 Modes exclude `inclination` and `phi_ref`. The source frame is the LAL source frame at the
 reference epoch, with optional `init_orbphase` and `init_quat` fixing the initial frame.
 Polarizations use shared assembly at `(inclination, π/2 - phi_ref)` through
 `AbstractWaveforms.hphc`. Both uniform times and the model span
-`hphc(params, generator; dt)` give a TimeSeries. The hook
-`hphc_td(times, params, generator)` returns a matrix on irregular times.
+`hphc(params, generator; dt)` give a TimeSeries. The matrix form
+`hphc(TimeDomain, times, params, generator)` returns a matrix on irregular times.
 """
-function waveform_modes_td(
+spherical_modes(
+    t::AbstractVector{<:Real},
+    params::NamedTuple,
     g::PrecessingGenerator,
-    params::NamedTuple;
-    dt = nothing,
-    times = nothing,
+) = physical_modes(params, g; times = t)
+spherical_modes(params::NamedTuple, g::PrecessingGenerator; dt = nothing) = physical_modes(
+    params,
+    g;
+    dt,
 )
+
+function physical_modes(params, g; dt = nothing, times = nothing)
     M = params.total_mass
     t_scale = MSUN_IN_SECONDS * M
     amp_scale = M *

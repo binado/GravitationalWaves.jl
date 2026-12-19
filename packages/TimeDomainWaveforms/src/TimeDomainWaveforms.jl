@@ -10,23 +10,24 @@ using GWParameterConversion:
     NoTides,
     PC_SI,
     QuasiCircular
-using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
+using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,
-    hphc_td,
+    hphc,
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
     mode_angles,
     reference_frequency,
-    validate_parameters,
-    waveform_modes_td
+    spherical_modes,
+    spin_support,
+    validate_parameters
 
 export domain, TimeDomain, FrequencyDomain
 export IMRPhenomT,
     IMRPhenomTHM,
-    waveform_modes_td,
+    spherical_modes,
     hphc,
     hphc!,
     FourierTransformed,
@@ -80,6 +81,7 @@ minimum_frequency(g::PhenomTGenerator) = g.minimum_frequency
 maximum_frequency(::PhenomTGenerator) = nothing
 reference_frequency(g::PhenomTGenerator) = g.reference_frequency
 domain(::PhenomTGenerator) = TimeDomain
+spin_support(::PhenomTGenerator) = :aligned
 is_differentiable(::PhenomTGenerator) = true
 mode_angles(p, ::PhenomTGenerator) = (p.theta_jn, pi / 2 - p.phase)
 
@@ -165,20 +167,20 @@ mode_labels(::IMRPhenomTHM) = (
     (5, -5),
 )
 
-function waveform_modes_td(
+spherical_modes(
+    t::AbstractVector{<:Real},
+    params::Union{NamedTuple, BBH},
     g::PhenomTGenerator,
-    params::Union{NamedTuple, BBH};
-    times = nothing,
-    dt = nothing,
-)
+) = sample_modes(t, model(binary(params), g), g)
+
+function spherical_modes(params::Union{NamedTuple, BBH}, g::PhenomTGenerator; dt)
+    dt > 0 || throw(ArgumentError("expected positive dt"))
     m = model(binary(params), g)
-    (times === nothing) != (dt === nothing) ||
-        throw(ArgumentError("supply either times or dt"))
-    if times === nothing
-        dt > 0 || throw(ArgumentError("expected positive dt"))
-        n = floor(Int, (500 - m.start) * m.seconds / dt)
-        times = range(m.start * m.seconds; step = dt, length = n)
-    end
+    n = floor(Int, (500 - m.start) * m.seconds / dt)
+    return sample_modes(range(m.start * m.seconds; step = dt, length = n), m, g)
+end
+
+function sample_modes(times, m, g)
     labels = mode_labels(g)
     modes = zeros(
         Complex{promote_type(typeof(m.scale), typeof(m.offset))},
@@ -202,10 +204,11 @@ function waveform_modes_td(
     return (; t = times, mode_indices = labels, modes)
 end
 
-hphc_td(t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc_td(
+hphc(::Type{TimeDomain}, t::AbstractVector{<:Real}, p::BBH, g::PhenomTGenerator) = hphc(
+    TimeDomain,
     t,
     NamedTuple(p),
     g,
 )
-hphc_td(g::PhenomTGenerator, p::BBH; kwargs...) = hphc_td(g, NamedTuple(p); kwargs...)
+hphc(p::BBH, g::PhenomTGenerator; kwargs...) = hphc(NamedTuple(p), g; kwargs...)
 end

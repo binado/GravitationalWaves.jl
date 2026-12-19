@@ -39,13 +39,13 @@ end
         @test validate_parameters(F, aligned, g) === nothing
         h = hphc(F, aligned, g)
         @test hphc!(similar(h), aligned, g) == h == hphc(F, BBH, g)
-        a = amplitude_phase_fd(F, aligned, g)
-        @test amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, aligned, g) ==
+        a = amplitude_phase(F, aligned, g)
+        @test amplitude_phase!(similar(a.amplitude), similar(a.phase), F, aligned, g) ==
             a ==
-            amplitude_phase_fd(F, BBH, g)
+            amplitude_phase(F, BBH, g)
         @inferred hphc(F, aligned, g)
         @inferred hphc!(similar(h), aligned, g)
-        @inferred amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, aligned, g)
+        @inferred amplitude_phase!(similar(a.amplitude), similar(a.phase), F, aligned, g)
     end
 
     g = IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0)
@@ -53,10 +53,10 @@ end
     @test validate_parameters(F, tidal, g) === nothing
     h = hphc(F, tidal, g)
     @test hphc!(similar(h), tidal, g) == h == hphc(F, BNS, g)
-    a = amplitude_phase_fd(F, tidal, g)
-    @test amplitude_phase_fd!(similar(a.amplitude), similar(a.phase), F, tidal, g) ==
+    a = amplitude_phase(F, tidal, g)
+    @test amplitude_phase!(similar(a.amplitude), similar(a.phase), F, tidal, g) ==
         a ==
-        amplitude_phase_fd(F, BNS, g)
+        amplitude_phase(F, BNS, g)
     # NoTides is the zero-deformability limit.
     bbh = CBCParameters(merge(BNS, (lambda_1 = 0.0, lambda_2 = 0.0)))
     @test hphc(F, CBCParameters(bbh; tides = NoTides()), g) == hphc(F, bbh, g)
@@ -72,7 +72,7 @@ end
     for g in generators()
         @test_throws MethodError hphc(F, precessing, g)
         @test_throws MethodError hphc!(zeros(ComplexF64, length(F), 2), F, precessing, g)
-        @test_throws MethodError amplitude_phase_fd!(
+        @test_throws MethodError amplitude_phase!(
             zeros(length(F)),
             zeros(length(F)),
             F,
@@ -85,7 +85,7 @@ end
     for g in generators()[1:3]
         @test_throws MethodError hphc(F, tidal, g)
         @test_throws MethodError hphc!(zeros(ComplexF64, length(F), 2), F, tidal, g)
-        @test_throws MethodError amplitude_phase_fd!(
+        @test_throws MethodError amplitude_phase!(
             zeros(length(F)),
             zeros(length(F)),
             F,

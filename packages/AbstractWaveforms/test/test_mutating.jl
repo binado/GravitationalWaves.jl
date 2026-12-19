@@ -65,9 +65,9 @@ end
     @test fd.calls[] == 1
     hphc!(zeros(length(t), 2), t, p, td)
     @test td.calls[] == 1
-    hphc_fd!(zeros(ComplexF64, length(f), 2), f, p, fd)
+    hphc!(zeros(ComplexF64, length(f), 2), FrequencyDomain, f, p, fd)
     @test fd.calls[] == 2
-    hphc_td!(zeros(length(t), 2), t, p, td)
+    hphc!(zeros(length(t), 2), TimeDomain, t, p, td)
     @test td.calls[] == 2
 end
 
@@ -81,8 +81,14 @@ end
     for dims in ((n, 1), (n, 3), (n + 1, 2), (n - 1, 2), (1, 2), (2n, 1), (1, 2n))
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, dims), f, p, fd)
         @test_throws DimensionMismatch hphc!(zeros(dims), t, p, td)
-        @test_throws DimensionMismatch hphc_fd!(zeros(ComplexF64, dims), f, p, fd)
-        @test_throws DimensionMismatch hphc_td!(zeros(dims), t, p, td)
+        @test_throws DimensionMismatch hphc!(
+            zeros(ComplexF64, dims),
+            FrequencyDomain,
+            f,
+            p,
+            fd,
+        )
+        @test_throws DimensionMismatch hphc!(zeros(dims), TimeDomain, t, p, td)
     end
     @test fd.calls[] == td.calls[] == 0
     @test_throws MethodError hphc!(zeros(ComplexF64, n, 2, 1), f, p, fd)
@@ -136,13 +142,14 @@ end
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError hphc_fd!(
+    @test_throws MethodError hphc!(
         zeros(ComplexF64, length(f), 2),
+        FrequencyDomain,
         f,
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError hphc_td!(zeros(5, 2), 0.0:1.0:4.0, (1.0,), TimeOnly())
+    @test_throws MethodError hphc!(zeros(5, 2), TimeDomain, 0.0:1.0:4.0, (1.0,), TimeOnly())
     @test_throws MethodError hphc!(
         zeros(ComplexF64, length(f), 2),
         f,
@@ -161,30 +168,54 @@ end
 @testitem "mutating hooks resolve to the generic fallbacks" setup = [Common] begin
     f = 0:0.5:4
     fallback_fd = which(
-        hphc_fd!,
-        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
+        hphc!,
+        Tuple{
+            Matrix{ComplexF64},
+            Type{FrequencyDomain},
+            typeof(f),
+            NamedTuple,
+            AbstractWaveformGenerator,
+        },
     )
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, Dummy}) ==
+    @test which(
+        hphc!,
+        Tuple{Matrix{ComplexF64}, Type{FrequencyDomain}, typeof(f), NamedTuple, Dummy},
+    ) ==
         fallback_fd
     @test which(
-        hphc_fd!,
-        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, DummyQuadrupole},
+        hphc!,
+        Tuple{
+            Matrix{ComplexF64},
+            Type{FrequencyDomain},
+            typeof(f),
+            NamedTuple,
+            DummyQuadrupole,
+        },
     ) ==
         fallback_fd
     fallback_td = which(
-        hphc_td!,
-        Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, AbstractWaveformGenerator},
+        hphc!,
+        Tuple{
+            Matrix{Float64},
+            Type{TimeDomain},
+            Vector{Float64},
+            NamedTuple,
+            AbstractWaveformGenerator,
+        },
     )
-    @test which(hphc_td!, Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, TimeOnly}) ==
+    @test which(
+        hphc!,
+        Tuple{Matrix{Float64}, Type{TimeDomain}, Vector{Float64}, NamedTuple, TimeOnly},
+    ) ==
         fallback_td
     # Irregular times reach the TD fallback.
     t = [0.0, 0.5, 2.0]
     out = fill(NaN, 3, 2)
-    @test hphc_td!(out, t, (; a = 2.0), TimeOnly()) === out
-    @test out == hphc_td(t, (; a = 2.0), TimeOnly())
+    @test hphc!(out, TimeDomain, t, (; a = 2.0), TimeOnly()) === out
+    @test out == hphc(TimeDomain, t, (; a = 2.0), TimeOnly())
 end
 
-@testitem "native hphc_fd! writes in place" setup = [Common] begin
+@testitem "native hphc! writes in place" setup = [Common] begin
     # Implements the mutating hook natively; the allocating hook is built on top of it.
     struct InPlace <: AbstractWaveformGenerator
         native::Base.RefValue{Int}
@@ -192,8 +223,9 @@ end
     end
     InPlace() = InPlace(Ref(0), Ref(0))
     AbstractWaveforms.domain(::InPlace) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc_fd!(
+    function AbstractWaveforms.hphc!(
         out::AbstractMatrix,
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::InPlace,
@@ -203,13 +235,14 @@ end
         out[:, 2] .= complex.(1.0, -params.a .* f)
         return out
     end
-    function AbstractWaveforms.hphc_fd(
+    function AbstractWaveforms.hphc(
+        ::Type{FrequencyDomain},
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::InPlace,
     )
         g.allocating[] += 1
-        return hphc_fd!(Matrix{ComplexF64}(undef, length(f), 2), f, params, g)
+        return hphc!(Matrix{ComplexF64}(undef, length(f), 2), FrequencyDomain, f, params, g)
     end
 
     g = InPlace()
@@ -217,10 +250,19 @@ end
     f = 0:0.5:4
     n = length(f)
     fallback = which(
-        hphc_fd!,
-        Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
+        hphc!,
+        Tuple{
+            Matrix{ComplexF64},
+            Type{FrequencyDomain},
+            typeof(f),
+            NamedTuple,
+            AbstractWaveformGenerator,
+        },
     )
-    @test which(hphc_fd!, Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace}) !=
+    @test which(
+        hphc!,
+        Tuple{Matrix{ComplexF64}, Type{FrequencyDomain}, typeof(f), typeof(p), InPlace},
+    ) !=
         fallback
     expected = parent(hphc(f, p, g))
     @test g.allocating[] == 1 && g.native[] == 1

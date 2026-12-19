@@ -87,12 +87,15 @@ jobs:
         with:
           version: ${{ matrix.julia }}
       - name: Test reference selectors
-        if: matrix.package == 'FrequencyDomainWaveforms'
+        if: matrix.package == 'FrequencyDomainWaveforms' || matrix.package == 'TimeDomainWaveforms'
         run: julia --startup-file=no .github/ci/test_selectors.jl
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
         with:
           project: packages/${{ matrix.package }}
+      - name: Use glibc libm for time-domain LAL references
+        if: matrix.package == 'TimeDomainWaveforms'
+        run: echo "LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6" >> "$GITHUB_ENV"
       - uses: julia-actions/julia-runtest@v1
         with:
           project: packages/${{ matrix.package }}

@@ -14,6 +14,7 @@ const PACKAGES = (
     "LALWaveforms",
     "SurrogatePyCallWaveforms",
     "SurrogateWaveforms",
+    "TimeDomainWaveforms",
 )
 
 @testset "reference-aware selectors" begin

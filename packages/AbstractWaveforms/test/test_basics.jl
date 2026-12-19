@@ -153,14 +153,13 @@ end
     @test_throws MethodError hphc(0:0.5:10, (;), g)
 end
 
-@testitem "matrix form requires the generator's domain" setup = [Common] begin
+@testitem "matrix form derives the generator's domain" setup = [Common] begin
     fd, td = GridProbe(FrequencyDomain), GridProbe(TimeDomain)
     x = 0:0.5:4
-    @test hphc(FrequencyDomain, x, (;), fd) isa Matrix{ComplexF64}
-    @test hphc(TimeDomain, x, (;), td) isa Matrix{Float64}
-    @test_throws MethodError hphc(TimeDomain, x, (;), fd)
-    @test_throws MethodError hphc(FrequencyDomain, x, (;), td)
-    @test_throws MethodError hphc!(zeros(ComplexF64, 9, 2), TimeDomain, x, (;), fd)
+    @test AbstractWaveforms.polarizations(x, (;), fd) isa Matrix{ComplexF64}
+    @test AbstractWaveforms.polarizations(x, (;), td) isa Matrix{Float64}
+    @test domain(fd) === FrequencyDomain
+    @test domain(td) === TimeDomain
     # Without a model span, `dt` alone is not enough.
     @test_throws MethodError hphc((;), td; dt = 0.1)
     @test_throws "explicit frequencies" hphc((;), fd; dt = 0.1)
@@ -194,7 +193,7 @@ end
     f = 0:0.5:100
     test_generator_contract(g; params = p, f)
     @test domain(g) == FrequencyDomain
-    @test parent(hphc(f, p, g)) == hphc(FrequencyDomain, f, p, g)
+    @test parent(hphc(f, p, g)) == AbstractWaveforms.polarizations(f, p, g)
     @inferred hphc(f, p, g)
     @test_throws MethodError hphc(f, p, g; dt = 0.1)
 end
@@ -243,7 +242,7 @@ end
     @test minimum_frequency(h) == 1.0
     @test maximum_frequency(h) == 3.0
     @test start_time(h) == 0.0 && reference_time(h) == 0.0 && epoch(h) == 0.0
-    @test parent(h) == hphc(FrequencyDomain, f, p, fd)
+    @test parent(h) == AbstractWaveforms.polarizations(f, p, fd)
 
     td = Counting(TimeDomain)
     t = -0.5:0.25:0.25
@@ -251,5 +250,5 @@ end
     @test channels(h) == (:plus, :cross)
     @test times(h) == t
     @test start_time(h) == -0.5 && reference_time(h) == 0.0
-    @test parent(h) == hphc(TimeDomain, t, p, td)
+    @test parent(h) == AbstractWaveforms.polarizations(t, p, td)
 end

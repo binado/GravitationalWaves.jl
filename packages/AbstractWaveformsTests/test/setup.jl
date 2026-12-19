@@ -20,7 +20,7 @@ using TestItems
     spectrum(f) = exp(-((f - 100.0) / 30.0)^2 / 2) * cis(0.01 * f)
     shifted(f, τ, φ) = spectrum(f) * cis(-2π * f * τ + φ)
 
-    struct Shifted <: AbstractWaveformGenerator
+    struct Shifted <: AbstractWaveformGenerator{FrequencyDomain}
         time::Float64
         phase::Float64
     end
@@ -29,9 +29,7 @@ using TestItems
     AbstractWaveforms.spin_support(::Shifted) = :aligned
     AbstractWaveforms.minimum_frequency(::Shifted) = 20.0
     AbstractWaveforms.maximum_frequency(::Shifted) = nothing
-    AbstractWaveforms.domain(::Shifted) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc(
-        ::Type{FrequencyDomain},
+    function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Shifted,
@@ -47,7 +45,7 @@ using TestItems
         ::Shifted,
     ) = nothing
 
-    struct Pulse <: AbstractWaveformGenerator
+    struct Pulse <: AbstractWaveformGenerator{TimeDomain}
         shift::Float64
         width::Float64
     end
@@ -56,9 +54,7 @@ using TestItems
     AbstractWaveforms.spin_support(::Pulse) = :aligned
     AbstractWaveforms.minimum_frequency(::Pulse) = 0.0
     AbstractWaveforms.maximum_frequency(::Pulse) = nothing
-    AbstractWaveforms.domain(::Pulse) = AbstractWaveforms.TimeDomain
-    function AbstractWaveforms.hphc(
-        ::Type{TimeDomain},
+    function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::Pulse,
@@ -70,7 +66,7 @@ using TestItems
         return hcat(w, 0.5 .* w)
     end
 
-    struct Dummy <: AbstractWaveformGenerator
+    struct Dummy <: AbstractWaveformGenerator{FrequencyDomain}
         maximum::Union{Nothing, Float64}
     end
     AbstractWaveforms.approximant(::Dummy) = "Dummy"
@@ -78,9 +74,7 @@ using TestItems
     AbstractWaveforms.spin_support(::Dummy) = :aligned
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
-    AbstractWaveforms.domain(::Dummy) = AbstractWaveforms.FrequencyDomain
-    function AbstractWaveforms.hphc(
-        ::Type{FrequencyDomain},
+    function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Dummy,
@@ -103,7 +97,7 @@ using TestItems
     end
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
-    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator end
+    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
     AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
     AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned

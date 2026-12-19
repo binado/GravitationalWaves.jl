@@ -2,19 +2,13 @@ using FFTW
 
 # Each LAL call owns its start time. Bind its samples to that exact grid
 # before asking the shared TD comparison to evaluate the Julia generator.
-struct LALSamples <: AbstractWaveformGenerator
+struct LALSamples <: AbstractWaveformGenerator{TimeDomain}
     data::Matrix{Float64}
 end
 AbstractWaveforms.approximant(::LALSamples) = "LALSimulation"
 AbstractWaveforms.minimum_frequency(::LALSamples) = 20.0
 AbstractWaveforms.maximum_frequency(::LALSamples) = nothing
-AbstractWaveforms.domain(::LALSamples) = AbstractWaveforms.TimeDomain
-AbstractWaveforms.hphc(
-    ::Type{TimeDomain},
-    t::AbstractVector,
-    p::NamedTuple,
-    g::LALSamples,
-) = g.data
+AbstractWaveforms.polarizations(t::AbstractVector, p::NamedTuple, g::LALSamples) = g.data
 
 function compare_lal(g, id, case)
     project = joinpath((@__DIR__), "../../../python")

@@ -27,7 +27,7 @@ export scaled_coordinates,
     surrogate_adapter,
     waveform_parameters,
     waveform_adapter
-export mismatch, flat_whitening, test_reference
+export mismatch, flat_whitening, test_reference, test_td_reference
 export FixedObjective,
     test_gradients,
     test_snr_gradients,

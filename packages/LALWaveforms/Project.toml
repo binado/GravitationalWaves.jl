@@ -1,6 +1,6 @@
 name = "LALWaveforms"
 uuid = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -19,8 +19,8 @@ GWParameterConversion = {path = "../GWParameterConversion"}
 [compat]
 TestItems = "1"
 TestItemRunner = "1"
-AbstractWaveforms = "0.4"
-AbstractWaveformsTests = "0.2"
+AbstractWaveforms = "0.5"
+AbstractWaveformsTests = "0.3"
 Aqua = "0.8"
 GWMatchedFiltering = "0.3"
 GWParameterConversion = "0.1"

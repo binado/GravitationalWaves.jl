@@ -14,23 +14,7 @@ using TestItems
     # The LAL-backed `LALWaveformGenerator` is the reference generator. It needs the LAL shared libraries
     # (`LALWAVEFORMS_LIBDIR` or a saved preference); missing libraries fail this explicit selection. Local only:
     # run it with `just test-reference-waveforms`.
-    lal_available() = try
-        hphc(
-            range(0, 64; step = 1.0),
-            (
-                mass_1 = 30.0,
-                mass_2 = 30.0,
-                luminosity_distance = 100.0,
-                theta_jn = 0.0,
-                phase = 0.0,
-            ),
-            LALWaveformGenerator("TaylorF2"; minimum_frequency = 20.0),
-        )
-        true
-    catch err
-        err isa InterruptException && rethrow()
-        false
-    end
+    include("lal_availability.jl")
 
     # The LAL generator with the same approximant and options as the native `g`.
     function lal_twin(g)
@@ -38,13 +22,20 @@ using TestItems
             reference_frequency = reference_frequency(g),
             minimum_frequency = minimum_frequency(g),
             maximum_frequency = maximum_frequency(g),
-            pn_amplitude_order = g.pn_amplitude_order,
         )
-        options = g isa TaylorF2 ? (; g.pn_spin_order, g.pn_phase_order) : (;)
+        options = g isa TaylorF2 ?
+            (; g.pn_spin_order, g.pn_phase_order, g.pn_amplitude_order) :
+            g isa Union{IMRPhenomXP, IMRPhenomXPHM} ?
+                (; lal_dict = Dict("ThresholdMband" => 0.0, "PrecThresholdMband" => 0.0)) :
+                (; pn_amplitude_order = g.pn_amplitude_order)
         return LALWaveformGenerator(approximant(g); common..., options...)
     end
 
     generator(name; kw...) = getproperty(FrequencyDomainWaveforms, Symbol(name))(; kw...)
+    struct FixtureParameters{G}
+        generator::G
+    end
+    (f::FixtureParameters)(case) = waveform_parameters(f.generator, case)
 
     const CASES_BY_ID = default_cases()
     const BBH = fd_parameters(CASES_BY_ID["bbh_unequal"])
@@ -280,13 +271,16 @@ using TestItems
     ]
 end
 
-@testitem "comparison with LAL" tags = [:integration, :reference, :lal, :slow] setup = [
+@testitem "comparison with LAL" tags = [:reference] setup = [
     Setup_acceptance_reference,
 ] begin
     if !lal_available()
-        error(
-            "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
-        )
+        if get(ENV, "CI", "") == "true" || (!isempty(ARGS) && only(ARGS) == "reference")
+            error(
+                "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
+            )
+        end
+        @warn "Skipping LAL comparisons: set LALWAVEFORMS_LIBDIR to run them"
     else
         grid = range(0.0, 1024.0; step = 0.25)
         for name in ("TaylorF2", "IMRPhenomD", "IMRPhenomXAS")
@@ -335,6 +329,50 @@ end
                     rtol = 1.0e-10,
                 )
             end
+        end
+
+        # Provisional fixed bounds, pending Linux verification and review.
+        # macOS maxima: XP (9.99e-16 mismatch, 8.10e-8 pointwise),
+        # XPHM (3.23e-12 mismatch, 1.60e-6 pointwise).
+        for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
+            g = G(; reference_frequency = ref)
+            twin = lal_twin(g)
+            test_reference(
+                g,
+                twin,
+                applicable_cases(
+                    g,
+                    twin;
+                    ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
+                );
+                grid,
+                parameters = FixtureParameters(g),
+                max_mismatch = G === IMRPhenomXP ? 1.0e-14 : 5.0e-12,
+                rtol = G === IMRPhenomXP ? 1.0e-7 : 2.0e-6,
+            )
+        end
+        tidal = IMRPhenomXAS_NRTidalv3()
+        tidal_twin = lal_twin(tidal)
+        # The macOS maximum 6.09e-7 is dominated by the LAL endpoint; see PR #174.
+        for (id, case) in applicable_cases(
+                tidal;
+                ids = ("bns", "bns_aligned"),
+            ), lambdas in (
+                nothing,
+                (lambda_1 = 1500.0, lambda_2 = 1200.0),
+                (lambda_1 = 0.0, lambda_2 = 0.0),
+            )
+            p = waveform_parameters(tidal, case)
+            lambdas === nothing || (p = merge(p, lambdas))
+            test_reference(
+                tidal,
+                tidal_twin,
+                [("$id lambdas=$lambdas", p)];
+                grid,
+                parameters = identity,
+                maximize = :time_phase,
+                max_mismatch = 7.0e-7,
+            )
         end
     end
 end

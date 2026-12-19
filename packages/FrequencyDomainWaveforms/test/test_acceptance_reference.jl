@@ -37,10 +37,18 @@ using TestItems
     end
     (f::FixtureParameters)(case) = waveform_parameters(f.generator, case)
 
-    function report_reference_measurement(g, twin, id, params, grid; pointwise = false)
+    function report_reference_measurement(
+        g,
+        twin,
+        id,
+        params,
+        grid;
+        pointwise = false,
+        whitening = nothing,
+    )
         actual = parent(hphc(grid, params, g))
         expected = parent(hphc(grid, params, twin))
-        W = AbstractWaveformsTests.resolve_whitening(nothing, grid, 2, (g, twin))
+        W = AbstractWaveformsTests.resolve_whitening(whitening, grid, 2, (g, twin))
         mm = mismatch(actual, expected, W, grid; maximize = :time_phase)
         if pointwise
             errors = [
@@ -352,9 +360,10 @@ end
             end
         end
 
-        # Provisional fixed bounds, pending Linux verification and review.
-        # macOS maxima: XP (9.99e-16 mismatch, 8.10e-8 pointwise),
-        # XPHM (3.23e-12 mismatch, 1.60e-6 pointwise).
+        # XP high-ratio/50 Hz is a platform-dependent near-aligned exception (#176).
+        # Other XP cases peak at 3.15e-11 (macOS) and 2.36e-11 (Linux).
+        # XPHM aligned/30 Hz peaks at 1.595e-6 and 3.23e-12 on macOS;
+        # LAL interpolates higher-mode angles; the platform contrast is tracked in #176.
         for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
             g = G(; reference_frequency = ref)
             twin = lal_twin(g)
@@ -372,16 +381,24 @@ end
                     grid;
                     pointwise = true,
                 )
+                exceptional_xp = G === IMRPhenomXP && id == "bbh_high_ratio" && ref == 50.0
+                exceptional_xphm = G === IMRPhenomXPHM && id == "bbh_aligned" && ref == 30.0
+                pointwise_bound = G === IMRPhenomXP ?
+                    (exceptional_xp ? 1.0e-7 : 1.0e-10) :
+                    (exceptional_xphm ? 2.0e-6 : 1.2e-6)
+                mismatch_bound = G === IMRPhenomXP ?
+                    1.0e-14 :
+                    (exceptional_xphm ? 5.0e-12 : 2.0e-12)
+                test_reference(
+                    g,
+                    twin,
+                    [(id, case)];
+                    grid,
+                    parameters = FixtureParameters(g),
+                    max_mismatch = mismatch_bound,
+                    rtol = pointwise_bound,
+                )
             end
-            test_reference(
-                g,
-                twin,
-                cases;
-                grid,
-                parameters = FixtureParameters(g),
-                max_mismatch = G === IMRPhenomXP ? 1.0e-14 : 5.0e-12,
-                rtol = G === IMRPhenomXP ? 1.0e-7 : 2.0e-6,
-            )
         end
         tidal = IMRPhenomXAS_NRTidalv3()
         tidal_twin = lal_twin(tidal)
@@ -401,6 +418,30 @@ end
                 # LAL's tidal approximant excludes this requested upper bin.
                 @test all(iszero, parent(hphc(grid, p, tidal_twin))[end, :])
                 @test any(!iszero, parent(hphc(grid, p, tidal))[end, :])
+                interior = flat_whitening(
+                    grid;
+                    nchannels = 2,
+                    minimum_frequency = minimum_frequency(tidal),
+                    maximum_frequency = last(grid) - step(grid),
+                )
+                report_reference_measurement(
+                    tidal,
+                    tidal_twin,
+                    "$id zero-tide interior",
+                    p,
+                    grid;
+                    whitening = interior,
+                )
+                test_reference(
+                    tidal,
+                    tidal_twin,
+                    [("$id zero-tide interior", p)];
+                    grid,
+                    parameters = identity,
+                    whitening = interior,
+                    maximize = :time_phase,
+                    max_mismatch = 1.0e-12,
+                )
             end
             test_reference(
                 tidal,

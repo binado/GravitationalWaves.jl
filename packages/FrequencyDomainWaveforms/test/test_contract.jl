@@ -59,39 +59,21 @@ end
     )
     f32 = 0.0f0:0.25f0:512.0f0
     fallback = which(
-        hphc!,
-        Tuple{
-            AbstractMatrix,
-            Type{FrequencyDomain},
-            AbstractRange{<:Real},
-            Any,
-            AbstractWaveformGenerator,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
     )
     @test fallback.module === AbstractWaveforms
     for (g, params) in families, p in params
         @testset "$(approximant(g)) / $(nameof(typeof(p)))" begin
             native = which(
-                hphc!,
-                Tuple{
-                    Matrix{ComplexF64},
-                    Type{FrequencyDomain},
-                    typeof(f),
-                    typeof(p),
-                    typeof(g),
-                },
+                AbstractWaveforms.polarizations!,
+                Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), typeof(g)},
             )
             @test native.module === FrequencyDomainWaveforms
             @test native !== fallback
             native32 = which(
-                hphc!,
-                Tuple{
-                    Matrix{ComplexF32},
-                    Type{FrequencyDomain},
-                    typeof(f32),
-                    typeof(p),
-                    typeof(g),
-                },
+                AbstractWaveforms.polarizations!,
+                Tuple{Matrix{ComplexF32}, typeof(f32), typeof(p), typeof(g)},
             )
             @test native32.module === FrequencyDomainWaveforms
             @test native32 !== fallback
@@ -102,14 +84,8 @@ end
     end
     # Parameters outside a model's families reach the fallback, which propagates the MethodError.
     @test which(
-        hphc!,
-        Tuple{
-            Matrix{ComplexF64},
-            Type{FrequencyDomain},
-            typeof(f),
-            typeof(CBCParameters(precessing)),
-            IMRPhenomD,
-        },
+        AbstractWaveforms.polarizations!,
+        Tuple{Matrix{ComplexF64}, typeof(f), typeof(CBCParameters(precessing)), IMRPhenomD},
     ) ===
         fallback
     @test_throws MethodError hphc!(

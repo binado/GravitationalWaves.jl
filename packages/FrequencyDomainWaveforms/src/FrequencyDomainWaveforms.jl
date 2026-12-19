@@ -4,7 +4,7 @@
 Pure-Julia frequency-domain compact-binary waveforms with the AbstractWaveforms
 interface. All models provide plus and cross polarizations through `hphc` and `hphc!` on
 a uniform frequency range or vector, for bilby-style named tuples and typed `CBCParameters`;
-they implement the matrix forms of `hphc` and `hphc!` natively. `FourierTransformed`
+they implement `AbstractWaveforms.polarizations` and `AbstractWaveforms.polarizations!` natively. `FourierTransformed`
 evaluates them at uniform times. The generators are
 `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`, `IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic
 amplitude and phase), and `IMRPhenomXP` and `IMRPhenomXPHM` (precessing spins). They are ports of
@@ -54,6 +54,8 @@ import AbstractWaveforms:
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
+    polarizations,
+    polarizations!,
     reference_frequency,
     spin_support,
     supports_tides,

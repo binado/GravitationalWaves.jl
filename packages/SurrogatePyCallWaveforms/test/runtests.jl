@@ -13,8 +13,7 @@ TEST_SELECTION in ("default", "integration", "reference", "all") ||
 function selected_test(item)
     TEST_SELECTION == "all" && return true
     TEST_SELECTION == "default" && return :integration ∉ item.tags
-    TEST_SELECTION == "reference" && return :integration in item.tags &&
-        :reference in item.tags
+    TEST_SELECTION == "reference" && return :reference in item.tags
     return :integration in item.tags && :reference ∉ item.tags
 end
 

@@ -220,19 +220,22 @@ julia --project=packages/GWDetectors -e 'using Pkg; Pkg.test()'
 
 The waveform tests require the reference setup below for full coverage.
 
-The default suites include ForwardDiff checks. Heavy acceptance suites (AD, SNR, live references)
+The default suites include ForwardDiff and LAL reference checks. Heavy acceptance suites (AD and SNR)
 run separately, locally, rather than in CI:
 
 ```sh
-just test-integration              # all suites except the optional Reactant one, including live LAL and Python references
+just test-integration              # all suites except Reactant, including FD, TD and Python references
 just test-integration-waveforms    # ForwardDiff, Mooncake and Enzyme waveform gradients
+just test-integration-td-waveforms # TD waveform gradients
+just test-reference-waveforms      # FD references against LAL
+just test-reference-td-waveforms   # TD references against LAL
 just test-reactant-waveforms       # optional compiled CPU waveforms and Enzyme gradients
 just test-integration-detectors    # detector gradients (ForwardDiff and Mooncake)
 ```
 
 These recipes require Julia 1.12 or newer and `just`. Set `JULIA='julia +1.12'`
 to select a Julia version. The Julia acceptance recipes need no LAL or Python;
-the aggregate also runs the two live reference recipes, which require their configured
+the aggregate also runs the reference recipes, which require their configured
 libraries and Python interpreter. The Reactant suite runs separately in its own environment.
 Run the affected acceptance suite before submitting numerical or AD changes.
 
@@ -243,7 +246,7 @@ Every package uses independently discoverable TestItems, with TestItemRunner und
 |---|---|
 | `[]` or `["default"]` | Items without `:integration` (the CI suite; local only for SurrogatePyCallWaveforms) |
 | `["integration"]` | Items with `:integration`, excluding `:reference` |
-| `["reference"]` | Live items with both `:integration` and `:reference`; fixture-based items tagged only `:reference` run by default |
+| `["reference"]` | All items tagged `:reference`, including items also tagged `:integration` |
 | `["all"]` | Every item in the package |
 
 Unknown selections and multiple arguments fail before any item executes. For example:
@@ -279,6 +282,17 @@ LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6 julia --project
 ```
 
 Without fixtures the reference tests warn and skip; with `CI=true` they fail.
+FD and TD LAL comparisons need the library directory above but not bilby fixtures;
+missing LAL libraries warn locally in default runs and fail in CI or explicit
+reference runs. Binding and evaluation errors are not skipped.
+
+For the native surrogate waveform reference fixtures and model data alone:
+
+```sh
+uv sync --project python/surrogates --locked
+uv run --project python/surrogates python python/generate_surrogates.py --data-dir reference/surrogates-data --download
+export GWSURROGATES_DATA_DIR="$PWD/reference/surrogates-data"
+```
 
 ### Acceptance ownership
 

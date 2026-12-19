@@ -52,13 +52,17 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-series test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-surrogates
+test-integration: test-integration-assembly test-integration-series test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates
 
-# FrequencyDomainWaveforms against LALWaveforms as the reference generator; local only, needs LALWAVEFORMS_LIBDIR.
+# FrequencyDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
 test-reference-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
 
-# Native TD mode derivatives and LALSimulation comparisons.
+# TimeDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
+test-reference-td-waveforms:
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
+
+# Native TD waveform derivatives.
 test-integration-td-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 

@@ -12,8 +12,8 @@ using TestItems
         maximum_frequency
 
     # The LAL-backed `LALWaveformGenerator` is the reference generator. It needs the LAL shared libraries
-    # (`LALWAVEFORMS_LIBDIR` or a saved preference); missing libraries fail this explicit selection. Local only:
-    # run it with `just test-reference-waveforms`.
+    # (`LALWAVEFORMS_LIBDIR` or a saved preference). Missing libraries warn-skip locally in default
+    # `Pkg.test()` and fail in CI or explicit `just test-reference-waveforms` selections.
     include("lal_availability.jl")
 
     # The LAL generator with the same approximant and options as the native `g`.

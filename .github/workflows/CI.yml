@@ -93,6 +93,9 @@ jobs:
       - uses: julia-actions/julia-buildpkg@v1
         with:
           project: packages/${{ matrix.package }}
+      - name: Use glibc libm for time-domain LAL references
+        if: matrix.package == 'TimeDomainWaveforms'
+        run: echo "LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6" >> "$GITHUB_ENV"
       - uses: julia-actions/julia-runtest@v1
         with:
           project: packages/${{ matrix.package }}

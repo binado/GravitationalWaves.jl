@@ -68,9 +68,13 @@ during frequency inversion. Here inversion uses the same time coordinate as
 the waveform throughout, so early start times and reference phases can differ
 from LAL while remaining continuous across that point.
 
-Run `just test-pkg TimeDomainWaveforms` for the shared mode contract and
+Run `just test-pkg TimeDomainWaveforms` for the default contract, mode-symmetry,
+Fourier and ForwardDiff checks plus LAL references when libraries are available;
+`just test-reference-td-waveforms` for explicit LAL comparisons; and
 `just test-integration-td-waveforms` for ForwardDiff and Mooncake comparisons with
-finite differences and live LAL comparisons using the repository's uv environment.
-The latter use AbstractWaveformsTests cases, direct strain residuals, and
-spectral mismatch on the same time coordinates. The higher-mode suite also
-compares every positive-m mode with LAL and checks negative-m symmetry.
+finite differences and transformed Jacobians. LAL comparisons use
+`AbstractWaveformsTests.test_td_reference` over the model spans with shared-peak
+pointwise and spectral mismatch checks. On Linux, prefix the LAL test commands with
+`LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL resolves math
+functions through glibc instead of Julia's globally loaded libopenlibm, as the
+TimeDomainWaveforms CI job does.

@@ -281,6 +281,10 @@ To get bit-for-bit agreement with Python on Linux, start Julia with glibc's libm
 LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6 julia --project
 ```
 
+The `TimeDomainWaveforms` CI job uses this preload for its in-process LAL
+references; without it, high-spin time-domain results differ beyond the reference
+bounds on Linux.
+
 Without fixtures the reference tests warn and skip; with `CI=true` they fail.
 FD and TD LAL comparisons need the library directory above but not bilby fixtures;
 missing LAL libraries warn locally in default runs and fail in CI or explicit

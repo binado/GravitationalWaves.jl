@@ -8,23 +8,16 @@ using TestItems
 
     # The numeric cross-check needs the LAL shared libraries (`LALWAVEFORMS_LIBDIR`); the rest of the
     # interface checks do not. The full LAL comparison is `just test-reference-waveforms`.
-    lal_available() = try
-        hphc(
-            range(0, 64; step = 1.0),
-            (
-                mass_1 = 30.0,
-                mass_2 = 30.0,
-                luminosity_distance = 100.0,
-                theta_jn = 0.0,
-                phase = 0.0,
-            ),
-            LALWaveformGenerator("TaylorF2"; minimum_frequency = 20.0),
-        )
-        true
-    catch err
-        err isa InterruptException && rethrow()
-        false
-    end
+    include("lal_availability.jl")
+end
+
+@testitem "LAL availability distinguishes failures" setup = [Common, Setup_interface] begin
+    missing() = throw(LALWaveforms.LALError(:libdir, 0, "missing libraries"))
+    broken() = throw(LALWaveforms.LALError(:XLALSimInspiralFD, 1, "evaluation failed"))
+    binding() = error("symbol lookup failed")
+    @test !lal_available(missing)
+    @test_throws LALWaveforms.LALError lal_available(broken)
+    @test_throws ErrorException lal_available(binding)
 end
 
 @testitem "common interface" setup = [Common, Setup_interface] begin

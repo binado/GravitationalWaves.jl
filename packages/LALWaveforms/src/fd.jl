@@ -111,11 +111,10 @@ function polarizations(
             dict_ptr,
             approx,
         )
-        check(
-            rc,
-            g.native_domain ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD,
-            fns,
-        )
+        call_name = g.native_domain ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD
+        check(rc, call_name, fns)
+        (hp[] == C_NULL || hc[] == C_NULL) &&
+            throw(LALError(call_name, 0, "LAL returned a NULL frequency series"))
 
         plus = copy_masked(hp[], f64, f_min, f_max, offset)
         cross = copy_masked(hc[], f64, f_min, f_max, offset)
@@ -155,15 +154,23 @@ end
 # power of two (truncate). Samples outside [f_min, f_max] are zeroed.
 # fatou-ignore discouraged-function: series is LAL-owned for the duration of this copy
 function copy_masked(series::Ptr{COMPLEX16FrequencySeries}, f, f_min, f_max, offset)
+    series == C_NULL &&
+        throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency series"))
     ts = unsafe_load(series)
+    ts.data == C_NULL &&
+        throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency sequence"))
     seq = unsafe_load(ts.data)
     out = zeros(ComplexF64, length(f))
     n = min(length(out), Int(seq.length) - offset)
-    src = unsafe_wrap(Array, seq.data, Int(seq.length))
-    for i in Base.OneTo(n)
-        fi = f[i]
-        if f_min <= fi <= f_max
-            out[i] = src[offset + i]
+    if seq.length > 0
+        seq.data == C_NULL &&
+            throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency data buffer"))
+        src = unsafe_wrap(Array, seq.data, Int(seq.length))
+        for i in Base.OneTo(n)
+            fi = f[i]
+            if f_min <= fi <= f_max
+                out[i] = src[offset + i]
+            end
         end
     end
     return out

@@ -15,7 +15,7 @@ end
 
 @testitem "comparison with LAL" tags = [:reference] setup = [Common, Setup_reference] begin
     if !lal_available()
-        if get(ENV, "CI", "") == "true" || (!isempty(ARGS) && only(ARGS) == "reference")
+        if get(ENV, "CI", "") == "true" || "reference" in ARGS || "all" in ARGS
             error(
                 "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
             )

@@ -105,11 +105,10 @@ function hphc(
             dict_ptr,
             g.code,
         )
-        check(
-            rc,
-            g.native_domain ? :XLALSimInspiralChooseTDWaveform : :XLALSimInspiralTD,
-            fns,
-        )
+        call_name = g.native_domain ? :XLALSimInspiralChooseTDWaveform : :XLALSimInspiralTD
+        check(rc, call_name, fns)
+        (hp[] == C_NULL || hc[] == C_NULL) &&
+            throw(LALError(call_name, 0, "LAL returned a NULL time series"))
         return copy_td_series(hp[], hc[])
     finally
         for h in (hp, hc)
@@ -122,16 +121,23 @@ end
 
 # fatou-ignore discouraged-function: both series remain LAL-owned until copying completes
 function copy_td_series(hp::Ptr{REAL8TimeSeries}, hc::Ptr{REAL8TimeSeries})
+    (hp == C_NULL || hc == C_NULL) &&
+        throw(LALError(:copy_td_series, 0, "LAL returned a NULL time series"))
     plus = unsafe_load(hp)
     cross = unsafe_load(hc)
+    (plus.data == C_NULL || cross.data == C_NULL) &&
+        throw(LALError(:copy_td_series, 0, "LAL returned a NULL time sequence"))
     pseq = unsafe_load(plus.data)
     cseq = unsafe_load(cross.data)
     n = Int(pseq.length)
     n == Int(cseq.length) || error("LAL returned unequal polarization lengths")
-    data = hcat(
-        copy(unsafe_wrap(Array, pseq.data, n)),
-        copy(unsafe_wrap(Array, cseq.data, n)),
-    )
+    data = if n == 0
+        Matrix{Float64}(undef, 0, 2)
+    else
+        (pseq.data == C_NULL || cseq.data == C_NULL) &&
+            throw(LALError(:copy_td_series, 0, "LAL returned a NULL time data buffer"))
+        hcat(copy(unsafe_wrap(Array, pseq.data, n)), copy(unsafe_wrap(Array, cseq.data, n)))
+    end
     epoch = plus.epoch.gpsSeconds + plus.epoch.gpsNanoSeconds * 1.0e-9
     return TimeSeries(
         data;

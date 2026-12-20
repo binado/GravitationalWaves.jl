@@ -20,7 +20,7 @@ class SelectionTests(unittest.TestCase):
             "AbstractWaveformsTests": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "SurrogateWaveforms": ["SurrogateWaveforms"],
             "FrequencyDomainWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "LALWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "LALWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "AbstractWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "GWParameterConversion": ["AbstractWaveforms", "LALWaveforms", "GWParameterConversion", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
         }
@@ -92,7 +92,7 @@ class SelectionTests(unittest.TestCase):
                     "README.md",
                 ]
             ),
-            ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDistributions", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWDistributions", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
         )
 
     def test_local_only_paths_select_nothing(self):

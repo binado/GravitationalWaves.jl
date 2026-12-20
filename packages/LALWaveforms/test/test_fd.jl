@@ -3,6 +3,22 @@ using TestItems
 @testsnippet Setup_fd begin
     import AbstractWaveforms
     using AbstractWaveformsTests
+
+    const destroyed_dicts = Ref(0)
+    const actual_destroy_dict = Ref{Ptr{Cvoid}}(C_NULL)
+    null_duplicate(::Ptr{Cvoid}) = Ptr{Cvoid}(C_NULL)
+    fail_tidal_insert(::Ptr{Cvoid}, ::Float64) = Cint(-1)
+    function count_destroy_dict(ptr::Ptr{Cvoid})
+        destroyed_dicts[] += 1
+        ccall(actual_destroy_dict[], Cvoid, (Ptr{Cvoid},), ptr)
+        return nothing
+    end
+    function replace_lal_function(fns, replacements)
+        return typeof(fns)((
+            get(replacements, field, getfield(fns, field))
+            for field in fieldnames(typeof(fns))
+        )...)
+    end
 end
 
 @testitem "fd" setup = [Common, Setup_fd] begin
@@ -139,13 +155,145 @@ end
         @test maximum_frequency(g) === nothing
         @test !is_differentiable(g)
         @test domain(g) == FrequencyDomain
-        @test !supports_tides(g)
+        @test supports_tides(g)
         @test spin_support(g) === :precessing
         @test spin_support(LALWaveformGenerator("IMRPhenomD")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorF2")) === :aligned
         @test spin_support(LALWaveformGenerator("TaylorT4")) === :none
-        @test domain(LALWaveformGenerator("TaylorT4")) == FrequencyDomain
+        @test domain(LALWaveformGenerator("TaylorT4")) == TimeDomain
         @test LW.spin_support_symbol(1) === :precessing
         @test LW.spin_support_symbol(4) === :precessing
+    end
+
+    @testset "domains and dictionary overrides" begin
+        @test_throws ArgumentError LALWaveformGenerator("TaylorF1")
+        @test_throws LALError LALWaveformGenerator("not-an-approximant")
+        @test LALWaveformGenerator("IMRPhenomT") isa LALWaveformGenerator{TimeDomain}
+        @test LALWaveformGenerator(; approximant = :IMRPhenomT) isa
+            LALWaveformGenerator{TimeDomain}
+        @test !LALWaveformGenerator{FrequencyDomain}("IMRPhenomT").native_domain
+        @test LALWaveformGenerator{TimeDomain}(; approximant = :IMRPhenomT).native_domain
+        @test_throws ArgumentError LALWaveformGenerator{TimeDomain}(
+            "IMRPhenomT";
+            maximum_frequency = 100,
+        )
+        fns = LW.lal()
+        for opts in (
+                Dict{String, Any}(
+                    "ampO" => Int32(2),
+                    "ThresholdMband" => 0.0,
+                    "PrecThresholdMband" => 0.0,
+                ),
+                (ampO = 2, ThresholdMband = 0.0f0, PrecThresholdMband = 0.0),
+                Pair{
+                    Symbol,
+                    Any,
+                }[:ampO => 2, :ThresholdMband => 0.0, :PrecThresholdMband => 0.0],
+            )
+            g = LALWaveformGenerator("IMRPhenomXPHM"; lal_dict = opts)
+            @test g.pn_amplitude_order == 2
+            GC.@preserve g begin
+                LW.clear_errno!(fns)
+                order = ccall(
+                    fns.XLALDictLookupINT4Value,
+                    Int32,
+                    (Ptr{Cvoid}, Cstring),
+                    g.dict.ptr,
+                    "ampO",
+                )
+                @test LW.check(0, :XLALDictLookupINT4Value, fns) === nothing
+                @test order == 2
+                for key in ("ThresholdMband", "PrecThresholdMband")
+                    LW.clear_errno!(fns)
+                    value = ccall(
+                        fns.XLALDictLookupREAL8Value,
+                        Float64,
+                        (Ptr{Cvoid}, Cstring),
+                        g.dict.ptr,
+                        key,
+                    )
+                    @test LW.check(0, :XLALDictLookupREAL8Value, fns) === nothing
+                    @test value == 0.0
+                end
+            end
+        end
+        g = LALWaveformGenerator("IMRPhenomD"; lal_dict = ["custom" => "value"])
+        GC.@preserve g begin
+            LW.clear_errno!(fns)
+            value = ccall(
+                fns.XLALDictLookupStringValue,
+                Cstring,
+                (Ptr{Cvoid}, Cstring),
+                g.dict.ptr,
+                "custom",
+            )
+            @test LW.check(0, :XLALDictLookupStringValue, fns) === nothing
+            @test value != C_NULL
+            # fatou-ignore discouraged-function: value is owned by the preserved dictionary
+            @test unsafe_string(value) == "value"
+        end
+        @test LALWaveformGenerator(
+            "IMRPhenomD";
+            lal_dict = ["ampO" => -1],
+        ).pn_amplitude_order ==
+            -1
+        err = try
+            LALWaveformGenerator("IMRPhenomD"; lal_dict = ["ampO" => "invalid"])
+            nothing
+        catch e
+            e
+        end
+        @test err isa LALError
+        @test err.func === :XLALDictLookupINT4Value
+        @test LW.check(0, :after_failed_lookup, fns) === nothing
+        for value in (true, 1 + 2im, [1], Int64(typemax(Int32)) + 1)
+            @test_throws ArgumentError LALWaveformGenerator(
+                "IMRPhenomD";
+                lal_dict = ["bad" => value],
+            )
+        end
+    end
+
+    @testset "tidal generator reuse" begin
+        bns = merge(p, (mass_1 = 1.4, mass_2 = 1.3))
+        tidal = merge(bns, (lambda_1 = 400.0, lambda_2 = 300.0))
+        g = LALWaveformGenerator("TaylorF2")
+        zero = parent(hphc(f, bns, g))
+        nonzero = parent(hphc(f, tidal, g))
+        @test nonzero != zero
+        @test parent(hphc(f, CBCParameters(tidal), g)) == nonzero
+        @test parent(hphc(f, bns, g)) == zero
+        @test_throws ArgumentError hphc(f, merge(bns, (lambda_1 = -1,)), g)
+        @test_throws LALError hphc(f, merge(tidal, (mass_2 = -1.0,)), g)
+        GC.gc()
+        @test parent(hphc(f, tidal, g)) == nonzero
+        tasks = [Threads.@spawn parent(hphc(f, q, g)) for q in (bns, tidal, bns, tidal)]
+        @test fetch.(tasks) == [zero, nonzero, zero, nonzero]
+        overridden = LALWaveformGenerator(
+            "TaylorF2";
+            lal_dict = Dict("lambda1" => 400.0, "lambda2" => 300.0),
+        )
+        @test parent(hphc(f, bns, overridden)) == nonzero
+        @test parent(hphc(f, merge(bns, (lambda_1 = 400.0,)), overridden)) ==
+            parent(hphc(f, merge(bns, (lambda_1 = 400.0,)), g))
+
+        fns = LW.lal()
+        p_tidal = LW.bilby_parameters(tidal)
+        nullfn = @cfunction(null_duplicate, Ptr{Cvoid}, (Ptr{Cvoid},))
+        failing = replace_lal_function(fns, Dict(:XLALDictDuplicate => nullfn))
+        @test_throws LALError LW.tidal_dict(failing, g, p_tidal)
+        failfn = @cfunction(fail_tidal_insert, Cint, (Ptr{Cvoid}, Float64))
+        destroyfn = @cfunction(count_destroy_dict, Cvoid, (Ptr{Cvoid},))
+        actual_destroy_dict[] = fns.XLALDestroyDict
+        destroyed_dicts[] = 0
+        failing = replace_lal_function(
+            fns,
+            Dict(
+                :XLALSimInspiralWaveformParamsInsertTidalLambda2 => failfn,
+                :XLALDestroyDict => destroyfn,
+            ),
+        )
+        @test_throws LALError LW.tidal_dict(failing, g, p_tidal)
+        @test destroyed_dicts[] == 1
     end
 end

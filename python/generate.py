@@ -116,7 +116,8 @@ def main() -> None:
         params, settings = zeros | case["params"], dict(case["settings"])
         if "mode_array" in settings:
             settings["mode_array"] = [tuple(m) for m in settings["mode_array"]]
-        h = source.lal_binary_black_hole(
+        waveform = source.lal_binary_neutron_star if "lambda_1" in params else source.lal_binary_black_hole
+        h = waveform(
             frequency,
             **params,
             waveform_approximant=case["approximant"],

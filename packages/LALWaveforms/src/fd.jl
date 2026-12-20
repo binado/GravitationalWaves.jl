@@ -22,7 +22,11 @@ function lal_frequencies(f::AbstractRange{<:Real})
         range(Float64(first(f)); step = Float64(step(f)), length = length(f))
 end
 
-function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator)
+function polarizations(
+    f::AbstractRange{<:Real},
+    params,
+    g::LALWaveformGenerator{FrequencyDomain},
+)
     p = bilby_parameters(params)
     offset = lal_bin_offset(f)
     f64 = lal_frequencies(f)
@@ -50,12 +54,14 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
 
     spins = bilby_to_lalsimulation_spins(p, f_ref)
 
-    fn = g.fd_native ? fns.XLALSimInspiralChooseFDWaveform : fns.XLALSimInspiralFD
+    fn = g.native_domain ? fns.XLALSimInspiralChooseFDWaveform : fns.XLALSimInspiralFD
     hp = Ref{Ptr{COMPLEX16FrequencySeries}}(C_NULL)
     hc = Ref{Ptr{COMPLEX16FrequencySeries}}(C_NULL)
+    dict_copy = tidal_dict(fns, g, p)
+    dict_ptr = dict_copy == C_NULL ? g.dict.ptr : dict_copy
     try
         clear_errno!(fns)
-        rc = ccall(
+        rc = GC.@preserve g ccall(
             fn,
             Cint,
             (
@@ -102,14 +108,17 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
             start_frequency,
             f_max,
             f_ref,
-            g.dict.ptr,
+            dict_ptr,
             approx,
         )
-        check(rc, g.fd_native ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD, fns)
+        call_name = g.native_domain ? :XLALSimInspiralChooseFDWaveform : :XLALSimInspiralFD
+        check(rc, call_name, fns)
+        (hp[] == C_NULL || hc[] == C_NULL) &&
+            throw(LALError(call_name, 0, "LAL returned a NULL frequency series"))
 
         plus = copy_masked(hp[], f64, f_min, f_max, offset)
         cross = copy_masked(hc[], f64, f_min, f_max, offset)
-        if !g.fd_native
+        if !g.native_domain
             # SimInspiralFD returns a series whose time origin is shifted; undo it as bilby does.
             # fatou-ignore discouraged-function: series stays alive until destroyed in finally
             ts = unsafe_load(hp[])
@@ -128,8 +137,7 @@ function polarizations(f::AbstractRange{<:Real}, params, g::LALWaveformGenerator
                     h[],
                 )
         end
-        # The generator owns the dictionary; keep it alive across the ccall.
-        GC.@preserve g nothing
+        dict_copy == C_NULL || ccall(fns.XLALDestroyDict, Cvoid, (Ptr{Cvoid},), dict_copy)
     end
 end
 
@@ -146,15 +154,23 @@ end
 # power of two (truncate). Samples outside [f_min, f_max] are zeroed.
 # fatou-ignore discouraged-function: series is LAL-owned for the duration of this copy
 function copy_masked(series::Ptr{COMPLEX16FrequencySeries}, f, f_min, f_max, offset)
+    series == C_NULL &&
+        throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency series"))
     ts = unsafe_load(series)
+    ts.data == C_NULL &&
+        throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency sequence"))
     seq = unsafe_load(ts.data)
     out = zeros(ComplexF64, length(f))
     n = min(length(out), Int(seq.length) - offset)
-    src = unsafe_wrap(Array, seq.data, Int(seq.length))
-    for i in Base.OneTo(n)
-        fi = f[i]
-        if f_min <= fi <= f_max
-            out[i] = src[offset + i]
+    if seq.length > 0
+        seq.data == C_NULL &&
+            throw(LALError(:copy_masked, 0, "LAL returned a NULL frequency data buffer"))
+        src = unsafe_wrap(Array, seq.data, Int(seq.length))
+        for i in Base.OneTo(n)
+            fi = f[i]
+            if f_min <= fi <= f_max
+                out[i] = src[offset + i]
+            end
         end
     end
     return out
@@ -181,7 +197,7 @@ so generic code can validate with any backend.
 function validate_parameters(
     f::AbstractRange{<:Real},
     params::Union{NamedTuple, CBCParameters},
-    ::LALWaveformGenerator,
+    ::LALWaveformGenerator{FrequencyDomain},
 )
     lal_bin_offset(f)
     bilby_parameters(params)

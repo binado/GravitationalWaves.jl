@@ -12,25 +12,9 @@ using TestItems
         maximum_frequency
 
     # The LAL-backed `LALWaveformGenerator` is the reference generator. It needs the LAL shared libraries
-    # (`LALWAVEFORMS_LIBDIR` or a saved preference); missing libraries fail this explicit selection. Local only:
-    # run it with `just test-reference-waveforms`.
-    lal_available() = try
-        hphc(
-            range(0, 64; step = 1.0),
-            (
-                mass_1 = 30.0,
-                mass_2 = 30.0,
-                luminosity_distance = 100.0,
-                theta_jn = 0.0,
-                phase = 0.0,
-            ),
-            LALWaveformGenerator("TaylorF2"; minimum_frequency = 20.0),
-        )
-        true
-    catch err
-        err isa InterruptException && rethrow()
-        false
-    end
+    # (`LALWAVEFORMS_LIBDIR` or a saved preference). Missing libraries warn-skip locally in default
+    # `Pkg.test()` and fail in CI or explicit `just test-reference-waveforms` selections.
+    include("lal_availability.jl")
 
     # The LAL generator with the same approximant and options as the native `g`.
     function lal_twin(g)
@@ -38,13 +22,49 @@ using TestItems
             reference_frequency = reference_frequency(g),
             minimum_frequency = minimum_frequency(g),
             maximum_frequency = maximum_frequency(g),
-            pn_amplitude_order = g.pn_amplitude_order,
         )
-        options = g isa TaylorF2 ? (; g.pn_spin_order, g.pn_phase_order) : (;)
+        options = g isa TaylorF2 ?
+            (; g.pn_spin_order, g.pn_phase_order, g.pn_amplitude_order) :
+            g isa Union{IMRPhenomXP, IMRPhenomXPHM} ?
+                (; lal_dict = Dict("ThresholdMband" => 0.0, "PrecThresholdMband" => 0.0)) :
+                (; pn_amplitude_order = g.pn_amplitude_order)
         return LALWaveformGenerator(approximant(g); common..., options...)
     end
 
     generator(name; kw...) = getproperty(FrequencyDomainWaveforms, Symbol(name))(; kw...)
+    struct FixtureParameters{G}
+        generator::G
+    end
+    (f::FixtureParameters)(case) = waveform_parameters(f.generator, case)
+
+    function report_reference_measurement(
+        g,
+        twin,
+        id,
+        params,
+        grid;
+        pointwise = false,
+        whitening = nothing,
+    )
+        actual = parent(hphc(grid, params, g))
+        expected = parent(hphc(grid, params, twin))
+        W = AbstractWaveformsTests.resolve_whitening(whitening, grid, 2, (g, twin))
+        mm = mismatch(actual, expected, W, grid; maximize = :time_phase)
+        if pointwise
+            errors = [
+                maximum(abs, actual[:, i] .- expected[:, i]) / maximum(abs, expected[:, i])
+                for i in axes(actual, 2)
+            ]
+            @info "LAL reference measurement" model = approximant(
+                g,
+            ) case = id reference_frequency = reference_frequency(
+                g,
+            ) mismatch = mm pointwise = maximum(errors)
+        else
+            @info "LAL reference measurement" model = approximant(g) case = id mismatch = mm
+        end
+        return nothing
+    end
 
     const CASES_BY_ID = default_cases()
     const BBH = fd_parameters(CASES_BY_ID["bbh_unequal"])
@@ -280,13 +300,16 @@ using TestItems
     ]
 end
 
-@testitem "comparison with LAL" tags = [:integration, :reference, :lal, :slow] setup = [
+@testitem "comparison with LAL" tags = [:reference] setup = [
     Setup_acceptance_reference,
 ] begin
     if !lal_available()
-        error(
-            "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
-        )
+        if get(ENV, "CI", "") == "true" || "reference" in ARGS || "all" in ARGS
+            error(
+                "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
+            )
+        end
+        @warn "Skipping LAL comparisons: set LALWAVEFORMS_LIBDIR to run them"
     else
         grid = range(0.0, 1024.0; step = 0.25)
         for name in ("TaylorF2", "IMRPhenomD", "IMRPhenomXAS")
@@ -335,6 +358,100 @@ end
                     rtol = 1.0e-10,
                 )
             end
+        end
+
+        # XP high-ratio/50 Hz is a platform-dependent near-aligned exception (#176).
+        # Other XP cases peak at 3.15e-11 (macOS) and 2.36e-11 (Linux).
+        # XPHM aligned/30 Hz peaks at 1.595e-6 and 3.23e-12 on macOS;
+        # LAL interpolates higher-mode angles; the platform contrast is tracked in #176.
+        for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
+            g = G(; reference_frequency = ref)
+            twin = lal_twin(g)
+            cases = applicable_cases(
+                g,
+                twin;
+                ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
+            )
+            for (id, case) in cases
+                report_reference_measurement(
+                    g,
+                    twin,
+                    id,
+                    waveform_parameters(g, case),
+                    grid;
+                    pointwise = true,
+                )
+                exceptional_xp = G === IMRPhenomXP && id == "bbh_high_ratio" && ref == 50.0
+                exceptional_xphm = G === IMRPhenomXPHM && id == "bbh_aligned" && ref == 30.0
+                pointwise_bound = G === IMRPhenomXP ?
+                    (exceptional_xp ? 1.0e-7 : 1.0e-10) :
+                    (exceptional_xphm ? 2.0e-6 : 1.2e-6)
+                mismatch_bound = G === IMRPhenomXP ?
+                    1.0e-14 :
+                    (exceptional_xphm ? 5.0e-12 : 2.0e-12)
+                test_reference(
+                    g,
+                    twin,
+                    [(id, case)];
+                    grid,
+                    parameters = FixtureParameters(g),
+                    max_mismatch = mismatch_bound,
+                    rtol = pointwise_bound,
+                )
+            end
+        end
+        tidal = IMRPhenomXAS_NRTidalv3()
+        tidal_twin = lal_twin(tidal)
+        # The macOS maximum 6.09e-7 is dominated by the LAL endpoint; see PR #174.
+        for (id, case) in applicable_cases(
+                tidal;
+                ids = ("bns", "bns_aligned"),
+            ), lambdas in (
+                nothing,
+                (lambda_1 = 1500.0, lambda_2 = 1200.0),
+                (lambda_1 = 0.0, lambda_2 = 0.0),
+            )
+            p = waveform_parameters(tidal, case)
+            lambdas === nothing || (p = merge(p, lambdas))
+            report_reference_measurement(tidal, tidal_twin, "$id lambdas=$lambdas", p, grid)
+            if lambdas !== nothing && iszero(lambdas.lambda_1)
+                # LAL's tidal approximant excludes this requested upper bin.
+                @test all(iszero, parent(hphc(grid, p, tidal_twin))[end, :])
+                @test any(!iszero, parent(hphc(grid, p, tidal))[end, :])
+                interior = flat_whitening(
+                    grid;
+                    nchannels = 2,
+                    minimum_frequency = minimum_frequency(tidal),
+                    maximum_frequency = last(grid) - step(grid),
+                )
+                report_reference_measurement(
+                    tidal,
+                    tidal_twin,
+                    "$id zero-tide interior",
+                    p,
+                    grid;
+                    whitening = interior,
+                )
+                test_reference(
+                    tidal,
+                    tidal_twin,
+                    [("$id zero-tide interior", p)];
+                    grid,
+                    parameters = identity,
+                    whitening = interior,
+                    maximize = :time_phase,
+                    max_mismatch = 1.0e-12,
+                )
+            end
+            test_reference(
+                tidal,
+                tidal_twin,
+                [("$id lambdas=$lambdas", p)];
+                grid,
+                parameters = identity,
+                maximize = :time_phase,
+                max_mismatch = 7.0e-7,
+            )
         end
     end
 end

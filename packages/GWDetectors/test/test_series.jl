@@ -47,7 +47,7 @@ end
     actual = project_fd(series, sky, detectors.H1; start_time = epoch(fd), channel = :H1)
     @test actual isa FrequencySeries
     @test channels(actual) == (:H1,)
-    @test parent(actual)[:, 1] ≈ h
+    @test parent(actual)[:, 1] == h
     band = project_fd(
         series[5:20, :],
         sky,

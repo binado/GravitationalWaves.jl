@@ -1,31 +1,41 @@
-function _antenna(ra, dec, psi, gmst, D)
+# Shared Earth-fixed sky geometry: `direction` points from the geocenter toward
+# the source, and `e1`/`e2` are the orthonormal transverse basis at `psi = 0`.
+function _sky_basis(ra, dec, gmst)
     sg, cg = sincos(gmst - ra)
     sd, cd = sincos(dec)
+    direction = SVector(cd * cg, -cd * sg, sd)
+    e1 = SVector(-sg, -cg, zero(cg))
+    e2 = SVector(-cg * sd, sg * sd, cd)
+    return (; direction, e1, e2)
+end
+
+# Scalar contraction for SVector pairs. Avoids LinearAlgebra.dot, whose Reactant
+# overlay rejects traced scalar elements.
+@inline _contract(a, b) = sum(a .* b)
+
+function _antenna(ra, dec, psi, gmst, D)
+    basis = _sky_basis(ra, dec, gmst)
     sp, cp = sincos(psi)
-    # Q maps the zero-polarization basis to Earth-fixed coordinates; P rotates that basis by psi.
-    Q = @SMatrix [-sg -cg * sd -cg * cd; -cg sg * sd sg * cd; 0 cd -sd]
-    P = @SMatrix [cp -sp 0; sp cp 0; 0 0 1]
-    R = Q * P
-    # Express the detector tensor in the rotated polarization basis.
-    response = R' * D * R
-    return (;
-        plus = response[1, 1] - response[2, 2],
-        cross = response[1, 2] + response[2, 1],
-    )
+    # Rotate the transverse basis by psi into the wave-frame polarization vectors.
+    p = cp * basis.e1 + sp * basis.e2
+    q = cp * basis.e2 - sp * basis.e1
+    plus = _contract(p, D * p) - _contract(q, D * q)
+    cross = 2 * _contract(p, D * q)
+    return (; plus, cross)
 end
 
 """
     antenna_pattern(params::NamedTuple, detector)
     antenna_pattern(ra::Number, dec::Number, psi::Number, gmst::Number, detector)
 
-Return `(; plus, cross)` in LAL's polarization convention using a fixed,
-long-wavelength detector response. `ra` is right ascension (radians, conventionally
-in `[0, 2π)`), `dec` is declination (radians, in `[-π/2, π/2]`), and `psi` is the
-polarization angle (radians, periodic modulo `π`). `gmst` is the Greenwich mean
-sidereal angle in radians and may be unwrapped. The `params` named tuple supplies `ra`,
-`dec`, `psi`, and `geocent_time` in GPS seconds, including fractions; its epoch
-follows the conventions of [`greenwich_mean_sidereal_time`](@ref).
-Inputs are assumed finite and real; argument values are not validated.
+Return `(; plus, cross)` using a fixed, long-wavelength detector response.
+`ra` is right ascension (radians, conventionally in `[0, 2π)`), `dec` is
+declination (radians, in `[-π/2, π/2]`), and `psi` is the polarization angle
+(radians, periodic modulo `π`). `gmst` is the Greenwich mean sidereal angle in
+radians and may be unwrapped. The `params` named tuple supplies `ra`, `dec`,
+`psi`, and `geocent_time` in GPS seconds, including fractions; its epoch follows
+the conventions of [`greenwich_mean_sidereal_time`](@ref). Extra keys are
+ignored. Inputs are assumed finite and real; argument values are not validated.
 """
 function antenna_pattern(ra::Number, dec::Number, psi::Number, gmst::Number, d::Detector)
     return _antenna(ra, dec, psi, gmst, detector_tensor(d))
@@ -37,10 +47,9 @@ function antenna_pattern(params::NamedTuple, d::Detector)
 end
 
 function _delay(ra, dec, gmst, vertex)
-    sg, cg = sincos(gmst - ra)
-    sd, cd = sincos(dec)
+    direction = _sky_basis(ra, dec, gmst).direction
     # Reactant's dot overlay does not accept SVector{<:TracedRNumber}.
-    return -sum(vertex .* SVector(cd * cg, -cd * sg, sd)) / C_SI
+    return -sum(vertex .* direction) / C_SI
 end
 
 """
@@ -97,9 +106,13 @@ Project a `FrequencySeries` with `(:plus, :cross)` channels into one detector ch
 The destination start is explicit: its absolute GPS time is `reference_time + start_time`,
 as for a GWSeries grid, and the output series carries both. Source waveform times are
 peak-relative. `gmst_time` is the GPS time that sets the antenna factors.
+The phase subtracts the large destination epochs
+(`sky.geocent_time - reference_time - start_time`) before adding the small
+arrival delay and source epoch, retaining precision at GPS-scale times.
 Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
 `(; plus, cross)`. Supply `frequencies` as a range for raw inputs. Both return
-a vector and assume a peak-relative source epoch of zero.
+a vector and assume a peak-relative source epoch of zero. Extra sky keys are
+ignored.
 """
 function project_fd(
     polarizations::NamedTuple,
@@ -252,8 +265,8 @@ function _project_fd(
     gmst = greenwich_mean_sidereal_time(gmst_time)
     factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
     delay = time_delay_from_geocenter(sky, d)
-    dt = ((sky.geocent_time - reference_time) - start_time) + delay
-    dt += source_epoch
+    # Subtract the large destination epochs before adding the small offsets.
+    dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
     phase_scale = ((-2 * Float64(π)) * dt) * im
     # One scalar broadcast function prevents Base's range arithmetic shortcuts
     # from constructing a floating-point range inside differentiated code.

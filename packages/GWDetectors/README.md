@@ -25,10 +25,13 @@ Geocentric delay is `-dot(vertex, direction_to_source)/c`. GMST is unwrapped and
 relative to J2000, following the published IAU 1982 mean sidereal time expression
 with UT1−UTC fixed to zero and no equation of equinoxes. Inputs in `[0, 2147483647]`
 are supported; GPS−UTC follows the IERS Bulletin C leap-second history through
-2017-01-01 and is assumed to remain 18 seconds thereafter. At a positive leap
-second, 23:59:60 and the following 00:00:00 map to the same Julian day (a
-duplicated civil second). See [Provenance and conventions](#provenance-and-conventions)
-for the expression, primary-site sources and fixture tolerance status.
+2017-01-01 and is assumed to remain 18 seconds thereafter. Effective GPS epochs
+are derived from the dated IERS Bulletin C transition table: each inserted
+23:59:60 second is the nominal UTC second count since the GPS epoch plus the
+prior cumulative offset. At a positive leap second, 23:59:60 and the following
+00:00:00 map to the same Julian day (a duplicated civil second). See
+[Provenance and conventions](#provenance-and-conventions) for the expression,
+primary-site sources and fixture tolerance status.
 
 ## Sensitivities and detector designs
 
@@ -38,9 +41,15 @@ for the expression, primary-site sources and fixture tolerance status.
 lengths of 10 km, 15 km, and 40 km respectively. `S1` and `S2` currently share
 one geometry; `R2` differs from `R1` in orientation and elevation.
 `C1`/`C2` use the Hanford/Livingston sites.
-The original four detectors currently retain their legacy pinned Cartesian
-constants; the upcoming geometry rewrite constructs them from the primary-source
-site parameters below.
+H1/L1/V1/K1 are constructed from the WGS-84 geodetic site parameters below,
+using nominal design arm lengths (4000 m for H1/L1 and 3000 m for V1/K1). This
+visibly switches the arm-length metadata from the earlier surveyed/LAL midpoint
+values (H1 3995.084/3995.044 m, L1 3995.15 m, K1 3026.507/3023.222 m; V1 was
+already 3000 m). Arm lengths are response metadata and do not enter the
+long-wavelength tensor. K1 uses the documented secondary compilation noted
+below because its primary source remains unconfirmed. C1/C2 reuse the
+Hanford/Livingston site geometry, including their published arm altitudes from
+LIGO-T980044-10, with 40 km nominal arms.
 
 GWNoise bundles twelve text tables of one-sided PSDs
 in strain²/Hz, with frequency in Hz. Load them explicitly with GWNoise:
@@ -156,8 +165,10 @@ is access-restricted and returned HTTP 401 during this review, so the K1
 repository-catalog values above agree only to the precision tabulated in the
 secondary compilation LIGO-T970130-v4 Appendix D (which cites JGW-G1503824),
 not with a verified primary source. Do not treat those K1 rows as primary-source
-confirmation or invent a citation; resolve the K1 orientation and tilts with
-maintainers before switching the built-in K1 geometry.
+confirmation or invent a citation. The built-in K1 geometry uses these
+documented secondary-compilation values with the provenance gap explicit; the
+orientation and tilts still require maintainer verification against
+JGW-G1503824.
 
 **Timing and response conventions.** GMST uses the published IAU 1982 mean
 sidereal time expression (Aoki, Guinot, Kaplan, Kinoshita, McCarthy & Seidelmann,
@@ -166,7 +177,12 @@ Astropy's `IAU1982` model): with `T = (JD_UT1 − 2451545)/36525` in Julian
 centuries, `GMST_seconds = 67310.54841 + (3155760000 + 8640184.812866) T +
 0.093104 T² − 6.2e−6 T³`, converted at 86400 s per full turn. UT1−UTC is set to
 zero, there is no equation of equinoxes, and the leap-second history follows IERS
-Bulletin C (1981-07-01 through 2017-01-01, then 18 s). Geodetic vertex and arm
+Bulletin C (1981-07-01 through 2017-01-01, then 18 s). Positive leap transitions
+are recorded as UTC effective dates and converted to GPS seconds at the inserted
+23:59:60 second (nominal UTC seconds since 1980-01-06 00:00:00 UTC plus the
+prior cumulative offset); whole and fractional seconds stay separate when
+forming `T` from the integer UTC day, seconds of day and fractional second.
+Geodetic vertex and arm
 construction uses WGS-84 (`a = 6378137 m`, inverse flattening `298.257223563`)
 and the axis conventions of Anderson et al., PRD 63 042003 (gr-qc/0008066)
 Eqs. B11–B17 as corrected in LIGO-T980044-10 §2.1. The response tensor is
@@ -175,12 +191,15 @@ Eqs. B11–B17 as corrected in LIGO-T980044-10 §2.1. The response tensor is
 `psi` and arrival delay `-dot(vertex, direction)/c`. LIGO-T980044-10 quotes a
 rounded semi-minor axis `b = 6356752.314 m`; bilby's geodetic helper repeats
 that rounding. The package WGS-84 constructor and independent generator use the
-defining inverse flattening, so their vertex differs from the legacy pinned
-Cartesian H1/L1/V1 constants by about 0.21–0.28 mm (K1 about 0.12 mm against the
-rounded K1 inputs) before the K1 arm-direction difference.
+defining inverse flattening. Before the PR2 geometry rewrite, the legacy pinned
+Cartesian H1/L1/V1 constants differed from this construction by about
+0.21–0.28 mm (K1 about 0.12 mm against the rounded K1 inputs) before the K1
+arm-direction difference; the built-ins now use the WGS-84 constructor directly.
 
-The current kernels remain the legacy LAL-ported implementation pending the
-kernel rewrite tracked in the package guidance; no license change is made here.
+The PR2 geometry built-ins and GMST kernel follow the published definitions
+above. The response and projection kernels remain the legacy LAL-ported
+implementation pending the PR3 rewrite tracked in the package guidance; no
+license change is made here.
 Independent expected values use Astropy's IAU 1982 timing (with IERS network
 downloads disabled and `delta_ut1_utc = 0`) and plain NumPy/math geometry,
 response, delay and projection calculations. Bilby comparisons are kept
@@ -199,11 +218,12 @@ noise, calibration, and a network container remain future work.
 
 ### References and license
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The current legacy kernels retain
-LAL-ported formulas and pinned constants (Copyright Jolien Creighton, Kipp
+GPL-2.0-or-later; see [LICENSE](LICENSE). The remaining legacy response and
+projection kernels retain LAL-ported formulas (Copyright Jolien Creighton, Kipp
 Cannon, David Chin, Steven Fairhurst, Alexander Dietz, Drew Keppel, and other
 LAL contributors; LAL 7.7.1 / lalsuite 7.26.16) until the issue #182 kernel
-rewrite; the independent fixture generator does not import LAL. Sources:
+rewrite; the PR2 geometry and GMST kernels and independent fixture generator do
+not import LAL. Sources:
 [LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf),
 [LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf),
 [LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf),

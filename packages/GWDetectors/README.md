@@ -22,11 +22,13 @@ as shown below.
 Angles are radians, distances metres, times GPS seconds. Right ascension and
 polarization angles are periodic; declination and latitude lie in `[-π/2, π/2]`.
 Geocentric delay is `-dot(vertex, direction_to_source)/c`. GMST is unwrapped and
-uses LAL's J2000 convention, with separate whole and fractional seconds and a
-pinned leap table through 2017-01-01. Inputs in `[0, 2147483647]` are supported;
-after the last table entry GPS−UTC is assumed to remain 18 seconds. This follows
-LAL's UTC-based approximation without a UT1 correction. At a positive leap second,
-23:59:60 and the following 00:00:00 map to the same Julian day.
+relative to J2000, following the published IAU 1982 mean sidereal time expression
+with UT1−UTC fixed to zero and no equation of equinoxes. Inputs in `[0, 2147483647]`
+are supported; GPS−UTC follows the IERS Bulletin C leap-second history through
+2017-01-01 and is assumed to remain 18 seconds thereafter. At a positive leap
+second, 23:59:60 and the following 00:00:00 map to the same Julian day (a
+duplicated civil second). See [Provenance and conventions](#provenance-and-conventions)
+for the expression, primary-site sources and fixture tolerance status.
 
 ## Sensitivities and detector designs
 
@@ -36,7 +38,9 @@ LAL's UTC-based approximation without a UT1 correction. At a positive leap secon
 lengths of 10 km, 15 km, and 40 km respectively. `S1` and `S2` currently share
 one geometry; `R2` differs from `R1` in orientation and elevation.
 `C1`/`C2` use the Hanford/Livingston sites.
-The original four detectors retain their pinned LAL Cartesian constants.
+The original four detectors currently retain their legacy pinned Cartesian
+constants; the upcoming geometry rewrite constructs them from the primary-source
+site parameters below.
 
 GWNoise bundles twelve text tables of one-sided PSDs
 in strain²/Hz, with frequency in Hz. Load them explicitly with GWNoise:
@@ -134,27 +138,82 @@ are tested away from integer-second rounding
 boundaries and leap transitions. Scalar geometry uses StaticArrays; projection uses
 broadcast over the frequency array.
 
-## References and license
+## Provenance and conventions
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). Antenna, timing, and sidereal formulas
-are ported from LAL's `DetResponse.c`, `TimeDelay.c`, and `XLALSiderealTime.c`
-(Copyright Jolien Creighton, Kipp Cannon, David Chin, Steven Fairhurst, Alexander
-Dietz, Drew Keppel, and other LAL contributors). The pinned built-in constants
-are the `LHO_4K`, `LLO_4K`, `VIRGO`, and `KAGRA` macros in `LALDetectors.h` from
-LAL 7.7.1 / lalsuite 7.26.16. Full lengths are twice the published arm midpoints.
-Sources: [LAL detector constants](https://lscsoft.docs.ligo.org/lalsuite/dev/lal/group___detector_constants.html),
-[LAL source](https://git.ligo.org/lscsoft/lalsuite), and
-[Anderson et al., PRD 63 042003](https://doi.org/10.1103/PhysRevD.63.042003).
+Site parameters used by the independent reference fixtures below are listed
+with their primary sources. Angles are radians in code; azimuths are shown
+clockwise from geodetic north, and tilts are positive above the local horizontal.
+
+| Site | Latitude (rad) | Longitude (rad) | Elevation (m) | x arm az (°) | y arm az (°) | x tilt (rad) | y tilt (rad) | Survey lengths (m) | Nominal lengths (m) | Source and verification |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| H1 | 0.8107952638302022 | −2.084056769166123 | 142.554 | 324.0006 | 234.0006 | −6.195e-4 | 1.25e-5 | 3995.08418, 3995.04437 | 4000, 4000 | [LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf) Tables 4/18; lengths [LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf) |
+| L1 | 0.533423135055784 | −1.584309370782929 | −6.574 | 252.2835 | 162.2835 | −3.121e-4 | −6.107e-4 | 3995.15, 3995.15 | 4000, 4000 | [LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf) Table 18; lengths [LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf) |
+| V1 | 0.7615118398425819 | 0.18333805212847526 | 51.884 | 19.4326 | 289.4326 | 0 | 0 | 3000, 3000 | 3000, 3000 | [Anderson et al., gr-qc/0008066](https://arxiv.org/abs/gr-qc/0008066) App. B (coordinates, azimuths, zero tilts); 3 km nominal via [LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf) App. D / VIR-065A-08 |
+| K1 | 0.6355068496899493 | 2.3964410153317584 | 414.181 | 60.3962348916 | 330.3964237033 | 0.0031414 | −0.003627 | 3026.507, 3023.222 | 3000, 3000 | [LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf) App. D (secondary, citing JGW-G1503824; **primary source not confirmed**) |
+
+**K1 provenance gap.** The KAGRA primary document JGW-G1503824 (KAGRA DocDB 3824)
+is access-restricted and returned HTTP 401 during this review, so the K1
+repository-catalog values above agree only to the precision tabulated in the
+secondary compilation LIGO-T970130-v4 Appendix D (which cites JGW-G1503824),
+not with a verified primary source. Do not treat those K1 rows as primary-source
+confirmation or invent a citation; resolve the K1 orientation and tilts with
+maintainers before switching the built-in K1 geometry.
+
+**Timing and response conventions.** GMST uses the published IAU 1982 mean
+sidereal time expression (Aoki, Guinot, Kaplan, Kinoshita, McCarthy & Seidelmann,
+A&A 105, 359 (1982); IAU 1982 Resolution C1, implemented by ERFA `gmst82` and
+Astropy's `IAU1982` model): with `T = (JD_UT1 − 2451545)/36525` in Julian
+centuries, `GMST_seconds = 67310.54841 + (3155760000 + 8640184.812866) T +
+0.093104 T² − 6.2e−6 T³`, converted at 86400 s per full turn. UT1−UTC is set to
+zero, there is no equation of equinoxes, and the leap-second history follows IERS
+Bulletin C (1981-07-01 through 2017-01-01, then 18 s). Geodetic vertex and arm
+construction uses WGS-84 (`a = 6378137 m`, inverse flattening `298.257223563`)
+and the axis conventions of Anderson et al., PRD 63 042003 (gr-qc/0008066)
+Eqs. B11–B17 as corrected in LIGO-T980044-10 §2.1. The response tensor is
+`D = (xarm ⊗ xarm − yarm ⊗ yarm)/2`; the wave-frame polarization basis and
+`F+`/`F×` projections follow gr-qc/0008066 Eqs. B2–B10, with polarization angle
+`psi` and arrival delay `-dot(vertex, direction)/c`. LIGO-T980044-10 quotes a
+rounded semi-minor axis `b = 6356752.314 m`; bilby's geodetic helper repeats
+that rounding. The package WGS-84 constructor and independent generator use the
+defining inverse flattening, so their vertex differs from the legacy pinned
+Cartesian H1/L1/V1 constants by about 0.21–0.28 mm (K1 about 0.12 mm against the
+rounded K1 inputs) before the K1 arm-direction difference.
+
+The current kernels remain the legacy LAL-ported implementation pending the
+kernel rewrite tracked in the package guidance; no license change is made here.
+Independent expected values use Astropy's IAU 1982 timing (with IERS network
+downloads disabled and `delta_ut1_utc = 0`) and plain NumPy/math geometry,
+response, delay and projection calculations. Bilby comparisons are kept
+separately for interoperability only because its timing and delay paths share
+LAL ancestry. The detector fixture generator blocks `lal`/`lalsimulation`
+imports, records package versions, and emits no LAL-generated or cached-tensor
+fields.
 
 Generate independent fixtures with
-`uv run --project python python python/generate_detectors.py`. The generator
-records package versions, Cartesian inputs, native double tensors, rounded
-REAL4 tensors, fixed-GMST responses, leap-transition GMST values, and complete
-Bilby projections with matched Cartesian geometry and reference epochs. Missing
-fixtures warn locally and fail when `CI=true`.
+`uv run --project python python python/generate_detectors.py`. Missing fixtures
+warn locally and fail when `CI=true`. The shared `python/` environment declares
+Astropy directly while retaining `lalsuite` for waveform fixtures.
 
 Finite-arm transfer functions, rotating time-domain response, extra polarizations,
 noise, calibration, and a network container remain future work.
+
+### References and license
+
+GPL-2.0-or-later; see [LICENSE](LICENSE). The current legacy kernels retain
+LAL-ported formulas and pinned constants (Copyright Jolien Creighton, Kipp
+Cannon, David Chin, Steven Fairhurst, Alexander Dietz, Drew Keppel, and other
+LAL contributors; LAL 7.7.1 / lalsuite 7.26.16) until the issue #182 kernel
+rewrite; the independent fixture generator does not import LAL. Sources:
+[LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf),
+[LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf),
+[LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf),
+[Anderson et al., PRD 63 042003](https://doi.org/10.1103/PhysRevD.63.042003),
+[IERS Bulletin C](https://www.iers.org/IERS/EN/Publications/Bulletins/bulletins.html),
+Aoki et al., A&A 105, 359 (1982) (IAU 1982 GMST),
+KAGRA JGW-G1503824 ([DocDB 3824](http://gwdoc.icrr.u-tokyo.ac.jp/cgi-bin/DocDB/ShowDocument?docid=3824),
+access-restricted and not independently verified),
+[LAL detector constants](https://lscsoft.docs.ligo.org/lalsuite/dev/lal/group___detector_constants.html),
+and [LAL source](https://git.ligo.org/lscsoft/lalsuite).
 
 ## Series migration
 

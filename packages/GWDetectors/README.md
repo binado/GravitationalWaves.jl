@@ -171,8 +171,8 @@ secondary compilation LIGO-T970130-v4 Appendix D (which cites JGW-G1503824),
 not with a verified primary source. Do not treat those K1 rows as primary-source
 confirmation or invent a citation. The built-in K1 geometry uses these
 documented secondary-compilation values with the provenance gap explicit; the
-orientation and tilts still require maintainer verification against
-JGW-G1503824.
+orientation and tilts remain documented from that secondary compilation pending
+access to JGW-G1503824.
 
 **Timing and response conventions.** GMST uses the published IAU 1982 mean
 sidereal time expression (Aoki, Guinot, Kaplan, Kinoshita, McCarthy & Seidelmann,
@@ -200,9 +200,9 @@ Cartesian H1/L1/V1 constants differed from this construction by about
 0.21–0.28 mm (K1 about 0.12 mm against the rounded K1 inputs) before the K1
 arm-direction difference; the built-ins now use the WGS-84 constructor directly.
 
-The PR2 geometry built-ins and GMST kernel, and the PR3 response, delay and
-projection kernels, follow the published definitions above. No license change
-is made here; provenance review and any relicensing remain pending.
+The geometry built-ins and GMST kernel, and the response, delay and projection
+kernels, follow the published definitions above. Provenance review and MIT
+relicensing under issue #182 are complete.
 Independent expected values use Astropy's IAU 1982 timing (with IERS network
 downloads disabled and `delta_ut1_utc = 0`) and plain NumPy/math geometry,
 response, delay and projection calculations. Bilby comparisons are kept
@@ -221,11 +221,11 @@ noise, calibration, and a network container remain future work.
 
 ### References and license
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The geometry, sidereal-time, response,
-delay, and projection kernels implement the published definitions above, and
-the independent fixture generator does not import LAL. The license decision
-under issue #182 remains pending maintainer review; no license change is made
-here. Sources:
+MIT; see [LICENSE](LICENSE). The geometry, sidereal-time, response, delay, and
+projection kernels implement the published definitions above, and the
+independent fixture generator does not import LAL. GWDetectors was relicensed
+from GPL-2.0-or-later under MIT after maintainer provenance and licensing
+approval under issue #182. Sources:
 [LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf),
 [LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf),
 [LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf),

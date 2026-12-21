@@ -82,8 +82,8 @@ LEAPS = [
 
 # Primary-source site parameters (radians, metres; azimuth clockwise from
 # north, tilt above the local WGS-84 horizontal). Published survey lengths are
-# carried as metadata; nominal design lengths are recorded separately for the
-# upcoming WGS-84 built-in rewrite.
+# carried as metadata; nominal design lengths are recorded separately and used
+# by the WGS-84 built-ins.
 SITES = {
     "H1": dict(
         latitude=0.8107952638302022,

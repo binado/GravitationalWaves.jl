@@ -181,6 +181,11 @@ end
     out_alloc = Vector{ComplexF64}(undef, length(f_alloc))
     @test projection_allocations(out_alloc, p_alloc, sky, d, f_alloc, start_time) == 0
     @test projection_allocations(out_alloc, mat_alloc, sky, d, f_alloc, start_time) == 0
+    extra_sky = merge(sky, (; ignored = "extra", nested = (1, 2)))
+    @test antenna_pattern(extra_sky, d) == antenna_pattern(sky, d)
+    @test time_delay_from_geocenter(extra_sky, d) == time_delay_from_geocenter(sky, d)
+    @test project_fd(p_alloc, extra_sky, d; frequencies = f_alloc, start_time) ==
+        project_fd(p_alloc, sky, d; frequencies = f_alloc, start_time)
     domain = frequency_prototype(;
         frequencies = 0:20:20,
         start_time = start_time,

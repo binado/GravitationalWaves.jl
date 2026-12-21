@@ -5,7 +5,7 @@ import GWSeries
 using GWSeries: FrequencySeries, channels, frequencies, grid_metadata
 
 using LinearAlgebra: cross, dot
-using StaticArrays: @SMatrix, SVector
+using StaticArrays: SVector
 
 export Detector,
     detectors,

@@ -6,18 +6,46 @@ end
 
 @testitem "response and timing" setup = [Common, Setup_response] begin
     d = Detector((299792458, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1))
-    # Source overhead: LAL basis X=-y, Y=-x at psi=0.
-    @test antenna_pattern(0, π / 2, 0, 0, d).plus ≈ -1
-    @test abs(antenna_pattern(0, π / 2, 0, 0, d).cross) < 1.0e-15
+    # Fixed-GMST polarization signs; an overhead source at psi=0 has X=-y, Y=-x.
+    overhead = antenna_pattern(0, π / 2, 0, 0, d)
+    equatorial = antenna_pattern(0, 0, 0, 0, d)
+    rotated_equatorial = antenna_pattern(0, 0, π / 4, 0, d)
+    rotated_overhead = antenna_pattern(0, π / 2, π / 4, 0, d)
+    @test overhead.plus ≈ -1
+    @test abs(overhead.cross) < 1.0e-15
+    @test equatorial.plus ≈ -0.5
+    @test abs(equatorial.cross) < 1.0e-15
+    @test abs(rotated_equatorial.plus) < 1.0e-15
+    @test rotated_equatorial.cross ≈ 0.5
+    @test abs(rotated_overhead.plus) < 1.0e-15
+    @test rotated_overhead.cross ≈ 1
     @test time_delay_from_geocenter(0, 0, 0, d) == -1
     @test time_delay_from_geocenter(π, 0, 0, d) == 1
+    # Shared Earth-fixed sky basis is orthonormal with unit source direction.
+    for (ra, dec, gmst) in ((0.4, -0.8, 2.1), (2.5, 0.3, -1.2), (5.8, 1.4, 0.0))
+        basis = GWDetectors._sky_basis(ra, dec, gmst)
+        @test basis.e1 isa SVector{3}
+        @test basis.e2 isa SVector{3}
+        @test basis.direction isa SVector{3}
+        for v in (basis.e1, basis.e2, basis.direction)
+            @test sum(abs2, v) ≈ 1 atol = 2.0e-15
+        end
+        @test abs(sum(basis.e1 .* basis.e2)) < 2.0e-15
+        @test abs(sum(basis.e1 .* basis.direction)) < 2.0e-15
+        @test abs(sum(basis.e2 .* basis.direction)) < 2.0e-15
+    end
     swapped = Detector(d.vertex, d.yarm, d.xarm, d.arm_lengths)
+    alpha = 0.37
+    c2, s2 = cos(2alpha), sin(2alpha)
     for ra in (0.0, 1.1, 6.2), dec in (-1.4, 0.1, 1.5), psi in (-0.5, 0.0, 2.0)
         f = antenna_pattern(ra, dec, psi, 2.5, d)
         period = antenna_pattern(ra, dec, psi + π, 2.5, d)
         exchange = antenna_pattern(ra, dec, psi, 2.5, swapped)
+        rotated = antenna_pattern(ra, dec, psi + alpha, 2.5, d)
         @test collect(values(f)) ≈ collect(values(period)) atol = 2.0e-15
         @test collect(values(f)) ≈ -collect(values(exchange)) atol = 2.0e-15
+        @test rotated.plus ≈ c2 * f.plus + s2 * f.cross atol = 2.0e-15
+        @test rotated.cross ≈ c2 * f.cross - s2 * f.plus atol = 2.0e-15
         @test sum(abs2, values(f)) <= 1 + 1.0e-14
         sky = (; ra, dec, geocent_time = 1126259462.25)
         a, b = detectors.H1, detectors.L1

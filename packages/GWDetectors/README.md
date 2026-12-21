@@ -91,7 +91,7 @@ The destination start is explicit: `start_time` relative to `reference_time` (de
 GPS start is `reference_time + start_time` and the output series carries both. Output channels default to `(:strain,)`; supply
 `channel` for a detector label. The source epoch is peak-relative and is included
 in the projection phase, so FFT-converted TD waveforms retain their first-sample
-reference. Subtracting the destination reference and start precedes source-offset addition to retain GPS precision.
+reference. Subtracting the large destination reference and start precedes adding the small arrival delay and source offset to retain GPS precision.
 
 For repeated projections, use the two-column matrix from a frequency-domain generator directly.
 `hphc!` refills a caller-owned polarization matrix, and `project_fd!` fills a caller-owned strain vector.
@@ -106,9 +106,11 @@ project_fd!(h, pol, sky, detectors.L1; frequencies = f, start_time = 1126259460.
 For separate polarization vectors, use
 `project_fd((;plus=hp,cross=hc), sky, detector; frequencies=f, start_time=t0,
 reference_time=0.0, gmst_time=sky.geocent_time)`. This returns an ordinary vector. The phase kernel
-broadcasts over integer frequency-bin indices and preserves the existing LAL/bilby
-operation order. `gmst_time` sets antenna factors; arrival delays use
-`sky.geocent_time`. This is the fixed long-wavelength response.
+broadcasts over integer frequency-bin indices. It subtracts the large destination
+epochs (`sky.geocent_time - reference_time - start_time`) before adding the small
+arrival delay and source epoch, retaining sub-microsecond timing precision at
+GPS-scale epochs. `gmst_time` sets antenna factors; arrival delays use
+`sky.geocent_time`. Extra sky keys are ignored. This is the fixed long-wavelength response.
 
 ## Custom geometry
 
@@ -130,10 +132,12 @@ response tensor `(xarm ⊗ xarm - yarm ⊗ yarm)/2`. Input types are promoted wi
 forcing Float64. Geometry is real-valued; `Detector{T<:Number}` is not limited to `Float64`. Cartesian vectors and arm lengths are stored as
 `SVector`s; `detector_tensor` returns an `SMatrix`, indexed as `D[i, j]`.
 
-The antenna response uses `A = R' * D * R`, where `R` rotates the polarization
-basis into Earth-fixed coordinates, including the polarization angle `psi`.
-The factors are `Fplus = A[1, 1] - A[2, 2]` and
-`Fcross = A[1, 2] + A[2, 1]`, in LAL's convention.
+The antenna response builds an Earth-fixed orthonormal wave-frame basis from the
+source direction and rotates it by `psi` to obtain polarization vectors `p` and
+`q`. With symmetric `D = detector_tensor(d)`, the direct contractions are
+`Fplus = pᵀ D p - qᵀ D q` and `Fcross = 2 pᵀ D q`, preserving the package's
+polarization signs. Arrival delay shares the same Earth-fixed source direction,
+with detector-minus-geocenter time `-dot(vertex, direction)/c`.
 
 ## Differentiation
 
@@ -196,10 +200,9 @@ Cartesian H1/L1/V1 constants differed from this construction by about
 0.21–0.28 mm (K1 about 0.12 mm against the rounded K1 inputs) before the K1
 arm-direction difference; the built-ins now use the WGS-84 constructor directly.
 
-The PR2 geometry built-ins and GMST kernel follow the published definitions
-above. The response and projection kernels remain the legacy LAL-ported
-implementation pending the PR3 rewrite tracked in the package guidance; no
-license change is made here.
+The PR2 geometry built-ins and GMST kernel, and the PR3 response, delay and
+projection kernels, follow the published definitions above. No license change
+is made here; provenance review and any relicensing remain pending.
 Independent expected values use Astropy's IAU 1982 timing (with IERS network
 downloads disabled and `delta_ut1_utc = 0`) and plain NumPy/math geometry,
 response, delay and projection calculations. Bilby comparisons are kept
@@ -218,12 +221,11 @@ noise, calibration, and a network container remain future work.
 
 ### References and license
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The remaining legacy response and
-projection kernels retain LAL-ported formulas (Copyright Jolien Creighton, Kipp
-Cannon, David Chin, Steven Fairhurst, Alexander Dietz, Drew Keppel, and other
-LAL contributors; LAL 7.7.1 / lalsuite 7.26.16) until the issue #182 kernel
-rewrite; the PR2 geometry and GMST kernels and independent fixture generator do
-not import LAL. Sources:
+GPL-2.0-or-later; see [LICENSE](LICENSE). The geometry, sidereal-time, response,
+delay, and projection kernels implement the published definitions above, and
+the independent fixture generator does not import LAL. The license decision
+under issue #182 remains pending maintainer review; no license change is made
+here. Sources:
 [LIGO-T980044-10](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf),
 [LIGO-T060064-00](https://dcc.ligo.org/public/0027/T060064/000/T060064-00.pdf),
 [LIGO-T970130-v4](https://dcc.ligo.org/public/0000/T970130/004/T970130-v4.pdf),
@@ -231,9 +233,7 @@ not import LAL. Sources:
 [IERS Bulletin C](https://www.iers.org/IERS/EN/Publications/Bulletins/bulletins.html),
 Aoki et al., A&A 105, 359 (1982) (IAU 1982 GMST),
 KAGRA JGW-G1503824 ([DocDB 3824](http://gwdoc.icrr.u-tokyo.ac.jp/cgi-bin/DocDB/ShowDocument?docid=3824),
-access-restricted and not independently verified),
-[LAL detector constants](https://lscsoft.docs.ligo.org/lalsuite/dev/lal/group___detector_constants.html),
-and [LAL source](https://git.ligo.org/lscsoft/lalsuite).
+access-restricted and not independently verified).
 
 ## Series migration
 

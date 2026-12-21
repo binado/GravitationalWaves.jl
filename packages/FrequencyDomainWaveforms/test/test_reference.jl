@@ -63,7 +63,7 @@ using TestItems
         else
             @info "LAL reference measurement" model = approximant(g) case = id mismatch = mm
         end
-        return nothing
+        return actual, expected
     end
 
     const CASES_BY_ID = default_cases()
@@ -360,10 +360,19 @@ end
             end
         end
 
-        # XP high-ratio/50 Hz is a platform-dependent near-aligned exception (#176).
-        # Other XP cases peak at 3.15e-11 (macOS) and 2.36e-11 (Linux).
+        # XP aligned/high-ratio: the native MSA init uses factored degenerate-root
+        # forms (#176), so it is accurate where LAL's Float64 coefficient
+        # differences cancel ~8 digits; pointwise sits ~2.6e-9 (aligned) /
+        # ~3.3e-8 (high-ratio) from LAL on macOS, mismatch at roundoff.
         # XPHM aligned/30 Hz peaks at 1.595e-6 and 3.23e-12 on macOS;
         # LAL interpolates higher-mode angles; the platform contrast is tracked in #176.
+        # Colored L1/S1 mismatches are asserted at 10x the flat bound: PSD
+        # weighting concentrates the norm where the XPHM error lives
+        # (measured colored/flat ratio at most ~5; XP stays at roundoff).
+        detector_Ws = (
+            (:L1, detector_whitening(grid, :L1)),
+            (:S1, detector_whitening(grid, :S1)),
+        )
         for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
             g = G(; reference_frequency = ref)
             twin = lal_twin(g)
@@ -373,7 +382,7 @@ end
                 ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
             )
             for (id, case) in cases
-                report_reference_measurement(
+                actual, expected = report_reference_measurement(
                     g,
                     twin,
                     id,
@@ -381,10 +390,13 @@ end
                     grid;
                     pointwise = true,
                 )
-                exceptional_xp = G === IMRPhenomXP && id == "bbh_high_ratio" && ref == 50.0
                 exceptional_xphm = G === IMRPhenomXPHM && id == "bbh_aligned" && ref == 30.0
                 pointwise_bound = G === IMRPhenomXP ?
-                    (exceptional_xp ? 1.0e-7 : 1.0e-10) :
+                    (
+                        id == "bbh_high_ratio" ?
+                            1.0e-7 :
+                            id == "bbh_aligned" ? 1.0e-8 : 1.0e-10
+                    ) :
                     (exceptional_xphm ? 2.0e-6 : 1.2e-6)
                 mismatch_bound = G === IMRPhenomXP ?
                     1.0e-14 :
@@ -398,6 +410,15 @@ end
                     max_mismatch = mismatch_bound,
                     rtol = pointwise_bound,
                 )
+                for (detector, W) in detector_Ws
+                    colored = mismatch(actual, expected, W, grid; maximize = :time_phase)
+                    @info "LAL reference measurement" model = approximant(
+                        g,
+                    ) case = id reference_frequency = reference_frequency(
+                        g,
+                    ) detector mismatch = colored
+                    @test colored <= 10 * mismatch_bound
+                end
             end
         end
         tidal = IMRPhenomXAS_NRTidalv3()

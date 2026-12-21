@@ -22,6 +22,53 @@ function flat_whitening(
     return W
 end
 
+# Representative detector sensitivities (GWDetectors catalog): L1 uses the
+# A+ design curve, the ET L-site S1 the ET COBA 15 km curve. Both are
+# bundled with GWNoise.
+const DETECTOR_PSD_CURVES = (; L1 = :AplusDesign, S1 = :ET_COBA_15km)
+
+"""
+    detector_whitening(f, detector; nchannels = 2, minimum_frequency = first(f), maximum_frequency = last(f))
+    detector_whitening(f, curve::TabulatedPSD; nchannels = 2, minimum_frequency = first(f), maximum_frequency = last(f))
+
+Colored whitening factor `W = 1/√S` on the uniform grid `f`, with shape
+`(length(f), nchannels)` like [`flat_whitening`](@ref), for use as the `W` argument of
+[`mismatch`](@ref) or as a `whitening` callable of [`test_reference`](@ref).
+
+`detector` is `:L1` (LIGO Livingston: GWNoise's A+ design curve) or `:S1` (Einstein
+Telescope L-site: GWNoise's ET COBA 15 km curve); a `GWNoise.TabulatedPSD` curve can
+also be passed directly. Preset curves are interpolated log-log in PSD. The requested
+band is intersected with the curve's coverage; bins outside the band, at DC and at the
+last bin are zero, following `GWNoise.band_psd`.
+"""
+function detector_whitening(
+    f::AbstractRange,
+    detector::Symbol;
+    nchannels::Integer = 2,
+    minimum_frequency = first(f),
+    maximum_frequency = last(f),
+)
+    haskey(DETECTOR_PSD_CURVES, detector) ||
+        throw(ArgumentError(
+            "unknown detector `$detector`; expected one of $(keys(DETECTOR_PSD_CURVES))",
+        ))
+    curve = TabulatedPSD(DETECTOR_PSD_CURVES[detector]; interpolation = :loglog)
+    return detector_whitening(f, curve; nchannels, minimum_frequency, maximum_frequency)
+end
+
+function detector_whitening(
+    f::AbstractRange,
+    curve::TabulatedPSD;
+    nchannels::Integer = 2,
+    minimum_frequency = first(f),
+    maximum_frequency = last(f),
+)
+    low = max(minimum_frequency, first(curve.frequencies))
+    high = min(maximum_frequency, last(curve.frequencies))
+    S = band_psd(curve, f; fmin = low, fmax = high)
+    return repeat(whitening_factor(S), 1, nchannels)
+end
+
 """
     mismatch(a, b, W, f; maximize = :time_phase, max_shift = 0.05)
 

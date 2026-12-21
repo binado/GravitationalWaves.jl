@@ -12,7 +12,10 @@ packages and depend on this one. MIT licensed.
   target generator with a trusted reference generator (`LALWaveforms`, the PyCall `gwsurrogate`
   adapter, ...) by `1 - overlap`. `mismatch(a, b, metric; maximize)` maximizes over a common time
   and phase shift (`:time_phase`, the default), a phase (`:phase`) or nothing (`:none`). Inner
-  products come from GWMatchedFiltering; `flat_metric` gives a unit PSD. TD generators go through
+  products come from GWMatchedFiltering; `flat_metric` gives a unit PSD and
+  `detector_whitening(f, :L1)` / `detector_whitening(f, :S1)` give colored
+  whitening for the representative LIGO Livingston (A+) and Einstein Telescope
+  L-site (ET COBA 15 km) sensitivities bundled with GWNoise. TD generators go through
   a caller-supplied `prepare` (window, padding) and the physical `rfft`, so FD and TD generators
   share one comparison. Load an FFT backend (for example FFTW) for TD references.
 - **Gradients**: `test_gradients`, `test_snr_gradients`, `test_phase_gradients` and

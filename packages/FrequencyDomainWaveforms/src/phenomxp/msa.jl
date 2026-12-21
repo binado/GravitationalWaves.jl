@@ -278,24 +278,57 @@ function xp_initialize_msa_system(
     u6 = (((2.0 * q_2) * ((3.0 + (4.0 * q)) + (3.0 * q_2))) * Seff_2)
     u7 = (q * Delta)
     psi2 = (u1 + (u2 * ((((u3 + u4) + u5) - u6) + u7)))
-    Rm = (Spl2 - Smi2)
+    # Degenerate roots: xp_roots_msa returned Smi2 = S_0² and Spl2 = S_0² + 1e-9.
+    # There cp, cm and aw are ~eta²·1e-9 remainders of O(S²·eta²) terms, so the
+    # direct differences lose ~8 digits in Float64 (issue #176). The factored
+    # forms are the same algebra: with u = c1/eta = S_L0 + du and
+    # du = (S_0² - SAv2) / (2 L0) = -1e-9 / (4 L0), the remainders are carried
+    # by the transverse (x/y) spin components, which do not cancel.
+    degenerate = !xp_iszero(S_0_norm) &&
+        abs((Spl2 - Smi2) - 1.0e-9) < 1.0e-12 &&
+        abs(Smi2 - S_0_norm^2) < 1.0e-12
+    Rm = degenerate ? 1.0e-9 : (Spl2 - Smi2)
     Rm_2 = (Rm * Rm)
-    cp = ((Spl2 * eta2) - c1_2)
-    cm = ((Smi2 * eta2) - c1_2)
+    if degenerate
+        du = (-2.5e-10) / L_0_norm
+        w = ((S0[1] * S0[1]) + (S0[2] * S0[2])) - (2 * du * (dotS1L + dotS2L)) - (du * du)
+        cm = (eta2 * w)
+        cp = (eta2 * (1.0e-9 + w))
+        aw = (
+            ((-3.0 * (1.0 + q)) / q) *
+                eta2 *
+                (
+                    (
+                        (1.0 - q) *
+                            (
+                                ((S1v[1] * S1v[1]) + (S1v[2] * S1v[2])) -
+                                    ((S2v[1] * S2v[1]) + (S2v[2] * S2v[2]))
+                            )
+                    ) +
+                        (
+                            (1.0 + q) *
+                                (((-2 * du) * ((x1 * dotS1L) + (x2 * dotS2L))) - (du * du))
+                        )
+                )
+        )
+    else
+        cp = ((Spl2 * eta2) - c1_2)
+        cm = ((Smi2 * eta2) - c1_2)
+        S0m = (S1_norm_2 - S2_norm_2)
+        aw = (
+            ((-3.0 * (1.0 + q)) / q) *
+                (
+                    (((((2.0 * (1.0 + q)) * eta2) * Seff) * c_1) - ((1.0 + q) * c1_2)) +
+                        (((1.0 - q) * eta2) * S0m)
+                )
+        )
+    end
     cpcm = abs((cp * cm))
     sqrt_cpcm = safe_sqrt(cpcm)
     a1dD = (0.5 + (0.75 / eta))
     a2dD = ((-0.75 * Seff) / eta)
     D2RmSq = ((cp - sqrt_cpcm) / eta2)
     D4RmSq = ((((-0.5 * Rm) * sqrt_cpcm) / eta2) - ((cp / eta4) * (sqrt_cpcm - cp)))
-    S0m = (S1_norm_2 - S2_norm_2)
-    aw = (
-        ((-3.0 * (1.0 + q)) / q) *
-            (
-                (((((2.0 * (1.0 + q)) * eta2) * Seff) * c_1) - ((1.0 + q) * c1_2)) +
-                    (((1.0 - q) * eta2) * S0m)
-            )
-    )
     cw = (((3.0 / 32.0) / eta) * Rm_2)
     dw = ((4.0 * cp) - ((4.0 * D2RmSq) * eta2))
     hw = ((-2.0 * ((2.0 * D2RmSq) - Rm)) * c_1)

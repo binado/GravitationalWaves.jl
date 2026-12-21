@@ -90,6 +90,53 @@ end
     @test all(isone, flat_whitening(1.0:3.0; nsamples = 8))
 end
 
+@testitem "detector whitening" setup = [Common] begin
+    using GWNoise
+
+    h(τ, φ) = hcat([shifted(f, τ, φ) for f in F], [0.5 * shifted(f, τ, φ) for f in F])
+    a = h(0.0, 0.0)
+    Wflat = flat_whitening(F; minimum_frequency = 20.0)
+    for (detector, curve_name) in ((:L1, :AplusDesign), (:S1, :ET_COBA_15km))
+        W = detector_whitening(F, detector)
+        curve = TabulatedPSD(curve_name; interpolation = :loglog)
+        @test size(W) == (length(F), 2)
+        @test all(iszero, W[firstindex(W, 1), :]) && all(iszero, W[lastindex(W, 1), :])
+        for f in (20.0, 100.0, 300.0)
+            i = argmin(abs.(collect(F) .- f))
+            @test W[i, 1] ≈ inv(sqrt(psd(F[i], curve)))
+            @test W[i, 1] == W[i, 2]
+        end
+        @test detector_whitening(F, curve) == W
+        @test size(detector_whitening(F, detector; nchannels = 1)) == (length(F), 1)
+        Wband = detector_whitening(
+            F,
+            detector;
+            minimum_frequency = 50.0,
+            maximum_frequency = 200.0,
+        )
+        i20 = argmin(abs.(collect(F) .- 20.0))
+        i100 = argmin(abs.(collect(F) .- 100.0))
+        @test all(iszero, Wband[i20, :]) && all(!iszero, Wband[i100, :])
+        @test mismatch(a, a, W, F; maximize = :none) < 1.0e-12
+        @test mismatch(a, h(0.003, 0.7), W, F; maximize = :time_phase) < 1.0e-9
+        # An error where the PSD is large is down-weighted relative to flat whitening.
+        b = copy(a)
+        b[F .< 30.0, :] .*= 1.5
+        @test mismatch(a, b, W, F; maximize = :none) <
+            mismatch(a, b, Wflat, F; maximize = :none) / 2
+    end
+    @test_throws ArgumentError detector_whitening(F, :H1)
+    test_reference(
+        Shifted(0.001, 0.0),
+        Shifted(0.0, 0.0),
+        [("shift", (;))];
+        grid = F,
+        parameters = identity,
+        whitening = f -> detector_whitening(f, :S1),
+        max_mismatch = 1.0e-9,
+    )
+end
+
 @testitem "test_reference" setup = [Common] begin
     case = [("shift", (;))]
     test_reference(

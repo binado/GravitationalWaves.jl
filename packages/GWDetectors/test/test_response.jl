@@ -42,4 +42,12 @@ end
         @test greenwich_mean_sidereal_time(leap) == greenwich_mean_sidereal_time(leap + 1)
         @test greenwich_mean_sidereal_time(leap - 1) < greenwich_mean_sidereal_time(leap)
     end
+    # Unwrapped J2000-relative full turns: J2000 itself, both sides of it, and
+    # the supported GPS endpoints.
+    j2000 = 630763213.0
+    @test floor(greenwich_mean_sidereal_time(j2000) / 2π) == 0
+    @test floor(greenwich_mean_sidereal_time(j2000 - 86400.0) / 2π) == -1
+    @test floor(greenwich_mean_sidereal_time(j2000 + 86400.0) / 2π) == 1
+    @test greenwich_mean_sidereal_time(0.0) < 0
+    @test greenwich_mean_sidereal_time(2147483647.0) > 0
 end

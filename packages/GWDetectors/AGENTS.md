@@ -1,24 +1,14 @@
 # GWDetectors agent guidance
 
-GWDetectors provides differentiable interferometer geometry, LAL-convention timing and antenna factors, and FD projection.
+GWDetectors provides differentiable interferometer geometry, antenna factors, and FD projection using published primary-source definitions and independent fixtures.
 
-- Preserve pinned LAL Cartesian constants, WGS-84 geometry, and antenna conventions.
-  Do not renormalize Cartesian arms or force Float64; use StaticArrays and preserve
-  promoted numeric types. Arm lengths are metadata for the long-wavelength response.
-- Keep delay signs (detector minus geocenter is `-dot(vertex, direction)/c`) and
-  LAL J2000 GMST conventions. Preserve whole/fractional GPS separation and the
-  pinned leap-table behavior documented in the README.
-- Projection consumes plus/cross series and returns detector series on uniform
-  integer-indexed frequency bins. Preserve LAL/bilby phase operation order; subtract
-  the destination `reference_time` and `start_time` (absolute start `reference_time + start_time`;
-  GMST uses `gmst_time`) before adding the source offset to retain precision.
-- Keep metadata and frequency/epoch configuration fixed for AD; raw projection
-  accepts prevalidated arrays. Geometry validation may be bypassed with `check=false`
-  for prevalidated differentiated inputs; retain size/type checks.
-- Generate fixtures from the repository root with `uv sync --project python` and
-  `uv run --project python python python/generate_detectors.py`. Missing fixtures
-  warn locally and fail under `CI=true`.
-- Run `just test-integration-detectors` for ForwardDiff/Mooncake acceptance; test
-  GPS derivatives away from rounding boundaries and leap transitions.
+- Provenance comes first: document the source, units and conventions for each formula and site parameter. The source table lives in the README and the fixture generator's `SITES` table. The K1 primary source JGW-G1503824 (KAGRA DocDB 3824) is access-restricted and unverified; do not invent a citation or resolve K1 orientation/tilts without maintainer confirmation.
+- Preserve public geometry, timing, response, projection and differentiation contracts. The geometry rewrite constructs H1/L1/V1/K1 from primary-source WGS-84 parameters (`a = 6378137 m`, inverse flattening `298.257223563`) using the existing constructor; keep StaticArrays/promoted numeric types, do not renormalize Cartesian arms, and keep arm lengths as response metadata. Current legacy pinned Cartesian built-ins are transitional.
+- Timing returns unwrapped J2000-relative GMST for GPS seconds in `[0, 2147483647]`, following IAU 1982 with UT1−UTC = 0, no equation of equinoxes, the IERS Bulletin C leap history through 2017-01-01, fixed GPS−UTC = 18 s afterward, and the duplicated 23:59:60/00:00:00 civil second. Keep whole and fractional seconds separate for precision. Independent expected values come from Astropy `Time(t, format="gps", scale="utc")` with `delta_ut1_utc = 0` and `sidereal_time("mean", "greenwich", model="IAU1982")`, network downloads disabled, plus an independent full-turn check around J2000 and the supported endpoints.
+- Use independent NumPy/plain-math oracles for geodetic geometry, fixed-GMST response, delay and full complex projection. Keep bilby comparisons separate: its timing and delay paths share LAL ancestry and are interoperability checks, not oracles. Do not reintroduce LAL imports, LAL-generated fields, cached tensors or `lal_version` into detector fixtures; record dependency versions. `lalsuite` remains in the shared `python/` environment only for waveform fixtures.
+- Prefer arithmetic chosen for accuracy and clarity over reproducing LAL/bilby evaluation order or bit patterns; common mathematical expressions may coincide. Keep delay signs (detector minus geocenter is `-dot(vertex, direction)/c`), polarization signs, and precision-sensitive epoch subtraction (absolute start `reference_time + start_time`; GMST uses `gmst_time`; subtract destination reference/start before adding source offset).
+- Keep metadata and frequency/epoch configuration fixed for AD; raw projection accepts prevalidated arrays. Geometry validation may be bypassed with `check=false` for prevalidated differentiated inputs; retain size/type checks.
+- Generate fixtures from the repository root with `uv sync --project python` and `uv run --project python python python/generate_detectors.py`. Missing fixtures warn locally and fail under `CI=true`.
+- Run `just test-integration-detectors` for ForwardDiff/Mooncake acceptance; test GPS derivatives away from rounding boundaries and leap transitions.
 
-See the [README](README.md) for projection precision, supported timing domains, and geometry conventions.
+See the [README](README.md) for projection precision, supported timing domains, the source table and geometry conventions.

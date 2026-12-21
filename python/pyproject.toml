@@ -1,9 +1,9 @@
 [project]
 name = "lalwaveforms-reference"
 version = "0.0.0"
-description = "Generates bilby and LAL reference fixtures for the Julia waveform, conversion, and detector packages"
+description = "Generates independent, bilby, and LAL reference fixtures for the Julia waveform, conversion, and detector packages"
 requires-python = ">=3.10,<3.14"
-dependencies = ["bilby", "lalsuite", "numpy"]
+dependencies = ["astropy", "bilby", "lalsuite", "numpy"]
 
 [tool.uv]
 package = false

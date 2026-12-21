@@ -39,8 +39,15 @@ end
         0.25 ≈
         rate rtol = 1.0e-6
     for leap in GWDetectors.LEAP_SECONDS
-        @test greenwich_mean_sidereal_time(leap) == greenwich_mean_sidereal_time(leap + 1)
-        @test greenwich_mean_sidereal_time(leap - 1) < greenwich_mean_sidereal_time(leap)
+        g = greenwich_mean_sidereal_time(leap)
+        @test g == greenwich_mean_sidereal_time(leap + 1)
+        @test greenwich_mean_sidereal_time(leap - 1) < g
+        @test g < greenwich_mean_sidereal_time(leap + 2)
+        # Fractional parts of the duplicated civil second also coincide.
+        for fraction in (0.25, 0.5, 0.75)
+            @test greenwich_mean_sidereal_time(leap + fraction) ==
+                greenwich_mean_sidereal_time(leap + 1 + fraction)
+        end
     end
     # Unwrapped J2000-relative full turns: J2000 itself, both sides of it, and
     # the supported GPS endpoints.

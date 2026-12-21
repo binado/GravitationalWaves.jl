@@ -2,28 +2,32 @@
 # the original azimuths quoted in the comments were counter-clockwise from East:
 # azimuth = (pi/2 - radians(original)) mod 2pi.
 # Explicit paper sites and orientations; no upstream preset substitution.
+# H1/L1/V1/K1 are the published site parameters in README.md. Their built-in
+# arm lengths are nominal design metadata: 4000 m for H1/L1 and 3000 m for
+# V1/K1. C1/C2 reuse the H1/L1 site coordinates, azimuths and arm altitudes
+# with Cosmic Explorer's nominal 40 km arms.
 
-# LIGO Hanford
+# LIGO Hanford; nominal arm lengths 4000 m, 4000 m.
 [detectors.H1.geometry]
 latitude_rad = 0.8107952638302022  # Original: 46.45514666666667 deg; "46 + 27. / 60 + 18.528 / 3600"
 longitude_rad = -2.084056769166123  # Original: -119.4076571388889 deg; "-(119 + 24. / 60 + 27.5657 / 3600)"
 elevation_m = 142.554
 xarm_azimuth_rad = 5.65487724843714  # Original: 125.9994 deg, counter-clockwise from East
 yarm_azimuth_rad = 4.084080921642243  # Original: 215.9994 deg, counter-clockwise from East
-xarm_tilt_rad = -0.0006195  # LAL LHO_4K_DETECTOR_ARM_X_ALTITUDE_RAD
-yarm_tilt_rad = 1.25e-05  # LAL LHO_4K_DETECTOR_ARM_Y_ALTITUDE_RAD
+xarm_tilt_rad = -0.0006195  # LIGO-T980044-10 arm altitude
+yarm_tilt_rad = 1.25e-05  # LIGO-T980044-10 arm altitude
 
-# LIGO Livingston
+# LIGO Livingston; nominal arm lengths 4000 m, 4000 m.
 [detectors.L1.geometry]
 latitude_rad = 0.533423135055784  # Original: 30.562894333333332 deg; "30 + 33. / 60 + 46.4196 / 3600"
 longitude_rad = -1.584309370782929  # Original: -90.77424038888888 deg; "-(90 + 46. / 60 + 27.2654 / 3600)"
 elevation_m = -6.574
 xarm_azimuth_rad = 4.403177723455114  # Original: 197.7165 deg, counter-clockwise from East
 yarm_azimuth_rad = 2.8323813966602174  # Original: 287.7165 deg, counter-clockwise from East
-xarm_tilt_rad = -0.0003121  # LAL LLO_4K_DETECTOR_ARM_X_ALTITUDE_RAD
-yarm_tilt_rad = -0.0006107  # LAL LLO_4K_DETECTOR_ARM_Y_ALTITUDE_RAD
+xarm_tilt_rad = -0.0003121  # LIGO-T980044-10 arm altitude
+yarm_tilt_rad = -0.0006107  # LIGO-T980044-10 arm altitude
 
-# Virgo
+# Virgo; nominal arm lengths 3000 m, 3000 m.
 [detectors.V1.geometry]
 latitude_rad = 0.7615118398425819  # Original: 43.631414472222225 deg; "43 + 37. / 60 + 53.0921 / 3600"
 longitude_rad = 0.18333805212847526  # Original: 10.504496611111112 deg; "10 + 30. / 60 + 16.1878 / 3600"
@@ -31,7 +35,9 @@ elevation_m = 51.884
 xarm_azimuth_rad = 0.33916285222304987  # Original: 70.5674 deg, counter-clockwise from East
 yarm_azimuth_rad = 5.05155183260774  # Original: 160.5674 deg, counter-clockwise from East
 
-# KAGRA
+# KAGRA; nominal arm lengths 3000 m, 3000 m. These values come from the
+# secondary compilation LIGO-T970130-v4 App. D, which cites JGW-G1503824;
+# the access-restricted primary source is not independently confirmed.
 [detectors.K1.geometry]
 latitude_rad = 0.6355068496899493  # Original: 36.411860338888886 deg; "36 + 24 / 60 + 42.69722 / 3600"
 longitude_rad = 2.3964410153317584  # Original: 137.30595603055556 deg; "137 + 18 / 60 + 21.44171 / 3600"
@@ -102,22 +108,24 @@ elevation_m = 0
 xarm_azimuth_rad = 0.7853981633974483  # Original: 45 deg, counter-clockwise from East
 yarm_azimuth_rad = 5.497787143782138  # Original: 135 deg, counter-clockwise from East
 
-# Cosmic Explorer at Hanford
+# Cosmic Explorer at Hanford; reuses H1 site coordinates, azimuths and arm
+# altitudes from LIGO-T980044-10, with 40 km nominal arms.
 [detectors.C1.geometry]
 latitude_rad = 0.8107952638302022  # Original: 46.45514666666667 deg; "46 + 27. / 60 + 18.528 / 3600"
 longitude_rad = -2.084056769166123  # Original: -119.4076571388889 deg; "-(119 + 24. / 60 + 27.5657 / 3600)"
 elevation_m = 142.554
 xarm_azimuth_rad = 5.65487724843714  # Original: 125.9994 deg, counter-clockwise from East
 yarm_azimuth_rad = 4.084080921642243  # Original: 215.9994 deg, counter-clockwise from East
-xarm_tilt_rad = -0.0006195  # LAL LHO_4K_DETECTOR_ARM_X_ALTITUDE_RAD
-yarm_tilt_rad = 1.25e-05  # LAL LHO_4K_DETECTOR_ARM_Y_ALTITUDE_RAD
+xarm_tilt_rad = -0.0006195  # Reuses H1 arm altitude from LIGO-T980044-10
+yarm_tilt_rad = 1.25e-05  # Reuses H1 arm altitude from LIGO-T980044-10
 
-# Cosmic Explorer at Livingston
+# Cosmic Explorer at Livingston; reuses L1 site coordinates, azimuths and arm
+# altitudes from LIGO-T980044-10, with 40 km nominal arms.
 [detectors.C2.geometry]
 latitude_rad = 0.533423135055784  # Original: 30.562894333333332 deg; "30 + 33. / 60 + 46.4196 / 3600"
 longitude_rad = -1.584309370782929  # Original: -90.77424038888888 deg; "-(90 + 46. / 60 + 27.2654 / 3600)"
 elevation_m = -6.574
 xarm_azimuth_rad = 4.403177723455114  # Original: 197.7165 deg, counter-clockwise from East
 yarm_azimuth_rad = 2.8323813966602174  # Original: 287.7165 deg, counter-clockwise from East
-xarm_tilt_rad = -0.0003121  # LAL LLO_4K_DETECTOR_ARM_X_ALTITUDE_RAD
-yarm_tilt_rad = -0.0006107  # LAL LLO_4K_DETECTOR_ARM_Y_ALTITUDE_RAD
+xarm_tilt_rad = -0.0003121  # Reuses L1 arm altitude from LIGO-T980044-10
+yarm_tilt_rad = -0.0006107  # Reuses L1 arm altitude from LIGO-T980044-10

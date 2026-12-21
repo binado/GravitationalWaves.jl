@@ -48,9 +48,8 @@ TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
-GWNoise = "364a1f13-170e-48c9-a1df-e80dad50e028"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "FFTW", "ForwardDiff", "GWNoise", "Mooncake", "Test", "TestItems", "TestItemRunner"]
+test = ["Aqua", "FFTW", "ForwardDiff", "Mooncake", "Test", "TestItems", "TestItemRunner"]

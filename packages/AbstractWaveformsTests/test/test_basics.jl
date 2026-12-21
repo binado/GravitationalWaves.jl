@@ -126,6 +126,18 @@ end
             mismatch(a, b, Wflat, F; maximize = :none) / 2
     end
     @test_throws ArgumentError detector_whitening(F, :H1)
+    @test_throws ArgumentError detector_whitening(
+        F,
+        :L1;
+        minimum_frequency = 200.0,
+        maximum_frequency = 100.0,
+    )
+    @test_throws ArgumentError detector_whitening(
+        F,
+        :L1;
+        minimum_frequency = 1.0e5,
+        maximum_frequency = 2.0e5,
+    )
     test_reference(
         Shifted(0.001, 0.0),
         Shifted(0.0, 0.0),

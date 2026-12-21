@@ -1,7 +1,8 @@
 # GPL-2.0-or-later. Adapted from Ripple 0.5.1 (3a61e76), which adapts LALSimulation. See
 # NOTICE.lalsuite for the upstream copyright holders and LICENSE.ripple for Ripple's MIT notice.
-# This is a transliteration of the upstream code, with guards for AD where noted. Keep LAL's
-# operation order when editing.
+# This is a transliteration of the upstream code, with guards for AD where noted. Follow LAL's
+# formulas and conventions; algebraically equivalent reformulations for numerical stability
+# (cubic deflation, factored degenerate-root initialization) or AD are documented inline.
 
 # Guards for AD at the domain edge of sqrt, acos, asin and atan2 (aligned or zero spins,
 # equal masses). They agree with the plain functions where those are differentiable and
@@ -137,7 +138,7 @@ function xp_initialize_msa_system(
         (mass_1_SI / Mtot_SI_wf),
         (mass_2_SI / Mtot_SI_wf),
     )
-    vRoots = xp_roots_msa(
+    (S32, Smi2, Spl2, roots_degenerate) = xp_roots_msa(
         L_0_norm,
         J_0_norm,
         S1_norm_2,
@@ -150,9 +151,6 @@ function xp_initialize_msa_system(
         dotS2Ln,
         S_0_norm,
     )
-    Spl2 = vRoots[3]
-    Smi2 = vRoots[2]
-    S32 = vRoots[1]
     Spl2pSmi2 = (Spl2 + Smi2)
     Spl2mSmi2 = (Spl2 - Smi2)
     Spl = sqrt(Spl2)
@@ -284,10 +282,8 @@ function xp_initialize_msa_system(
     # forms are the same algebra: with u = c1/eta = S_L0 + du and
     # du = (S_0² - SAv2) / (2 L0) = -1e-9 / (4 L0), the remainders are carried
     # by the transverse (x/y) spin components, which do not cancel.
-    degenerate = !xp_iszero(S_0_norm) &&
-        abs((Spl2 - Smi2) - 1.0e-9) < 1.0e-12 &&
-        abs(Smi2 - S_0_norm^2) < 1.0e-12
-    Rm = degenerate ? 1.0e-9 : (Spl2 - Smi2)
+    degenerate = roots_degenerate && !xp_iszero(S_0_norm)
+    Rm = degenerate ? oftype(Spl2, 1.0e-9) : (Spl2 - Smi2)
     Rm_2 = (Rm * Rm)
     if degenerate
         du = (-2.5e-10) / L_0_norm
@@ -545,7 +541,7 @@ function xp_roots_msa(
             xp_iszero(S1_norm_2) ||
             xp_iszero(S2_norm_2)
         z = xp_zero_like(LNorm, JNorm, S1_norm_2, S2_norm_2, qq, eta, delta_qq, Seff)
-        return z, S_0_norm^2 + z, S_0_norm^2 + 1.0e-9 + z
+        return (z, S_0_norm^2 + z, S_0_norm^2 + 1.0e-9 + z, true)
     end
     # Deflate the isolated cubic root before resolving a nearly coincident pair.
     tmp1 = (((2.0 * sqrtarg) * cos((theta - ((4.0 * Float64(π)) / 3.0)))) - (B / 3.0))
@@ -572,7 +568,7 @@ function xp_roots_msa(
     S32 = (upper_pair_collides ? r_iso : pair_lo)
     Smi2 = (upper_pair_collides ? pair_lo : pair_hi)
     Spl2 = (upper_pair_collides ? pair_hi : r_iso)
-    return (S32, abs(Smi2), abs(Spl2))
+    return (S32, abs(Smi2), abs(Spl2), false)
 end
 
 function xp_spin_evolution_coefficients_msa(
@@ -1175,7 +1171,7 @@ function xp_phi_zeta_costhetal_msa(v, msa)
         constants_L_4,
     )
     J_norm3PN = xp_jnorm_msa(L_norm3PN, c1_over_eta, SAv2)
-    vRoots = xp_roots_msa(
+    (S32, Smi2, Spl2, _) = xp_roots_msa(
         L_norm,
         J_norm,
         S1_norm_2,
@@ -1188,9 +1184,6 @@ function xp_phi_zeta_costhetal_msa(v, msa)
         dotS2Ln,
         S_0_norm,
     )
-    S32 = vRoots[1]
-    Smi2 = vRoots[2]
-    Spl2 = vRoots[3]
     Spl2mSmi2 = (Spl2 - Smi2)
     Spl = sqrt(Spl2)
     SNorm = xp_snorm_msa(v, Smi2, Spl2, S32, psi0, psi1, psi2, g0, delta_qq)

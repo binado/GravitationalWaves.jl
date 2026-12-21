@@ -37,9 +37,9 @@ Colored whitening factor `W = 1/√S` on the uniform grid `f`, with shape
 
 `detector` is `:L1` (LIGO Livingston: GWNoise's A+ design curve) or `:S1` (Einstein
 Telescope L-site: GWNoise's ET COBA 15 km curve); a `GWNoise.TabulatedPSD` curve can
-also be passed directly. Preset curves are interpolated log-log in PSD. The requested
-band is intersected with the curve's coverage; bins outside the band, at DC and at the
-last bin are zero, following `GWNoise.band_psd`.
+also be passed directly. Preset curves are interpolated log-log in PSD. The requested band is intersected with the curve's coverage; bins outside the band and
+the first and last bins (DC and Nyquist on a full one-sided grid) are zero, following
+`GWNoise.band_psd`.
 """
 function detector_whitening(
     f::AbstractRange,
@@ -65,6 +65,10 @@ function detector_whitening(
 )
     low = max(minimum_frequency, first(curve.frequencies))
     high = min(maximum_frequency, last(curve.frequencies))
+    low <= high ||
+        throw(ArgumentError(
+            "band [$minimum_frequency, $maximum_frequency] does not overlap PSD coverage [$(first(curve.frequencies)), $(last(curve.frequencies))]",
+        ))
     S = band_psd(curve, f; fmin = low, fmax = high)
     return repeat(whitening_factor(S), 1, nchannels)
 end

@@ -365,7 +365,8 @@ end
         # differences cancel ~8 digits; pointwise sits ~2.6e-9 (aligned) /
         # ~3.3e-8 (high-ratio) from LAL on macOS, mismatch at roundoff.
         # XPHM aligned/30 Hz peaks at 1.595e-6 and 3.23e-12 on macOS;
-        # LAL interpolates higher-mode angles; the platform contrast is tracked in #176.
+        # this is a separate LAL-side angle-interpolation effect (native
+        # BigFloat-verified to ~2e-9 in #176).
         # Colored L1/S1 mismatches are asserted at 10x the flat bound: PSD
         # weighting concentrates the norm where the XPHM error lives
         # (measured colored/flat ratio at most ~5; XP stays at roundoff).

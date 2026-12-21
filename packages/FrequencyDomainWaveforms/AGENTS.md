@@ -2,7 +2,10 @@
 
 FrequencyDomainWaveforms implements native differentiable FD models with LALSimulation as the numerical reference.
 
-- Prefer LAL over papers or Ripple when they disagree; preserve LAL operation order.
+- Prefer LAL over papers or Ripple when they disagree for formulas, conventions,
+  and branches. Algebraically equivalent reformulations are allowed when LAL's
+  operation order causes catastrophic cancellation, platform-sensitive rounding,
+  or AD singularities; verify them in higher precision and document them inline.
   Scope is uniform `AbstractRange` grids, detector-frame masses, aligned spins,
   and quasi-circular binaries. `IMRPhenomXAS_NRTidalv3` is the tidal exception:
   its corrections follow ripple commit 3a61e76 (NRTidalv3 on PhenomXAS), including

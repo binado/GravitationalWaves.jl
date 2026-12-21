@@ -10,6 +10,7 @@ using AbstractWaveforms:
     frequency_bounds,
     polarizations
 using GWSeries
+using GWNoise: TabulatedPSD, band_psd, whitening_factor
 using GWMatchedFiltering
 using GWMatchedFiltering: complex_inner_product, optimal_snr_squared
 using ADTypes: AutoFiniteDifferences
@@ -27,7 +28,7 @@ export scaled_coordinates,
     surrogate_adapter,
     waveform_parameters,
     waveform_adapter
-export mismatch, flat_whitening, test_reference, test_td_reference
+export mismatch, flat_whitening, detector_whitening, test_reference, test_td_reference
 export FixedObjective,
     test_gradients,
     test_snr_gradients,

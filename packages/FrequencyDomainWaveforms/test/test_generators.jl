@@ -360,3 +360,242 @@ end
         @test eltype(hphc(f, merge(base, (; mass_1 = 36)), s)[:, 1]) === ComplexF64
     end
 end
+
+@testitem "degenerate MSA initialization" setup = [Common] begin
+    using ForwardDiff
+
+    const FDW = FrequencyDomainWaveforms
+    const MSA_FIELDS = (
+        :Omegaz0_coeff,
+        :Omegaz1_coeff,
+        :Omegaz2_coeff,
+        :Omegaz3_coeff,
+        :Omegaz4_coeff,
+        :Omegazeta0_coeff,
+        :Omegazeta1_coeff,
+        :Omegazeta2_coeff,
+        :Omegazeta3_coeff,
+        :Omegazeta4_coeff,
+        :phiz_0,
+        :zeta_0,
+    )
+    degenerate_cases = (
+        ("aligned", 36.0, 29.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.3, 50.0),
+        ("antialigned", 36.0, 29.0, 0.0, 0.0, -0.5, 0.0, 0.0, 0.3, 50.0),
+        ("high_ratio", 60.0, 7.0, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0, 50.0),
+        ("single_spin_precessing", 40.0, 20.0, 0.3, 0.1, 0.2, 0.0, 0.0, 0.0, 50.0),
+    )
+    generic_case = (40.0, 20.0, 0.2, -0.1, 0.3, -0.1, 0.2, -0.2, 50.0)
+
+    function roots_flag(m1, m2, c1x, c1y, c1z, c2x, c2y, c2z, fref)
+        m1_SI, m2_SI, eta, x1, x2, Mtot_SI_wf, _ = FDW.lal_mass_conventions(m1, m2)
+        q = x2 / x1
+        delta_qq = (1.0 - q) / (1.0 + q)
+        Lhat = (0.0, 0.0, 1.0)
+        S1v = (c1x * eta / q, c1y * eta / q, c1z * eta / q)
+        S2v = (c2x * eta * q, c2y * eta * q, c2z * eta * q)
+        S1_0_norm = FDW.xp_vector_l2_norm(S1v)
+        S2_0_norm = FDW.xp_vector_l2_norm(S2v)
+        piGM = (
+            ((Float64(π) * (m1_SI + m2_SI)) * (6.6743e-11 / 299792458.0)) /
+                (299792458.0 * 299792458.0)
+        )
+        v_0 = cbrt(piGM * fref)
+        L_0 = FDW.xp_vector_scalar(Lhat, eta / v_0)
+        dotS1L = FDW.xp_vector_dot_product(S1v, Lhat)
+        dotS2L = FDW.xp_vector_dot_product(S2v, Lhat)
+        dotS1Ln = FDW.xp_iszero(S1_0_norm) ? zero(dotS1L) : dotS1L / S1_0_norm
+        dotS2Ln = FDW.xp_iszero(S2_0_norm) ? zero(dotS2L) : dotS2L / S2_0_norm
+        Seff = (1.0 + q) * dotS1L + (1.0 + 1.0 / q) * dotS2L
+        S0 = FDW.xp_vector_sum(S1v, S2v)
+        J_0 = FDW.xp_vector_sum(L_0, S0)
+        S_0_norm = FDW.xp_vector_l2_norm(S0)
+        L_0_norm = FDW.xp_vector_l2_norm(L_0)
+        J_0_norm = FDW.xp_vector_l2_norm(J_0)
+        S1_norm_2, S2_norm_2 = FDW.compute_spin_norm_squared(
+            c1x,
+            c1y,
+            c1z,
+            c2x,
+            c2y,
+            c2z,
+            m1_SI / Mtot_SI_wf,
+            m2_SI / Mtot_SI_wf,
+        )
+        _, Smi2, Spl2, is_deg = FDW.xp_roots_msa(
+            L_0_norm,
+            J_0_norm,
+            S1_norm_2,
+            S2_norm_2,
+            q,
+            eta,
+            delta_qq,
+            Seff,
+            dotS1Ln,
+            dotS2Ln,
+            S_0_norm,
+        )
+        return (;
+            is_deg,
+            eta,
+            x1,
+            x2,
+            q,
+            Seff,
+            dotS1L,
+            dotS2L,
+            S0,
+            S1v,
+            S2v,
+            L_0_norm,
+            J_0_norm,
+            S1_norm_2,
+            S2_norm_2,
+            Smi2,
+            Spl2,
+        )
+    end
+
+    @testset "roots degeneracy flag and accuracy" begin
+        setprecision(BigFloat, 256) do
+            for (name, m1, m2, c1x, c1y, c1z, c2x, c2y, c2z, fref) in degenerate_cases
+                @testset "$name" begin
+                    d64 = roots_flag(m1, m2, c1x, c1y, c1z, c2x, c2y, c2z, fref)
+                    @test d64.is_deg === true
+                    msa64 = FDW.xp_initialize_msa_system(
+                        m1,
+                        m2,
+                        c1x,
+                        c1y,
+                        c1z,
+                        c2x,
+                        c2y,
+                        c2z,
+                        fref,
+                    )
+                    msa_bf = FDW.xp_initialize_msa_system(
+                        BigFloat(m1),
+                        BigFloat(m2),
+                        BigFloat(c1x),
+                        BigFloat(c1y),
+                        BigFloat(c1z),
+                        BigFloat(c2x),
+                        BigFloat(c2y),
+                        BigFloat(c2z),
+                        BigFloat(fref),
+                    )
+                    for field in MSA_FIELDS
+                        # Anti-aligned spins have small SAv, so xp_phiz_msa's invSAv^5
+                        # terms lose ~3-4 digits in Float64 (~3.7e-12 rel), unrelated
+                        # to the factored cp/cm/aw expressions.
+                        tol = field === :phiz_0 ? 1.0e-11 : 1.0e-12
+                        @test getfield(msa64, field) ≈
+                            Float64(getfield(msa_bf, field)) rtol = tol
+                    end
+
+                    # Factored Float64 cp/cm/aw match the unfactored LAL expressions in 256-bit BigFloat.
+                    dbf = roots_flag(
+                        BigFloat(m1),
+                        BigFloat(m2),
+                        BigFloat(c1x),
+                        BigFloat(c1y),
+                        BigFloat(c1z),
+                        BigFloat(c2x),
+                        BigFloat(c2y),
+                        BigFloat(c2z),
+                        BigFloat(fref),
+                    )
+                    eta2_bf = dbf.eta^2
+                    SAv2_bf = (dbf.Spl2 + dbf.Smi2) / 2
+                    c1_bf = (
+                        (dbf.J_0_norm^2 - dbf.L_0_norm^2 - SAv2_bf) / (2 * dbf.L_0_norm)
+                    ) *
+                        dbf.eta
+                    cp_bf = dbf.Spl2 * eta2_bf - c1_bf^2
+                    cm_bf = dbf.Smi2 * eta2_bf - c1_bf^2
+                    S0m_bf = dbf.S1_norm_2 - dbf.S2_norm_2
+                    aw_bf = (
+                        (-3 * (1 + dbf.q) / dbf.q) *
+                            (
+                                2 * (1 + dbf.q) * eta2_bf * dbf.Seff * c1_bf -
+                                    (1 + dbf.q) * c1_bf^2 +
+                                    (1 - dbf.q) * eta2_bf * S0m_bf
+                            )
+                    )
+
+                    eta2 = d64.eta^2
+                    du = (-2.5e-10) / d64.L_0_norm
+                    w = (
+                        (d64.S0[1]^2 + d64.S0[2]^2) -
+                            2 * du * (d64.dotS1L + d64.dotS2L) -
+                            du^2
+                    )
+                    cm = eta2 * w
+                    cp = eta2 * (1.0e-9 + w)
+                    aw = (
+                        ((-3.0 * (1.0 + d64.q)) / d64.q) *
+                            eta2 *
+                            (
+                                (
+                                    (1.0 - d64.q) *
+                                        (
+                                            (d64.S1v[1]^2 + d64.S1v[2]^2) -
+                                                (d64.S2v[1]^2 + d64.S2v[2]^2)
+                                        )
+                                ) +
+                                    (
+                                        (1.0 + d64.q) *
+                                            (
+                                                (-2 * du) *
+                                                    (
+                                                        d64.x1 * d64.dotS1L +
+                                                            d64.x2 * d64.dotS2L
+                                                    ) -
+                                                    du^2
+                                            )
+                                    )
+                            )
+                    )
+                    @test cp ≈ Float64(cp_bf) rtol = 1.0e-12
+                    @test cm ≈ Float64(cm_bf) rtol = 1.0e-12
+                    @test aw ≈ Float64(aw_bf) rtol = 1.0e-12
+                end
+            end
+        end
+        @test roots_flag(generic_case...).is_deg === false
+    end
+
+    @testset "ForwardDiff type stability" begin
+        tag = ForwardDiff.Tag(FDW.xp_initialize_msa_system, Float64)
+        dual(x, p) = ForwardDiff.Dual{typeof(tag)}(x, p)
+        high_ratio = degenerate_cases[3]
+        @test (
+            @inferred FDW.xp_initialize_msa_system(
+                dual(high_ratio[2], 1.0),
+                dual(high_ratio[3], 0.0),
+                dual(high_ratio[4], 0.0),
+                dual(high_ratio[5], 0.0),
+                dual(high_ratio[6], 0.0),
+                dual(high_ratio[7], 0.0),
+                dual(high_ratio[8], 0.0),
+                dual(high_ratio[9], 0.0),
+                high_ratio[10],
+            )
+        ) isa
+            NamedTuple
+        @test (
+            @inferred FDW.xp_initialize_msa_system(
+                dual(generic_case[1], 1.0),
+                dual(generic_case[2], 0.0),
+                dual(generic_case[3], 0.0),
+                dual(generic_case[4], 0.0),
+                dual(generic_case[5], 0.0),
+                dual(generic_case[6], 0.0),
+                dual(generic_case[7], 0.0),
+                dual(generic_case[8], 0.0),
+                generic_case[9],
+            )
+        ) isa
+            NamedTuple
+    end
+end

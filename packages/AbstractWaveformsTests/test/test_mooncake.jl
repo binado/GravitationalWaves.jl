@@ -16,6 +16,8 @@ using TestItems
         return hcat(h, h .* 0.5)
     end
 
+    AbstractWaveforms.waveform_parameters(::FloatGridWaveform, p::NamedTuple) = p
+
     g = FloatGridWaveform()
     cases = applicable_cases(g; ids = ("bbh_unequal",))
     test_waveform_ad(

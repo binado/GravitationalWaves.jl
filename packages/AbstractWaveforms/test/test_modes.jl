@@ -12,6 +12,10 @@ using TestItems
         g,
         params,
     )
+    AbstractWaveforms.waveform_parameters(g::SyntheticModes, s::Source) = Prepared(
+        g,
+        s.values,
+    )
     AbstractWaveforms.waveform_parameters(g::SyntheticModes, p::Prepared) = reuse(g, p)
     function AbstractWaveforms.spherical_modes(p, g::SyntheticModes{TimeDomain}; dt)
         g.calls[] += 1
@@ -35,11 +39,25 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
 
-    struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain} end
-    AbstractWaveforms.waveform_parameters(::QuadrupoleModes, params::NamedTuple) = params
+    struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain}
+        reference_frequency::Float64
+    end
+    QuadrupoleModes() = QuadrupoleModes(50.0)
+    AbstractWaveforms.waveform_parameters(
+        g::QuadrupoleModes,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:theta_jn, :phase))
+    AbstractWaveforms.waveform_parameters(g::QuadrupoleModes, p::Prepared) = reuse(g, p)
+    AbstractWaveforms.mode_angles(p::Prepared, ::QuadrupoleModes) = (
+        p.values.theta_jn,
+        zero(p.values.theta_jn),
+    )
+    AbstractWaveforms.reference_frequency(g::QuadrupoleModes) = g.reference_frequency
+    AbstractWaveforms.spin_support(::QuadrupoleModes) = :aligned
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
-    function AbstractWaveforms.spherical_modes(f, p, ::QuadrupoleModes)
+    function AbstractWaveforms.spherical_modes(f, params, g::QuadrupoleModes)
+        p = waveform_parameters(g, params).values
         a = amplitude_phase(f, p, DummyQuadrupole())
         h = a.amplitude .* cis.(a.phase)
         # Each branch contains one helicity; sqrt(16π/5) makes the usual face-on strain.
@@ -85,7 +103,8 @@ end
     td = (; t, mode_indices = labels, modes)
     p = (; theta_jn = 0.9, azimuth = 0.37)
     g = SyntheticModes(TimeDomain, td)
-    test_modes_td_contract(g; params = p, dt = 1.0)
+    other = SyntheticModes(TimeDomain, merge(td, (; modes = 2 .* modes)))
+    test_modes_td_contract(g; params = p, source = Source(p), other, dt = 1.0)
     g.calls[] = 0
     out = hphc(p, g; dt = 1.0)
     @test g.calls[] == 1
@@ -169,7 +188,13 @@ end
             @test r[:, 2] ≈ quadrupole[:, 2] atol = 1.0e-14 rtol = 1.0e-13
             @test r[:, 1] ≈ ((1 + cos(theta_jn)^2) / 2) .* h
             @test r[:, 2] ≈ (-im * cos(theta_jn)) .* h atol = 1.0e-14 rtol = 1.0e-13
-            test_modes_fd_contract(QuadrupoleModes(); params = p, f)
+            test_modes_fd_contract(
+                QuadrupoleModes();
+                params = p,
+                source = Source(p),
+                other = QuadrupoleModes(40.0),
+                f,
+            )
             quadrupole_modes = spherical_modes(f, p, QuadrupoleModes())
             face = spherical_modes(f, merge(p, (; theta_jn = 0.0)), QuadrupoleModes())
             @test quadrupole_modes == face

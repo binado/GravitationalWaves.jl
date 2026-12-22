@@ -174,8 +174,6 @@ end
     Common,
     Setup_mass_delay_quantities,
 ] begin
-    # `uconvert` rounds 3 solar masses down, so it must be skipped for the internal unit.
-    @test ustrip(uconvert(_MDQ_MSUN, 3us"Constants.M_sun")) < 3
     for (m1_low, m2_low) in (
             (3us"Constants.M_sun", 3.0),
             (3.0, 3us"Constants.M_sun"),

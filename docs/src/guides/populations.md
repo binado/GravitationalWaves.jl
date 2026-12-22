@@ -70,7 +70,7 @@ bns_u = OrderedGaussianMassPair(; mass_mean = 1.33Msun, mass_sigma = 0.09Msun)
 
 - Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `total_merger_rate` is in mergers per second and `merger_rate` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
 - Rate functions you supply receive `params` as given, including any quantities, and must return plain numbers in Gpc⁻³ yr⁻¹. Building a table from a rate that returns a quantity throws an `ArgumentError`.
-- A rate, mass or delay already in the unit listed above keeps its exact value. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
+- A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.
 - Units do not distinguish source-frame from detector-frame masses. These masses are source-frame.
 - Expanding a `Float32` rate can underflow to zero before this package sees it. Use symbolic units (`us"..."`) or `Float64`.

@@ -41,6 +41,7 @@ function _delayed_integral(
     r::TimeDelayedMergerRate,
     sol::CosmologySolution,
     t_cut,
+    local_rate,
     z,
     params,
 )
@@ -52,7 +53,7 @@ function _delayed_integral(
         cdf(r.delay, available),
         r.gl_rule,
     )
-    acc = zero(first(w) * r.formation_rate(zero(t_merger), params))
+    acc = zero(first(w) * local_rate)
     for k in eachindex(u, w)
         z_f = redshift_at_lookback_time(sol, t_merger + quantile(r.delay, u[k]))
         acc += w[k] * r.formation_rate(z_f, params)
@@ -89,12 +90,16 @@ function _prepare_rate(r::TimeDelayedMergerRate, params)
         r.maximum_formation_redshift,
     )
     local_rate = rate.formation_rate(0.0, params)
-    local_integral = _delayed_integral(rate, sol, t_cut, 0.0, params)
+    local_integral = _delayed_integral(rate, sol, t_cut, local_rate, 0.0, params)
     return _PreparedTimeDelayedMergerRate(rate, sol, t_cut, local_rate, local_integral)
 end
 
 function (p::_PreparedTimeDelayedMergerRate)(z::Real, params::NamedTuple)
-    integral = _delayed_integral(p.rate, p.sol, p.t_cut, z, params)
+    integral = if iszero(z)
+        p.local_integral
+    else
+        _delayed_integral(p.rate, p.sol, p.t_cut, p.local_rate, z, params)
+    end
     return integral * p.local_rate / p.local_integral
 end
 

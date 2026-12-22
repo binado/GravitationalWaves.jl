@@ -63,6 +63,45 @@ merger_rate(td, 0.0)     # == local_merger_rate
 Everything is differentiable with ForwardDiff: quadratures have a fixed order and the cosmology
 inversion uses a fixed iteration count.
 
+### Units
+
+A plain `H₀` is in km/s/Mpc. `H₀` can also be a
+[DynamicQuantities.jl](https://github.com/JuliaPhysics/DynamicQuantities.jl) quantity with
+inverse-time dimensions, which then gives the distances and the volume units. Add
+DynamicQuantities to your environment to write one:
+
+```julia
+using DynamicQuantities: @us_str
+using GWDistributions
+using Distributions: logpdf
+import Hubble
+
+params = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966,
+    γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+
+d = madau_dickinson_redshift_distribution(; params)
+luminosity_distance(d, 0.5)           # symbolic Mpc
+gw_luminosity_distance(d, 0.5)        # symbolic Mpc
+differential_comoving_volume(d, 0.5)  # symbolic Mpc³, all sky
+logpdf(d, 0.5)                        # plain number
+total_merger_rate(d)                  # plain number, mergers per second
+
+# Quadrature over nodes, weights and rates in Gpc⁻³ yr⁻¹, without a distribution
+total_merger_rate([0.5], [1.0], [17.0], Hubble.cosmology(params))  # plain number, mergers per second
+```
+
+- Only those three functions return quantities. Densities, samples, distance ratios, rates,
+  normalizers and the stored grids stay plain numbers.
+- `H₀` is the only field that accepts a quantity. The others stay plain numbers in their
+  documented units, such as `local_merger_rate` in Gpc⁻³ yr⁻¹ and delays in Gyr, whether or not
+  `H₀` has units. Quantities in other fields are unsupported and are not checked for.
+- An `H₀` with the wrong dimensions throws a `DynamicQuantities.DimensionError`.
+- Rate functions receive `params` as given, including the quantity `H₀`, and must return plain
+  numbers.
+
+Write `import Hubble`, not `using Hubble`, next to `using GWDistributions`. Both packages export
+`luminosity_distance`, so with two `using` statements the unqualified name is ambiguous.
+
 ## Development
 
 Run these commands from `packages/GWDistributions` in the monorepo:

@@ -21,7 +21,6 @@ using GWSourceParameters:
     MSUN_SI,
     MTSUN_SI,
     PC_SI,
-    convert_parameters,
     require,
     source_parameters,
     spins_to_lal_frame
@@ -97,6 +96,7 @@ include("utils.jl")
 include("taylorf2/generator.jl")
 include("phenomd/generator.jl")
 include("phenomxas/generator.jl")
+include("phenomxp/generator.jl")
 include("parameters.jl")
 include("taylorf2/model.jl")
 include("phenomd/model.jl")
@@ -110,6 +110,5 @@ include("phenomxp/msa.jl")
 include("phenomxp/fits.jl")
 include("phenomxp/higher_modes.jl")
 include("phenomxp/model.jl")
-include("phenomxp/generator.jl")
 
 end

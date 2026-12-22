@@ -24,7 +24,8 @@ Gauss–Legendre rule `gl_rule` (from `gausslegendre`). The upper limit moves co
 with the parameters (no mask), and the result is rescaled so `R_m(0) = ψ(0)`.
 
 `H₀` in `params` may be a plain number in km/s/Mpc or a quantity. The delay and the result
-are plain numbers either way, and `formation_rate` receives `params` as given.
+are plain numbers either way. `formation_rate` receives `params` as given and must return a
+plain number in Gpc⁻³ yr⁻¹.
 """
 struct TimeDelayedMergerRate{F, D <: UnivariateDistribution, W, T <: Real}
     formation_rate::F
@@ -108,7 +109,8 @@ end
 
 Pointwise merger rate `R_m(z)` of `formation_rate(z, params)` delayed by `delay`; see
 [`TimeDelayedMergerRate`](@ref). `params` must carry the cosmology keys; `H₀` may be
-a quantity, and the rate is a plain number either way.
+a quantity, and the rate is a plain number either way. `formation_rate` must return a plain
+number in Gpc⁻³ yr⁻¹; a single evaluation does not check this.
 """
 function time_delayed_merger_rate(
     z::Real,
@@ -137,7 +139,8 @@ the *formation* rate `ψ`) delayed by `time_delay_distribution` (in Gyr, e.g.
 `PowerLawDelay(-1, 0.02, 13)`); see [`TimeDelayedMergerRate`](@ref). The delayed rate is
 rescaled to `R_m(0) = ψ(0)`, so `local_merger_rate` keeps meaning the merger rate today.
 Formation is cut off above `maximum_formation_redshift`, independently of
-`maximum_redshift`, which bounds only the merger redshift.
+`maximum_redshift`, which bounds only the merger redshift. The formation rate must be a plain
+number in Gpc⁻³ yr⁻¹; a quantity throws an `ArgumentError`.
 """
 const TimeDelayedRedshiftDistribution = RedshiftDistribution{<:TimeDelayedMergerRate}
 

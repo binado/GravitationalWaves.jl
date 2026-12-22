@@ -24,7 +24,8 @@ Gauss–Legendre rule `gl_rule` (from `gausslegendre`). The upper limit moves co
 with the parameters (no mask), and the result is rescaled so `R_m(0) = ψ(0)`.
 
 `H₀` in `params` may be a plain number in km/s/Mpc or a quantity. The delay and the result
-are plain numbers either way, and `formation_rate` receives `params` as given.
+are plain numbers either way. `formation_rate` receives `params` as given and must return a
+plain number in Gpc⁻³ yr⁻¹.
 """
 struct TimeDelayedMergerRate{F, D <: UnivariateDistribution, W, T <: Real}
     formation_rate::F
@@ -40,6 +41,7 @@ function _delayed_integral(
     r::TimeDelayedMergerRate,
     sol::CosmologySolution,
     t_cut,
+    local_rate,
     z,
     params,
 )
@@ -51,7 +53,7 @@ function _delayed_integral(
         cdf(r.delay, available),
         r.gl_rule,
     )
-    acc = zero(first(w) * r.formation_rate(zero(t_merger), params))
+    acc = zero(first(w) * local_rate)
     for k in eachindex(u, w)
         z_f = redshift_at_lookback_time(sol, t_merger + quantile(r.delay, u[k]))
         acc += w[k] * r.formation_rate(z_f, params)
@@ -59,15 +61,51 @@ function _delayed_integral(
     return acc
 end
 
-function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
+# A `TimeDelayedMergerRate` with everything that does not depend on the merger redshift.
+# `rate` holds the prepared formation rate; `local_rate` is `ψ(0)` and `local_integral` is
+# the delay integral at `z = 0`, which together normalize to `R_m(0) = ψ(0)`.
+struct _PreparedTimeDelayedMergerRate{
+    R <: TimeDelayedMergerRate,
+    S <: CosmologySolution,
+    T,
+    L,
+    I,
+}
+    rate::R
+    sol::S
+    t_cut::T
+    local_rate::L
+    local_integral::I
+end
+
+function _prepare_rate(r::TimeDelayedMergerRate, params)
     c = ustrip(cosmology(params))
     # Only the age is needed, so no integrals are tabulated and the grid is a placeholder.
     sol = solve(c, BackgroundSolver(; distance = false, lookback = false); grid = [0.0])
     t_cut = lookback_time(c, r.maximum_formation_redshift)
-    local_rate = r.formation_rate(zero(float(z)), params)
-    return _delayed_integral(r, sol, t_cut, z, params) *
-        local_rate /
-        _delayed_integral(r, sol, t_cut, zero(float(z)), params)
+    rate = TimeDelayedMergerRate(
+        _prepare_rate(r.formation_rate, params),
+        r.delay,
+        r.gl_rule,
+        r.maximum_formation_redshift,
+    )
+    local_rate = rate.formation_rate(0.0, params)
+    local_integral = _delayed_integral(rate, sol, t_cut, local_rate, 0.0, params)
+    return _PreparedTimeDelayedMergerRate(rate, sol, t_cut, local_rate, local_integral)
+end
+
+function (p::_PreparedTimeDelayedMergerRate)(z::Real, params::NamedTuple)
+    integral = if iszero(z)
+        p.local_integral
+    else
+        _delayed_integral(p.rate, p.sol, p.t_cut, p.local_rate, z, params)
+    end
+    return integral * p.local_rate / p.local_integral
+end
+
+function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
+    prepared_rate = _prepare_rate(r, params)
+    return prepared_rate(z, params)
 end
 
 """
@@ -76,7 +114,8 @@ end
 
 Pointwise merger rate `R_m(z)` of `formation_rate(z, params)` delayed by `delay`; see
 [`TimeDelayedMergerRate`](@ref). `params` must carry the cosmology keys; `H₀` may be
-a quantity, and the rate is a plain number either way.
+a quantity, and the rate is a plain number either way. `formation_rate` must return a plain
+number in Gpc⁻³ yr⁻¹; a single evaluation does not check this.
 """
 function time_delayed_merger_rate(
     z::Real,
@@ -105,7 +144,8 @@ the *formation* rate `ψ`) delayed by `time_delay_distribution` (in Gyr, e.g.
 `PowerLawDelay(-1, 0.02, 13)`); see [`TimeDelayedMergerRate`](@ref). The delayed rate is
 rescaled to `R_m(0) = ψ(0)`, so `local_merger_rate` keeps meaning the merger rate today.
 Formation is cut off above `maximum_formation_redshift`, independently of
-`maximum_redshift`, which bounds only the merger redshift.
+`maximum_redshift`, which bounds only the merger redshift. The formation rate must be a plain
+number in Gpc⁻³ yr⁻¹; a quantity throws an `ArgumentError`.
 """
 const TimeDelayedRedshiftDistribution = RedshiftDistribution{<:TimeDelayedMergerRate}
 

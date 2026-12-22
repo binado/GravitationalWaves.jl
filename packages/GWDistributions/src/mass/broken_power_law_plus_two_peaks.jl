@@ -26,6 +26,40 @@ at or above `low + δ`. `δ == 0` is treated as a hard step to one at `low`.
 """
 planck_taper(m::Real, low::Real, δ::Real) = exp(_log_planck_taper(m, low, δ))
 
+"""
+    DefaultBBHPrimaryMass(;
+        α1, α2, m_break, μ1, σ1, μ2, σ2, m1_low, δm1, λ0, λ1, m_high = 300.0,
+    )
+
+Primary source-frame mass law of the DEFAULT BBH model: a broken power law (weight `λ0`,
+slopes `α1` and `α2` below and above `m_break`) plus two Gaussian peaks (weights `λ1` and
+`1 - λ0 - λ1`), truncated to `[m1_low, m_high)` and multiplied by a [`planck_taper`](@ref)
+of width `δm1` above `m1_low`.
+
+`m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1` and `m_high` are plain numbers in solar
+masses or DynamicQuantities quantities with mass dimensions. Both kinds can be mixed, and
+a quantity with other dimensions throws a `DimensionError`. Quantities are converted once
+here, so the distribution stores plain numbers. Evaluate it at plain solar masses; its
+density is per solar mass whatever the input units.
+
+These calls are equivalent:
+
+    DefaultBBHPrimaryMass(;
+        α1 = 1.5, α2 = 4.0, m_break = 35.0, μ1 = 10.0, σ1 = 2.0, μ2 = 35.0, σ2 = 6.0,
+        m1_low = 5.0, δm1 = 4.0, λ0 = 0.55, λ1 = 0.25,
+    )
+
+    using DynamicQuantities
+    Msun = us"Constants.M_sun"
+    DefaultBBHPrimaryMass(;
+        α1 = 1.5, α2 = 4.0, m_break = 35Msun, μ1 = 10Msun, σ1 = 2Msun, μ2 = 35Msun,
+        σ2 = 6Msun, m1_low = 5Msun, δm1 = 4Msun, λ0 = 0.55, λ1 = 0.25,
+    )
+
+Masses in kg and expanded inputs (`u"..."`) can round in the last digit, which matters when
+two bounds are meant to be equal. DynamicQuantities and LAL use slightly different solar
+masses, so masses given in kg differ from the LAL scale by about 3.5e-10 (relative).
+"""
 struct DefaultBBHPrimaryMass{T <: Real, B, G, N <: Real} <: ContinuousUnivariateDistribution
     m1_low::T
     δm1::T
@@ -42,17 +76,25 @@ end
 function DefaultBBHPrimaryMass(;
     α1::Real,
     α2::Real,
-    m_break::Real,
-    μ1::Real,
-    σ1::Real,
-    μ2::Real,
-    σ2::Real,
-    m1_low::Real,
-    δm1::Real,
+    m_break::_RealOrQuantity,
+    μ1::_RealOrQuantity,
+    σ1::_RealOrQuantity,
+    μ2::_RealOrQuantity,
+    σ2::_RealOrQuantity,
+    m1_low::_RealOrQuantity,
+    δm1::_RealOrQuantity,
     λ0::Real,
     λ1::Real,
-    m_high::Real = DEFAULT_BBH_M_HIGH,
+    m_high::_RealOrQuantity = DEFAULT_BBH_M_HIGH,
 )
+    m_break = _to_unit(m_break, _MASS_UNIT)
+    μ1 = _to_unit(μ1, _MASS_UNIT)
+    σ1 = _to_unit(σ1, _MASS_UNIT)
+    μ2 = _to_unit(μ2, _MASS_UNIT)
+    σ2 = _to_unit(σ2, _MASS_UNIT)
+    m1_low = _to_unit(m1_low, _MASS_UNIT)
+    δm1 = _to_unit(δm1, _MASS_UNIT)
+    m_high = _to_unit(m_high, _MASS_UNIT)
     T = promote_type(
         Float64,
         typeof(α1),
@@ -241,6 +283,39 @@ function Distributions.logpdf(d::DefaultBBHPrimaryMass, value::Real)
     return logp - d.log_taper_norm
 end
 
+"""
+    DefaultBBHMassPair(;
+        α1, α2, m_break, μ1, σ1, μ2, σ2, m1_low, δm1, λ0, λ1, βq, m2_low, δm2,
+        m_high = 300.0,
+    )
+
+Joint source-frame law of `(m₁, m₂)` in the DEFAULT BBH model. The primary follows
+[`DefaultBBHPrimaryMass`](@ref). Given `m₁`, the mass ratio `q = m₂/m₁` has density
+proportional to `q^βq` times a [`planck_taper`](@ref) in `m₂` of width `δm2` above `m2_low`,
+on `m2_low ≤ m₂ ≤ m₁`. Requires `m2_low ≤ m1_low`.
+
+`m2_low`, `δm2` and the masses of the primary law are plain numbers in solar masses or
+DynamicQuantities quantities with mass dimensions. Both kinds can be mixed, and a quantity
+with other dimensions throws a `DimensionError`. Quantities are converted once here, so the
+distribution stores plain numbers. Evaluate it at plain solar masses; its density is per
+solar mass squared whatever the input units.
+
+These calls are equivalent:
+
+    primary = (;
+        α1 = 1.5, α2 = 4.0, m_break = 35.0, μ1 = 10.0, σ1 = 2.0, μ2 = 35.0, σ2 = 6.0,
+        m1_low = 5.0, δm1 = 4.0, λ0 = 0.55, λ1 = 0.25,
+    )
+    DefaultBBHMassPair(; primary..., βq = 1.2, m2_low = 4.0, δm2 = 3.0)
+
+    using DynamicQuantities
+    Msun = us"Constants.M_sun"
+    DefaultBBHMassPair(; primary..., βq = 1.2, m2_low = 4Msun, δm2 = 3Msun)
+
+Masses in kg and expanded inputs (`u"..."`) can round in the last digit, which matters when
+two bounds are meant to be equal. DynamicQuantities and LAL use slightly different solar
+masses, so masses given in kg differ from the LAL scale by about 3.5e-10 (relative).
+"""
 struct DefaultBBHMassPair{P <: DefaultBBHPrimaryMass, T <: Real} <:
     SourceMassPairDistribution
     primary::P
@@ -252,20 +327,22 @@ end
 function DefaultBBHMassPair(;
     α1::Real,
     α2::Real,
-    m_break::Real,
-    μ1::Real,
-    σ1::Real,
-    μ2::Real,
-    σ2::Real,
-    m1_low::Real,
-    δm1::Real,
+    m_break::_RealOrQuantity,
+    μ1::_RealOrQuantity,
+    σ1::_RealOrQuantity,
+    μ2::_RealOrQuantity,
+    σ2::_RealOrQuantity,
+    m1_low::_RealOrQuantity,
+    δm1::_RealOrQuantity,
     λ0::Real,
     λ1::Real,
     βq::Real,
-    m2_low::Real,
-    δm2::Real,
-    m_high::Real = DEFAULT_BBH_M_HIGH,
+    m2_low::_RealOrQuantity,
+    δm2::_RealOrQuantity,
+    m_high::_RealOrQuantity = DEFAULT_BBH_M_HIGH,
 )
+    m2_low = _to_unit(m2_low, _MASS_UNIT)
+    δm2 = _to_unit(δm2, _MASS_UNIT)
     primary = DefaultBBHPrimaryMass(;
         α1,
         α2,

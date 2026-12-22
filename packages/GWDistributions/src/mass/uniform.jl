@@ -16,6 +16,24 @@ log density is `log(2) - 2 log(high - low)`; elsewhere it is `-Inf`.
 
 In the interior (`m₁ > low`) this is
 `logpdf(MaxOfTwoUniforms(low, high - low), m₁) + logpdf(Uniform(low, m₁), m₂)`.
+
+`low` and `high` are plain numbers in solar masses or DynamicQuantities quantities with mass
+dimensions. Both kinds can be mixed, and a quantity with other dimensions throws a
+`DimensionError`. Quantities are converted once here, so the distribution stores plain
+numbers. Evaluate it at plain solar masses; its density is per solar mass squared whatever
+the input units.
+
+These calls are equivalent:
+
+    OrderedUniformSourceMassPair(; low = 1.2, high = 2.0)
+
+    using DynamicQuantities
+    Msun = us"Constants.M_sun"
+    OrderedUniformSourceMassPair(; low = 1.2Msun, high = 2Msun)
+
+Masses in kg and expanded inputs (`u"..."`) can round in the last digit. DynamicQuantities
+and LAL use slightly different solar masses, so masses given in kg differ from the LAL
+scale by about 3.5e-10 (relative).
 """
 struct OrderedUniformSourceMassPair{T <: Real} <: SourceMassPairDistribution
     low::T
@@ -27,10 +45,10 @@ struct OrderedUniformSourceMassPair{T <: Real} <: SourceMassPairDistribution
 end
 
 function OrderedUniformSourceMassPair(;
-    low::Real = BNS_MASS_LOW,
-    high::Real = BNS_MASS_HIGH,
+    low::_RealOrQuantity = BNS_MASS_LOW,
+    high::_RealOrQuantity = BNS_MASS_HIGH,
 )
-    lowp, highp = promote(float(low), float(high))
+    lowp, highp = promote(_float_mass(low), _float_mass(high))
     return OrderedUniformSourceMassPair{typeof(lowp)}(lowp, highp)
 end
 

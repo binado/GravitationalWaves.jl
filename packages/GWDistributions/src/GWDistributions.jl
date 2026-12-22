@@ -33,6 +33,7 @@ export UniformTidal
 export JULIAN_YEAR_SEC, year_to_second, second_to_year
 
 include("utils.jl")
+include("units.jl")
 include("base/truncated_power_law.jl")
 include("base/broken_power_law.jl")
 include("base/interpolated_distribution.jl")

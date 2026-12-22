@@ -41,10 +41,7 @@ struct OrderedGaussianMassPair{T <: Real} <: SourceMassPairDistribution
 end
 
 function OrderedGaussianMassPair(; mass_mean::_RealOrQuantity, mass_sigma::_RealOrQuantity)
-    μ, σ = promote(
-        float(_to_unit(mass_mean, _MASS_UNIT)),
-        float(_to_unit(mass_sigma, _MASS_UNIT)),
-    )
+    μ, σ = promote(_float_mass(mass_mean), _float_mass(mass_sigma))
     return OrderedGaussianMassPair{typeof(μ)}(μ, σ)
 end
 

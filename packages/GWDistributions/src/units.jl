@@ -31,8 +31,7 @@ _to_unit(x, unit) = x
 function _to_unit(x::Union{AbstractQuantity, AbstractRealQuantity}, unit)
     # Comparing expanded with symbolic dimensions is an error in DynamicQuantities.
     if dimension(x) isa AbstractSymbolicDimensions && dimension(x) == dimension(unit)
-        # The factor is one. It gives both branches the same number type.
-        return ustrip(x) * one(ustrip(unit))
+        return ustrip(x)
     end
     # `uconvert` goes through SI. On `x` itself, a `Float32` rate would underflow and an
     # `Int` rate would throw an `InexactError`.
@@ -42,3 +41,10 @@ end
 
 _is_quantity(x) = false
 _is_quantity(::UnionAbstractQuantity) = true
+
+# Floating mass pairs use the same precision for symbolic and converted quantities.
+_float_mass(x) = float(x)
+_float_mass(x::Union{AbstractQuantity, AbstractRealQuantity}) = first(promote(
+    _to_unit(x, _MASS_UNIT),
+    1.0,
+))

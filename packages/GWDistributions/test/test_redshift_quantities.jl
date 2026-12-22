@@ -361,6 +361,14 @@ end
         end
     end
 
+    for value in (1 // 10, 2^53 + 1, 17.0f0)
+        rate = Quantity(value, dimension(_RQ_RATE_UNIT))
+        for R₀ in (rate, RealQuantity(rate))
+            @test positional(R₀).R₀ === value
+            @test keyword(R₀) === keyword(value)
+        end
+    end
+
     # Plain keywords are promoted together; plain positional arguments keep their types.
     promoted = MadauDickinsonSourceFrame(; γ = 3, κ = 3.0f0, zpeak = 2, R₀ = 17.0)
     @test promoted isa MadauDickinsonSourceFrame{Float64, Float64, Float64, Float64}

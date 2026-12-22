@@ -48,10 +48,7 @@ function OrderedUniformSourceMassPair(;
     low::_RealOrQuantity = BNS_MASS_LOW,
     high::_RealOrQuantity = BNS_MASS_HIGH,
 )
-    lowp, highp = promote(
-        float(_to_unit(low, _MASS_UNIT)),
-        float(_to_unit(high, _MASS_UNIT)),
-    )
+    lowp, highp = promote(_float_mass(low), _float_mass(high))
     return OrderedUniformSourceMassPair{typeof(lowp)}(lowp, highp)
 end
 

@@ -27,13 +27,15 @@ using TestItems
     const _TD_W0WA = merge(_TD_PARAMS, (w0 = -0.9, wa = 0.2))
     _td_quantity(p) = merge(p, (H₀ = p.H₀ * us"km/s/Constants.Mpc",))
 
-    # Formation rate that records the `params` of every call.
+    # Track zero-redshift evaluations separately from quadrature nodes.
     struct RecordingRate
         received::Vector{Any}
+        redshifts::Vector{Float64}
     end
-    RecordingRate() = RecordingRate([])
+    RecordingRate() = RecordingRate([], Float64[])
     function (r::RecordingRate)(z, params)
         push!(r.received, params)
+        push!(r.redshifts, z)
         return _td_ψ(z, params)
     end
 
@@ -41,11 +43,13 @@ using TestItems
         params;
         formation_rate = _td_ψ,
         delay = _TD_DELAY,
+        minimum_redshift = 0.0,
         n_grid = 13,
     ) = TimeDelayedRedshiftDistribution(;
         params,
         source_frame_distribution = formation_rate,
         time_delay_distribution = delay,
+        minimum_redshift,
         maximum_redshift = 3.0,
         n_grid,
     )
@@ -120,15 +124,16 @@ end
             formation_rate = standalone,
             delay = _TD_DELAY,
         )
-        integral_calls = (length(standalone.received) - 1) ÷ 2
-        @test length(standalone.received) == 1 + 2 * integral_calls
-        @test integral_calls >= 48
+        @test count(iszero, standalone.redshifts) == 1
+        @test length(standalone.received) == 1 + 2 * 48
 
-        # Each further node adds one integral.
-        for n_grid in (2, 3, 13)
+        # A grid starting at zero reuses the normalizing integral at its first node.
+        for n_grid in (2, 3, 13), minimum_redshift in (0.0, 0.1)
             formation_rate = RecordingRate()
-            d = _td_table(params; formation_rate, n_grid)
-            @test length(formation_rate.received) == 1 + (1 + n_grid) * integral_calls
+            d = _td_table(params; formation_rate, minimum_redshift, n_grid)
+            integrals = n_grid + !iszero(minimum_redshift)
+            @test count(iszero, formation_rate.redshifts) == 1
+            @test length(formation_rate.received) == 1 + integrals * 48
             # The callback gets the original tuple, with the quantity `H₀`.
             @test all(p -> p === params, formation_rate.received)
             @test d.params === params

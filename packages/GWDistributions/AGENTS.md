@@ -10,14 +10,13 @@ GWDistributions provides Distributions.jl population models following astrogwb.d
   do not add other cosmology dependencies.
 - Preserve `params` as a NamedTuple combining Hubble keys (`H₀`, `Ωₘ`,
   optional `w0`, `wa`) with model keys, so `cosmology(params)` constructs the model.
-- Tabulate each redshift distribution's luminosity distance and all-sky volume with
-  one `solve(ustrip(cosmology(params)); grid = z)`. Use `Hubble.luminosity_distance(sol)`
-  and `4π .* comoving_volume_element(sol)`. Off-grid queries stay linear in the table
-  (astrogwb `jnp.interp`) and clamp outside the grid.
+- Tabulate each redshift distribution's all-sky volume with one
+  `solve(ustrip(cosmology(params)); grid = z)` and `4π .* comoving_volume_element(sol)`.
+- Distances are Hubble's job. This package adds only the modified-propagation factor,
+  `distance_ratio`; do not wrap Hubble's distance or volume functions.
 - `H₀` may be a plain number in km/s/Mpc or a DynamicQuantities quantity; no other field
-  supports quantities. `ustrip(cosmology(params))` converts it before numerical work, so tables,
-  probabilities and rates stay numeric. Units attach after interpolation, only to
-  `luminosity_distance`, `gw_luminosity_distance` and `differential_comoving_volume`.
+  supports quantities. `ustrip(cosmology(params))` converts it before numerical work, and every
+  result of this package is a plain number.
 - Keep the original `params` on the distribution and pass it to rate callbacks. Never pass
   them the converted tuple.
 - Compute time-delay lookback with Hubble's scalar `lookback_time` on the cosmology. Formation

@@ -1,5 +1,5 @@
 import Hubble
-using DynamicQuantities: @us_str, ustrip
+using DynamicQuantities: ustrip
 using Hubble: cosmology, solve
 using Distributions
 using Random
@@ -80,29 +80,19 @@ the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 optionally `w0`, `wa`) plus whatever `source_frame_distribution(z, params)` reads; the
 modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
 present. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
-inverse-time dimensions. A quantity gives [`luminosity_distance`](@ref),
-[`gw_luminosity_distance`](@ref) and [`differential_comoving_volume`](@ref) units; every
-other result stays a plain number. The `source_frame_distribution` callback receives
-`params` as given and must return a plain number.
+inverse-time dimensions; every result is a plain number either way. The
+`source_frame_distribution` callback receives `params` as given and must return a plain
+number.
 
-Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
-`CosmologySolution` from `solve` on this redshift grid. Between nodes they are
-interpolated linearly, and outside the grid they are clamped. Note that
-`minimum_redshift = 0` puts a zero-density node at the left edge, since `dV_c/dz`
+The all-sky `dV_c/dz` comes from a `CosmologySolution` from `solve` on this redshift grid.
+Note that `minimum_redshift = 0` puts a zero-density node at the left edge, since `dV_c/dz`
 vanishes at `z = 0`.
 """
-struct RedshiftDistribution{
-    R,
-    P <: NamedTuple,
-    D <: InterpolatedDistribution,
-    V <: AbstractVector,
-} <:
+struct RedshiftDistribution{R, P <: NamedTuple, D <: InterpolatedDistribution} <:
     ContinuousUnivariateDistribution
     merger_rate_fn::R
     params::P
     dist::D
-    luminosity_distance_grid::V
-    differential_comoving_volume_grid::V
 end
 
 function RedshiftDistribution(;
@@ -113,7 +103,6 @@ function RedshiftDistribution(;
     n_grid::Integer = 1000,
 )
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
-    # Grid-only: off-grid queries below interpolate these tabulated values.
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
     rate = [source_frame_distribution(zi, params) for zi in z]
@@ -122,8 +111,6 @@ function RedshiftDistribution(;
         source_frame_distribution,
         params,
         InterpolatedDistribution(z, y),
-        Hubble.luminosity_distance(sol),
-        dVc,
     )
 end
 
@@ -175,22 +162,14 @@ Gpc⁻³ yr⁻¹.
 total_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC
 
 """
-    luminosity_distance(d, z)
-
-Luminosity distance in Mpc at `z`, clamped outside the grid. A quantity in symbolic Mpc when
-`d.params.H₀` is a quantity, else a plain number.
-"""
-luminosity_distance(d::RedshiftDistribution, z::Real) = _attach_units(
-    _interp(z, d.dist.x, d.luminosity_distance_grid),
-    us"Constants.Mpc",
-    d.params.H₀,
-)
-
-"""
     distance_ratio(d, z)
 
 GW-to-EM luminosity-distance ratio `Ξ(z)`: from `xi_0` and `xi_n` when `params` has them,
-else 1.
+else 1. The GW luminosity distance is this times Hubble's electromagnetic one,
+
+    Hubble.luminosity_distance(Hubble.cosmology(d.params), z) * distance_ratio(d, z)
+
+which is in Mpc, and carries units when `H₀` does.
 """
 function distance_ratio(d::RedshiftDistribution, z::Real)
     if haskey(d.params, :xi_0)
@@ -198,24 +177,3 @@ function distance_ratio(d::RedshiftDistribution, z::Real)
     end
     return one(float(z))
 end
-
-"""
-    gw_luminosity_distance(d, z)
-
-Gravitational-wave luminosity distance in Mpc: [`luminosity_distance`](@ref) times
-[`distance_ratio`](@ref). Carries units when `luminosity_distance` does.
-"""
-gw_luminosity_distance(d::RedshiftDistribution, z::Real) = luminosity_distance(d, z) *
-    distance_ratio(d, z)
-
-"""
-    differential_comoving_volume(d, z)
-
-All-sky `dV_c/dz` in Mpc³ at `z`, clamped outside the grid. A quantity in symbolic Mpc³ when
-`d.params.H₀` is a quantity, else a plain number.
-"""
-differential_comoving_volume(d::RedshiftDistribution, z::Real) = _attach_units(
-    _interp(z, d.dist.x, d.differential_comoving_volume_grid),
-    us"Constants.Mpc^3",
-    d.params.H₀,
-)

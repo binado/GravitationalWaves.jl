@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_redshift begin
-    import Hubble
     using Hubble: cosmology, comoving_volume_element
     using Distributions
     using ForwardDiff
@@ -75,44 +74,19 @@ end
     @test all(s -> insupport(d, s), samples)
 end
 
-@testitem "RedshiftDistribution distance accessors" setup = [Common, Setup_redshift] begin
-    d = madau_dickinson_redshift_distribution(;
-        params = _RS_PARAMS,
-        maximum_redshift = 2.0,
-        n_grid = 101,
-    )
-    c = cosmology(_RS_PARAMS)
-    # On a node: the solution table. Between nodes: linear in that table. Outside: clamped.
-    z_node = redshift_grid(d)[41]
-    @test luminosity_distance(d, z_node) ≈
-        Hubble.luminosity_distance(c, z_node) rtol = 1.0e-8
-    @test differential_comoving_volume(d, z_node) ≈
-        4π * comoving_volume_element(c, z_node) rtol = 1.0e-8
-    z_mid = 0.5 * (redshift_grid(d)[41] + redshift_grid(d)[42])
-    @test luminosity_distance(d, z_mid) ≈
-        (d.luminosity_distance_grid[41] + d.luminosity_distance_grid[42]) / 2
-    @test luminosity_distance(d, 5.0) == last(d.luminosity_distance_grid)
-    @test luminosity_distance(d, -1.0) == 0.0
-
-    # Without xi_0 the GW distance is the EM distance.
-    @test distance_ratio(d, 1.0) == 1.0
-    @test gw_luminosity_distance(d, 1.0) == luminosity_distance(d, 1.0)
-
-    p = merge(_RS_PARAMS, (xi_0 = 0.8, xi_n = 1.5))
-    dm = madau_dickinson_redshift_distribution(;
-        params = p,
-        maximum_redshift = 2.0,
-        n_grid = 101,
-    )
-    expected = 0.8 + (1 - 0.8) * (1 + 1.0)^(-1.5)
-    @test distance_ratio(dm, 1.0) ≈ expected
-    @test gw_luminosity_distance(dm, 1.0) ≈ luminosity_distance(dm, 1.0) * expected
-    # xi_0 = 1 is GR propagation.
-    dgr = madau_dickinson_redshift_distribution(;
-        params = merge(_RS_PARAMS, (xi_0 = 1.0, xi_n = 2.0)),
+@testitem "distance_ratio" setup = [Common, Setup_redshift] begin
+    build(params) = madau_dickinson_redshift_distribution(;
+        params,
         maximum_redshift = 2.0,
         n_grid = 11,
     )
+    # Without xi_0 the GW distance is the EM distance.
+    @test distance_ratio(build(_RS_PARAMS), 1.0) == 1.0
+
+    dm = build(merge(_RS_PARAMS, (xi_0 = 0.8, xi_n = 1.5)))
+    @test distance_ratio(dm, 1.0) ≈ 0.8 + (1 - 0.8) * (1 + 1.0)^(-1.5)
+    # xi_0 = 1 is GR propagation.
+    dgr = build(merge(_RS_PARAMS, (xi_0 = 1.0, xi_n = 2.0)))
     @test distance_ratio(dgr, 1.7) ≈ 1.0
 end
 

@@ -7,7 +7,6 @@ using TestItems
         @u_str,
         @us_str,
         DimensionError,
-        Quantity,
         RealQuantity,
         dimension,
         uexpand,
@@ -30,12 +29,6 @@ using TestItems
     )
     const _RQ_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
     const _RQ_KM_S_MPC = us"km/s/Constants.Mpc"
-
-    const _RQ_OBSERVABLES = (
-        (luminosity_distance, us"Constants.Mpc"),
-        (gw_luminosity_distance, us"Constants.Mpc"),
-        (differential_comoving_volume, us"Constants.Mpc^3"),
-    )
 
     _rq_with(params, H₀) = merge(params, (; H₀))
     _rq_symbolic(params) = _rq_with(params, params.H₀ * _RQ_KM_S_MPC)
@@ -63,87 +56,18 @@ using TestItems
     )
 end
 
-@testitem "quantity H₀ gives observables symbolic units" setup = [
+@testitem "quantity H₀ gives the GW distance through Hubble" setup = [
     Common,
     Setup_redshift_quantities,
 ] begin
-    function check_observables(params, plain_params)
-        for build in (_rq_direct, _rq_delayed)
-            d, plain = build(params), build(plain_params)
-            @test d.luminosity_distance_grid isa Vector{Float64}
-            @test d.differential_comoving_volume_grid isa Vector{Float64}
-            # The left edge, a node, off the nodes, and clamped on both sides.
-            for (observable, units) in _RQ_OBSERVABLES, z in (0.0, 0.5, 1.234, -1.0, 20.0)
-                value = @inferred observable(d, z)
-                expected = @inferred observable(plain, z)
-                @test value isa Quantity{Float64}
-                @test dimension(value) == dimension(units)
-                @test expected isa Float64
-                @test ustrip(value) ≈ expected
-            end
-            @test @inferred(distance_ratio(d, 0.5)) === 1.0
-        end
-    end
-
-    for plain_params in _RQ_MODELS
-        check_observables(_rq_symbolic(plain_params), plain_params)
-        check_observables(_rq_expanded(plain_params), plain_params)
-    end
-    real_H₀ = RealQuantity(uexpand(_RQ_FLAT.H₀ * _RQ_KM_S_MPC))
-    check_observables(_rq_with(_RQ_FLAT, real_H₀), _RQ_FLAT)
-end
-
-@testitem "quantity H₀ observables match Hubble" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
-    all_sky_volume(c, z) = 4π * Hubble.comoving_volume_element(c, z)
-    pairs_with_hubble = (
-        (luminosity_distance, Hubble.luminosity_distance),
-        (differential_comoving_volume, all_sky_volume),
-    )
-
-    for plain_params in _RQ_MODELS, minimum_redshift in (0.0, 0.5)
-        params = _rq_symbolic(plain_params)
-        d = _rq_direct(params; minimum_redshift)
-        c = Hubble.cosmology(params)
-        z = redshift_grid(d)
-        for (observable, reference) in pairs_with_hubble
-            nodes = [ustrip(reference(c, zi)) for zi in z]
-            @test all(isapprox.(ustrip.(observable.(d, z)), nodes; rtol = 1.0e-8))
-            # Between nodes the table is linear, so the reference is the mean of Hubble's
-            # node values and not Hubble at the midpoint.
-            midpoints = (z[1:(end - 1)] .+ z[2:end]) ./ 2
-            expected = (nodes[1:(end - 1)] .+ nodes[2:end]) ./ 2
-            actual = ustrip.(observable.(d, midpoints))
-            @test all(isapprox.(actual, expected; rtol = 1.0e-8))
-            @test observable(d, minimum_redshift - 0.1) == observable(d, first(z))
-            @test observable(d, last(z) + 1) == observable(d, last(z))
-        end
-    end
-
-    d = _rq_direct(_rq_symbolic(_RQ_FLAT))
-    @test iszero(ustrip(luminosity_distance(d, 0.0)))
-    @test iszero(ustrip(differential_comoving_volume(d, 0.0)))
-end
-
-@testitem "quantity H₀ with modified propagation" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
-    params = merge(_rq_symbolic(_RQ_FLAT), (; xi_0 = 0.8, xi_n = 1.5))
-    d = _rq_direct(params)
-    c = Hubble.cosmology(params)
-    ratio(z) = 0.8 + (1 - 0.8) * (1 + z)^(-1.5)
-    # The distance clamps at the last node, the ratio uses the requested redshift.
-    for (z, z_table) in ((1.0, 1.0), (5.0, 3.0))
-        @test @inferred(distance_ratio(d, z)) isa Float64
-        @test distance_ratio(d, z) ≈ ratio(z)
-        gw = @inferred gw_luminosity_distance(d, z)
-        @test dimension(gw) == dimension(us"Constants.Mpc")
-        @test ustrip(gw) ≈
-            ustrip(Hubble.luminosity_distance(c, z_table)) * ratio(z) rtol = 1.0e-8
-    end
+    modified = (; xi_0 = 0.8, xi_n = 1.5)
+    d = _rq_direct(merge(_rq_symbolic(_RQ_FLAT), modified))
+    ratio = @inferred distance_ratio(d, 1.0)
+    @test ratio isa Float64
+    @test ratio ≈ 0.8 + (1 - 0.8) * (1 + 1.0)^(-1.5)
+    gw = Hubble.luminosity_distance(Hubble.cosmology(d.params), 1.0) * ratio
+    @test dimension(gw) == dimension(us"Constants.Mpc")
+    @test ustrip(gw) ≈ Hubble.luminosity_distance(Hubble.cosmology(_RQ_FLAT), 1.0) * ratio
 end
 
 @testitem "callbacks receive the original quantity params" setup = [
@@ -285,25 +209,17 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
-    h, z = _RQ_FLAT.H₀, 1.234
+    h = _RQ_FLAT.H₀
     # The dual goes inside a `Quantity`: dual times `RealQuantity` is ambiguous.
     in_H₀(f, params) = ForwardDiff.derivative(x -> f(_rq_with(params, x * _RQ_KM_S_MPC)), h)
     in_plain_H₀(f, params) = ForwardDiff.derivative(x -> f(_rq_with(params, x)), h)
 
     for plain_params in _RQ_MODELS
-        d, plain = _rq_direct(_rq_symbolic(plain_params)), _rq_direct(plain_params)
-        # Distances scale as 1/H₀ and volumes as its cube.
-        for ((observable, _), power) in zip(_RQ_OBSERVABLES, (1, 1, 3))
-            stripped(params) = ustrip(observable(_rq_direct(params), z))
-            unitless(params) = observable(_rq_direct(params), z)
-            slope = in_H₀(stripped, plain_params)
-            @test slope ≈ in_plain_H₀(unitless, plain_params)
-            @test slope ≈ -power * observable(plain, z) / h
-
-            slope_z = ForwardDiff.derivative(x -> ustrip(observable(d, x)), z)
-            @test slope_z ≈ ForwardDiff.derivative(x -> observable(plain, x), z)
-            @test slope_z > 0
-        end
+        # The all-sky volume, and so the total rate, scales as H₀⁻³.
+        total(params) = total_merger_rate(_rq_direct(params))
+        slope = in_H₀(total, plain_params)
+        @test slope ≈ in_plain_H₀(total, plain_params)
+        @test slope ≈ -3 * total(plain_params) / h
 
         rate(params) = _rq_rate(1.0, params)
         slope = in_H₀(rate, plain_params)

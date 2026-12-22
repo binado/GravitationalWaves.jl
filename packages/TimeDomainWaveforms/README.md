@@ -1,80 +1,57 @@
 # TimeDomainWaveforms
 
-Native Julia implementations of IMRPhenomT and IMRPhenomTHM for quasi-circular binary black holes
-with aligned or anti-aligned spins. It implements the time-domain methods of
-[AbstractWaveforms](../AbstractWaveforms) and uses [GWSeries](../GWSeries).
+Native Julia implementations of `IMRPhenomT` and `IMRPhenomTHM` for quasi-circular binary black holes with aligned or anti-aligned spins, implementing [AbstractWaveforms](../AbstractWaveforms) with [GWSeries](../GWSeries).
+
+## Usage
 
 ```julia
 using TimeDomainWaveforms, GWSeries
 
-g = IMRPhenomT(minimum_frequency = 20.0, reference_frequency = 30.0)
+g = IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = 30.0)
 p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
-     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
+    luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 t = -0.5:1/4096:0.05
+
 validate_parameters(t, p, g)
-h = hphc(t, p, g)             # real plus and cross columns
-hphc!(h, p, g)             # overwrite a reused buffer
-series = hphc(p, g; dt = 1/4096)        # model duration, TimeSeries
-r = spherical_modes(t, p, g)  # complex (2,2) and (2,-2)
+h = hphc(t, p, g)                        # TimeSeries (:plus, :cross)
+hphc!(h, p, g)                           # overwrite buffer in place
+span = hphc(p, g; dt = 1 / 4096)         # model's native duration
+r = spherical_modes(t, p, g)             # complex (2,2) and (2,-2)
 ```
 
-For irregular times use the matrix form,
-`AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p, g)` with [AbstractWaveforms](../AbstractWaveforms) loaded.
+For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p, g)`. Substitute `IMRPhenomTHM` with the same keywords to add `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics.
 
-Frequency-domain consumers wrap the model in `FourierTransformed`. It evaluates the
-model's own duration at `dt = 1/(N df)`, optionally applies a Planck taper
-`(start_width, end_width)` in seconds, zero-pads to `N` time samples and takes
-the physical FFT through GWSeries. Phases refer to the peak at `t = 0`. Load an FFT
-backend such as FFTW:
+## Frequency-domain output
+
+Wrap the generator in `FourierTransformed` with an FFT backend such as `FFTW`. The FFT length `time_samples = N` is required (as a keyword or recorded in a `SpectralGrid`) and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
 
 ```julia
 using FFTW
+
 w = FourierTransformed(g; taper = (0.2, 0.0))
-f = 20.0:0.25:1024.0  # band of a 2048 Hz, 4 s segment
-H = hphc(f, p, w; time_samples = 8192)                    # FrequencySeries of plus and cross
+H = hphc(20.0:0.25:1024.0, p, w; time_samples = 8192)
 ```
 
-The model span must fit in the `N` samples. `time_samples = N` is required, as a keyword
-or recorded in a `SpectralGrid`.
+## Conventions and differences from LAL
 
-Substitute `IMRPhenomTHM` with the same keywords to include the (2, ±1),
-(3, ±3), (4, ±4) and (5, ±5) harmonics. Read the column labels from
-`r.mode_indices`. The frequency settings and time origin still refer to (2,2).
-For identical black holes the odd-m modes vanish by symmetry. As in LAL,
-the model skips them when the normalized mass difference and absolute spin
-difference are both below 1e-10. Gradients across that branch are unsupported.
+- Detector-frame masses in solar masses, distance in Mpc, angles in radians, and peak-relative times in seconds. Signed spins, bilby magnitudes/aligned tilts, and aligned non-tidal `CBCParameters` are accepted.
+- Modes exclude viewing angles; polarizations use spin-weight −2 harmonics at `(theta_jn, π/2 - phase)` with `h = hplus - im * hcross`.
+- Odd-`m` modes in `IMRPhenomTHM` are skipped when normalized mass difference and absolute spin difference are both below `1e-10` (gradients across that switch are unsupported).
+- Follows the three-region reconstruction of [LALSimulation](https://git.ligo.org/lscsoft/lalsuite/-/tree/master/lalsimulation/lib) and [IMRPhenomT](https://arxiv.org/abs/2012.11923), using continuous matching times and a unified time coordinate during frequency inversion (early start times and reference phases can differ slightly from LAL while remaining continuous).
+- For AD, use fixed times away from moving support boundaries. ForwardDiff and Mooncake match finite differences on `FourierTransformed` spectra.
 
-Use ordered detector-frame masses in solar masses, distance in Mpc and angles in
-radians. Signed spins or bilby magnitudes and aligned tilts are accepted, as are
-aligned, non-tidal, quasi-circular `CBCParameters`. Frequency arguments are in Hz.
-By default the orbital phase is specified at the minimum frequency (20 Hz).
-The reference frequency must be between the minimum and the (2,2) peak frequency.
+## Tests
 
-Time is in seconds relative to the (2,2) amplitude peak. Samples before the
-starting frequency or after 500 total masses are zero. The modes exclude the
-viewing angles. Polarizations use spin-weight −2 harmonics at
-`(theta_jn, π/2 - phase)` with `h = hplus - im*hcross`.
+From the repository root:
 
-For ForwardDiff use fixed times away from moving support boundaries. Automatic
-duration involves rounding the sample count. ForwardDiff and Mooncake Jacobians of
-`FourierTransformed` spectra match finite differences. The model uses the default
-three-region reconstruction from [LALSimulation](https://git.ligo.org/lscsoft/lalsuite/-/tree/master/lalsimulation/lib)
-and the [IMRPhenomT family](https://arxiv.org/abs/2012.11923).
-It uses continuous matching times and a refined frequency inversion. LAL's
-grid-dependent switch, finite-difference slopes and root tolerance can give
-slightly different phases and first samples.
-Before the first inspiral collocation point, LAL also shifts the time origin
-during frequency inversion. Here inversion uses the same time coordinate as
-the waveform throughout, so early start times and reference phases can differ
-from LAL while remaining continuous across that point.
+```sh
+just test-pkg TimeDomainWaveforms
+just test-integration-td-waveforms
+just test-reference-td-waveforms
+```
 
-Run `just test-pkg TimeDomainWaveforms` for the default contract, mode-symmetry,
-Fourier and ForwardDiff checks plus LAL references when libraries are available;
-`just test-reference-td-waveforms` for explicit LAL comparisons; and
-`just test-integration-td-waveforms` for ForwardDiff and Mooncake comparisons with
-finite differences and transformed Jacobians. LAL comparisons use
-`AbstractWaveformsTests.test_td_reference` over the model spans with shared-peak
-pointwise and spectral mismatch checks. On Linux, prefix the LAL test commands with
-`LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL resolves math
-functions through glibc instead of Julia's globally loaded libopenlibm, as the
-TimeDomainWaveforms CI job does.
+On Linux, prefix LAL reference commands with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL uses glibc's `libm` instead of Julia's globally loaded `libopenlibm`.
+
+## License
+
+GPL-2.0-or-later; see [LICENSE](LICENSE).

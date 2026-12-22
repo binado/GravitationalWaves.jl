@@ -1,26 +1,8 @@
 # SurrogateWaveforms agent guidance
 
-SurrogateWaveforms is a differentiable time-domain port of the NRSur7dq4 family with upstream gwsurrogate as reference.
+Differentiable time-domain port of the NRSur7dq4 family with upstream `gwsurrogate` as reference.
 
-- Preserve upstream node bookkeeping and frame/mode conventions, but retain the
-  corrected natural spline in the final interval of short knot windows; do not
-  copy gwsurrogate's isolated-point interval-selection defect.
-- Store model data in flat integer-indexed vectors with plain loops, without
-  dictionaries, closures, or generators over loaded arrays.
-- Avoid branches on differentiated values inside recurrences; use `element_type`
-  for mixed dual/float spin tuples. Preserve guarded zero-spin norms and use fixed
-  `t_ref` for gradients because `t_ref_from_omega` is only C⁰.
-- Keep the shared TD contract: signed inertial modes exclude observer angles,
-  viewing angles are `(inclination, π/2 - phi_ref)`. Callers use qualified
-  `AbstractWaveforms.hphc` on uniform times or the model span
-  (`hphc(params, g; dt)`) to obtain a TimeSeries. Lower-level modes may use
-  native irregular grids.
-- Tests need model data and fixtures. Data download to Scratch on first use or
-  come from `GWSURROGATES_DATA_DIR`. From the root, sync `python/surrogates` and run
-  `uv run --project python/surrogates python python/generate_surrogates.py --data-dir DIR --download`
-  for fixtures under `reference/surrogates/`; missing fixtures fail under `CI=true`.
-- Run `just test-integration-surrogates` for ForwardDiff/Mooncake and
-  `just test-reference-surrogates` for the configured PyCall upstream comparison.
-
-See the [README](README.md) for AD rules, data attribution, and the intentional spline correction;
-see the [reference setup](../SurrogatePyCallWaveforms/README.md) for reference setup.
+- Intentionally retain the corrected natural spline in the final interval of short knot windows; do not copy `gwsurrogate`'s `hunt` last-interval bug.
+- Store model data in flat integer-indexed vectors read with plain loops (no `Dict`, closures, or generators over loaded arrays) for AD performance and rule compilation.
+- Avoid branches on differentiated values inside recurrences, use `element_type` (not `eltype`) for mixed dual/float spin tuples (`eltype` yields an abstract `Union`), preserve `guarded_sqrt` zero-spin guards, and keep `t_ref` fixed for gradients (`t_ref_from_omega` is only C⁰).
+- Preserve LAL source-frame inertial modes excluding observer angles, with viewing angles `(inclination, π/2 - phi_ref)`.

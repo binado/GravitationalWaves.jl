@@ -1,7 +1,8 @@
 """
     bilby_to_lalsimulation_spins(p::NamedTuple, reference_frequency)
 
-Port of bilby's `bilby_to_lalsimulation_spins` for the output of [`bilby_parameters`](@ref) (`bilby/gw/conversion.py`). Returns
+Port of bilby's `bilby_to_lalsimulation_spins` (`bilby/gw/conversion.py`) for `Float64` parameters
+with bilby's names and units, including all six precessing spin keys. Returns
 `(; iota, s1x, s1y, s1z, s2x, s2y, s2z)`; the spins are dimensionless Cartesian
 components in the LAL frame at `reference_frequency`. The aligned-spin short circuit is
 shared with GWSourceParameters; the precessing branch calls LAL itself, which keeps it the

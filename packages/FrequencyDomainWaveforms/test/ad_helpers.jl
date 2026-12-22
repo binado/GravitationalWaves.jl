@@ -97,24 +97,27 @@ function test_waveform_gradients(
                             p = (;
                                 mass_1 = x[1],
                                 mass_2 = x[2],
-                                a_1 = x[3],
-                                a_2 = x[4],
+                                chi_1 = x[3],
+                                chi_2 = x[4],
                                 luminosity_distance = 500.0,
                                 theta_jn = 0.4,
                                 phase = 0.2,
-                                tilt_1 = 0.0,
-                                tilt_2 = Float64(π),
                             )
                             h = parent(hphc(AD_GRID, p, generator))
                             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
                         end
+                        # Central differences cross the equal-mass boundary, where the
+                        # heavier body changes. Exchanging the bodies is a symmetry.
+                        function ordered_loss(x)
+                            return component_loss(x[1] >= x[2] ? x : x[[2, 1, 4, 3]])
+                        end
                         for mass in (30.0, 60.0), spins in (
                                 (0.0, 0.0),
-                                (0.3, 0.3),
-                                (0.6, 0.2),
+                                (0.3, -0.3),
+                                (0.6, -0.2),
                             )
                             x = [mass, mass, spins...]
-                            expected = grad(central_fdm(5, 1), component_loss, x)[1]
+                            expected = grad(central_fdm(5, 1), ordered_loss, x)[1]
                             @test all(isfinite, expected)
                             for (name, backend) in backends
                                 @testset "$name, mass=$mass, spins=$spins" begin

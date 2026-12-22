@@ -330,25 +330,6 @@ function gps_time_shift(delta_f)
     return 2 * Float64(π) * (seconds + 1.0e-9 * nanoseconds)
 end
 
-# Inputs `amplitude_phase` does not check; run by `validate_parameters`.
-function check_waveform_inputs(g::TaylorF2, delta_f, params::NamedTuple, f_start, f_max)
-    m1 = params.mass_1
-    m2 = params.mass_2
-    (m1 > 0 && m2 > 0) || throw(ArgumentError("masses must be positive"))
-    f_start > 0 || throw(ArgumentError("minimum frequency must be positive"))
-    g.reference_frequency >= 0 ||
-        throw(ArgumentError("reference frequency must not be negative"))
-    params.luminosity_distance > 0 ||
-        throw(ArgumentError("luminosity distance must be positive"))
-    delta_f > 0 || throw(ArgumentError("frequency step must be positive"))
-    f_max > 0 || throw(ArgumentError(MAX_FREQUENCY_ISCO_MESSAGE))
-    f_max > f_start ||
-        throw(ArgumentError(
-            "maximum frequency $f_max must exceed the start frequency $f_start",
-        ))
-    return nothing
-end
-
 struct TaylorF2Kernel{P, A, T}
     pi_m::T
     pn::P
@@ -369,11 +350,8 @@ function (k::TaylorF2Kernel)(frequency)
     return canonical_amplitude_phase(amp, -x)
 end
 
-# TaylorF2 (`XLALSimInspiralTaylorF2`) kernel preparation on the supplied frequencies.
-# Grids may start above zero; the kernel never evaluates the model at `f = 0`. Inputs are
-# trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{<:Real}, p, g::TaylorF2, f_start, f_max)
-    delta_f = step(f)
+# Grid-independent coefficients of TaylorF2 (`XLALSimInspiralTaylorF2`).
+function prepare_model(p, g::TaylorF2)
     m1 = p.mass_1
     m2 = p.mass_2
     r = p.luminosity_distance * 1.0e6 * PC_SI
@@ -383,7 +361,6 @@ function build_kernel(f::AbstractRange{<:Real}, p, g::TaylorF2, f_start, f_max)
     m_sec = m * MTSUN_SI
     eta = m1 * m2 / (m * m)
     pi_m = Float64(π) * m_sec
-    shft = gps_time_shift(delta_f)
 
     pn = truncate_phasing(
         taylorf2_pn_phasing(m1, m2, p.chi_1, p.chi_2; spin_order = g.pn_spin_order),
@@ -392,6 +369,13 @@ function build_kernel(f::AbstractRange{<:Real}, p, g::TaylorF2, f_start, f_max)
     correction = TaylorF2Amplitude(eta, g.pn_amplitude_order)
     amp0 = -4.0 * m1 * m2 / r * MRSUN_SI * MTSUN_SI * sqrt(Float64(π) / 12.0)
     ref_phasing = f_ref != 0 ? taylorf2_phasing(pn, cbrt(pi_m * f_ref)) : zero(amp0)
+    return (; pi_m, pn, correction, amp0, ref_phasing)
+end
 
-    return TaylorF2Kernel(pi_m, pn, correction, amp0, shft, p.phase, ref_phasing)
+# Grids may start above zero; the kernel never evaluates the model at `f = 0`. The coalescence
+# time shift is the only part that depends on the grid.
+function build_kernel(f::AbstractRange{<:Real}, p, ::TaylorF2, f_max)
+    (; pi_m, pn, correction, amp0, ref_phasing) = p.model
+    shft = gps_time_shift(step(f))
+    return TaylorF2Kernel(pi_m, pn, correction, amp0, shft, p.values.phase, ref_phasing)
 end

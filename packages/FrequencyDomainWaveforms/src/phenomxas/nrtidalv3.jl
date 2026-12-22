@@ -6,27 +6,6 @@
 # (GW-JAX-Team/ripple 3a61e76). The final `π` puts the strain in this package's
 # polarization convention, the same shift `phenomxas_model` applies.
 
-function check_waveform_inputs(
-    g::IMRPhenomXAS_NRTidalv3,
-    delta_f,
-    params::NamedTuple,
-    f_start,
-    f_max,
-)
-    return check_waveform_inputs(
-        IMRPhenomXAS(
-            g.reference_frequency,
-            g.minimum_frequency,
-            g.maximum_frequency,
-            g.pn_amplitude_order,
-        ),
-        delta_f,
-        params,
-        f_start,
-        f_max,
-    )
-end
-
 # Nyquist-style point one bin past the grid, then the merger frequency when it is earlier.
 function nrtidalv3_alignment_frequency(f::AbstractRange{<:Real}, f_merger)
     f_end = last(f) + step(f)
@@ -103,24 +82,17 @@ function nrtidalv3_sample(k, Mf, nr)
     return canonical_amplitude_phase(signed, phi)
 end
 
-# Nonnegative amplitude and unwrapped phase. Zero outside `[f_start, f_max]`, above the
-# inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
-# Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(
-    f::AbstractRange{<:Real},
-    p,
-    g::IMRPhenomXAS_NRTidalv3,
-    f_start,
-    f_max,
-)
-    f_ref = phenom_reference_frequency(g, f_start)
-    remnant = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
+# Grid-independent coefficients: the PhenomXAS model with its inclusive cutoff, the tidal model
+# and the merger frequency.
+function prepare_model(p, g::IMRPhenomXAS_NRTidalv3)
+    remnant = checked_xas_remnant(p)
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
     bbh_amplitude = xas_amplitude_coefficients(remnant, p.chi_1, p.chi_2)
     bbh_phase = xas_phase_coefficients(remnant, p.chi_1, p.chi_2)
     M_sec = (p.mass_1 + p.mass_2) * MTSUN_SI
     amp0 = phenom_amplitude_scale(p.mass_1, p.mass_2, p.luminosity_distance)
-    norm = amp0 * sqrt(2 * remnant.eta / 3) * Float64(π)^(-1 / 6)
-    cutoff = 0.3 / M_sec
+    norm = xas_norm(amp0, remnant.eta)
+    f_cut = 0.3 / M_sec
     tidal = nrtidalv3_model(p.mass_1, p.mass_2, p.chi_1, p.chi_2, p.lambda_1, p.lambda_2)
     f_merger = nrtidalv3_merger_frequency(
         p.mass_1,
@@ -131,36 +103,57 @@ function build_kernel(
         p.lambda_2,
     )
     Mf_merger = M_sec * f_merger
-    f_align = nrtidalv3_alignment_frequency(f, f_merger)
     Mfref = M_sec * f_ref
-    Mf_align = M_sec * f_align
     bbh_ref = phenomxas_phase(bbh_phase, Mfref)
-    linb = nrtidalv3_phase_derivative(Mf_align, tidal, Mf_merger) -
-        xas_dphase(bbh_phase, Mf_align)
     phi_ref = nrtidalv3_phase_correction(Mfref, tidal, Mf_merger)
+    return (;
+        bbh_amplitude,
+        bbh_phase,
+        tidal,
+        f_cut,
+        M_sec,
+        norm,
+        amp0,
+        f_merger,
+        Mf_merger,
+        Mfref,
+        bbh_ref,
+        phi_ref,
+    )
+end
+
+# Nonnegative amplitude and unwrapped phase. Zero outside `[f_start, f_max]`, above the
+# inclusive PhenomXAS cutoff, and — through the Planck taper — above the tidal merger window.
+# The merger alignment and the frozen tidal phase depend on the grid.
+function build_kernel(f::AbstractRange{<:Real}, p, ::IMRPhenomXAS_NRTidalv3, f_max)
+    m = p.model
+    (; tidal, f_cut, M_sec, f_merger, Mf_merger) = m
+    Mf_align = M_sec * nrtidalv3_alignment_frequency(f, f_merger)
+    linb = nrtidalv3_phase_derivative(Mf_align, tidal, Mf_merger) -
+        xas_dphase(m.bbh_phase, Mf_align)
 
     phase_start = 1.15 * Mf_merger
     phase_end = 1.35 * Mf_merger
     amplitude_end = 1.2 * Mf_merger
-    nr_phase = nrtidalv3_grid_phase(f, M_sec, tidal, cutoff, amplitude_end, f_merger)
+    nr_phase = nrtidalv3_grid_phase(f, M_sec, tidal, f_cut, amplitude_end, f_merger)
 
     coefficients = NRTidalv3Coefficients(
-        bbh_amplitude,
-        bbh_phase,
+        m.bbh_amplitude,
+        m.bbh_phase,
         tidal,
-        cutoff,
+        f_cut,
         M_sec,
-        norm,
-        amp0,
+        m.norm,
+        m.amp0,
         Mf_merger,
         amplitude_end,
         phase_start,
         phase_end,
         linb,
-        Mfref,
-        bbh_ref,
-        phi_ref,
-        p.phase,
+        m.Mfref,
+        m.bbh_ref,
+        m.phi_ref,
+        p.values.phase,
     )
     return NRTidalv3Kernel(coefficients, nr_phase)
 end

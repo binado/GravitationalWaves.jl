@@ -25,7 +25,6 @@ end
             @testset "$G / $id" begin
                 x, scales = scaled_coordinates(p)
                 adapter = fd_adapter(p, scales)
-                validate_parameters(f, adapter(x), generator)
                 strain(z) = project_strain(parent(hphc(SNR_GRID, adapter(z), generator)))
                 for name in PSD_NAMES
                     @testset "$name" begin

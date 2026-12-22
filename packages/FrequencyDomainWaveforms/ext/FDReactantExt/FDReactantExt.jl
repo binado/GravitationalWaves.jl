@@ -23,13 +23,11 @@ samples(k::F.NRTidalv3Kernel, frequencies, bins) = tidal_sample.(
 
 function evaluate(f, p, g)
     f_min, f_max = F.frequency_bounds(g, f)
-    f_start = F.start_frequency(g, f_min)
-    lo, hi = F.frequency_slice(f, f_start, f_min, f_max)
+    lo, hi = F.frequency_slice(f, F.start_frequency(g, f_min), f_min, f_max)
     bins = lo:hi
     isempty(bins) && return bins, nothing
-    # Only coefficient preparation indexes scalar tables (PhenomD QNM splines).
-    k = @allowscalar F.build_kernel(f, p, g, f_start, f_max)
-    frequencies = collect(f[bins]) .+ zero(p.mass_1)
+    k = F.build_kernel(f, p, g, f_max)
+    frequencies = collect(f[bins]) .+ zero(p.values.mass_1)
     return bins, samples(k, frequencies, bins)
 end
 
@@ -45,7 +43,7 @@ end
 function F.write_polarizations!(h::TracedRArray, f, p, g)
     bins, values = evaluate(f, p, g)
     isempty(bins) && return h
-    c = cos(p.inclination)
+    c = cos(p.values.theta_jn)
     phase = imag.(values)
     strain = real.(values) .* complex.(cos.(phase), sin.(phase))
     h[bins, 1] = strain .* ((1 + c * c) / 2)

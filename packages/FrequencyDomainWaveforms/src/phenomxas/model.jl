@@ -310,12 +310,6 @@ function phenomxas_amplitude(a, f, f13 = cbrt(f))
     end
 end
 
-function phenomxas_model(m1in, m2in, chi1in, chi2in, fref, phase)
-    m1, m2, chi1, chi2 = m1in, m2in, chi1in, chi2in
-    r = xas_remnant(m1, m2, chi1, chi2)
-    return phenomxas_model(r, m1 + m2, chi1, chi2, fref, phase)
-end
-
 function phenomxas_model(r::NamedTuple, M, chi1, chi2, fref, phase)
     amplitude = xas_amplitude_coefficients(r, chi1, chi2)
     phase_coefficients = xas_phase_coefficients(r, chi1, chi2)
@@ -346,15 +340,38 @@ end
     k.cutoff,
 )
 
-# IMRPhenomXAS kernel preparation: zero outside `[f_start, f_max]` and above the inclusive
-# cutoff `0.3 / M_sec`. Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{<:Real}, p, g::IMRPhenomXAS, f_start, f_max)
-    f_ref = phenom_reference_frequency(g, f_start)
-    model = phenomxas_model(p.mass_1, p.mass_2, p.chi_1, p.chi_2, f_ref, p.phase)
+# Remnant quantities of a source inside the range of the PhenomXAS fits. The mass-ratio bound
+# compares with the next float, so that dual numbers at the bound pass.
+function checked_xas_remnant(p)
+    require(
+        p.mass_1 / p.mass_2 < nextfloat(1000.0),
+        "PhenomXAS requires mass_1 / mass_2 <= 1000",
+    )
+    r = xas_remnant(p.mass_1, p.mass_2, p.chi_1, p.chi_2)
+    require(
+        (abs(r.a) < 1) & (0 < r.Erad) & (r.Erad < 1) & (r.f_meco <= r.f_isco),
+        "invalid remnant or MECO/ISCO frequencies",
+    )
+    return r
+end
+
+xas_norm(amp0, eta) = amp0 * sqrt(2 * eta / 3) * Float64(π)^(-1 / 6)
+
+# Coefficients of IMRPhenomXAS, all independent of the grid, with its inclusive intrinsic cutoff
+# `0.3 / M_sec`.
+function prepare_model(p, g::IMRPhenomXAS)
+    r = checked_xas_remnant(p)
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
+    M = p.mass_1 + p.mass_2
+    coefficients = phenomxas_model(r, M, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(p.mass_1, p.mass_2, p.luminosity_distance)
-    norm = amp0 * sqrt(2model.r.eta / 3) * Float64(π)^(-1 / 6)
-    cutoff = 0.3 / model.M_sec
-    return PhenomXASKernel(model, norm, cutoff)
+    norm = xas_norm(amp0, r.eta)
+    f_cut = 0.3 / coefficients.M_sec
+    return (; coefficients, norm, f_cut)
+end
+
+function build_kernel(::AbstractRange{<:Real}, p, ::IMRPhenomXAS, f_max)
+    return PhenomXASKernel(p.model.coefficients, p.model.norm, p.model.f_cut)
 end
 
 # Scalar evaluation at a positive frequency in Hz, using coefficients prepared once per
@@ -370,20 +387,4 @@ function phenomxas_sample(frequency, model, norm)
     amp = norm * phenomxas_amplitude(model.amplitude, Mf, f13)
     phi = phenomxas_phase(model.phase, Mf, f13) + model.linb * Mf + model.phiref
     return canonical_amplitude_phase(amp, phi)
-end
-
-function check_waveform_inputs(g::IMRPhenomXAS, delta_f, params::NamedTuple, f_start, f_max)
-    (delta_f > 0 && f_start > 0 && f_max > f_start && g.reference_frequency >= 0) ||
-        throw(ArgumentError("invalid frequency bounds for IMRPhenomXAS"))
-    check_phenom_parameters(params)
-    params.mass_1 >= params.mass_2 ||
-        throw(ArgumentError("IMRPhenomXAS requires mass_1 ≥ mass_2"))
-    params.mass_1 / params.mass_2 <= 1000 ||
-        throw(ArgumentError("IMRPhenomXAS requires mass ratio <= 1000"))
-    r = xas_remnant(params.mass_1, params.mass_2, params.chi_1, params.chi_2)
-    (abs(r.a) < 1 && 0 < r.Erad < 1 && r.f_meco <= r.f_isco) ||
-        throw(ArgumentError("invalid remnant or MECO/ISCO frequencies"))
-    0.3 / ((params.mass_1 + params.mass_2) * MTSUN_SI) > f_start ||
-        throw(ArgumentError("XAS cutoff must exceed the starting frequency"))
-    return nothing
 end

@@ -148,6 +148,35 @@ end
     end
 end
 
+@testitem "Precessing ForwardDiff at parameter bounds" setup = [
+    Common,
+    Setup_parameters,
+] begin
+    fixed = (; luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
+    aligned = (:mass_1, :mass_2, :chi_1, :chi_2)
+    precessing = (:mass_1, :mass_2, :a_1, :a_2, :tilt_1, :tilt_2)
+    for g in (IMRPhenomXP(), IMRPhenomXPHM())
+        for (names, x) in (
+                (aligned, [30.0, 30.0, 0.0, 0.0]),
+                (aligned, [36.0, 29.0, 0.3, -0.2]),
+                (aligned, [1000.0, 1.0, 0.0, 0.0]),
+                (precessing, [30.0, 30.0, 0.0, 0.0, 0.0, 0.0]),
+                (precessing, [30.0, 30.0, 0.0, 0.0, 0.7, 1.9]),
+                (precessing, [36.0, 29.0, 0.3, 0.2, 0.0, Float64(π)]),
+                (precessing, [30.0, 30.0, 0.3, 0.2, 0.7, 1.9]),
+            )
+            function power(y)
+                p = merge(NamedTuple{names}(Tuple(y)), fixed)
+                return 1.0e44 * sum(abs2, hphc(F, p, g))
+            end
+            # Partials of either sign must not reject a valid source.
+            for sign in (1, -1)
+                @test all(isfinite, ForwardDiff.gradient(y -> power(sign .* y), sign .* x))
+            end
+        end
+    end
+end
+
 @testitem "CBCParameters ForwardDiff" setup = [Common, Setup_parameters] begin
     g = IMRPhenomD(; minimum_frequency = 20.0)
     function typed_power(x)

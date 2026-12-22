@@ -239,64 +239,117 @@ end
     for G in (IMRPhenomXP, IMRPhenomXPHM)
         @testset "$G" begin
             g = G()
-            @test validate_parameters(fp, binary, g) === nothing
             @test spin_support(g) === :precessing
             @test is_differentiable(g)
-            @test hphc(fp, CBCParameters(binary), g) ≈ hphc(fp, binary, g) rtol = 1.0e-10
+            prepared = waveform_parameters(g, binary)
+            @test isconcretetype(typeof(prepared)) && !ismutabletype(typeof(prepared))
+            h = @inferred hphc(fp, prepared, g)
+            @test any(!iszero, h)
+            @test hphc(fp, CBCParameters(binary), g) == h
             bad(; kwargs...) = merge(binary, NamedTuple(kwargs))
-            @test_throws ArgumentError validate_parameters(fp, bad(lambda_1 = 1.0), g)
-            @test_throws ArgumentError validate_parameters(fp, bad(eccentricity = 0.1), g)
-            @test_throws ArgumentError validate_parameters(fp, bad(unknown = 1.0), g)
-            @test_throws ArgumentError validate_parameters(
-                fp,
-                Base.structdiff(binary, NamedTuple{(:theta_jn,)}(binary)),
-                g,
-            )
-            @test_throws ArgumentError validate_parameters(fp, bad(a_1 = 1.2), g)
-            @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = 20.0), g)
-            @test_throws ArgumentError validate_parameters(fp, bad(mass_2 = 0.0), g)
-            @test_throws ArgumentError validate_parameters(
-                fp,
-                bad(mass_1 = 2.5e4, mass_2 = 24.0),
-                g,
-            )
-            @test_throws ArgumentError validate_parameters(
-                fp,
-                bad(luminosity_distance = 0.0),
-                g,
-            )
-            @test_throws ArgumentError validate_parameters(
-                fp,
-                bad(luminosity_distance = -1.0),
-                g,
-            )
-            for key in (:mass_1, :a_1, :tilt_1, :theta_jn, :phi_jl)
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    bad(; NamedTuple{(key,)}((NaN,))...),
-                    g,
+            # Keys that do not describe the source are ignored, and zero tides and eccentricity drop.
+            harmless = bad(unknown = 1.0, lambda_1 = 0.0, eccentricity = 0.0)
+            @test hphc(fp, harmless, g) == h
+
+            # Preparation rejects the source before there is a grid.
+            for p in (
+                    bad(lambda_1 = 1.0),
+                    bad(eccentricity = 0.1),
+                    Base.structdiff(binary, NamedTuple{(:theta_jn,)}(binary)),
+                    bad(a_1 = 1.2),
+                    bad(a_1 = -0.1),
+                    bad(mass_1 = 20.0),
+                    bad(mass_2 = 0.0),
+                    bad(mass_1 = 2.5e4, mass_2 = 24.0),
+                    bad(luminosity_distance = 0.0),
+                    bad(luminosity_distance = -1.0),
+                    bad(mass_1 = Inf),
                 )
+                @test_throws ArgumentError waveform_parameters(g, p)
+                @test_throws ArgumentError hphc(fp, p, g)
             end
-            @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = Inf), g)
-            @test_throws ArgumentError validate_parameters(0.0:1.0:0.0, binary, g)
-            @test_throws ArgumentError validate_parameters(0.0:-1.0:-5.0, binary, g)
-            @test_throws ArgumentError validate_parameters(-1.0:1.0:10.0, binary, g)
-            @test_throws ArgumentError validate_parameters(0.0:1.0:10.0, binary, g)
-            @test_throws ArgumentError validate_parameters(
-                fp,
-                CBCParameters(CBCParameters(binary); tides = Tides(1.0, 1.0)),
-                g,
+            for key in (:mass_1, :a_1, :tilt_1, :theta_jn, :phi_jl)
+                p = bad(; NamedTuple{(key,)}((NaN,))...)
+                @test_throws ArgumentError waveform_parameters(g, p)
+            end
+            source = CBCParameters(binary)
+            for p in (
+                    CBCParameters(source; tides = Tides(1.0, 1.0)),
+                    CBCParameters(source; orbit = Eccentric(0.1)),
+                )
+                @test_throws ArgumentError waveform_parameters(g, p)
+            end
+            @test any(!iszero, hphc(fp, bad(mass_1 = 1000.0, mass_2 = 1.0), g))
+
+            # Every form rejects a bad grid.
+            for p in (binary, source, prepared), f in (
+                    0.0:1.0:0.0,
+                    0.0:-1.0:-5.0,
+                    -1.0:1.0:10.0,
+                )
+                @test_throws ArgumentError hphc(f, p, g)
+            end
+
+            # Aligned spins agree in both conventions.
+            aligned = Base.structdiff(
+                binary,
+                NamedTuple{(:a_1, :a_2, :tilt_1, :tilt_2, :phi_12, :phi_jl)}(binary),
             )
+            signed = merge(aligned, (; chi_1 = 0.5, chi_2 = -0.3))
+            tilted = merge(
+                aligned,
+                (; a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π)),
+            )
+            @test hphc(fp, signed, g) == hphc(fp, tilted, g)
+
+            # A zero reference frequency selects the minimum frequency.
+            fallback = G(; reference_frequency = 0.0, minimum_frequency = 25.0)
+            explicit = G(; reference_frequency = 25.0, minimum_frequency = 25.0)
+            @test hphc(fp, binary, fallback) == hphc(fp, binary, explicit)
+            @test hphc(fp, binary, fallback) !=
+                hphc(fp, binary, G(; reference_frequency = 50.0, minimum_frequency = 25.0))
+
             # Degenerate configurations remain finite.
             for p in (
                     merge(binary, (; a_1 = 0.0, a_2 = 0.0)),
                     merge(binary, (; mass_2 = 36.0)),
+                    merge(binary, (; mass_2 = 36.0 * (1 + 4 * eps()))),
                     merge(binary, (; theta_jn = 0.0)),
                 )
-                @test validate_parameters(fp, p, g) === nothing
                 @test all(isfinite, hphc(fp, p, g))
             end
         end
+    end
+end
+
+@testitem "precessing cutoff" setup = [Common] begin
+    binary = (
+        mass_1 = 180.0,
+        mass_2 = 120.0,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+        a_1 = 0.6,
+        a_2 = 0.4,
+        tilt_1 = 0.7,
+        tilt_2 = 1.9,
+        phi_12 = 1.1,
+        phi_jl = 2.5,
+    )
+    # The cutoff of a binary this heavy lies below the 20 Hz starting frequency.
+    heavy = merge(binary, (; mass_1 = 5000.0, mass_2 = 5000.0))
+    f = 0.0:1.0:512.0
+    for g in (IMRPhenomXP(), IMRPhenomXPHM())
+        for p in (heavy, CBCParameters(heavy), waveform_parameters(g, heavy))
+            @test_throws ArgumentError hphc(f, p, g)
+            h = fill(complex(NaN, NaN), length(f), 2)
+            @test_throws ArgumentError hphc!(h, f, p, g)
+            @test all(isnan, h)
+        end
+        # A grid above the cutoff misses the band.
+        prepared = waveform_parameters(g, binary)
+        @test any(!iszero, hphc(f, prepared, g))
+        @test all(iszero, hphc(300.0:1.0:400.0, prepared, g))
     end
 end
 

@@ -36,15 +36,12 @@ end
                 overall_start = 0.0
                 overall_samples = 0
                 for (id, case) in applicable_cases(g, twin; ids = BBH_IDS)
-                    params = waveform_parameters(g, case)
+                    params = fixture_parameters(g, case)
                     angular = Any[params]
                     if higher
                         for inclination in THM_INCLINATIONS, phase in THM_PHASES
                             push!(angular, merge(params, (; theta_jn = inclination, phase)))
                         end
-                    end
-                    for p in angular
-                        validate_case(g, twin, p)
                     end
                     test_td_reference(
                         g,

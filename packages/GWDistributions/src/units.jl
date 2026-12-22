@@ -3,6 +3,7 @@ using DynamicQuantities:
     AbstractQuantity,
     AbstractRealQuantity,
     AbstractSymbolicDimensions,
+    UnionAbstractQuantity,
     dimension,
     uconvert,
     ustrip
@@ -10,6 +11,7 @@ using DynamicQuantities:
 # Internal units, which are also the units assumed for plain numbers.
 const _MASS_UNIT = us"Constants.M_sun"
 const _DELAY_UNIT = us"Gyr"
+const _RATE_UNIT = us"Constants.Gpc^-3 * yr^-1"
 
 # `RealQuantity` is already a `Real`; `Quantity` is only a `Number`.
 const _RealOrQuantity = Union{Real, AbstractQuantity}
@@ -31,3 +33,6 @@ function _to_unit(x::Union{AbstractQuantity, AbstractRealQuantity}, unit)
     end
     return ustrip(uconvert(unit, x))
 end
+
+_is_quantity(x) = false
+_is_quantity(::UnionAbstractQuantity) = true

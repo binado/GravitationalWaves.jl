@@ -56,10 +56,23 @@ end
 
 """
     MadauDickinsonSourceFrame(; γ, κ, zpeak, R₀)
+    MadauDickinsonSourceFrame(γ, κ, zpeak, R₀)
 
-Madau–Dickinson source frame, including the local merger rate `R₀` in Gpc⁻³ yr⁻¹.
+Madau–Dickinson source frame, including the local merger rate `R₀`. `R₀` is a plain number
+in Gpc⁻³ yr⁻¹ or a DynamicQuantities quantity with the same dimensions, converted once here
+and stored as a plain number. Other dimensions throw a `DimensionError`.
 [`source_frame_distribution`](@ref) is `(1e-9 · R₀ / yr) · ψ(z)` in events s⁻¹ Mpc⁻³,
 so a detector-frame table built from it has an events/sec [`normalizer`](@ref).
+
+These calls are equivalent:
+
+    MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀ = 17.0)
+
+    using DynamicQuantities
+    R₀ = 17.0us"Constants.Gpc^-3 * yr^-1"
+    MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀)
+
+Rates in other units and expanded inputs (`u"..."`) can round in the last digit.
 """
 struct MadauDickinsonSourceFrame{Tγ <: Real, Tκ <: Real, Tzpeak <: Real, TR₀ <: Real} <:
     AbstractSourceFrame
@@ -67,10 +80,24 @@ struct MadauDickinsonSourceFrame{Tγ <: Real, Tκ <: Real, Tzpeak <: Real, TR₀
     κ::Tκ
     zpeak::Tzpeak
     R₀::TR₀
+    function MadauDickinsonSourceFrame{Tγ, Tκ, Tzpeak, TR₀}(γ, κ, zpeak, R₀) where {Tγ <:
+        Real, Tκ <: Real, Tzpeak <: Real, TR₀ <: Real}
+        return new{Tγ, Tκ, Tzpeak, TR₀}(γ, κ, zpeak, _to_unit(R₀, _RATE_UNIT))
+    end
 end
 
-function MadauDickinsonSourceFrame(; γ::Real, κ::Real, zpeak::Real, R₀::Real)
-    γp, κp, zpeakp, R₀p = promote(γ, κ, zpeak, R₀)
+function MadauDickinsonSourceFrame(γ::Real, κ::Real, zpeak::Real, R₀::_RealOrQuantity)
+    rate = _to_unit(R₀, _RATE_UNIT)
+    return MadauDickinsonSourceFrame{typeof(γ), typeof(κ), typeof(zpeak), typeof(rate)}(
+        γ,
+        κ,
+        zpeak,
+        rate,
+    )
+end
+
+function MadauDickinsonSourceFrame(; γ::Real, κ::Real, zpeak::Real, R₀::_RealOrQuantity)
+    γp, κp, zpeakp, R₀p = promote(γ, κ, zpeak, _to_unit(R₀, _RATE_UNIT))
     return MadauDickinsonSourceFrame(γp, κp, zpeakp, R₀p)
 end
 
@@ -91,15 +118,25 @@ function source_frame_distribution(model::MadauDickinsonSourceFrame, z::Real)
     return (1.0e-9 * model.R₀ / JULIAN_YEAR_SEC) * shape
 end
 
-# Adapts the `params` NamedTuple to `madau_dickinson_rate`.
+# Adapts the `params` NamedTuple to `madau_dickinson_rate`, converting the amplitude of the
+# tuple it is given.
 function _madau_dickinson_source_frame(z, params)
-    return madau_dickinson_rate(
-        z,
-        params.γ,
-        params.κ,
-        params.z_peak,
-        get(params, :local_merger_rate, 1.0),
-    )
+    prepared_rate = _prepare_rate(_madau_dickinson_source_frame, params)
+    return prepared_rate(z, params)
+end
+
+# The Madau–Dickinson rate with its amplitude already converted to Gpc⁻³ yr⁻¹.
+struct _PreparedMadauDickinsonRate{T <: Real}
+    local_merger_rate::T
+end
+
+function _prepare_rate(::typeof(_madau_dickinson_source_frame), params)
+    amplitude = _to_unit(get(params, :local_merger_rate, 1.0), _RATE_UNIT)
+    return _PreparedMadauDickinsonRate(amplitude)
+end
+
+function (p::_PreparedMadauDickinsonRate)(z, params)
+    return madau_dickinson_rate(z, params.γ, params.κ, params.z_peak, p.local_merger_rate)
 end
 
 """
@@ -107,7 +144,17 @@ end
         maximum_redshift = 10.0, n_grid = 1000)
 
 [`RedshiftDistribution`](@ref) for a Madau–Dickinson merger rate. `params` carries `γ`,
-`κ`, `z_peak` and optionally `local_merger_rate`, on top of the cosmology keys.
+`κ`, `z_peak` and optionally `local_merger_rate` (default 1), on top of the cosmology keys.
+
+`local_merger_rate` is a plain number in Gpc⁻³ yr⁻¹ or a DynamicQuantities quantity with the
+same dimensions; other dimensions throw a `DimensionError`. It is converted once per table,
+the distribution keeps `params` as given, and every result is a plain number. These
+amplitudes are equivalent, up to rounding in the last digit:
+
+    using DynamicQuantities
+    local_merger_rate = 17.0
+    local_merger_rate = 17.0us"Constants.Gpc^-3 * yr^-1"
+    local_merger_rate = 17.0e-9us"Constants.Mpc^-3 * yr^-1"
 """
 function madau_dickinson_redshift_distribution(; params::NamedTuple, kwargs...)
     return RedshiftDistribution(;
@@ -125,7 +172,9 @@ const MadauDickinsonRedshiftDistribution = madau_dickinson_redshift_distribution
         maximum_redshift = 10.0, n_grid = 1000)
 
 Mergers delayed from a Madau–Dickinson *formation* rate; `local_merger_rate` stays the
-merger rate at `z = 0`. See [`TimeDelayedRedshiftDistribution`](@ref).
+merger rate at `z = 0`, given as a plain number in Gpc⁻³ yr⁻¹ or as a quantity, for example
+`17.0us"Constants.Gpc^-3 * yr^-1"`. See [`madau_dickinson_redshift_distribution`](@ref) and
+[`TimeDelayedRedshiftDistribution`](@ref).
 """
 function madau_dickinson_time_delayed_redshift_distribution(;
     params::NamedTuple,

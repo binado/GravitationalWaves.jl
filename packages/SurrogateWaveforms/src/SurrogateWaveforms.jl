@@ -16,7 +16,17 @@ module SurrogateWaveforms
 using StaticArrays: SVector
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
-import AbstractWaveforms: spherical_modes
+import AbstractWaveforms: spherical_modes, waveform_parameters
+using GWSourceParameters:
+    AlignedSpins,
+    CBCParameters,
+    NoTides,
+    PrecessingSpins,
+    QuasiCircular,
+    is_aligned,
+    require,
+    source_parameters,
+    spins_to_lal_frame
 
 public NaturalCubicSpline,
     spline_eval,
@@ -47,6 +57,7 @@ include("fits.jl")
 include("coorbital.jl")
 include("dynamics.jl")
 include("precessing.jl")
+include("parameters.jl")
 include("data.jl")
 
 end

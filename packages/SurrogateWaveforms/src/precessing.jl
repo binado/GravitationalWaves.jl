@@ -274,7 +274,8 @@ const PARSEC = 3.085677581491367e+16
 Time-domain waveform generator around a [`PrecessingSurrogate`](@ref): the settings that are
 fixed across draws. `f_ref` and `f_low` are the reference and starting frequencies of the
 (2, 2) mode in Hz (`f_low = 0` returns the whole surrogate); the reference epoch is where the
-coprecessing-frame orbital frequency equals `f_ref / 2`.
+coprecessing-frame orbital frequency equals `f_ref / 2`. Precessing binaries need `f_ref > 0`;
+`f_ref = 0` refers aligned spins to the start of the model.
 """
 struct PrecessingGenerator{S <: PrecessingSurrogate} <:
     HigherModesWaveformGenerator{TimeDomain}
@@ -300,50 +301,53 @@ end
     spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
     spherical_modes(params, generator; dt = nothing) -> (; t, mode_indices, modes)
 
-Inertial-frame modes in SI units (seconds, strain) of the binary `params`, a named tuple
-with `total_mass` (solar masses), `luminosity_distance` (Mpc), `mass_ratio` (`q >= 1`),
-`spin_1`, `spin_2` (3-vectors in the LAL source frame at the reference epoch), `inclination`
-(angle between the orbital angular momentum at the reference epoch and the line of sight) and
-`phi_ref`; optional `init_orbphase` and `init_quat`. Time is zero at the peak of the waveform.
-Pass the times `t` (s), or sample the model span with the step `dt` (s); the default `dt = nothing`
-keeps the native, irregular model grid.
-Modes exclude `inclination` and `phi_ref`. The source frame is the LAL source frame at the
-reference epoch, with optional `init_orbphase` and `init_quat` fixing the initial frame.
-Polarizations use shared assembly at `(inclination, π/2 - phi_ref)` through
-`AbstractWaveforms.hphc`. Both uniform times and the model span
-`hphc(params, generator; dt)` give a TimeSeries. The matrix form
-`AbstractWaveforms.polarizations(times, params, generator)` returns a matrix on irregular times.
+Inertial-frame modes in SI units (seconds, strain) of the binary `params`: a named tuple with
+bilby's names, a `CBCParameters`, or the value `waveform_parameters(generator, params)` returns.
+Spins refer to the reference frequency of the generator. Precessing spins need `f_ref > 0`; aligned
+spins also accept `f_ref = 0`, the start of the model. Tides and eccentricity must be zero.
+
+Time is zero at the peak of the waveform. Pass the times `t` (s), or sample the model span with
+the step `dt` (s); the default `dt = nothing` keeps the native, irregular model grid.
+
+The modes are given in the LAL source frame at the reference epoch: `z` along the orbital angular
+momentum, `x` from the lighter to the heavier hole. The polarizations are their sum at
+`(iota, π/2 - phase)`, where `iota` is the angle between the orbital angular momentum and the line
+of sight. For aligned spins `iota = theta_jn` and the modes do not depend on `theta_jn` or `phase`.
+For precessing spins they do: bilby's spin angles are relative to the total angular momentum and
+the line of sight, so changing `theta_jn` or `phase` changes the Cartesian spins.
+
+Uniform times and the model span `hphc(params, generator; dt)` give a TimeSeries. The matrix form
+`AbstractWaveforms.polarizations(times, params, generator)` accepts irregular times.
 """
-spherical_modes(
-    t::AbstractVector{<:Real},
-    params::NamedTuple,
-    g::PrecessingGenerator,
-) = physical_modes(params, g; times = t)
-spherical_modes(params::NamedTuple, g::PrecessingGenerator; dt = nothing) = physical_modes(
-    params,
+spherical_modes(t::AbstractVector{<:Real}, params, g::PrecessingGenerator) = physical_modes(
+    waveform_parameters(g, params).values,
+    g;
+    times = t,
+)
+spherical_modes(params, g::PrecessingGenerator; dt = nothing) = physical_modes(
+    waveform_parameters(g, params).values,
     g;
     dt,
 )
 
-function physical_modes(params, g; dt = nothing, times = nothing)
-    M = params.total_mass
+# `values` are the prepared kernel inputs; the time and strain scales are applied here only.
+function physical_modes(values, g; dt = nothing, times = nothing)
+    M = values.total_mass
     t_scale = MSUN_IN_SECONDS * M
     amp_scale = M *
         MSUN_IN_SECONDS *
         SPEED_OF_LIGHT /
-        (1.0e6 * params.luminosity_distance * PARSEC)
+        (1.0e6 * values.luminosity_distance * PARSEC)
     r = inertial_modes(
         g.surrogate,
-        params.mass_ratio,
-        params.spin_1,
-        params.spin_2;
+        values.mass_ratio,
+        values.spin_1,
+        values.spin_2;
         ell_max = g.ell_max,
         f_ref = g.f_ref * t_scale,
         f_low = g.f_low * t_scale,
         dt = dt === nothing ? nothing : dt / t_scale,
         times = times === nothing ? nothing : times ./ t_scale,
-        init_orbphase = get(params, :init_orbphase, 0.0),
-        init_quat = get(params, :init_quat, (1.0, 0.0, 0.0, 0.0)),
     )
     mode_indices = Tuple((l, m) for l in 2:g.ell_max for m in (-l):l)
     # inertial_modes returns a fresh owned matrix; scale it without another mode-sized buffer.
@@ -362,7 +366,3 @@ AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true
-AbstractWaveforms.mode_angles(params, ::PrecessingGenerator) = (
-    params.inclination,
-    oftype(float(params.phi_ref), π) / 2 - params.phi_ref,
-)

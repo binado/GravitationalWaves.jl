@@ -8,7 +8,6 @@ using TestItems
 end
 
 @testitem "reference (bilby)" tags = [:reference] setup = [Common, Setup_reference] begin
-    LW = LALWaveforms
     root = normpath((@__DIR__), "..", "..", "..")
     spec = JSON.parsefile(joinpath(root, "python", "cases.json"))
     refdir = joinpath(root, "reference")
@@ -55,9 +54,9 @@ end
             @test isapprox(h[:, 1], ref["plus"]; rtol)
             @test isapprox(h[:, 2], ref["cross"]; rtol)
 
-            fref = get(kw, :reference_frequency, 50.0)
-            s = LW.bilby_to_lalsimulation_spins(LW.bilby_parameters(params), fref)
-            @test collect(values(s)) ≈ ref["spins"] atol = 1.0e-14
+            p = waveform_parameters(settings, params)
+            spins = [p.iota, p.s1x, p.s1y, p.s1z, p.s2x, p.s2y, p.s2z]
+            @test spins ≈ ref["spins"] atol = 1.0e-14
         end
     end
 end

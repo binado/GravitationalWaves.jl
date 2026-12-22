@@ -204,11 +204,7 @@ end
         params = (mass_1 = 30.0, mass_2 = 30.0),
         f = 0:0.5:100,
     )
-    @test_throws "unknown parameter" validate_parameters(
-        collect(0:0.5:100),
-        (; unknown = 1),
-        Dummy(nothing),
-    )
+    @test_throws "unknown parameter" waveform_parameters(Dummy(nothing), (; unknown = 1))
 end
 
 @testitem "bounded generator contract" setup = [Common] begin

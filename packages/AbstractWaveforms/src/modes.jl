@@ -4,9 +4,10 @@
 Generator that provides [`spherical_modes`](@ref) in domain `D` and inherits
 [`polarizations`](@ref), H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of
 [`mode_angles`](@ref).
-The inherited methods take `NamedTuple` parameters; a backend that accepts other types forwards
-them. Labels and matrix dimensions are assumed to satisfy the `spherical_modes` contract and are
-not revalidated. Backends document their frame and reference phase.
+The inherited methods accept whatever [`waveform_parameters`](@ref) accepts, prepare once, and
+pass the prepared value to `spherical_modes` and `mode_angles`. Labels and matrix dimensions are
+assumed to satisfy the `spherical_modes` contract and are not revalidated. Backends document
+their frame and reference phase.
 """
 abstract type HigherModesWaveformGenerator{D <: AbstractDomain} <:
     AbstractWaveformGenerator{D} end
@@ -43,12 +44,14 @@ function spherical_modes end
     mode_angles(params, generator) -> (theta, phi)
 
 Observer angles in the mode frame. Defaults to `(params.theta_jn, 0)`; the reference
-phase is included in the modes. Backends may override this convention.
+phase is included in the modes. Backends may override this convention, and must do so when their
+prepared parameters have no `theta_jn` property. Aligned-spin quadrupole assembly uses `theta`
+as the inclination and ignores `phi`.
 """
-mode_angles(params, ::HigherModesWaveformGenerator) = (
-    params.theta_jn,
-    zero(params.theta_jn),
-)
+mode_angles(
+    params,
+    ::Union{HigherModesWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator},
+) = (params.theta_jn, zero(params.theta_jn))
 
 """
     mode_sum(modes, mode_indices, theta, phi)
@@ -78,14 +81,15 @@ end
 
 function polarizations(
     t::AbstractVector{<:Real},
-    params::NamedTuple,
+    params,
     g::HigherModesWaveformGenerator{TimeDomain},
 )
     t isa Union{TimeSeries, FrequencySeries} &&
         throw(ArgumentError(
             "polarizations expects raw time coordinates; pass times(series)",
         ))
-    return assemble_td(spherical_modes(t, params, g), params, g)
+    p = waveform_parameters(g, params)
+    return assemble_td(spherical_modes(t, p, g), p, g)
 end
 
 function assemble_td(r, params, g)
@@ -94,11 +98,12 @@ function assemble_td(r, params, g)
     return hcat(real.(h), -imag.(h))
 end
 
-function hphc(params::NamedTuple, g::HigherModesWaveformGenerator{TimeDomain}; dt)
+function hphc(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
-    r = spherical_modes(params, g; dt)
+    p = waveform_parameters(g, params)
+    r = spherical_modes(p, g; dt)
     return TimeSeries(
-        assemble_td(r, params, g);
+        assemble_td(r, p, g);
         start_time = first(r.t),
         sampling_interval = dt,
         channels = (:plus, :cross),
@@ -107,11 +112,12 @@ end
 
 function polarizations(
     f::AbstractRange{<:Real},
-    params::NamedTuple,
+    params,
     g::HigherModesWaveformGenerator{FrequencyDomain},
 )
-    r = spherical_modes(f, params, g)
-    theta, phi = mode_angles(params, g)
+    p = waveform_parameters(g, params)
+    r = spherical_modes(f, p, g)
+    theta, phi = mode_angles(p, g)
     coefficients = mode_coefficients(r.mode_indices, theta, phi)
     hp = sum_modes(r.positive, coefficients)
     hn = sum_modes(r.negative, coefficients)

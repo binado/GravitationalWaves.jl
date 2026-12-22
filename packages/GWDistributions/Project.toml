@@ -4,6 +4,7 @@ version = "0.4.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
+DynamicQuantities = "06fc5a27-2a28-4c7c-a15d-362465fb6821"
 Hubble = "2d447719-857e-46c1-9a42-11db63d1a3c6"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
@@ -16,6 +17,7 @@ Hubble = {url = "https://github.com/binado/Hubble.jl", rev = "714fcc2921169170c3
 TestItems = "1"
 TestItemRunner = "1"
 Aqua = "0.8"
+DynamicQuantities = "1.14"
 Hubble = "0.6"
 Distributions = "0.25.125"
 FastGaussQuadrature = "1"

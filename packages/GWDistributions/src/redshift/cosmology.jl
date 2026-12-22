@@ -1,4 +1,32 @@
-using Hubble: AbstractCosmology, E, FlatLCDM, H₀, age, Ωₘ
+using DynamicQuantities: AbstractQuantity, AbstractRealQuantity, ustrip
+using Hubble: AbstractCosmology, E, FlatLCDM, H₀, age, cosmology, Ωₘ
+
+const _Quantities = Union{AbstractQuantity, AbstractRealQuantity}
+
+"""
+    _numeric_cosmology(params) -> AbstractCosmology
+
+`cosmology(params)` with a plain `H₀` in km/s/Mpc. Hubble converts a quantity `H₀` to that
+unit, and throws a `DynamicQuantities.DimensionError` unless it is an inverse time.
+"""
+function _numeric_cosmology(params::NamedTuple)
+    c = cosmology(params)
+    return _numeric_cosmology(H₀(c), c, params)
+end
+
+_numeric_cosmology(_, c::AbstractCosmology, ::NamedTuple) = c
+
+function _numeric_cosmology(h::_Quantities, ::AbstractCosmology, params::NamedTuple)
+    return cosmology(merge(params, (; H₀ = ustrip(h))))
+end
+
+# `x` in `units` when the caller's `H₀` is a quantity, else the plain number.
+_attach_units(x, units, _) = x
+_attach_units(x, units, ::_Quantities) = x * units
+
+# Only for Hubble results, which are already in the documented units.
+_strip_units(x) = x
+_strip_units(x::_Quantities) = ustrip(x)
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,

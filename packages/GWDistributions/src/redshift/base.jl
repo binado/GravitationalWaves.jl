@@ -1,5 +1,6 @@
 import Hubble
-using Hubble: cosmology, solve
+using DynamicQuantities: @us_str
+using Hubble: solve
 using Distributions
 using Random
 
@@ -78,7 +79,13 @@ the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 `params` is a `NamedTuple` holding the cosmology keys of Hubble (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus whatever `source_frame_distribution(z, params)` reads; the
 modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
-present. Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
+present. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
+inverse-time dimensions. A quantity gives [`luminosity_distance`](@ref),
+[`gw_luminosity_distance`](@ref) and [`differential_comoving_volume`](@ref) units; every
+other result, and the rate returned by `source_frame_distribution`, stays a plain number.
+The callback receives `params` as given.
+
+Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
 `CosmologySolution` from `solve` on this redshift grid. Between nodes they are
 interpolated linearly, and outside the grid they are clamped. Note that
 `minimum_redshift = 0` puts a zero-density node at the left edge, since `dV_c/dz`
@@ -107,7 +114,7 @@ function RedshiftDistribution(;
 )
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     # Grid-only: off-grid queries below interpolate these tabulated values.
-    sol = solve(cosmology(params); grid = z)
+    sol = solve(_numeric_cosmology(params); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
     rate = [source_frame_distribution(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc
@@ -167,11 +174,16 @@ Gpc⁻³ yr⁻¹.
 """
 total_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC
 
-"""Luminosity distance in Mpc at `z`, clamped outside the grid."""
-luminosity_distance(d::RedshiftDistribution, z::Real) = _interp(
-    z,
-    d.dist.x,
-    d.luminosity_distance_grid,
+"""
+    luminosity_distance(d, z)
+
+Luminosity distance in Mpc at `z`, clamped outside the grid. A quantity in symbolic Mpc when
+`d.params.H₀` is a quantity, else a plain number.
+"""
+luminosity_distance(d::RedshiftDistribution, z::Real) = _attach_units(
+    _interp(z, d.dist.x, d.luminosity_distance_grid),
+    us"Constants.Mpc",
+    d.params.H₀,
 )
 
 """
@@ -187,13 +199,23 @@ function distance_ratio(d::RedshiftDistribution, z::Real)
     return one(float(z))
 end
 
-"""Gravitational-wave luminosity distance in Mpc: [`luminosity_distance`](@ref) times [`distance_ratio`](@ref)."""
+"""
+    gw_luminosity_distance(d, z)
+
+Gravitational-wave luminosity distance in Mpc: [`luminosity_distance`](@ref) times
+[`distance_ratio`](@ref). Carries units when `luminosity_distance` does.
+"""
 gw_luminosity_distance(d::RedshiftDistribution, z::Real) = luminosity_distance(d, z) *
     distance_ratio(d, z)
 
-"""All-sky `dV_c/dz` in Mpc³ at `z`, clamped outside the grid."""
-differential_comoving_volume(d::RedshiftDistribution, z::Real) = _interp(
-    z,
-    d.dist.x,
-    d.differential_comoving_volume_grid,
+"""
+    differential_comoving_volume(d, z)
+
+All-sky `dV_c/dz` in Mpc³ at `z`, clamped outside the grid. A quantity in symbolic Mpc³ when
+`d.params.H₀` is a quantity, else a plain number.
+"""
+differential_comoving_volume(d::RedshiftDistribution, z::Real) = _attach_units(
+    _interp(z, d.dist.x, d.differential_comoving_volume_grid),
+    us"Constants.Mpc^3",
+    d.params.H₀,
 )

@@ -59,15 +59,47 @@ function _delayed_integral(
     return acc
 end
 
-function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
+# A `TimeDelayedMergerRate` with everything that does not depend on the merger redshift.
+# `rate` holds the prepared formation rate; `local_rate` is `ψ(0)` and `local_integral` is
+# the delay integral at `z = 0`, which together normalize to `R_m(0) = ψ(0)`.
+struct _PreparedTimeDelayedMergerRate{
+    R <: TimeDelayedMergerRate,
+    S <: CosmologySolution,
+    T,
+    L,
+    I,
+}
+    rate::R
+    sol::S
+    t_cut::T
+    local_rate::L
+    local_integral::I
+end
+
+function _prepare_rate(r::TimeDelayedMergerRate, params)
     c = ustrip(cosmology(params))
     # Only the age is needed, so no integrals are tabulated and the grid is a placeholder.
     sol = solve(c, BackgroundSolver(; distance = false, lookback = false); grid = [0.0])
     t_cut = lookback_time(c, r.maximum_formation_redshift)
-    local_rate = r.formation_rate(zero(float(z)), params)
-    return _delayed_integral(r, sol, t_cut, z, params) *
-        local_rate /
-        _delayed_integral(r, sol, t_cut, zero(float(z)), params)
+    rate = TimeDelayedMergerRate(
+        _prepare_rate(r.formation_rate, params),
+        r.delay,
+        r.gl_rule,
+        r.maximum_formation_redshift,
+    )
+    local_rate = rate.formation_rate(0.0, params)
+    local_integral = _delayed_integral(rate, sol, t_cut, 0.0, params)
+    return _PreparedTimeDelayedMergerRate(rate, sol, t_cut, local_rate, local_integral)
+end
+
+function (p::_PreparedTimeDelayedMergerRate)(z::Real, params::NamedTuple)
+    integral = _delayed_integral(p.rate, p.sol, p.t_cut, z, params)
+    return integral * p.local_rate / p.local_integral
+end
+
+function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
+    prepared_rate = _prepare_rate(r, params)
+    return prepared_rate(z, params)
 end
 
 """

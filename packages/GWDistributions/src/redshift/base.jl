@@ -64,6 +64,10 @@ Distributions.cdf(d::RedshiftInterpolatedDistribution, v::Real) = cdf(d.dist, v)
 Distributions.quantile(d::RedshiftInterpolatedDistribution, q::Real) = quantile(d.dist, q)
 Random.rand(rng::AbstractRNG, d::RedshiftInterpolatedDistribution) = rand(rng, d.dist)
 
+# Work that depends on `params` but not on `z`, done once before evaluating a rate at many
+# redshifts. The result is called as `(z, params)` with the same `params`.
+_prepare_rate(rate, params) = rate
+
 """
     RedshiftDistribution(; params, source_frame_distribution, minimum_redshift = 0.0,
                          maximum_redshift = 10.0, n_grid = 1000)
@@ -105,7 +109,8 @@ function RedshiftDistribution(;
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
-    rate = [source_frame_distribution(zi, params) for zi in z]
+    prepared_rate = _prepare_rate(source_frame_distribution, params)
+    rate = [prepared_rate(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc
     return RedshiftDistribution(
         source_frame_distribution,

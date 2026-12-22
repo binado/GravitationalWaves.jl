@@ -3,7 +3,7 @@ using TestItems
 @testsnippet Setup_conversion begin
     using AbstractWaveformsTests
 
-    using GWParameterConversion
+    using GWSourceParameters
     using Random
 end
 
@@ -69,7 +69,7 @@ end
             )
             f_ref = 10 + 90rand(rng)
             lal = LW.transform_precessing(LW.bilby_parameters(p), f_ref)
-            port = GWParameterConversion.spins_to_lal_frame(p, f_ref)
+            port = GWSourceParameters.spins_to_lal_frame(p, f_ref)
             worst = max(worst, maximum(abs, collect(values(lal)) .- collect(values(port))))
         end
         @test worst < 1.0e-12

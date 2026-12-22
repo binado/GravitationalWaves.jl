@@ -2,7 +2,7 @@ module TimeDomainWaveforms
 
 using StaticArrays: @SMatrix, SMatrix, SVector
 using LinearAlgebra: dot, lu
-using GWParameterConversion:
+using GWSourceParameters:
     AlignedSpins,
     CBCParameters,
     CBC_KEYS,

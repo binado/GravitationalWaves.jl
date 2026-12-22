@@ -10,8 +10,8 @@ projects = [
     "packages/GWMatchedFiltering",
     "packages/GWInference",
     "packages/GWNoise",
-    "packages/GWParameterConversion",
     "packages/GWSeries",
+    "packages/GWSourceParameters",
     "packages/LALWaveforms",
     "packages/SurrogateWaveforms",
 ]

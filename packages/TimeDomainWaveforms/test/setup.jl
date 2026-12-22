@@ -12,7 +12,7 @@ end
 
 @testsnippet Setup_contract begin
     using AbstractWaveformsTests
-    using GWParameterConversion
+    using GWSourceParameters
 
     const PARAMS = (
         mass_1 = 40.0,

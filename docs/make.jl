@@ -8,8 +8,8 @@ import GWDistributions
 import GWInference
 import GWMatchedFiltering
 import GWNoise
-import GWParameterConversion
 import GWSeries
+import GWSourceParameters
 import LALWaveforms
 import SurrogateWaveforms
 import TimeDomainWaveforms
@@ -27,7 +27,7 @@ makedocs(;
         LALWaveforms,
         SurrogateWaveforms,
         GWSeries,
-        GWParameterConversion,
+        GWSourceParameters,
         GWDetectors,
         GWNoise,
         GWMatchedFiltering,
@@ -59,7 +59,7 @@ makedocs(;
             "LALWaveforms" => "api/lal-waveforms.md",
             "SurrogateWaveforms" => "api/surrogate-waveforms.md",
             "GWSeries" => "api/gw-series.md",
-            "GWParameterConversion" => "api/gw-parameter-conversion.md",
+            "GWSourceParameters" => "api/gw-source-parameters.md",
             "GWDetectors" => "api/gw-detectors.md",
             "GWNoise" => "api/gw-noise.md",
             "GWMatchedFiltering" => "api/gw-matched-filtering.md",

@@ -12,7 +12,7 @@ using Pkg
 
 repo = "https://github.com/binado/GravitationalWaves.jl"
 Pkg.add([
-    PackageSpec(url = repo, subdir = "packages/GWParameterConversion"),
+    PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
     PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
     PackageSpec(url = repo, subdir = "packages/GWSeries"),

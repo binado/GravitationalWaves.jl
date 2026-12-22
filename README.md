@@ -15,7 +15,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native differentiable IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](packages/SurrogateWaveforms) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
-| [GWParameterConversion](packages/GWParameterConversion) | Dependency-free mass, spin, and frame conversions | GPL-2.0-or-later |
+| [GWSourceParameters](packages/GWSourceParameters) | Dependency-free mass, spin, and frame conversions | GPL-2.0-or-later |
 | [GWDetectors](packages/GWDetectors) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWDistributions](packages/GWDistributions) | Population distributions for masses, spins, orientations, and redshifts | MIT |
 | [GWSeries](packages/GWSeries) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
@@ -61,7 +61,7 @@ using Pkg
 
 repo = "https://github.com/binado/GravitationalWaves.jl"
 Pkg.add([
-    PackageSpec(url = repo, subdir = "packages/GWParameterConversion"),
+    PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
     PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
     PackageSpec(url = repo, subdir = "packages/GWSeries"),

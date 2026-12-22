@@ -58,7 +58,7 @@ jobs:
         if: matrix.package != 'GWInference' && matrix.package != 'GWDistributions' && matrix.package != 'AbstractWaveforms' && matrix.package != 'GWNoise' && matrix.package != 'GWSeries' && matrix.package != 'AbstractWaveformsTests' && matrix.package != 'SurrogateWaveforms'
         run: uv sync --project python --locked
       - name: Generate bilby reference fixtures
-        if: matrix.package == 'LALWaveforms' || matrix.package == 'GWParameterConversion'
+        if: matrix.package == 'LALWaveforms' || matrix.package == 'GWSourceParameters'
         run: uv run --project python python python/generate.py
       - name: Generate detector reference fixtures
         if: matrix.package == 'GWDetectors'

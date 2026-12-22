@@ -4,8 +4,8 @@ using TestItems
 # Evaluated afresh in each test item.
 @testsnippet Common begin
     using Test
-    using GWParameterConversion
-    using GWParameterConversion:
+    using GWSourceParameters
+    using GWSourceParameters:
         total_mass_and_mass_ratio_to_component_masses,
         chirp_mass_and_mass_ratio_to_component_masses,
         chirp_mass_and_mass_ratio_to_total_mass,

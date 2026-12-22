@@ -1,6 +1,6 @@
 # Parameters and Coordinates
 
-`GWParameterConversion` provides dependency-free conversions between gravitational-wave
+`GWSourceParameters` provides dependency-free conversions between gravitational-wave
 source parameters following bilby's names and conventions (`mass_1 ≥ mass_2`,
 `mass_ratio = mass_2 / mass_1 ≤ 1`).
 
@@ -11,7 +11,7 @@ source parameters following bilby's names and conventions (`mass_1 ≥ mass_2`,
 `InconsistentParametersError` when redundant inputs disagree:
 
 ```@example params
-using GWParameterConversion
+using GWSourceParameters
 
 convert_parameters((chirp_mass = 28.1, mass_ratio = 0.8, theta_jn = 0.4), (:mass_1, :mass_2))
 ```
@@ -31,7 +31,7 @@ using ChangesOfVariables: with_logabsdet_jacobian
 using InverseFunctions: inverse
 
 x = (; chirp_mass = 28.0, mass_ratio = 0.8)
-f = GWParameterConversion.chirp_mass_and_mass_ratio_to_component_masses
+f = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses
 y, ladj = with_logabsdet_jacobian(f, x)
 x_back = inverse(f)(y)
 (; y, ladj, x_back)

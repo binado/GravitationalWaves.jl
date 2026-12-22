@@ -8,17 +8,21 @@ using TestItems
 
     f = 0.0:0.25:512.0
     g = IMRPhenomD(; minimum_frequency = 20.0)
-    p = (;
+    # One joint sample supplies both the source and the sky position.
+    θ = (;
         mass_1 = 36.0,
         mass_2 = 29.0,
         luminosity_distance = 500.0,
         theta_jn = 0.4,
         phase = 1.3,
+        ra = 1.2,
+        dec = -0.4,
+        psi = 0.7,
+        geocent_time = 1126259462.25,
     )
-    sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
     t0 = 1126259460.0
-    pol = parent(hphc(f, p, g))
-    h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = t0)
+    pol = parent(hphc(f, θ, g))
+    h = project_fd(pol, θ, detectors.H1; frequencies = f, start_time = t0)
 
     S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
     noise = GaussianNoise(S, step(f))
@@ -31,8 +35,8 @@ using TestItems
 
     fill!(pol, ComplexF64(NaN, NaN))
     out = fill(ComplexF64(NaN, NaN), size(h))
-    @test hphc!(pol, f, p, g) === pol
-    project_fd!(out, pol, sky, detectors.H1; frequencies = f, start_time = t0)
+    @test hphc!(pol, f, waveform_parameters(g, θ), g) === pol
+    project_fd!(out, pol, θ, detectors.H1; frequencies = f, start_time = t0)
     @test out == h
     noise_buf = fill(ComplexF64(NaN, NaN), size(noise))
     @test rand!(Xoshiro(42), noise, noise_buf) === noise_buf

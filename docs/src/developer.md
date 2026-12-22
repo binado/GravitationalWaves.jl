@@ -49,7 +49,7 @@ prerequisite stages are available in General:
 | 3 | `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 | 3 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWSeries` |
 | 3 | `GWInference` | `AbstractWaveforms`, `GWDetectors`, `GWMatchedFiltering`, `GWSeries` |
-| 3 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms` |
+| 3 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 
 `GWDistributions` can be registered independently once General has a compatible `Hubble`
 `0.7.x` release. `SurrogatePyCallWaveforms` is a local reference adapter outside the

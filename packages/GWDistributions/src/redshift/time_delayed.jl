@@ -1,4 +1,5 @@
-using Hubble: AbstractCosmology, lookback_time
+using DynamicQuantities: ustrip
+using Hubble: AbstractCosmology, cosmology, lookback_time, redshift_at_lookback_time
 using Distributions
 using FastGaussQuadrature: gausslegendre
 
@@ -39,14 +40,14 @@ function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut
     )
     acc = zero(first(w) * r.formation_rate(zero(t_merger), params))
     for k in eachindex(u, w)
-        z_f = _redshift_at_lookback_time(c, t_merger + quantile(r.delay, u[k]))
+        z_f = redshift_at_lookback_time(c, t_merger + quantile(r.delay, u[k]))
         acc += w[k] * r.formation_rate(z_f, params)
     end
     return acc
 end
 
 function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
-    c::AbstractCosmology = _numeric_cosmology(params)
+    c::AbstractCosmology = ustrip(cosmology(params))
     t_cut = lookback_time(c, r.maximum_formation_redshift)
     local_rate = r.formation_rate(zero(float(z)), params)
     return _delayed_integral(r, c, t_cut, z, params) *

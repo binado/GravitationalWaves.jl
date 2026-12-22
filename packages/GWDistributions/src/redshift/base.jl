@@ -1,6 +1,6 @@
 import Hubble
-using DynamicQuantities: @us_str
-using Hubble: solve
+using DynamicQuantities: @us_str, ustrip
+using Hubble: cosmology, solve
 using Distributions
 using Random
 
@@ -114,7 +114,7 @@ function RedshiftDistribution(;
 )
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     # Grid-only: off-grid queries below interpolate these tabulated values.
-    sol = solve(_numeric_cosmology(params); grid = z)
+    sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
     rate = [source_frame_distribution(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc

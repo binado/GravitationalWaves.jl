@@ -238,11 +238,6 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
-    # The flat model inverts lookback time in closed form, the others by Newton iteration.
-    flat, others... = GWDistributions._numeric_cosmology.(_rq_symbolic.(_RQ_MODELS))
-    @test flat isa Hubble.FlatLCDM
-    @test all(c -> !(c isa Hubble.FlatLCDM), others)
-
     for plain_params in _RQ_MODELS
         for params in (_rq_symbolic(plain_params), _rq_expanded(plain_params))
             @test _rq_rate(0.0, params) ≈ params.local_merger_rate

@@ -60,8 +60,8 @@ td = madau_dickinson_time_delayed_redshift_distribution(;
 merger_rate(td, 0.0)     # == local_merger_rate
 ```
 
-Everything is differentiable with ForwardDiff: quadratures have a fixed order and the cosmology
-inversion uses a fixed iteration count.
+Everything is differentiable with ForwardDiff: quadratures have a fixed order, and Hubble's
+`redshift_at_lookback_time` supports dual numbers.
 
 ### Units
 

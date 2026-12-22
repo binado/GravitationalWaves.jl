@@ -1,3 +1,4 @@
+using DynamicQuantities: ustrip
 using Hubble: AbstractCosmology, comoving_volume_element
 
 """
@@ -38,7 +39,7 @@ function total_merger_rate(
     merger_rate::AbstractVector{<:Real},
     c::AbstractCosmology,
 )
-    volume = @. 4π * _strip_units(comoving_volume_element(c, z))
+    volume = @. 4π * comoving_volume_element(ustrip(c), z)
     return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
 end
 

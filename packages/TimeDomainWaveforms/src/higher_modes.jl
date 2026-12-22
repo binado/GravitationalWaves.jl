@@ -50,11 +50,18 @@ function harmonic_model(m, mode::Val{K}) where {K}
     return (; amp, w, offset, alpha, ring, d1, f.d2, f.d3)
 end
 
-function fill_harmonic!(modes, j, times, m, l, mode::Val{K}) where {K}
-    if isodd(K) && m.args[4] < 1.0e-10 && abs(m.chi1 - m.chi2) < 1.0e-10
-        return nothing
-    end
-    a = harmonic_model(m, mode)
+fill_harmonics!(modes, times, m, ::Tuple{}) = nothing
+function fill_harmonics!(modes, times, m, harmonics::NTuple{4, Any})
+    a1, a3, a4, a5 = harmonics
+    fill_harmonic!(modes, 3, times, m, a1, 2, Val(1))
+    fill_harmonic!(modes, 5, times, m, a3, 3, Val(3))
+    fill_harmonic!(modes, 7, times, m, a4, 4, Val(4))
+    fill_harmonic!(modes, 9, times, m, a5, 5, Val(5))
+    return nothing
+end
+
+fill_harmonic!(modes, j, times, m, ::Nothing, l, ::Val) = nothing
+function fill_harmonic!(modes, j, times, m, a, l, mode::Val{K}) where {K}
     reference = K / 2 * m.offset + rotation(mode)
     for i in eachindex(times)
         t = times[i] / m.seconds

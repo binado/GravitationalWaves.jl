@@ -7,6 +7,7 @@ using TestItems
         @u_str,
         @us_str,
         DimensionError,
+        Quantity,
         RealQuantity,
         dimension,
         uconvert,
@@ -466,5 +467,106 @@ end
         @test slope ≈ f(17.0) / 17.0
         @test ForwardDiff.derivative(x -> f(x * _RQ_RATE_UNIT), 17.0) ≈ slope
         @test ForwardDiff.derivative(x -> f(uexpand(x * _RQ_RATE_UNIT)), 17.0) ≈ slope
+    end
+end
+
+@testitem "Float32 and Int merger rates in other units" setup = [
+    Common,
+    Setup_redshift_quantities,
+] begin
+    # In SI these rates are below the `Float32` range and are not integers.
+    per_Mpc³ = dimension(us"Constants.Mpc^-3 * yr^-1")
+    per_Myr = dimension(us"Constants.Gpc^-3 * Myr^-1")
+    frame(R₀) = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀)
+    for (x, plain) in (
+            (Quantity(17.0f-9, per_Mpc³), 1.0e9 * 17.0f-9),
+            (Quantity(17.0f6, per_Myr), 17.0),
+            (Quantity(17, per_Mpc³), 17.0e9),
+            (Quantity(17_000_000, per_Myr), 17.0),
+        )
+        for R₀ in (x, RealQuantity(x))
+            sf = @inferred frame(R₀)
+            @test sf.R₀ isa Float64
+            @test sf.R₀ ≈ plain rtol = 1.0e-12
+            for build in (_rq_direct, _rq_delayed)
+                d = build(_rq_amplitude(_RQ_FLAT, R₀))
+                expected = build(_rq_amplitude(_RQ_FLAT, plain))
+                @test total_merger_rate(d) ≈ total_merger_rate(expected)
+            end
+        end
+    end
+    @test frame(Quantity(17.0f-9, per_Mpc³)).R₀ ≈ 17 rtol = 1.0e-6
+
+    # Duals keep the conversion factor.
+    @test ForwardDiff.derivative(x -> frame(Quantity(x, per_Mpc³)).R₀, 17.0e-9) ≈ 1.0e9
+end
+
+@testitem "quantities in every field match the plain model" setup = [
+    Common,
+    Setup_redshift_quantities,
+] begin
+    delayed(params, low, high) = madau_dickinson_time_delayed_redshift_distribution(;
+        params,
+        time_delay_distribution = PowerLawDelay(-1.0, low, high),
+        maximum_redshift = 3.0,
+        n_grid = 31,
+    )
+    primary = (α1 = 1.5, α2 = 4.0, λ0 = 0.55, λ1 = 0.25, βq = 1.2)
+    masses = (
+        m_break = 35.0,
+        μ1 = 10.0,
+        σ1 = 2.0,
+        μ2 = 35.0,
+        σ2 = 6.0,
+        m1_low = 5.0,
+        δm1 = 4.0,
+        m_high = 120.0,
+        m2_low = 4.0,
+        δm2 = 3.0,
+    )
+    plain_masses = DefaultBBHMassPair(; primary..., masses...)
+    Msun = us"Constants.M_sun"
+
+    for plain_params in _RQ_MODELS
+        plain = delayed(plain_params, 0.02, 13.0)
+        symbolic = _rq_amplitude(
+            _rq_symbolic(plain_params),
+            17.0e-9us"Constants.Mpc^-3 * yr^-1",
+        )
+        expanded = _rq_amplitude(
+            _rq_expanded(plain_params),
+            uexpand(17.0us"Constants.Gpc^-3 * yr^-1"),
+        )
+        for (params, low, high, mass_quantities) in (
+                (symbolic, 20.0us"Myr", 13.0us"Gyr", map(m -> m * Msun, masses)),
+                (
+                    expanded,
+                    uexpand(20.0us"Myr"),
+                    RealQuantity(13.0e3us"Myr"),
+                    map(m -> uconvert(us"kg", uexpand(m * Msun)), masses),
+                ),
+            )
+            d = delayed(params, low, high)
+            @test d.params === params
+            @test total_merger_rate(d) isa Float64
+            @test total_merger_rate(d) ≈ total_merger_rate(plain)
+            for z in (0.1, 0.5, 1.0, 2.5)
+                @test logpdf(d, z) isa Float64
+                @test logpdf(d, z) ≈ logpdf(plain, z)
+            end
+            @test cdf(d, 1.0) ≈ cdf(plain, 1.0)
+            @test quantile(d, 0.4) ≈ quantile(plain, 0.4)
+            samples = rand(MersenneTwister(1234), d, 20)
+            @test samples isa Vector{Float64}
+            @test samples ≈ rand(MersenneTwister(1234), plain, 20)
+
+            pair = DefaultBBHMassPair(; primary..., mass_quantities...)
+            for m in ((6.0, 5.0), (30.0, 20.0))
+                @test logpdf(pair, m) isa Float64
+                @test logpdf(pair, m) ≈ logpdf(plain_masses, m)
+            end
+            draws = map(rng -> rand(rng, pair), map(MersenneTwister, 1:10))
+            @test draws ≈ map(rng -> rand(rng, plain_masses), map(MersenneTwister, 1:10))
+        end
     end
 end

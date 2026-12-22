@@ -44,7 +44,7 @@ hphc!(h, p, generator)
 
 A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
 
-The intrinsic cutoff of every model except `TaylorF2` falls with the total mass. When it does not exceed the starting frequency, evaluation throws `ArgumentError`. A valid grid that lies above the cutoff gives zeros.
+The intrinsic cutoff of every model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `maximum_frequency` does not exceed the starting frequency. A valid grid that lies above the cutoff or `maximum_frequency` gives zeros.
 
 ### Precessing binaries
 

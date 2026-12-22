@@ -38,7 +38,10 @@ narrowed where the model drops them. Other values throw `ArgumentError`, as do s
 range of the model. `IMRPhenomXAS_NRTidalv3` keeps the tides and reads absent ones as zero.
 
 A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
-for any other. Frequency grids and cutoffs are checked when the waveform is evaluated.
+for any other. Frequency grids and cutoffs are checked when the waveform is evaluated: before any
+sample is written, a grid, a `maximum_frequency` or a model cutoff that does not exceed the
+starting frequency throws `ArgumentError`. A valid grid above the cutoff or `maximum_frequency`
+gives zeros.
 """
 function waveform_parameters(g::NativeGenerator, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))

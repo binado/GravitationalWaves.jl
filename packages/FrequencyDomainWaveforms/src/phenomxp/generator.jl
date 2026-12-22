@@ -19,8 +19,9 @@ grids.
 complex matrix. The strain is zero outside `[minimum_frequency, min(maximum_frequency, cutoff)]`,
 where `cutoff = 0.3 / M_sec`, or `0.33 / M_sec` when the mass-weighted aligned spin component
 `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99, as in LALSimulation. A binary so heavy that the
-cutoff does not exceed `minimum_frequency` throws `ArgumentError` before any sample is written. A
-valid grid that lies above the cutoff gives zeros.
+cutoff does not exceed `minimum_frequency` throws `ArgumentError` before any sample is written, as
+does a grid that ends at or below `minimum_frequency`. A valid grid that lies above the cutoff or
+`maximum_frequency` gives zeros.
 
 Only ForwardDiff differentiation is supported. Gradients at aligned spins, zero spins and equal
 masses are finite: where a derivative is singular (the spin tilt at 0 or π, the odd-`m` modes at

@@ -123,7 +123,9 @@ end
     for g in generators()
         rejects(range(-1.0; step = 1.0, length = 100), BBH, g)
         rejects(range(0.0; step = 1.0, length = 1), BBH, g)
+        # The grid ends below, then at, the starting frequency.
         rejects(0.0:1.0:10.0, BBH, g)
+        rejects(0.0:1.0:20.0, BBH, g)
     end
 end
 

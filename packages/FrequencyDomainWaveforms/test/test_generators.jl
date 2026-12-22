@@ -322,7 +322,7 @@ end
     end
 end
 
-@testitem "precessing cutoff" setup = [Common] begin
+@testitem "precessing cutoff and band" setup = [Common] begin
     binary = (
         mass_1 = 180.0,
         mass_2 = 120.0,
@@ -346,10 +346,28 @@ end
             @test_throws ArgumentError hphc!(h, f, p, g)
             @test all(isnan, h)
         end
-        # A grid above the cutoff misses the band.
+        # A grid that ends at or below the starting frequency throws.
         prepared = waveform_parameters(g, binary)
+        for grid in (0.0:1.0:10.0, 0.0:1.0:20.0), p in (
+                binary,
+                CBCParameters(binary),
+                prepared,
+            )
+            @test_throws ArgumentError hphc(grid, p, g)
+            h = fill(complex(NaN, NaN), length(grid), 2)
+            @test_throws ArgumentError hphc!(h, grid, p, g)
+            @test all(isnan, h)
+        end
+        # A grid above the cutoff or the configured maximum gives zeros.
         @test any(!iszero, hphc(f, prepared, g))
         @test all(iszero, hphc(300.0:1.0:400.0, prepared, g))
+        bounded = typeof(g)(; maximum_frequency = 100.0)
+        light = merge(binary, (; mass_1 = 36.0, mass_2 = 24.0))
+        @test any(!iszero, hphc(150.0:1.0:200.0, light, g))
+        @test all(iszero, hphc(150.0:1.0:200.0, light, bounded))
+        # The positional constructor skips the check of the configured band.
+        inverted = typeof(g)(50.0, 20.0, 20.0)
+        @test_throws ArgumentError hphc(f, waveform_parameters(inverted, binary), inverted)
     end
 end
 

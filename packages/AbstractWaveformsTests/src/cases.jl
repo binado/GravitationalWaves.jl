@@ -106,7 +106,10 @@ function fd_parameters(p)
     )
 end
 
-"""Surrogate parameters: total mass, q = m1/m2, Cartesian spins, inclination and reference phase."""
+"""
+Cartesian form of a case for reference tests of surrogate kernels: total mass, q = m1/m2, spins in
+the LAL source frame, inclination and reference phase. Waveform generators do not accept it.
+"""
 function surrogate_parameters(p)
     return (
         total_mass = p.mass_1_msun + p.mass_2_msun,
@@ -158,7 +161,7 @@ function fd_adapter(p, scales)
         )
     end
 end
-"""Map scaled full-spin coordinates to surrogate parameters."""
+"""Map scaled full-spin coordinates to the Cartesian form of [`surrogate_parameters`](@ref)."""
 surrogate_adapter(scales) = z -> surrogate_parameters(NamedTuple{SURROGATE_FIELDS}(Tuple(
     z .* scales,
 )))

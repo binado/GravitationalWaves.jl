@@ -70,9 +70,9 @@ end
         keys(fd_parameters(antialigned)),
         (:a_1, :a_2, :tilt_1, :tilt_2),
     ))
-    @test surrogate_adapter(first(scaled_coordinates(p; precessing = true)) .* 0 .+ 1)(ones(
-        11,
-    )).total_mass >
+    @test AbstractWaveformsTests.surrogate_adapter(
+        first(scaled_coordinates(p; precessing = true)) .* 0 .+ 1,
+    )(ones(11)).total_mass >
         0
     @test_throws ErrorException load_cases(joinpath((@__DIR__), "runtests.jl"))
 end
@@ -403,7 +403,8 @@ end
     end
     x, scales = scaled_coordinates(cases["bbh_precessing"]; precessing = true)
     @test length(x) == 11
-    @test surrogate_adapter(scales)(x) == surrogate_parameters(cases["bbh_precessing"])
+    @test AbstractWaveformsTests.surrogate_adapter(scales)(x) ==
+        AbstractWaveformsTests.surrogate_parameters(cases["bbh_precessing"])
     smooth = AbstractWaveformsTests.smooth_waveform_case
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_equal"]))
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_unequal"]))

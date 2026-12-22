@@ -24,12 +24,8 @@ export test_generator_contract,
     test_modes_td_contract,
     test_modes_fd_contract
 export test_fourier_transformed_contract
-export load_cases, default_cases, applicable_cases, fd_parameters, surrogate_parameters
-export scaled_coordinates,
-    fd_adapter,
-    surrogate_adapter,
-    fixture_parameters,
-    waveform_adapter
+export load_cases, default_cases, applicable_cases, fd_parameters
+export scaled_coordinates, fd_adapter, fixture_parameters, waveform_adapter
 export mismatch, flat_whitening, detector_whitening, test_reference, test_td_reference
 export FixedObjective,
     test_gradients,

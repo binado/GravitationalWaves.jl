@@ -34,14 +34,6 @@ end
     @test normalizer(md) ≈ 74507516440250.08 rtol = 1.0e-10
     @test quantile.(md, qs) ≈
         [1.042991124201453, 2.1384477336917347, 4.194063103626501] rtol = 1.0e-10
-    @test luminosity_distance.(md, zs) ≈
-        [
-            475.87930086060527,
-            2921.1747037917157,
-            6797.445511453407,
-            20915.189653757578,
-            70627.64881799121,
-        ] rtol = 1.0e-10
 
     # Hubble's lookback time is Gauss–Legendre rather than closed form.
     td = madau_dickinson_time_delayed_redshift_distribution(;

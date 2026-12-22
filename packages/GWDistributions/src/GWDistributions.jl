@@ -18,10 +18,7 @@ export AbstractSourceFrame,
     source_frame_distribution,
     redshift_grid,
     n_grid,
-    luminosity_distance,
-    distance_ratio,
-    gw_luminosity_distance,
-    differential_comoving_volume
+    distance_ratio
 export DefaultBBHPrimaryMass, DefaultBBHMassPair, planck_taper
 export MaxOfTwoNormals,
     MaxOfTwoUniforms,

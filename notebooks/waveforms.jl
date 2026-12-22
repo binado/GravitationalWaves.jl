@@ -36,7 +36,6 @@ f = 5.0:0.25:2048.0
 
 # ╔═╡ 61d813ee-20a9-4c5a-ae2e-85a23bd0cf01
 begin
-    validate_parameters(f, params, waveform_generator)
     waveform = hphc(f, params, waveform_generator)
 end
 

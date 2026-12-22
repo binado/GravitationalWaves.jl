@@ -28,6 +28,21 @@ derivatives in `alpha` stay finite and smooth through the canonical `alpha = -1`
     F(τ)  = s h(βs) / (ℓ h(βℓ)),        F⁻¹(u) = low exp[g(y) u ℓ h(βℓ)],  y = u β ℓ h(βℓ)
 
 for `h(x) = expm1(x)/x` and `g(y) = log1p(y)/y`.
+
+`low` and `high` are plain numbers in Gyr or DynamicQuantities quantities with time
+dimensions. Both kinds can be mixed, and a quantity with other dimensions throws a
+`DimensionError`. Quantities are converted once here, so the distribution stores plain
+numbers. Evaluate it at plain delays in Gyr; its density is per Gyr, even when it is built
+from Myr.
+
+These calls are equivalent:
+
+    PowerLawDelay(-1, 0.02, 13)
+
+    using DynamicQuantities
+    PowerLawDelay(-1, 20us"Myr", 13us"Gyr")
+
+Inputs in other units and expanded inputs (`u"..."`) can round in the last digit.
 """
 struct PowerLawDelay{T <: Real} <: ContinuousUnivariateDistribution
     alpha::T
@@ -39,7 +54,9 @@ struct PowerLawDelay{T <: Real} <: ContinuousUnivariateDistribution
     end
 end
 
-function PowerLawDelay(alpha::Real, low::Real, high::Real)
+function PowerLawDelay(alpha::Real, low::_RealOrQuantity, high::_RealOrQuantity)
+    low = _to_unit(low, _DELAY_UNIT)
+    high = _to_unit(high, _DELAY_UNIT)
     T = promote_type(typeof(float(alpha)), typeof(float(low)), typeof(float(high)))
     return PowerLawDelay{T}(T(alpha), T(low), T(high))
 end

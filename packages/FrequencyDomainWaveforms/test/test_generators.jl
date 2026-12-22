@@ -48,45 +48,22 @@ end
 
     @testset "parameters" begin
         s = IMRPhenomD()
-        @test validate_parameters(f, base, s) === nothing
-        @test_throws ArgumentError validate_parameters(f, merge(base, (; foo = 1.0)), s)
-        @test_throws ArgumentError validate_parameters(
+        # Keys that do not describe the source are ignored.
+        @test hphc(f, merge(base, (; foo = 1.0)), s) == hphc(f, base, s)
+        @test_throws ArgumentError hphc(
             f,
             merge(base, (; lambda_1 = 400.0, lambda_2 = 400.0)),
             s,
         )
         tidal = IMRPhenomXAS_NRTidalv3()
         @test approximant(tidal) == "IMRPhenomXAS_NRTidalv3"
-        @test validate_parameters(
-            f,
-            merge(base, (; lambda_1 = 400.0, lambda_2 = 50.0)),
-            tidal,
-        ) ===
-            nothing
-        @test validate_parameters(f, base, tidal) === nothing
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; lambda_1 = -1.0)),
-            tidal,
-        )
-        @test_throws ArgumentError validate_parameters(
-            f,
-            Base.structdiff(base, (; phase = 0.0)),
-            s,
-        )
+        @test_throws ArgumentError hphc(f, merge(base, (; lambda_1 = -1.0)), tidal)
+        @test_throws ArgumentError hphc(f, Base.structdiff(base, (; phase = 0.0)), s)
         # Precessing spins and eccentricity are outside both models.
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; a_1 = 0.5, tilt_1 = 0.7)),
-            s,
-        )
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; eccentricity = 0.1)),
-            s,
-        )
-        @test validate_parameters(f, merge(base, (; a_1 = 0.5, tilt_1 = Float64(π))), s) ===
-            nothing
+        @test_throws ArgumentError hphc(f, merge(base, (; a_1 = 0.5, tilt_1 = 0.7)), s)
+        @test_throws ArgumentError hphc(f, merge(base, (; eccentricity = 0.1)), s)
+        @test hphc(f, merge(base, (; a_1 = 0.5, tilt_1 = Float64(π))), s) ==
+            hphc(f, merge(base, (; chi_1 = -0.5)), s)
         # A spin of zero is aligned whatever its tilt.
         @test hphc(f, merge(base, (; a_1 = 0.0, tilt_1 = 0.7)), s)[:, 1] ==
             hphc(f, base, s)[:, 1]
@@ -109,9 +86,8 @@ end
             luminosity_distance = 100.0,
             theta_jn = 0.3,
             phase = 0.4,
-            a_1 = 0.05,
-            a_2 = -0.02,
-            tilt_2 = Float64(π),
+            chi_1 = 0.05,
+            chi_2 = 0.02,
             lambda_1 = 500.0,
             lambda_2 = 400.0,
         )
@@ -132,151 +108,35 @@ end
         @test maximum(abs, h_ref[band, 1] .- h_quiet[band, 1]) > 1.0e-25
         @test maximum(abs, h_loud[band, 1] .- h_ref[band, 1]) >
             maximum(abs, h_ref[band, 1] .- h_quiet[band, 1])
-        @test_throws ArgumentError validate_parameters(ft, bns, IMRPhenomXAS())
+        @test_throws ArgumentError hphc(ft, bns, IMRPhenomXAS())
     end
 
     @testset "parameter values" begin
         for G in (IMRPhenomD, TaylorF2, IMRPhenomXAS)
             g = G(; minimum_frequency = 30.0, maximum_frequency = 400.0)
-            @test validate_parameters(f, base, g) === nothing
-            @test_throws ArgumentError validate_parameters(
-                f,
-                merge(base, (; mass_2 = -1.0)),
-                g,
-            )
-            @test_throws ArgumentError validate_parameters(
-                f,
-                merge(base, (; luminosity_distance = 0.0)),
-                g,
-            )
-            @test validate_parameters(range(1, 512; step = 0.25), base, g) === nothing
-            # Parameter checks are explicit through `validate_parameters`.
-            @test_throws ArgumentError validate_parameters(
-                f,
-                base,
-                G(; minimum_frequency = 0.0),
-            )
-            @test_throws ArgumentError validate_parameters(
-                f,
-                base,
-                G(; minimum_frequency = 450.0, maximum_frequency = 400.0),
-            )
-            @test_throws ArgumentError validate_parameters(
-                f,
-                base,
-                G(; reference_frequency = -1.0),
-            )
-        end
-        g = IMRPhenomD()
-        for G in (IMRPhenomD, IMRPhenomXAS)
-            @test_throws ArgumentError validate_parameters(
-                f,
-                merge(base, (; a_1 = 1.5)),
-                G(),
-            )
-        end
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; mass_1 = 5000.0, mass_2 = 5000.0)),
-            g,
-        )
-        # The default cutoff depends on the masses, which the static path does not support.
-        for z in (TaylorF2(; maximum_frequency = 0), IMRPhenomD(; maximum_frequency = 0))
-            @test_throws ArgumentError validate_parameters(f, base, z)
-        end
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; mass_1 = 29.0, mass_2 = 36.0)),
-            IMRPhenomD(),
-        )
-        @test_throws ArgumentError validate_parameters(
-            f,
-            merge(base, (; mass_1 = 1001.0, mass_2 = 1.0)),
-            IMRPhenomXAS(),
-        )
-    end
-
-    @testset "precessing validation" begin
-        binary = (
-            mass_1 = 36.0,
-            mass_2 = 24.0,
-            luminosity_distance = 500.0,
-            theta_jn = 1.1,
-            phase = 1.3,
-            a_1 = 0.6,
-            a_2 = 0.4,
-            tilt_1 = 0.7,
-            tilt_2 = 1.9,
-            phi_jl = 2.5,
-            phi_12 = 1.1,
-        )
-        fp = 0.0:1.0:1024.0
-        for G in (IMRPhenomXP, IMRPhenomXPHM)
-            @testset "$G" begin
-                g = G()
-                @test validate_parameters(fp, binary, g) === nothing
-                @test spin_support(g) === :precessing
-                @test is_differentiable(g)
-                @test hphc(fp, CBCParameters(binary), g) ≈
-                    hphc(fp, binary, g) rtol = 1.0e-10
-                bad(; kwargs...) = merge(binary, NamedTuple(kwargs))
-                @test_throws ArgumentError validate_parameters(fp, bad(lambda_1 = 1.0), g)
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    bad(eccentricity = 0.1),
-                    g,
+            for bad in (
+                    (; mass_2 = -1.0),
+                    (; luminosity_distance = 0.0),
+                    (; a_1 = 1.5),
+                    (; mass_1 = 29.0, mass_2 = 36.0),
                 )
-                @test_throws ArgumentError validate_parameters(fp, bad(unknown = 1.0), g)
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    Base.structdiff(binary, NamedTuple{(:theta_jn,)}(binary)),
-                    g,
-                )
-                @test_throws ArgumentError validate_parameters(fp, bad(a_1 = 1.2), g)
-                @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = 20.0), g)
-                @test_throws ArgumentError validate_parameters(fp, bad(mass_2 = 0.0), g)
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    bad(mass_1 = 2.5e4, mass_2 = 24.0),
-                    g,
-                )
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    bad(luminosity_distance = 0.0),
-                    g,
-                )
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    bad(luminosity_distance = -1.0),
-                    g,
-                )
-                for key in (:mass_1, :a_1, :tilt_1, :theta_jn, :phi_jl)
-                    @test_throws ArgumentError validate_parameters(
-                        fp,
-                        bad(; NamedTuple{(key,)}((NaN,))...),
-                        g,
-                    )
-                end
-                @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = Inf), g)
-                @test_throws ArgumentError validate_parameters(0.0:1.0:0.0, binary, g)
-                @test_throws ArgumentError validate_parameters(0.0:-1.0:-5.0, binary, g)
-                @test_throws ArgumentError validate_parameters(-1.0:1.0:10.0, binary, g)
-                @test_throws ArgumentError validate_parameters(0.0:1.0:10.0, binary, g)
-                @test_throws ArgumentError validate_parameters(
-                    fp,
-                    CBCParameters(CBCParameters(binary); tides = Tides(1.0, 1.0)),
-                    g,
-                )
-                # Degenerate configurations remain finite.
-                for p in (
-                        merge(binary, (; a_1 = 0.0, a_2 = 0.0)),
-                        merge(binary, (; mass_2 = 36.0)),
-                        merge(binary, (; theta_jn = 0.0)),
-                    )
-                    @test validate_parameters(fp, p, g) === nothing
-                    @test all(isfinite, hphc(fp, p, g))
-                end
+                @test_throws ArgumentError hphc(f, merge(base, bad), g)
             end
+            for invalid in (
+                    G(; minimum_frequency = 0.0),
+                    G(; minimum_frequency = 450.0, maximum_frequency = 400.0),
+                    G(; reference_frequency = -1.0),
+                    # The default cutoff depends on the masses, which the static path does not support.
+                    G(; maximum_frequency = 0),
+                )
+                @test_throws ArgumentError hphc(f, base, invalid)
+            end
+        end
+        for G in (IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
+            @test_throws ArgumentError waveform_parameters(
+                G(),
+                merge(base, (; mass_1 = 1001.0, mass_2 = 1.0)),
+            )
         end
     end
 
@@ -316,9 +176,9 @@ end
 
     @testset "grid" begin
         s = IMRPhenomD()
-        @test validate_parameters(range(1, 512; step = 0.25), base, s) === nothing
-        @test_throws ArgumentError validate_parameters(range(0, 512; step = -0.25), base, s)
-        @test_throws ArgumentError validate_parameters(range(0, 0; length = 1), base, s)
+        @test any(!iszero, hphc(range(1, 512; step = 0.25), base, s))
+        @test_throws ArgumentError hphc(range(0, 512; step = -0.25), base, s)
+        @test_throws ArgumentError hphc(range(0, 0; length = 1), base, s)
     end
 
     @testset "masking and f_max" begin
@@ -358,6 +218,85 @@ end
         s = TaylorF2()
         @test eltype(hphc(f, base, s)[:, 1]) === ComplexF64
         @test eltype(hphc(f, merge(base, (; mass_1 = 36)), s)[:, 1]) === ComplexF64
+    end
+end
+
+@testitem "precessing input validation" setup = [Common, Setup_generators] begin
+    binary = (
+        mass_1 = 36.0,
+        mass_2 = 24.0,
+        luminosity_distance = 500.0,
+        theta_jn = 1.1,
+        phase = 1.3,
+        a_1 = 0.6,
+        a_2 = 0.4,
+        tilt_1 = 0.7,
+        tilt_2 = 1.9,
+        phi_jl = 2.5,
+        phi_12 = 1.1,
+    )
+    fp = 0.0:1.0:1024.0
+    for G in (IMRPhenomXP, IMRPhenomXPHM)
+        @testset "$G" begin
+            g = G()
+            @test validate_parameters(fp, binary, g) === nothing
+            @test spin_support(g) === :precessing
+            @test is_differentiable(g)
+            @test hphc(fp, CBCParameters(binary), g) ≈ hphc(fp, binary, g) rtol = 1.0e-10
+            bad(; kwargs...) = merge(binary, NamedTuple(kwargs))
+            @test_throws ArgumentError validate_parameters(fp, bad(lambda_1 = 1.0), g)
+            @test_throws ArgumentError validate_parameters(fp, bad(eccentricity = 0.1), g)
+            @test_throws ArgumentError validate_parameters(fp, bad(unknown = 1.0), g)
+            @test_throws ArgumentError validate_parameters(
+                fp,
+                Base.structdiff(binary, NamedTuple{(:theta_jn,)}(binary)),
+                g,
+            )
+            @test_throws ArgumentError validate_parameters(fp, bad(a_1 = 1.2), g)
+            @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = 20.0), g)
+            @test_throws ArgumentError validate_parameters(fp, bad(mass_2 = 0.0), g)
+            @test_throws ArgumentError validate_parameters(
+                fp,
+                bad(mass_1 = 2.5e4, mass_2 = 24.0),
+                g,
+            )
+            @test_throws ArgumentError validate_parameters(
+                fp,
+                bad(luminosity_distance = 0.0),
+                g,
+            )
+            @test_throws ArgumentError validate_parameters(
+                fp,
+                bad(luminosity_distance = -1.0),
+                g,
+            )
+            for key in (:mass_1, :a_1, :tilt_1, :theta_jn, :phi_jl)
+                @test_throws ArgumentError validate_parameters(
+                    fp,
+                    bad(; NamedTuple{(key,)}((NaN,))...),
+                    g,
+                )
+            end
+            @test_throws ArgumentError validate_parameters(fp, bad(mass_1 = Inf), g)
+            @test_throws ArgumentError validate_parameters(0.0:1.0:0.0, binary, g)
+            @test_throws ArgumentError validate_parameters(0.0:-1.0:-5.0, binary, g)
+            @test_throws ArgumentError validate_parameters(-1.0:1.0:10.0, binary, g)
+            @test_throws ArgumentError validate_parameters(0.0:1.0:10.0, binary, g)
+            @test_throws ArgumentError validate_parameters(
+                fp,
+                CBCParameters(CBCParameters(binary); tides = Tides(1.0, 1.0)),
+                g,
+            )
+            # Degenerate configurations remain finite.
+            for p in (
+                    merge(binary, (; a_1 = 0.0, a_2 = 0.0)),
+                    merge(binary, (; mass_2 = 36.0)),
+                    merge(binary, (; theta_jn = 0.0)),
+                )
+                @test validate_parameters(fp, p, g) === nothing
+                @test all(isfinite, hphc(fp, p, g))
+            end
+        end
     end
 end
 

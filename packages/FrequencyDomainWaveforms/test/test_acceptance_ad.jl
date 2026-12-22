@@ -64,12 +64,12 @@ end
             h = parent(hphc(AD_GRID, p, generator))
             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
         end
-        # Cross component ordering, spline segments, waveform regions and cutoff bins.
+        # Cross spline segments, waveform regions and cutoff bins.
         cache = Mooncake.prepare_gradient_cache(loss, [36.0, 29.0, 0.3, 0.2])
         for x in (
                 [36.0, 29.0, 0.3, 0.2],
                 [30.0, 30.0, 0.6, 0.3],
-                [29.0, 36.0, 0.2, 0.3],
+                [40.0, 12.0, 0.2, 0.3],
                 [180.0, 120.0, 0.3, 0.2],
             )
             expected = ForwardDiff.gradient(loss, x)

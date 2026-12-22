@@ -16,16 +16,55 @@ params = (
     mass_1 = 36.0, mass_2 = 29.0,
     luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3,
-    a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),
+    chi_1 = 0.5, chi_2 = -0.3,
 )
 
 g = IMRPhenomD(; minimum_frequency = 20.0, reference_frequency = 50.0)
 f = 0.0:0.25:1024.0
-validate_parameters(f, params, g)
 H = hphc(f, params, g)
 hphc!(H, params, g)
 size(H), domain(g)
 ```
+
+### Parameters
+
+Every generator accepts the same three forms of parameters and gives the same waveform for each:
+
+| Input | What a call does |
+|---|---|
+| `NamedTuple` with bilby's names | Selects the source keys, checks the binary, prepares it |
+| `CBCParameters` | Prepares it |
+| Result of `waveform_parameters(g, params)` | Uses it as it is |
+
+A `NamedTuple` may be a joint sample: keys that do not describe the source, such as `ra` or
+`geocent_time`, are ignored. So are misspelled optional keys; `CBCParameters(θ)` detects them.
+See [Samples to sources](parameters.md#Samples-to-sources) for this and for other coordinates.
+
+### Prepare once and reuse
+
+Each call with a `NamedTuple` or `CBCParameters` checks the source and computes the model values
+that do not depend on the grid. To evaluate one binary several times, do this once:
+
+```@example waveforms
+p = waveform_parameters(g, params)
+H == hphc(f, p, g)
+```
+
+```@example waveforms
+coarse = hphc(0.0:1.0:512.0, p, g)   # another grid
+hphc!(H, p, g)                       # an existing series
+waveform_parameters(g, p) === p
+```
+
+A prepared value belongs to the generator configuration that made it, because the reference
+frequency can change the physical spins. Any other configuration throws `ArgumentError`. Prepare
+again from the source for another generator or another draw.
+
+Preparation throws `ArgumentError` for values the model does not support, such as in-plane spins
+in an aligned-spin model. Grids, time steps and destinations are checked at every evaluation,
+also for prepared values.
+
+### Transform between domains
 
 Wrap any generator in `FourierTransformed` (with an `AbstractFFTs` backend such as `FFTW`)
 to switch between frequency and time domains:
@@ -62,8 +101,13 @@ names, units, and conventions.
 | `IMRPhenomXPHM()` | Precessing binary black hole with (2,1), (2,2), (3,2), (3,3), and (4,4) modes |
 | `IMRPhenomXAS_NRTidalv3()` | PhenomXAS with NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
 
-`hphc`, `hphc!`, `amplitude_phase`, and `amplitude_phase!` do **not** validate inputs — call
-`validate_parameters` on the host first. All six models support ForwardDiff:
+Before writing any sample, evaluation throws `ArgumentError` when the end of the grid, the
+configured `maximum_frequency` or the model cutoff does not exceed the starting frequency. The
+cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff
+or `maximum_frequency` gives zeros.
+
+All six models support ForwardDiff. Call `waveform_parameters` inside the differentiated function
+if you use it, because a value prepared outside is a constant:
 
 ```@example waveforms
 using ForwardDiff
@@ -85,7 +129,7 @@ and in-place), and an optional Reactant CPU extension:
 using Enzyme, Reactant
 Reactant.set_default_backend("cpu")
 
-parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], a_1 = x[3], a_2 = x[4],
+parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], chi_1 = x[3], chi_2 = x[4],
     luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
 loss(x) = 1.0e44 * sum(abs2, hphc(f, parameters(x), g))
 derivative(x) = Enzyme.gradient(Enzyme.Reverse, loss, x)[1]
@@ -94,9 +138,10 @@ input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
 compiled = @allowscalar @compile derivative(input)
 ```
 
-Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range
-inputs return `NaN`/`Inf` instead of throwing, so validate on the host before compiling and
-calling.
+Compiled Reactant functions bake in the grid, generator, and untracked constants. Traced calls
+skip the physical checks, because traced values are unknown while compiling: out-of-range inputs
+can return `NaN`/`Inf` instead of throwing. Check concrete values with
+`waveform_parameters(g, params)` on the host before compiling and calling.
 
 ## TimeDomainWaveforms
 
@@ -105,13 +150,16 @@ black holes. `IMRPhenomTHM` adds `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±
 odd-`m` modes are skipped when normalized mass difference and absolute spin difference are
 both below `1e-10`.
 
+Preparation throws `ArgumentError` when the minimum or reference frequency of the generator lies
+above the peak frequency of the binary.
+
 Use `hphc(params, g; dt)` for the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregular times.
 
 ## LALWaveforms
 
 Direct `ccall` bindings to LALSimulation sharing the same interface. See
-[LAL setup](../getting-started.md#lal-setup) for configuring `LALWAVEFORMS_LIBDIR`.
+[LAL setup](../getting-started.md#LAL-setup) for configuring `LALWAVEFORMS_LIBDIR`.
 
 ```julia
 using LALWaveforms
@@ -120,8 +168,10 @@ generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
 h = hphc(0.0:0.25:1024.0, params, generator)
 ```
 
-For time-domain models, call `validate_parameters(params, generator; dt)` before
-`hphc(params, generator; dt)` because LAL can crash on invalid masses.
+Every call checks the source before the waveform call, because LAL can crash on invalid masses.
+In-plane spins on an approximant whose `spin_support` is `:aligned`, and any spin when it is
+`:none`, throw `ArgumentError`. LAL itself decides on tides and eccentricity and reports a
+`LALError`.
 
 ## SurrogateWaveforms
 
@@ -132,12 +182,79 @@ files to skip automatic downloading into Scratch.
 ```julia
 using SurrogateWaveforms
 
-sur = SurrogateWaveforms.load_coorbital(:NRSur7dq4)
-dyn = SurrogateWaveforms.load_dynamics(:NRSur7dq4)
+model = SurrogateWaveforms.load_surrogate(:NRSur7dq4)
+sur = SurrogateWaveforms.PrecessingGenerator(model; f_ref = 25.0)
+θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
+    phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
+h = hphc(θ, sur; dt = 1 / 4096)
 ```
+
+- The generator takes the same parameters as the other backends, with
+  `mass_ratio = mass_2 / mass_1 ≤ 1`, and converts them to the model's own conventions.
+- Spins are defined at `f_ref`. Precessing spins need `f_ref > 0`; aligned spins also accept
+  `f_ref = 0`, the start of the model.
+- Modes of precessing binaries depend on `theta_jn` and `phase`, because bilby's spin angles refer
+  to the total angular momentum and the line of sight. Only for aligned spins does one set of
+  modes serve every viewing angle.
+- Nonzero tides or eccentricity throw `ArgumentError`. Mass ratios and spins outside the
+  calibration range of the surrogate are not rejected.
 
 `gwsurrogate`'s C++ spline selects the wrong interval for an isolated point in the final
 interval of a short knot window; `SurrogateWaveforms` intentionally uses the corrected
 natural spline there. Model data come from Zenodo record
 [10.5281/zenodo.22257361](https://doi.org/10.5281/zenodo.22257361) (CC-BY-4.0); cite the
 record and Field et al., [JOSS 10(107), 7073](https://joss.theoj.org/papers/10.21105/joss.07073).
+
+## Migrating to prepared parameters
+
+`GWParameterConversion` is now `GWSourceParameters`; replace `using GWParameterConversion` with
+`using GWSourceParameters`. There is no compatibility package.
+
+### From `validate_parameters`
+
+`validate_parameters` is removed, because every call checks its input. Drop the call, or prepare
+the parameters if you evaluate them more than once:
+
+```julia
+# Before
+validate_parameters(f, params, g)
+h = hphc(f, params, g)
+
+# After
+h = hphc(f, params, g)
+
+# After, for repeated evaluation
+p = waveform_parameters(g, params)
+h = hphc(f, p, g)
+```
+
+`waveform_parameters` does not see the grid, so an invalid grid or `dt` now fails at evaluation.
+Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`.
+
+### From Cartesian surrogate tuples
+
+Both surrogate adapters now take CBC parameters at the reference frequency of the generator. For
+aligned spins:
+
+```julia
+# Before
+params = (; total_mass = 60.0, mass_ratio = 2.0, luminosity_distance = 500.0,
+    spin_1 = (0.0, 0.0, 0.3), spin_2 = (0.0, 0.0, -0.2), inclination = 0.7, phi_ref = 0.4)
+
+# After
+params = (; total_mass = 60.0, mass_ratio = 1 / 2.0, luminosity_distance = 500.0,
+    chi_1 = 0.3, chi_2 = -0.2, theta_jn = 0.7, phase = 0.4)
+```
+
+| Before | After |
+|---|---|
+| `mass_ratio = mass_1 / mass_2 ≥ 1` | `mass_ratio = mass_2 / mass_1 ≤ 1` |
+| `spin_1`, `spin_2` along the orbital angular momentum | `chi_1`, `chi_2` |
+| `spin_1`, `spin_2` with in-plane components | `a_1`, `a_2`, `tilt_1`, `tilt_2`, `phi_12`, `phi_jl` |
+| `inclination` | `theta_jn` (equal only for aligned spins) |
+| `phi_ref` | `phase` |
+| `init_quat`, `init_orbphase` | No replacement |
+
+The old keys throw `ArgumentError`, and so does a mass ratio above 1. Nothing is inferred from the
+size of the ratio. There is no automatic conversion for precessing spins: Cartesian components
+alone do not determine bilby's angles without the frame they refer to.

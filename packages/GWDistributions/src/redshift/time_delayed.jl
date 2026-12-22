@@ -1,4 +1,4 @@
-using Hubble: AbstractCosmology, cosmology, lookback_time
+using Hubble: AbstractCosmology, lookback_time
 using Distributions
 using FastGaussQuadrature: gausslegendre
 
@@ -15,6 +15,9 @@ it is evaluated in the delay's probability variable `u = F(τ)` as
 `∫₀^{F(τ_avail)} ψ(z_f(t_L(z) + F⁻¹(u))) du` with `τ_avail = t_L(z_cut) - t_L(z)`, using the
 Gauss–Legendre rule `gl_rule` (from `gausslegendre`). The upper limit moves continuously
 with the parameters (no mask), and the result is rescaled so `R_m(0) = ψ(0)`.
+
+`H₀` in `params` may be a plain number in km/s/Mpc or a quantity. The delay and the result
+are plain numbers either way, and `formation_rate` receives `params` as given.
 """
 struct TimeDelayedMergerRate{F, D <: UnivariateDistribution, W, T <: Real}
     formation_rate::F
@@ -43,7 +46,7 @@ function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut
 end
 
 function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
-    c::AbstractCosmology = cosmology(params)
+    c::AbstractCosmology = _numeric_cosmology(params)
     t_cut = lookback_time(c, r.maximum_formation_redshift)
     local_rate = r.formation_rate(zero(float(z)), params)
     return _delayed_integral(r, c, t_cut, z, params) *
@@ -56,7 +59,8 @@ end
                              maximum_formation_redshift = 20.0)
 
 Pointwise merger rate `R_m(z)` of `formation_rate(z, params)` delayed by `delay`; see
-[`TimeDelayedMergerRate`](@ref). `params` must carry the cosmology keys.
+[`TimeDelayedMergerRate`](@ref). `params` must carry the cosmology keys; `H₀` may be
+a quantity, and the rate is a plain number either way.
 """
 function time_delayed_merger_rate(
     z::Real,

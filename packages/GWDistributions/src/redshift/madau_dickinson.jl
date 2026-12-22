@@ -30,7 +30,7 @@ end
 Total merger rate in mergers per second by quadrature over the nodes `z` with `weights`,
 `1e-9 Σⱼ wⱼ ψ(zⱼ)/(1+zⱼ) dV_c/dz(zⱼ) / yr`, where `merger_rate` is `ψ` at `z` in
 Gpc⁻³ yr⁻¹. The same quantity as `total_merger_rate(::RedshiftDistribution)` with no
-distribution or table.
+distribution or table, and a plain number even when `c` carries units.
 """
 function total_merger_rate(
     z::AbstractVector{<:Real},
@@ -38,7 +38,7 @@ function total_merger_rate(
     merger_rate::AbstractVector{<:Real},
     c::AbstractCosmology,
 )
-    volume = @. 4π * comoving_volume_element(c, z)
+    volume = @. 4π * _strip_units(comoving_volume_element(c, z))
     return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
 end
 

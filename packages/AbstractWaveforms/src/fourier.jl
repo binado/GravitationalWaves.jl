@@ -69,29 +69,10 @@ maximum_frequency(w::FourierTransformed) = maximum_frequency(w.generator)
 spin_support(w::FourierTransformed) = spin_support(w.generator)
 supports_tides(w::FourierTransformed) = supports_tides(w.generator)
 is_differentiable(w::FourierTransformed) = is_differentiable(w.generator)
-# `x` is in the wrapper's output domain; the inner validator expects the dual coordinates.
-function validate_parameters(x::AbstractRange{<:Real}, params, w::FourierTransformed)
-    return validate_parameters(inner_coordinates(x, w), params, w.generator)
-end
-
-function inner_coordinates(x, ::FourierTransformed{TimeDomain})
-    n = length(TimeGrid(x))
-    n >= 2 ||
-        throw(ArgumentError(
-            "the frequency-to-time transform needs at least two time samples, got $n",
-        ))
-    return dual_frequencies(x)
-end
-
-function inner_coordinates(x, ::FourierTransformed{FrequencyDomain})
-    check_frequency_grid(x; require_dc = false)
-    # A nominal time grid: the FFT length is not known here, and does not affect parameters.
-    return range(
-        zero(float(step(x)));
-        step = inv(2 * float(last(x))),
-        length = round(Int, 2 * last(x) / step(x)),
-    )
-end
+waveform_parameters(w::FourierTransformed, params) = waveform_parameters(
+    w.generator,
+    params,
+)
 
 function dual_frequencies(t)
     n = length(t)
@@ -154,6 +135,7 @@ function frequency_waveform(
         throw(ArgumentError(
             "transforming a time-domain model needs the FFT length: pass time_samples, or a SpectralGrid or FrequencySeries that records it",
         ))
+    check_frequency_grid(f; require_dc = false)
     df = step(f)
     n = time_samples
     grid = SpectralGrid(f; time_samples = n)

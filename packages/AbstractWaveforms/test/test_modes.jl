@@ -8,6 +8,11 @@ using TestItems
         calls::Base.RefValue{Int}
     end
     SyntheticModes(d, data) = SyntheticModes{d, typeof(data)}(data, Ref(0))
+    AbstractWaveforms.waveform_parameters(g::SyntheticModes, params::NamedTuple) = Prepared(
+        g,
+        params,
+    )
+    AbstractWaveforms.waveform_parameters(g::SyntheticModes, p::Prepared) = reuse(g, p)
     function AbstractWaveforms.spherical_modes(p, g::SyntheticModes{TimeDomain}; dt)
         g.calls[] += 1
         return g.data
@@ -22,12 +27,16 @@ using TestItems
         g.calls[] += 1
         return g.data
     end
-    AbstractWaveforms.mode_angles(p, ::SyntheticModes) = (p.theta_jn, get(p, :azimuth, 0.0))
+    function AbstractWaveforms.mode_angles(params, g::SyntheticModes)
+        p = waveform_parameters(g, params).values
+        return (p.theta_jn, get(p, :azimuth, 0.0))
+    end
     AbstractWaveforms.spin_support(::SyntheticModes) = :precessing
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
 
     struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain} end
+    AbstractWaveforms.waveform_parameters(::QuadrupoleModes, params::NamedTuple) = params
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
     function AbstractWaveforms.spherical_modes(f, p, ::QuadrupoleModes)

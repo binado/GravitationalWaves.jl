@@ -45,13 +45,9 @@ using TestItems
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
     AbstractWaveforms.is_differentiable(::PulseTD) = true
-    function AbstractWaveforms.validate_parameters(
-        f::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::PulseTD,
-    )
+    function AbstractWaveforms.waveform_parameters(::PulseTD, params::NamedTuple)
         haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
-        return nothing
+        return params
     end
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
@@ -77,6 +73,7 @@ using TestItems
         calls::Base.RefValue{Int}
     end
     PulseFD() = PulseFD(Ref(0))
+    AbstractWaveforms.waveform_parameters(::PulseFD, params::NamedTuple) = params
     AbstractWaveforms.approximant(::PulseFD) = "PulseFD"
     AbstractWaveforms.reference_frequency(::PulseFD) = 20.0
     AbstractWaveforms.minimum_frequency(::PulseFD) = 0.0
@@ -96,6 +93,7 @@ using TestItems
     struct Tabulated{S <: TimeSeries} <: AbstractWaveformGenerator{TimeDomain}
         series::S
     end
+    AbstractWaveforms.waveform_parameters(::Tabulated, params::NamedTuple) = params
     AbstractWaveforms.minimum_frequency(::Tabulated) = 0.0
     AbstractWaveforms.maximum_frequency(::Tabulated) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
@@ -116,6 +114,7 @@ using TestItems
     }(undef, dims))
 
     struct OpaqueTD <: AbstractWaveformGenerator{TimeDomain} end
+    AbstractWaveforms.waveform_parameters(::OpaqueTD, params::NamedTuple) = params
     AbstractWaveforms.minimum_frequency(::OpaqueTD) = 0.0
     AbstractWaveforms.maximum_frequency(::OpaqueTD) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
@@ -274,9 +273,8 @@ end
     @test spin_support(w) === :precessing
     @test supports_tides(w) === true
     @test is_differentiable(w) === true
-    f = 0.0:1.0:10.0
-    @test validate_parameters(f, P, w) === nothing
-    @test_throws "amplitude a" validate_parameters(f, (; τ = 0.0), w)
+    @test waveform_parameters(w, P) === waveform_parameters(g, P)
+    @test_throws "amplitude a" waveform_parameters(w, (; τ = 0.0))
     @test sprint(show, w) == "FourierTransformed(" * sprint(show, g) * "; taper=nothing)"
     wt = FourierTransformed(g; taper = (1, 0))
     @test wt.taper === (1.0, 0.0)
@@ -437,15 +435,20 @@ end
     @test_throws ArgumentError hphc(grid, P, v)
 end
 
-@testitem "validate_parameters receives the inner generator's coordinates" setup = [
+@testitem "a wrapper checks the inner generator's coordinates at evaluation" setup = [
     Common,
     FourierMocks,
 ] begin
     v = FourierTransformed(Dummy(nothing))
     t = range(-0.5; step = 1 / 1024, length = 1024)
     # `Dummy` checks a frequency grid from DC, which these times are not.
-    @test validate_parameters(t, (;), v) === nothing
-    @test_throws ArgumentError validate_parameters(reverse(t), (;), v)
-    w = FourierTransformed(PulseTD())
-    @test_throws ArgumentError validate_parameters(-1.0:1.0:4.0, P, w)
+    p = waveform_parameters(v, (;))
+    @test hphc(t, p, v) == hphc(t, (;), v)
+    @test_throws ArgumentError hphc(reverse(t), p, v)
+    g = PulseTD()
+    w = FourierTransformed(g)
+    for f in (-1.0:1.0:4.0, 4.0:-1.0:0.0, range(1.0; step = 1.0, length = 1))
+        @test_throws ArgumentError hphc(f, P, w; time_samples = 1024)
+    end
+    @test g.calls[] == 0
 end

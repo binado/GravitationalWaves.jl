@@ -26,6 +26,10 @@ end
     const GRID = -0.15:(1 / 4096):0.05
     const GENERATOR = IMRPhenomT(reference_frequency = 30.0)
     const HIGHER = IMRPhenomTHM(reference_frequency = 30.0)
+    # Same models at another reference frequency: values prepared for one do not fit the other.
+    const OTHER = IMRPhenomT(reference_frequency = 35.0)
+    const OTHER_HIGHER = IMRPhenomTHM(reference_frequency = 35.0)
+    const SOURCE = CBCParameters(PARAMS)
     # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
     const SPECTRAL = 16.0:0.25:1024.0
 
@@ -130,12 +134,6 @@ end
             reference_frequency = reference_frequency(g),
             minimum_frequency = minimum_frequency(g),
         )
-    end
-
-    function validate_case(g, twin, params; dt = DT)
-        validate_parameters(params, twin; dt)
-        validate_parameters(range(-0.15; step = dt, length = 2), params, g)
-        return nothing
     end
 
     function td_measurement(g, twin, params; dt = DT, skip_first = 1, max_shift = 0.05)

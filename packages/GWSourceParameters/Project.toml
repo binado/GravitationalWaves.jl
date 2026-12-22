@@ -1,4 +1,4 @@
-name = "GWParameterConversion"
+name = "GWSourceParameters"
 uuid = "8025f710-d0ad-4738-9700-57195c00f751"
 version = "0.1.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
@@ -8,8 +8,8 @@ ChangesOfVariables = "9e997f8a-9a97-42d5-a9f1-ce6bfc15e2c0"
 InverseFunctions = "3587e190-3f89-42d0-90ee-14403ec27112"
 
 [extensions]
-GWParameterConversionChangesOfVariablesExt = "ChangesOfVariables"
-GWParameterConversionInverseFunctionsExt = "InverseFunctions"
+GWSourceParametersChangesOfVariablesExt = "ChangesOfVariables"
+GWSourceParametersInverseFunctionsExt = "InverseFunctions"
 
 [compat]
 TestItems = "1"

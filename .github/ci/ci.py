@@ -7,7 +7,7 @@ import sys
 PACKAGES = (
     "AbstractWaveforms",
     "LALWaveforms",
-    "GWParameterConversion",
+    "GWSourceParameters",
     "FrequencyDomainWaveforms",
     "TimeDomainWaveforms",
     "GWDistributions",
@@ -23,7 +23,7 @@ AFFECTED = {
     "GWSeries": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWDetectors", "GWSeries", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "LALWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
-    "GWParameterConversion": {"AbstractWaveforms", "LALWaveforms", "GWParameterConversion", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "GWSourceParameters": {"AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "FrequencyDomainWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWDistributions": {"GWDistributions"},
     "TimeDomainWaveforms": {"TimeDomainWaveforms"},
@@ -63,7 +63,7 @@ def select_packages(paths):
         elif path.startswith("python/surrogates/") or path == "python/generate_surrogates.py":
             selected.update(AFFECTED["SurrogateWaveforms"])
         elif path.startswith("python/"):
-            selected.update(AFFECTED["GWParameterConversion"] | {"GWDetectors", "GWMatchedFiltering"})
+            selected.update(AFFECTED["GWSourceParameters"] | {"GWDetectors", "GWMatchedFiltering"})
         else:
             # Shared configuration, new packages and unfamiliar inputs run everything.
             selected.update(PACKAGES)

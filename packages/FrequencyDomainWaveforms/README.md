@@ -58,7 +58,7 @@ ht = hphc(t, params, FourierTransformed(generator))  # TimeSeries, merger at t =
 
 ### Typed parameters
 
-Typed `CBCParameters` (re-exported from [GWParameterConversion](../GWParameterConversion)) are also accepted. Black-hole models take `AlignedSpins` (or `PrecessingSpins` for XP/XPHM) with `NoTides` and `QuasiCircular`; `IMRPhenomXAS_NRTidalv3` also accepts `Tides`.
+Typed `CBCParameters` (re-exported from [GWSourceParameters](../GWSourceParameters)) are also accepted. Black-hole models take `AlignedSpins` (or `PrecessingSpins` for XP/XPHM) with `NoTides` and `QuasiCircular`; `IMRPhenomXAS_NRTidalv3` also accepts `Tides`.
 
 ```julia
 p = CBCParameters(params)

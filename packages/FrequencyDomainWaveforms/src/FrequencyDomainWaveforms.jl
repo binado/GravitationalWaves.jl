@@ -17,7 +17,7 @@ module FrequencyDomainWaveforms
 using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
-using GWParameterConversion:
+using GWSourceParameters:
     MASS_KEYS,
     MSUN_SI,
     MTSUN_SI,
@@ -26,7 +26,7 @@ using GWParameterConversion:
     convert_parameters,
     is_aligned,
     spins_to_lal_frame
-using GWParameterConversion:
+using GWSourceParameters:
     AbstractOrbit,
     AbstractSpins,
     AbstractTides,

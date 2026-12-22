@@ -13,7 +13,7 @@ outside `minimum_frequency ≤ f ≤ maximum_frequency`.
 
 Throws [`LALError`](@ref) when LAL rejects the input, and `ArgumentError` for
 malformed `params` or `f`; mass parameters other than `mass_1`, `mass_2` are converted
-with `GWParameterConversion.convert_parameters`.
+with `GWSourceParameters.convert_parameters`.
 """
 # LAL evaluates in double precision. Keep Float64 ranges verbatim for exact bin arithmetic.
 function lal_frequencies(f::AbstractRange{<:Real})

@@ -21,7 +21,7 @@ bilby's names and units: detector-frame masses in solar masses, luminosity dista
 angles in radians. Optional parameters default to 0. Unknown keys throw `ArgumentError`.
 
 `mass_1` and `mass_2` may be given through any other mass parameters that
-`GWParameterConversion.convert_parameters` can convert (`chirp_mass` and `mass_ratio`, ...);
+`GWSourceParameters.convert_parameters` can convert (`chirp_mass` and `mass_ratio`, ...);
 redundant masses must agree, else `InconsistentParametersError` is thrown.
 """
 function bilby_parameters(params::NamedTuple)

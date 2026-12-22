@@ -1,5 +1,5 @@
 """
-    GWParameterConversion
+    GWSourceParameters
 
 Conversions between gravitational-wave source parameters (masses, spins, frames),
 following bilby's names and conventions. Everything is generic over `Number`, so the
@@ -8,7 +8,7 @@ Physical inputs must be real-valued; accepting Number accommodates traced real s
 
 Masses follow bilby's convention `mass_1 ≥ mass_2` and `mass_ratio = mass_2 / mass_1 ≤ 1`.
 """
-module GWParameterConversion
+module GWSourceParameters
 
 export chirp_mass, total_mass, mass_ratio, symmetric_mass_ratio, reduced_mass
 public total_mass_and_mass_ratio_to_component_masses,

@@ -1,8 +1,8 @@
-# GWParameterConversion
+# GWSourceParameters
 
 Dependency-free mass, spin, and frame conversions following bilby conventions.
 
 ```@autodocs
-Modules = [GWParameterConversion]
+Modules = [GWSourceParameters]
 Private = false
 ```

@@ -1,4 +1,4 @@
-# GWParameterConversion agent guidance
+# GWSourceParameters agent guidance
 
 Dependency-free, AD-compatible mass, spin, and frame conversions following bilby.
 

@@ -5,7 +5,7 @@ using TestItems
 end
 
 @testitem "masses" setup = [Common, Setup_masses] begin
-    G = GWParameterConversion
+    G = GWSourceParameters
     pairs = [(36.0, 29.0), (50.0, 20.0), (30.0, 30.0), (10.5, 1.4), (1.4, 1.35)]
 
     @testset "closed forms" begin

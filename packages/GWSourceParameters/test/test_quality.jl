@@ -6,16 +6,13 @@ using TestItems
 end
 
 @testitem "Aqua" setup = [Common, Setup_quality] begin
-    Aqua.test_all(GWParameterConversion)
+    Aqua.test_all(GWSourceParameters)
 end
 
 @testitem "JET" setup = [Common, Setup_quality] begin
     if JET.JET_AVAILABLE
         @testset "JET" begin
-            JET.test_package(
-                GWParameterConversion;
-                target_modules = (GWParameterConversion,),
-            )
+            JET.test_package(GWSourceParameters; target_modules = (GWSourceParameters,))
         end
     end
 end

@@ -554,6 +554,8 @@ end
                 @test logpdf(d, z) isa Float64
                 @test logpdf(d, z) ≈ logpdf(plain, z)
             end
+            @test cdf(d, 1.0) ≈ cdf(plain, 1.0)
+            @test quantile(d, 0.4) ≈ quantile(plain, 0.4)
             samples = rand(MersenneTwister(1234), d, 20)
             @test samples isa Vector{Float64}
             @test samples ≈ rand(MersenneTwister(1234), plain, 20)

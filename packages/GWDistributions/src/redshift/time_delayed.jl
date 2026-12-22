@@ -1,5 +1,11 @@
 using DynamicQuantities: ustrip
-using Hubble: AbstractCosmology, cosmology, lookback_time, redshift_at_lookback_time
+using Hubble:
+    BackgroundSolver,
+    CosmologySolution,
+    cosmology,
+    lookback_time,
+    redshift_at_lookback_time,
+    solve
 using Distributions
 using FastGaussQuadrature: gausslegendre
 
@@ -29,8 +35,15 @@ end
 
 _source_frame(r::TimeDelayedMergerRate) = r.formation_rate
 
-function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut, z, params)
-    t_merger = lookback_time(c, z)
+# `sol` carries the age of the universe, which every inversion at a delay node reuses.
+function _delayed_integral(
+    r::TimeDelayedMergerRate,
+    sol::CosmologySolution,
+    t_cut,
+    z,
+    params,
+)
+    t_merger = lookback_time(sol.cosmology, z)
     # Clip into the support so `cdf` saturates at 0 and 1.
     available = clamp(t_cut - t_merger, minimum(r.delay), maximum(r.delay))
     u, w = _gauss_legendre_nodes_weights(
@@ -40,19 +53,21 @@ function _delayed_integral(r::TimeDelayedMergerRate, c::AbstractCosmology, t_cut
     )
     acc = zero(first(w) * r.formation_rate(zero(t_merger), params))
     for k in eachindex(u, w)
-        z_f = redshift_at_lookback_time(c, t_merger + quantile(r.delay, u[k]))
+        z_f = redshift_at_lookback_time(sol, t_merger + quantile(r.delay, u[k]))
         acc += w[k] * r.formation_rate(z_f, params)
     end
     return acc
 end
 
 function (r::TimeDelayedMergerRate)(z::Real, params::NamedTuple)
-    c::AbstractCosmology = ustrip(cosmology(params))
+    c = ustrip(cosmology(params))
+    # Only the age is needed, so no integrals are tabulated and the grid is a placeholder.
+    sol = solve(c, BackgroundSolver(; distance = false, lookback = false); grid = [0.0])
     t_cut = lookback_time(c, r.maximum_formation_redshift)
     local_rate = r.formation_rate(zero(float(z)), params)
-    return _delayed_integral(r, c, t_cut, z, params) *
+    return _delayed_integral(r, sol, t_cut, z, params) *
         local_rate /
-        _delayed_integral(r, c, t_cut, zero(float(z)), params)
+        _delayed_integral(r, sol, t_cut, zero(float(z)), params)
 end
 
 """

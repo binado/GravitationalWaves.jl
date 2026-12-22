@@ -20,9 +20,9 @@ GWDistributions provides Distributions.jl population models following astrogwb.d
   `luminosity_distance`, `gw_luminosity_distance` and `differential_comoving_volume`.
 - Keep the original `params` on the distribution and pass it to rate callbacks. Never pass
   them the converted tuple.
-- Keep time-delay lookback on an `AbstractCosmology`, with Hubble's scalar `lookback_time`
-  and `redshift_at_lookback_time`. Formation redshifts lie above the merger grid, and the
-  reference pins that quadrature.
+- Compute time-delay lookback with Hubble's scalar `lookback_time` on the cosmology. Formation
+  redshifts lie above the merger grid, and the reference pins that quadrature. Invert with
+  `redshift_at_lookback_time(sol, t)`, where the solution only supplies the cached age.
 - Use fixed-order Gauss–Legendre quadrature so ForwardDiff duals propagate. Adaptive
   QuadGK is a test-only reference.
 

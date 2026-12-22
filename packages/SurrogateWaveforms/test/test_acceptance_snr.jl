@@ -58,11 +58,19 @@ end
         sur = SurrogateWaveforms.load_surrogate(model)
         # f_ref=0 fixes the reference to the first dynamics node, avoiding a
         # parameter-dependent frequency-to-reference-time search.
-        generator = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 0.0)
-        for (id, p) in applicable_cases(generator; ids = SNR_IDS)
+        at_start = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 0.0)
+        # Bilby's precessing angles are only defined at a positive reference frequency.
+        at_frequency = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 25.0)
+        for (id, p) in applicable_cases(at_start; ids = SNR_IDS)
             @testset "$model / $id" begin
-                x, scales = scaled_coordinates(p; precessing = true)
-                adapter = surrogate_adapter(scales)
+                precessing = id == "bbh_precessing"
+                generator = precessing ? at_frequency : at_start
+                x, scales = precessing ?
+                    scaled_coordinates(generator, p) :
+                    scaled_coordinates(p)
+                adapter = precessing ?
+                    waveform_adapter(generator, p, scales) :
+                    fd_adapter(p, scales)
                 function strain(z)
                     h = parent(hphc(SNR_TIMES, adapter(z), generator))
                     samples = vcat(apply_window(SNR_WINDOW, h), SNR_PADDING)
@@ -79,11 +87,11 @@ end
                             x;
                             backends = SNR_BACKENDS,
                             rtol = 1.0e-6,
-                            finite_difference = id == "bbh_precessing",
+                            finite_difference = precessing,
                         )
                     end
                 end
-                id == "bbh_precessing" &&
+                precessing &&
                     test_phase_gradients(strain, x; backends = SNR_BACKENDS, rtol = 1.0e-6)
             end
         end

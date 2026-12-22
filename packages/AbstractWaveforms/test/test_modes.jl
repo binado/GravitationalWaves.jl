@@ -39,7 +39,10 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
     AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
 
-    struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain} end
+    struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain}
+        reference_frequency::Float64
+    end
+    QuadrupoleModes() = QuadrupoleModes(50.0)
     AbstractWaveforms.waveform_parameters(
         g::QuadrupoleModes,
         params::Union{NamedTuple, Source},
@@ -49,6 +52,7 @@ using TestItems
         p.values.theta_jn,
         zero(p.values.theta_jn),
     )
+    AbstractWaveforms.reference_frequency(g::QuadrupoleModes) = g.reference_frequency
     AbstractWaveforms.spin_support(::QuadrupoleModes) = :aligned
     AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
     AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
@@ -99,7 +103,8 @@ end
     td = (; t, mode_indices = labels, modes)
     p = (; theta_jn = 0.9, azimuth = 0.37)
     g = SyntheticModes(TimeDomain, td)
-    test_modes_td_contract(g; params = p, source = Source(p), dt = 1.0)
+    other = SyntheticModes(TimeDomain, merge(td, (; modes = 2 .* modes)))
+    test_modes_td_contract(g; params = p, source = Source(p), other, dt = 1.0)
     g.calls[] = 0
     out = hphc(p, g; dt = 1.0)
     @test g.calls[] == 1
@@ -183,7 +188,13 @@ end
             @test r[:, 2] ≈ quadrupole[:, 2] atol = 1.0e-14 rtol = 1.0e-13
             @test r[:, 1] ≈ ((1 + cos(theta_jn)^2) / 2) .* h
             @test r[:, 2] ≈ (-im * cos(theta_jn)) .* h atol = 1.0e-14 rtol = 1.0e-13
-            test_modes_fd_contract(QuadrupoleModes(); params = p, source = Source(p), f)
+            test_modes_fd_contract(
+                QuadrupoleModes();
+                params = p,
+                source = Source(p),
+                other = QuadrupoleModes(40.0),
+                f,
+            )
             quadrupole_modes = spherical_modes(f, p, QuadrupoleModes())
             face = spherical_modes(f, merge(p, (; theta_jn = 0.0)), QuadrupoleModes())
             @test quadrupole_modes == face

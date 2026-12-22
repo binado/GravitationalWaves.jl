@@ -60,9 +60,12 @@ using TestItems
     AbstractWaveforms.waveform_parameters(g::Dummy, p::Prepared) = reuse(g, p)
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
-    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain} end
+    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
+        reference_frequency::Float64
+    end
+    DummyQuadrupole() = DummyQuadrupole(50.0)
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
-    AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
+    AbstractWaveforms.reference_frequency(g::DummyQuadrupole) = g.reference_frequency
     AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0

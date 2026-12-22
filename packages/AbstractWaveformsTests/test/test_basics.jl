@@ -10,6 +10,7 @@ end
         DummyQuadrupole();
         params = p,
         source = Source(p),
+        other = DummyQuadrupole(40.0),
         f = 0:0.5:100,
     )
     p32 = (; theta_jn = 0.4f0)
@@ -17,11 +18,18 @@ end
         DummyQuadrupole();
         params = p32,
         source = Source(p32),
+        other = DummyQuadrupole(40.0),
         f = 0.0f0:0.5f0:100.0f0,
     )
     masses = (mass_1 = 30.0, mass_2 = 30.0)
-    for g in (Dummy(nothing), Dummy(60.0))
-        test_generator_contract(g; params = masses, source = Source(masses), f = 0:0.5:100)
+    for (g, other) in ((Dummy(nothing), Dummy(60.0)), (Dummy(60.0), Dummy(nothing)))
+        test_generator_contract(
+            g;
+            params = masses,
+            source = Source(masses),
+            other,
+            f = 0:0.5:100,
+        )
     end
 end
 
@@ -30,6 +38,7 @@ end
         FourierTransformed(Shifted(0.0, 0.0));
         params = (;),
         source = Source((;)),
+        other = FourierTransformed(Shifted(0.1, 0.0)),
         grid = -1.0:0.001:1.0,
     )
 end

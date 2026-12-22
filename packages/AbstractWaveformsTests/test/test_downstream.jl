@@ -8,9 +8,12 @@ using TestItems
     using GWSeries
     import ..Prepared, ..prepare
 
-    struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain} end
+    struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain}
+        reference_frequency::Float64
+    end
+    ModesFD() = ModesFD(50.0)
     AbstractWaveforms.approximant(::ModesFD) = "ModesFD"
-    AbstractWaveforms.reference_frequency(::ModesFD) = 50.0
+    AbstractWaveforms.reference_frequency(g::ModesFD) = g.reference_frequency
     AbstractWaveforms.minimum_frequency(::ModesFD) = 20.0
     AbstractWaveforms.maximum_frequency(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
@@ -34,9 +37,12 @@ using TestItems
     end
     AbstractWaveforms.mode_angles(p::Prepared, ::ModesFD) = (p.values.theta_jn, 0.0)
 
-    struct DirectQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain} end
+    struct DirectQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}
+        reference_frequency::Float64
+    end
+    DirectQuadTD() = DirectQuadTD(0.0)
     AbstractWaveforms.approximant(::DirectQuadTD) = "DirectQuadTD"
-    AbstractWaveforms.reference_frequency(::DirectQuadTD) = 0.0
+    AbstractWaveforms.reference_frequency(g::DirectQuadTD) = g.reference_frequency
     AbstractWaveforms.minimum_frequency(::DirectQuadTD) = 0.0
     AbstractWaveforms.maximum_frequency(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
@@ -81,6 +87,7 @@ using TestItems
         DownstreamContracts.ModesFD();
         params = p,
         source = Source(p),
+        other = DownstreamContracts.ModesFD(40.0),
         f = 0.0:1.0:100.0,
     )
 
@@ -90,6 +97,7 @@ using TestItems
             DownstreamContracts.ModesFD();
             params = q,
             source = Source(q),
+            other = DownstreamContracts.ModesFD(40.0),
             f = 0.0:1.0:100.0,
         )
     end
@@ -101,6 +109,7 @@ using TestItems
         w_quad;
         params = (; a = 1.2),
         source = Source((; a = 1.2)),
+        other = FourierTransformed(DownstreamContracts.DirectQuadTD(1.0)),
         grid = 0.0:1.0:500.0,
         time_samples = 2048,
     )

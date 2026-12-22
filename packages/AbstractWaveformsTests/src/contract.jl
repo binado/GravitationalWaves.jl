@@ -11,12 +11,15 @@ using AbstractWaveforms:
 # as the `source` value the backend accepts (`CBCParameters` for the CBC backends), and the value
 # `waveform_parameters` prepares from `params`. All three must give the same samples.
 
-# Check preparation of both raw forms and return the inputs that must match `params`.
-function test_preparation(g, params, source)
+# Check preparation of both raw forms and return the inputs that must match `params`. `other` is
+# the same type of generator with one setting changed, so it must reject what `g` prepared.
+function test_preparation(g, params, source, other)
     prepared = waveform_parameters(g, params)
     @test waveform_parameters(g, prepared) === prepared
     from_source = waveform_parameters(g, source)
     @test waveform_parameters(g, from_source) === from_source
+    @test_throws ArgumentError waveform_parameters(other, prepared)
+    @test_throws ArgumentError waveform_parameters(other, from_source)
     return (; source, prepared)
 end
 
@@ -72,11 +75,22 @@ is_aligned(g, params) = spin_support(g) !== :precessing ||
     )
 is_aligned_spin(a, tilt) = iszero(a) || iszero(tilt) || tilt ≈ π
 
-# Shared checks for frequency-domain generators, evaluated through `hphc` and `hphc!`.
-#
-# `params` must be valid for `g`, `f` a valid frequency range, and the support of `g` must lie
-# inside `f` with some of it strictly inside, so the masking can be checked on both sides.
-function test_generator_contract(g; params, source, f)
+"""
+    test_generator_contract(g; params, source, other, f)
+
+Shared checks for a frequency-domain generator `g`, evaluated through `hphc` and `hphc!`.
+
+- `params`: a named tuple valid for `g`.
+- `source`: the same binary as the source value the backend accepts, such as `CBCParameters`.
+  It must give the same samples as `params`, as must the value `waveform_parameters` prepares.
+- `other`: a generator of the same type as `g` with one setting changed, such as the reference
+  frequency. It must reject values prepared by `g` with an `ArgumentError`.
+- `f`: a valid frequency range. The support of `g` must lie inside `f` with some of it strictly
+  inside, so the masking can be checked on both sides.
+
+Aligned-spin quadrupole generators are also checked with [`test_amplitude_phase_contract`](@ref).
+"""
+function test_generator_contract(g; params, source, other, f)
     return @testset "contract: $(sprint(show, g))" begin
         @testset "accessors" begin
             @test approximant(g) isa String
@@ -91,11 +105,11 @@ function test_generator_contract(g; params, source, f)
         end
 
         if g isa AlignedSpinQuadrupolarWaveformGenerator
-            test_amplitude_phase_contract(g; params, source, f)
+            test_amplitude_phase_contract(g; params, source, other, f)
         end
 
         @testset "output" begin
-            h = test_frequency_output(g, params, source, f)
+            h = test_frequency_output(g, params, source, other, f)
 
             f_min, f_max = frequency_bounds(g, f)
             outside = [!(f_min <= fi <= f_max) for fi in f]
@@ -110,8 +124,8 @@ function test_generator_contract(g; params, source, f)
     end
 end
 
-function test_frequency_output(g, params, source, f)
-    inputs = test_preparation(g, params, source)
+function test_frequency_output(g, params, source, other, f)
+    inputs = test_preparation(g, params, source, other)
     h = test_frequency_grid(g, params, inputs, f)
     test_prepared_grids(==, parent(h), f, params, inputs.prepared, g)
     if eltype(f) !== Float32
@@ -184,10 +198,15 @@ function test_hphc_series!(
     return out
 end
 
-# Additional contract for the optional aligned-spin quadrupole interface.
-function test_amplitude_phase_contract(g; params, source, f)
+"""
+    test_amplitude_phase_contract(g; params, source, other, f)
+
+Check the optional aligned-spin quadrupole interface, including `amplitude_phase!` where `g`
+defines it. The keywords are those of [`test_generator_contract`](@ref).
+"""
+function test_amplitude_phase_contract(g; params, source, other, f)
     return @testset "amplitude/phase contract" begin
-        inputs = test_preparation(g, params, source)
+        inputs = test_preparation(g, params, source, other)
         a = amplitude_phase(f, params, g)
         for p in inputs
             @test amplitude_phase(f, p, g) == a
@@ -248,13 +267,23 @@ function test_amplitude_phase_contract(g; params, source, f)
     end
 end
 
-# Domain-specific contracts: modes in both domains have explicit, ordered signed labels.
-# Backends choose alternate viewing parameters through `viewing_params` when necessary. They are
-# compared for aligned sources only: bilby's precessing angles tie the spins to the line of sight.
+"""
+    test_modes_td_contract(g; params, source, other, viewing_params, dt)
+    test_modes_td_contract(g; params, source, other, viewing_params, times)
+
+Check time-domain modes, their explicit signed labels and the polarizations they sum to, on the
+model's own span or at `times`. `params`, `source` and `other` are those of
+[`test_generator_contract`](@ref).
+
+`viewing_params` is `params` at another viewing angle, by default `theta_jn = 0.2`. The modes must
+not depend on it. This is checked for aligned sources only: bilby's precessing angles tie the
+spins to the line of sight.
+"""
 function test_modes_td_contract(
     g;
     params,
     source,
+    other,
     viewing_params = merge(params, (; theta_jn = 0.2)),
     kwargs...,
 )
@@ -265,7 +294,7 @@ function test_modes_td_contract(
         modes(p) = haskey(kwargs, :times) ?
             spherical_modes(kwargs[:times], p, g) :
             spherical_modes(p, g; kwargs...)
-        inputs = test_preparation(g, params, source)
+        inputs = test_preparation(g, params, source, other)
         r = modes(params)
         for p in inputs
             @test modes(p) == r
@@ -357,10 +386,18 @@ function test_modes_td_contract(
     end
 end
 
+"""
+    test_modes_fd_contract(g; params, source, other, f, viewing_params)
+
+Check frequency-domain modes on both frequency branches, their explicit signed labels and the
+polarizations on `f`. `params`, `source` and `other` are those of
+[`test_generator_contract`](@ref) and `viewing_params` that of [`test_modes_td_contract`](@ref).
+"""
 function test_modes_fd_contract(
     g;
     params,
     source,
+    other,
     f,
     viewing_params = merge(params, (; theta_jn = 0.2)),
 )
@@ -368,7 +405,7 @@ function test_modes_fd_contract(
         @test domain(g) == FrequencyDomain
         @test supports_tides(g) isa Bool
         check_frequency_grid(f; require_dc = false)
-        inputs = test_preparation(g, params, source)
+        inputs = test_preparation(g, params, source, other)
         r = spherical_modes(f, params, g)
         for p in inputs
             @test spherical_modes(f, p, g) == r
@@ -389,23 +426,26 @@ function test_modes_fd_contract(
             @test all(iszero, branch[outside, :])
         end
         is_aligned(g, params) && @test r == spherical_modes(f, viewing_params, g)
-        test_frequency_output(g, params, source, f)
+        test_frequency_output(g, params, source, other, f)
     end
 end
 
 """
-    test_fourier_transformed_contract(w; params, source, grid, kwargs...)
+    test_fourier_transformed_contract(w; params, source, other, grid, kwargs...)
 
-Check the transformed output on uniform coordinates and both destination forms, for the named
-tuple `params`, the same binary as a `source` value, and the value the wrapper prepares.
+Check the output of a `FourierTransformed` wrapper on uniform coordinates and both destination
+forms. `params` and `source` are those of [`test_generator_contract`](@ref). `other` is a wrapper
+around the inner generator with one setting changed: prepared values belong to the inner
+generator, so changing only the taper is not enough. Extra keywords, such as `time_samples`, go to
+`hphc`.
 """
-function test_fourier_transformed_contract(w; params, source, grid, kwargs...)
+function test_fourier_transformed_contract(w; params, source, other, grid, kwargs...)
     return @testset "Fourier-transformed contract: $(sprint(show, w))" begin
         @test approximant(w) isa String
         @test occursin(approximant(w), sprint(show, w))
         @test domain(w) != domain(w.generator)
         @test is_differentiable(w) isa Bool
-        inputs = test_preparation(w, params, source)
+        inputs = test_preparation(w, params, source, other)
         # The wrapper prepares for the generator it wraps.
         @test waveform_parameters(w.generator, inputs.prepared) === inputs.prepared
         h = hphc(grid, params, w; kwargs...)

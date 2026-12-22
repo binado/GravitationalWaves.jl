@@ -4,9 +4,31 @@ Reusable contract, reference-generator, and gradient test suites for any backend
 
 ## Suites
 
-- **Contract** (`Pkg.test()`-friendly): `test_generator_contract`, `test_amplitude_phase_contract`, `test_modes_td_contract`, `test_modes_fd_contract`, and `test_fourier_transformed_contract`. Each takes one binary as a named tuple `params` and as the backend's own `source` value (`CBCParameters` for CBC backends), and requires the same output from both and from the value `waveform_parameters` prepares. Prepared values must also be returned unchanged when prepared again and serve several grids. Modes must not depend on the viewing angle for aligned sources.
+- **Contract** (`Pkg.test()`-friendly): `test_generator_contract`, `test_amplitude_phase_contract`, `test_modes_td_contract`, `test_modes_fd_contract`, and `test_fourier_transformed_contract`. See [Contract inputs](#contract-inputs).
 - **Reference**: `test_reference(target, reference, cases; grid, max_mismatch, ...)` compares a target generator against a reference (`LALWaveforms`, `SurrogatePyCallWaveforms`, etc.) via `1 - overlap`. `mismatch(a, b, metric; maximize)` maximizes over `:time_phase` (default), `:phase`, or `:none`. `flat_whitening` gives a unit PSD and `detector_whitening(f, :L1)` / `detector_whitening(f, :S1)` use bundled `GWNoise` curves. Load an FFT backend such as `FFTW` for TD references.
 - **Gradients**: `test_gradients`, `test_snr_gradients`, `test_phase_gradients`, and `test_waveform_jacobian` compare AD backends against each other and `FiniteDifferences` through `DifferentiationInterface`. Load `Mooncake` to activate the extension marking `FixedObjective` non-differentiable.
+
+## Contract inputs
+
+Every contract requires three keywords besides its grid:
+
+| Keyword | Value | Checked |
+| --- | --- | --- |
+| `params` | A binary as a named tuple | Reference for the other forms |
+| `source` | The same binary as the backend's source value (`CBCParameters` for CBC backends) | Same output as `params` for every operation |
+| `other` | A generator of the same type with one setting changed. For `FourierTransformed`, a wrapper around the changed inner generator | Rejects values prepared by the tested generator with an `ArgumentError` |
+
+```julia
+test_generator_contract(
+    IMRPhenomD();
+    params,
+    source = CBCParameters(params),
+    other = IMRPhenomD(; reference_frequency = 40.0),
+    f = 0.0:0.25:512.0,
+)
+```
+
+The value `waveform_parameters` prepares must also give the same output, be returned unchanged when prepared again, and serve several grids. Modes must not depend on the viewing angle for aligned sources.
 
 ## Parameter cases
 

@@ -35,7 +35,14 @@ AFFECTED = {
     "AbstractWaveformsTests": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
 }
 LOCAL_ONLY_PREFIXES = ("packages/SurrogatePyCallWaveforms/",)
-ROOT_DOCUMENTATION = {"README.md", "AGENTS.md", "CLAUDE.md", "LICENSE"}
+DOCS_PREFIXES = ("docs/",)
+ROOT_DOCUMENTATION = {
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "LICENSE",
+    ".github/workflows/Documentation.yml",
+}
 
 
 def select_packages(paths):
@@ -45,7 +52,7 @@ def select_packages(paths):
         raise ValueError("Changed files must be a JSON array of nonempty paths")
     selected = set()
     for path in paths:
-        if path in ROOT_DOCUMENTATION:
+        if path in ROOT_DOCUMENTATION or path.startswith(DOCS_PREFIXES):
             continue
         parts = path.split("/")
         if len(parts) >= 3 and parts[0] == "packages" and parts[1] in AFFECTED:

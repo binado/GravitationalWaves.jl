@@ -1,0 +1,82 @@
+using Documenter
+using DocumenterVitepress
+
+import AbstractWaveforms
+import FrequencyDomainWaveforms
+import GWDetectors
+import GWDistributions
+import GWInference
+import GWMatchedFiltering
+import GWNoise
+import GWParameterConversion
+import GWSeries
+import LALWaveforms
+import SurrogateWaveforms
+import TimeDomainWaveforms
+
+const REPO = "github.com/binado/GravitationalWaves.jl"
+const DEVBRANCH = "main"
+
+makedocs(;
+    root = @__DIR__,
+    sitename = "GravitationalWaves.jl",
+    modules = [
+        AbstractWaveforms,
+        FrequencyDomainWaveforms,
+        TimeDomainWaveforms,
+        LALWaveforms,
+        SurrogateWaveforms,
+        GWSeries,
+        GWParameterConversion,
+        GWDetectors,
+        GWNoise,
+        GWMatchedFiltering,
+        GWInference,
+        GWDistributions,
+    ],
+    checkdocs = :public,
+    format = DocumenterVitepress.MarkdownVitepress(;
+        repo = REPO,
+        devbranch = DEVBRANCH,
+        devurl = "dev",
+        inventory_version = "",
+    ),
+    pages = [
+        "Home" => "index.md",
+        "Getting Started" => "getting-started.md",
+        "Guides" => [
+            "Waveforms" => "guides/waveforms.md",
+            "Series and FFTs" => "guides/series.md",
+            "Parameters and Coordinates" => "guides/parameters.md",
+            "Detectors and Noise" => "guides/detectors-and-noise.md",
+            "Matched Filtering and Inference" => "guides/inference.md",
+            "Populations" => "guides/populations.md",
+        ],
+        "API Reference" => [
+            "AbstractWaveforms" => "api/abstract-waveforms.md",
+            "FrequencyDomainWaveforms" => "api/frequency-domain-waveforms.md",
+            "TimeDomainWaveforms" => "api/time-domain-waveforms.md",
+            "LALWaveforms" => "api/lal-waveforms.md",
+            "SurrogateWaveforms" => "api/surrogate-waveforms.md",
+            "GWSeries" => "api/gw-series.md",
+            "GWParameterConversion" => "api/gw-parameter-conversion.md",
+            "GWDetectors" => "api/gw-detectors.md",
+            "GWNoise" => "api/gw-noise.md",
+            "GWMatchedFiltering" => "api/gw-matched-filtering.md",
+            "GWInference" => "api/gw-inference.md",
+            "GWDistributions" => "api/gw-distributions.md",
+        ],
+        "Developer Guide" => "developer.md",
+    ],
+)
+
+if get(ENV, "GITHUB_ACTIONS", "") == "true" && !isempty(get(ENV, "GITHUB_TOKEN", ""))
+    DocumenterVitepress.deploydocs(;
+        root = @__DIR__,
+        repo = REPO,
+        target = "build",
+        branch = "gh-pages",
+        devbranch = DEVBRANCH,
+        push_preview = false,
+    )
+end

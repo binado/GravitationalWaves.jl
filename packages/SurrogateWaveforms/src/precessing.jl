@@ -26,7 +26,7 @@ end
     load_surrogate(path, params) -> PrecessingSurrogate
 
 Load the surrogate from the HDF5 file `path` with the fit-parameter convention `params`
-([`NRSur7dq4Params`](@ref) or [`NRSur7dq4v2Params`](@ref)).
+([`NRSur7dq4Params`](@ref) or `NRSur7dq4v2Params`).
 """
 function load_surrogate(path::AbstractString, params)
     return PrecessingSurrogate(load_dynamics(path, params), load_coorbital(path, params))

@@ -74,7 +74,7 @@ Base.length(fits::FitSet) = length(fits.offsets) - 1
 """
     fit_powers!(powers, settings, x)
 
-Fill the buffer `powers` (length [`n_fit_powers`](@ref)) with the powers of the seven fit
+Fill the buffer `powers` (length `n_fit_powers`) with the powers of the seven fit
 parameters `x` that the fit terms index: powers `0:q_max_order` of the rescaled `x[1]`, then
 powers `0:chi_max_order` of each of `x[2:7]`. Powers are built by successive multiplication, as
 in `gwsurrogate`.

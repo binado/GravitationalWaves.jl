@@ -82,8 +82,8 @@ modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref)
 present. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
 inverse-time dimensions. A quantity gives [`luminosity_distance`](@ref),
 [`gw_luminosity_distance`](@ref) and [`differential_comoving_volume`](@ref) units; every
-other result, and the rate returned by `source_frame_distribution`, stays a plain number.
-The callback receives `params` as given.
+other result stays a plain number. The `source_frame_distribution` callback receives
+`params` as given and must return a plain number.
 
 Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
 `CosmologySolution` from `solve` on this redshift grid. Between nodes they are

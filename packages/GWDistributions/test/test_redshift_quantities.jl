@@ -110,12 +110,13 @@ end
         z = redshift_grid(d)
         for (observable, reference) in pairs_with_hubble
             nodes = [ustrip(reference(c, zi)) for zi in z]
-            @test ustrip.(observable.(d, z)) ≈ nodes rtol = 1.0e-8
+            @test all(isapprox.(ustrip.(observable.(d, z)), nodes; rtol = 1.0e-8))
             # Between nodes the table is linear, so the reference is the mean of Hubble's
             # node values and not Hubble at the midpoint.
             midpoints = (z[1:(end - 1)] .+ z[2:end]) ./ 2
-            @test ustrip.(observable.(d, midpoints)) ≈
-                (nodes[1:(end - 1)] .+ nodes[2:end]) ./ 2 rtol = 1.0e-8
+            expected = (nodes[1:(end - 1)] .+ nodes[2:end]) ./ 2
+            actual = ustrip.(observable.(d, midpoints))
+            @test all(isapprox.(actual, expected; rtol = 1.0e-8))
             @test observable(d, minimum_redshift - 0.1) == observable(d, first(z))
             @test observable(d, last(z) + 1) == observable(d, last(z))
         end
@@ -155,41 +156,42 @@ end
         return GWDistributions._madau_dickinson_source_frame(z, params)
     end
     # Runs `f` and checks that every callback call it makes gets `params`.
-    function check_forwarding(f, params)
+    function check_forwarding(expected, f, args...; kwargs...)
         empty!(seen)
-        result = f()
+        result = f(args...; kwargs...)
         @test !isempty(seen)
-        @test all(p -> p === params, seen)
+        @test all(p === expected for p in seen)
         return result
     end
 
-    grid = (; maximum_redshift = 3.0, n_grid = 5)
     params, other = _rq_symbolic(_RQ_FLAT), _rq_expanded(_RQ_FLAT)
-    direct = check_forwarding(params) do
-        RedshiftDistribution(; params, source_frame_distribution = recorded_rate, grid...)
-    end
-    delayed = check_forwarding(params) do
-        TimeDelayedRedshiftDistribution(;
-            params,
-            source_frame_distribution = recorded_rate,
-            time_delay_distribution = _RQ_DELAY,
-            grid...,
-        )
-    end
+    options = (;
+        params,
+        source_frame_distribution = recorded_rate,
+        maximum_redshift = 3.0,
+        n_grid = 5,
+    )
+    direct = check_forwarding(params, RedshiftDistribution; options...)
+    delayed = check_forwarding(
+        params,
+        TimeDelayedRedshiftDistribution;
+        options...,
+        time_delay_distribution = _RQ_DELAY,
+    )
     for d in (direct, delayed)
         @test d.params === params
-        check_forwarding(() -> merger_rate(d, 1.0), params)
+        check_forwarding(params, merger_rate, d, 1.0)
         # An explicit tuple replaces the stored one.
-        check_forwarding(() -> source_frame_distribution(d, 1.0, other), other)
+        check_forwarding(other, source_frame_distribution, d, 1.0, other)
     end
-    check_forwarding(params) do
-        time_delayed_merger_rate(
-            1.0,
-            params;
-            formation_rate = recorded_rate,
-            delay = _RQ_DELAY,
-        )
-    end
+    check_forwarding(
+        params,
+        time_delayed_merger_rate,
+        1.0,
+        params;
+        formation_rate = recorded_rate,
+        delay = _RQ_DELAY,
+    )
 end
 
 @testitem "quantity H₀ keeps probabilities and rates numeric" setup = [

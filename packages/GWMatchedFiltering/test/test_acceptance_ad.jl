@@ -29,7 +29,6 @@ using TestItems
         channels = (:L1,),
     )
     const PIPE_GENERATOR = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
-    const PIPE_SKY = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
     const PIPE_METRIC_domain = frequency_prototype(;
         frequencies = PIPE_F,
         start_time = 1126259460.0,
@@ -45,25 +44,30 @@ using TestItems
         dims = 3,
     ))
 
+    # One joint sample supplies both the source and the sky position.
     function pipeline_signal(x)
-        params = (;
+        θ = (;
             mass_1 = x[1],
             mass_2 = 29.0,
             luminosity_distance = 500.0,
             theta_jn = 0.4,
             phase = x[2],
+            ra = x[3],
+            dec = x[4],
+            psi = 0.7,
+            geocent_time = x[5],
         )
-        pol = hphc(PIPE_F, params, PIPE_GENERATOR)
+        pol = hphc(PIPE_F, θ, PIPE_GENERATOR)
         h1 = project_fd(
             pol,
-            PIPE_SKY,
+            θ,
             detectors.H1;
             start_time = epoch(PIPE_H1_DOMAIN),
             channel = :H1,
         )
         l1 = project_fd(
             pol,
-            PIPE_SKY,
+            θ,
             detectors.L1;
             start_time = epoch(PIPE_L1_DOMAIN),
             channel = :L1,
@@ -71,7 +75,8 @@ using TestItems
         return hcat(parent(h1), parent(l1))
     end
 
-    const PIPE_DATA = pipeline_signal([36.0, 1.3])
+    const PIPE_DATA = pipeline_signal([36.0, 1.3, 1.2, -0.4, 1126259462.25])
+    const PIPE_SAMPLE = [35.8, 1.2, 1.25, -0.35, 1126259462.251]
     pipeline_loss(x) = log_likelihood_ratio(pipeline_signal(x), PIPE_DATA, PIPE_W, PIPE_DF)
 end
 
@@ -102,14 +107,15 @@ end
     :ad,
     :slow,
 ] setup = [Setup_acceptance_ad] begin
-    sample = [35.8, 1.2]
+    sample = PIPE_SAMPLE
     expected = ForwardDiff.gradient(pipeline_loss, sample)
     actual = DifferentiationInterface.gradient(
         pipeline_loss,
         AutoMooncake(; config = nothing),
         sample,
     )
-    @test actual ≈ expected rtol = 1.0e-7 atol = 1.0e-8
+    # Compare each entry: the arrival time dominates the norm.
+    @test all(isapprox.(actual, expected; rtol = 1.0e-7, atol = 1.0e-8))
 end
 
 @testitem "GWNoise effective PSD composition" tags = [:integration, :ad, :slow] setup = [
@@ -129,7 +135,7 @@ end
     :slow,
 ] setup = [Setup_acceptance_ad] begin
     fd = PIPE_METRIC_domain
-    a = pipeline_signal([35.8, 1.2])
+    a = pipeline_signal(PIPE_SAMPLE)
     b = PIPE_DATA
     GWSeries.check_data(fd, a)
     GWSeries.check_data(fd, b)

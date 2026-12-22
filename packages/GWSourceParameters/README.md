@@ -45,6 +45,33 @@ inverse(f)(y)                                # recovers x
 
 `convert_parameters` retains inputs and adds derived fields, so it has no Jacobian method.
 
+## Samples to sources
+
+`source_parameters` turns a sample into a checked `CBCParameters`. The default `Bilby()` convention selects the source keys and ignores the rest, so a joint sample can be passed as is:
+
+```julia
+θ = (; chirp_mass = 28.0, mass_ratio = 0.8, chi_1 = 0.2, luminosity_distance = 400.0,
+    theta_jn = 0.3, phase = 0.0, ra = 1.2, dec = 0.4)
+source = source_parameters(θ)
+```
+
+Misspelled optional keys are ignored too. Use the strict `CBCParameters(θ)` on source-only inputs to detect them.
+
+To use other coordinates, define a method on a type you own:
+
+```julia
+struct LogDistance end
+
+function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
+    return CBCParameters(;
+        chirp_mass = θ.Mc, mass_ratio = θ.q,
+        luminosity_distance = exp(θ.log_distance),
+        theta_jn = acos(θ.cos_inclination), phase = θ.phase,
+        chi_1 = θ.χ₁, chi_2 = θ.χ₂,
+    )
+end
+```
+
 ## Typed parameters
 
 `CBCParameters` combines detector-frame masses, `luminosity_distance`, `theta_jn`, and `phase` with three type-level physics components:
@@ -67,6 +94,10 @@ NamedTuple(p)
 
 Narrowing constructors (`AlignedSpins(::PrecessingSpins)`, `NoTides(::Tides)`, `QuasiCircular(::Eccentric)`) validate what they drop; `PrecessingSpins(::AlignedSpins)` always widens.
 
+Every constructor throws an `ArgumentError` naming the field unless values are finite, `mass_1 ≥ mass_2 > 0`, the distance is positive, `chi_1` and `chi_2` are in `[-1, 1]`, `a_1` and `a_2` in `[0, 1]`, tides are nonnegative and `0 ≤ eccentricity < 1`. Angles are not wrapped. `mass_2` may exceed `mass_1` by a relative `16 eps`, which absorbs rounding in equal-mass conversions; neither mass is changed.
+
+With Reactant loaded, checks on traced values are skipped because those values are unknown while compiling. Check concrete values on the host first. Waveform packages can apply the same rule through `GWSourceParameters.require(condition, message)`.
+
 ## Conventions and AD
 
 - Masses must be finite and positive with `mass_1 ≥ mass_2`, `0 < mass_ratio ≤ 1`, and `1 + redshift > 0`. Closed-form mass-ratio cubic solves throw `DomainError` when `(chirp_mass / mass)^5 > 27/4`.
@@ -79,6 +110,12 @@ From the repository root (reference checks compare against bilby fixtures genera
 
 ```sh
 just test-pkg GWSourceParameters
+```
+
+The Reactant extension has a separate environment, which CI does not run:
+
+```sh
+julia --project=packages/GWSourceParameters/test/reactant -e 'using Pkg; Pkg.instantiate(); include("packages/GWSourceParameters/test/reactant/runtests.jl")'
 ```
 
 ## License

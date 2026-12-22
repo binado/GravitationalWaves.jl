@@ -84,7 +84,9 @@ function xp_twist(Y, m, angles, h)
     return (z * ((-1)^l * a + d), im * z * ((-1)^l * a - d))
 end
 
-function xp_kernel(p, fref, g)
+# Coefficients of both models, all independent of the grid. `f_cut` is the inclusive intrinsic cutoff
+# in Hz.
+function xp_model(p, fref, g)
     (; mass_1, mass_2, s1z, s2z) = p
     r0 = xas_remnant(mass_1, mass_2, s1z, s2z)
     r, θ, ζ, prec = xp_precession(p, fref, r0)
@@ -95,7 +97,7 @@ function xp_kernel(p, fref, g)
     model = phenomxas_model(r, mass_1 + mass_2, s1z, s2z, fref, π / 2)
     scale = phenom_amplitude_scale(mass_1, mass_2, p.luminosity_distance) / sqrt(5 / (16π))
     ampNorm = sqrt(2r.eta / 3) * Float64(π)^(-1 / 6)
-    cutoff = ((mass_1 * s1z + mass_2 * s2z) / (mass_1 + mass_2) > 0.99 ? 0.33 : 0.3) /
+    f_cut = ((mass_1 * s1z + mass_2 * s2z) / (mass_1 + mass_2) > 0.99 ? 0.33 : 0.3) /
         model.M_sec
     hm = g isa IMRPhenomXP ? nothing : xhm_setup(model, s1z, s2z, ampNorm, θ)
     return (;
@@ -103,7 +105,7 @@ function xp_kernel(p, fref, g)
         prec,
         scale,
         ampNorm,
-        cutoff,
+        f_cut,
         hm,
         Y2 = xp_harmonics(Val(2), θ),
         rotation = sincos(2ζ),

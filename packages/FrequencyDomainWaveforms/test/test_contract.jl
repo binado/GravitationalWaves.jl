@@ -48,11 +48,15 @@ end
         (; a_1 = 0.6, a_2 = 0.4, tilt_1 = 0.7, tilt_2 = 1.9, phi_jl = 2.5, phi_12 = 1.1),
     )
     fp = range(0.0, 1024.0; step = 1.0)
-    for g in (
-            IMRPhenomXP(; maximum_frequency = 500.0),
-            IMRPhenomXPHM(; maximum_frequency = 500.0),
+    aligned = merge(params, (; chi_1 = 0.3, chi_2 = -0.2))
+    for G in (IMRPhenomXP, IMRPhenomXPHM), p in (precessing, aligned)
+        test_generator_contract(
+            G(; maximum_frequency = 500.0);
+            params = p,
+            source = CBCParameters(p),
+            other = G(; maximum_frequency = 500.0, reference_frequency = 30.0),
+            f = fp,
         )
-        test_generator_contract(g; params = precessing, f = fp)
     end
 end
 
@@ -117,9 +121,12 @@ end
 end
 
 @testitem "native precessing in-place dispatch" setup = [Common, Setup_dispatch] begin
-    params = (DISPATCH_PRECESSING, CBCParameters(DISPATCH_PRECESSING), DISPATCH_ALIGNED)
+    source = CBCParameters(DISPATCH_PRECESSING)
     for g in (IMRPhenomXP(), IMRPhenomXPHM())
-        test_native_dispatch(g, params)
+        prepared = waveform_parameters(g, source)
+        test_native_dispatch(g, (DISPATCH_PRECESSING, source, DISPATCH_ALIGNED, prepared))
+        # Values that are not a source have no preparation method.
+        @test_throws MethodError hphc(DISPATCH_GRID, collect(DISPATCH_BBH), g)
     end
 end
 

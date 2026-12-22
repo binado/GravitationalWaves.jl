@@ -114,6 +114,17 @@ end
     # `just test-reference-td-waveforms` selections.
     include("lal_availability.jl")
 
+    function lal_configured()
+        lal_available() && return true
+        if get(ENV, "CI", "") == "true" || "reference" in ARGS || "all" in ARGS
+            error(
+                "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
+            )
+        end
+        @warn "Skipping LAL comparisons: set LALWAVEFORMS_LIBDIR to run them"
+        return false
+    end
+
     const DT = 1 / 4096
     const MAX_MISMATCH = 2.0e-8
     const POINTWISE_RTOL = 5.0e-4

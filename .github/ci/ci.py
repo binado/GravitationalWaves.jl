@@ -24,14 +24,14 @@ AFFECTED = {
     "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "LALWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWSourceParameters": {"AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
-    "FrequencyDomainWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "FrequencyDomainWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWDistributions": {"GWDistributions"},
     "TimeDomainWaveforms": {"TimeDomainWaveforms"},
     "GWDetectors": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWNoise": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWMatchedFiltering": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWInference": {"GWInference"},
-    "SurrogateWaveforms": {"SurrogateWaveforms"},
+    "SurrogateWaveforms": {"TimeDomainWaveforms", "SurrogateWaveforms"},
     "AbstractWaveformsTests": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
 }
 LOCAL_ONLY_PREFIXES = ("packages/SurrogatePyCallWaveforms/",)
@@ -61,7 +61,7 @@ def select_packages(paths):
             # PyCall needs a configured Python; these run locally (`just test-reference-surrogates`).
             continue
         elif path.startswith("python/surrogates/") or path == "python/generate_surrogates.py":
-            selected.update(AFFECTED["SurrogateWaveforms"])
+            selected.add("SurrogateWaveforms")
         elif path.startswith("python/"):
             selected.update(AFFECTED["GWSourceParameters"] | {"GWDetectors", "GWMatchedFiltering"})
         else:

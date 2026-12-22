@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, comoving_volume_element
+using Hubble: AbstractCosmology, comoving_volume_element
 
 """
     madau_dickinson_rate(z, γ, κ, z_peak, local_merger_rate = 1)

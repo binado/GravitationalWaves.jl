@@ -46,7 +46,7 @@ For population distributions:
 ```julia
 Pkg.add([
     PackageSpec(name = "Distributions"),
-    PackageSpec(url = "https://github.com/binado/BackgroundCosmology.jl"),
+    PackageSpec(url = "https://github.com/binado/Hubble.jl"),
     PackageSpec(url = repo, subdir = "packages/GWDistributions"),
 ])
 ```
@@ -68,7 +68,7 @@ are available in General. The workspace root has no package to register.
 | 3, when ready for public release | `SurrogateWaveforms` | `AbstractWaveforms` |
 
 `GWDistributions` can be registered independently of those stages once General
-has a compatible `BackgroundCosmology` 0.5.x release. Its Git URL lets the workspace
+has a compatible `Hubble` 0.6.x release. Its Git URL lets the workspace
 use it today, but does not satisfy General's dependency requirement.
 `SurrogatePyCallWaveforms` is a local reference adapter outside the workspace and
 this registration plan.

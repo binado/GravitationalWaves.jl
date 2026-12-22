@@ -1,4 +1,4 @@
-using BackgroundCosmology: AbstractCosmology, cosmology, lookback_time
+using Hubble: AbstractCosmology, cosmology, lookback_time
 using Distributions
 using FastGaussQuadrature: gausslegendre
 

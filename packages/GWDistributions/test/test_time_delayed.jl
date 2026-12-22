@@ -1,7 +1,7 @@
 using TestItems
 
 @testsnippet Setup_time_delayed begin
-    using BackgroundCosmology: cosmology, lookback_time, age
+    using Hubble: cosmology, lookback_time, age
     using Distributions
     using ForwardDiff
     using QuadGK
@@ -20,14 +20,14 @@ using TestItems
 end
 
 @testitem "Hubble time uses the LAL megaparsec" setup = [Common, Setup_time_delayed] begin
-    import BackgroundCosmology
+    import Hubble
     # LAL_PC_SI from LALConstants.h. One megaparsec is that parsec times 1e6.
     lal_pc_si = 3.085677581491367278913937957796471611e16
     truncated = 3.085677581e22
     @test GWDistributions._METERS_PER_MPC === lal_pc_si * 1.0e6
     @test GWDistributions._METERS_PER_MPC === GWDistributions._LAL_PC_SI * 1.0e6
     @test GWDistributions._METERS_PER_MPC != truncated
-    @test GWDistributions._METERS_PER_MPC === BackgroundCosmology.METERS_PER_MPC
+    @test GWDistributions._METERS_PER_MPC === Hubble.METERS_PER_MPC
     h = GWDistributions._hubble_time_gyr(70.0)
     @test h ===
         GWDistributions._METERS_PER_MPC / (1000 * 70.0) / GWDistributions._SECONDS_PER_GYR

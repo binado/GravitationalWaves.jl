@@ -13,7 +13,6 @@ const FIELDS = (
     :lambda_1,
     :lambda_2,
 )
-const SURROGATE_FIELDS = FIELDS[1:11]
 
 """
     load_cases(path = <bundled parameters.csv>)
@@ -123,23 +122,21 @@ function surrogate_parameters(p)
 end
 
 """
-    scaled_coordinates(p; precessing = false) -> (x, scales)
+    scaled_coordinates(p) -> (x, scales)
 
 Dimensionless coordinates for differentiation: masses and distance are divided by their fixture
 values, spins and angles are untouched. This avoids polar spin-coordinate singularities at zero spin.
 """
-function scaled_coordinates(p; precessing = false)
-    x = precessing ?
-        collect(values(p))[1:11] :
-        [
-            p.mass_1_msun,
-            p.mass_2_msun,
-            p.spin_1z,
-            p.spin_2z,
-            p.distance_mpc,
-            p.inclination_rad,
-            p.phase_rad,
-        ]
+function scaled_coordinates(p)
+    x = [
+        p.mass_1_msun,
+        p.mass_2_msun,
+        p.spin_1z,
+        p.spin_2z,
+        p.distance_mpc,
+        p.inclination_rad,
+        p.phase_rad,
+    ]
     scales = ones(length(x))
     scales[1:2] .= x[1:2]
     scales[end - 2] = p.distance_mpc
@@ -161,10 +158,6 @@ function fd_adapter(p, scales)
         )
     end
 end
-"""Map scaled full-spin coordinates to the Cartesian form of [`surrogate_parameters`](@ref)."""
-surrogate_adapter(scales) = z -> surrogate_parameters(NamedTuple{SURROGATE_FIELDS}(Tuple(
-    z .* scales,
-)))
 
 """Map a supported fixture to bilby parameters; precessing angles are synthetic, not a frame inversion."""
 function fixture_parameters(g::AbstractWaveformGenerator, p::NamedTuple)

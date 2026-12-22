@@ -14,14 +14,7 @@ using TestItems
 end
 
 @testitem "comparison with LAL" tags = [:reference] setup = [Common, Setup_reference] begin
-    if !lal_available()
-        if get(ENV, "CI", "") == "true" || "reference" in ARGS || "all" in ARGS
-            error(
-                "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
-            )
-        end
-        @warn "Skipping LAL comparisons: set LALWAVEFORMS_LIBDIR to run them"
-    else
+    if lal_configured()
         for g in (
                 IMRPhenomT(reference_frequency = 30.0),
                 IMRPhenomTHM(reference_frequency = 30.0),

@@ -54,6 +54,8 @@ just test-integration-td-waveforms
 just test-reference-td-waveforms
 ```
 
+The reference suite also evaluates one joint bilby sample with a native frequency-domain model, `IMRPhenomT`, LAL and a surrogate. It downloads the surrogate data (17 MB) on first use, unless `GWSURROGATES_DATA_DIR` points to a copy.
+
 On Linux, prefix LAL reference commands with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL uses glibc's `libm` instead of Julia's globally loaded `libopenlibm`.
 
 ## License

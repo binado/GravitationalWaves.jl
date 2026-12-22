@@ -70,10 +70,6 @@ end
         keys(fd_parameters(antialigned)),
         (:a_1, :a_2, :tilt_1, :tilt_2),
     ))
-    @test AbstractWaveformsTests.surrogate_adapter(
-        first(scaled_coordinates(p; precessing = true)) .* 0 .+ 1,
-    )(ones(11)).total_mass >
-        0
     @test_throws ErrorException load_cases(joinpath((@__DIR__), "runtests.jl"))
 end
 
@@ -401,10 +397,10 @@ end
         @test all(!iszero, scales)
         @test waveform_adapter(g, case, scales)(x) == fixture_parameters(g, case)
     end
-    x, scales = scaled_coordinates(cases["bbh_precessing"]; precessing = true)
-    @test length(x) == 11
-    @test AbstractWaveformsTests.surrogate_adapter(scales)(x) ==
-        AbstractWaveformsTests.surrogate_parameters(cases["bbh_precessing"])
+    cartesian = AbstractWaveformsTests.surrogate_parameters(cases["bbh_unequal"])
+    @test cartesian.mass_ratio > 1
+    @test cartesian.total_mass / (1 + cartesian.mass_ratio) ≈
+        cases["bbh_unequal"].mass_2_msun
     smooth = AbstractWaveformsTests.smooth_waveform_case
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_equal"]))
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_unequal"]))

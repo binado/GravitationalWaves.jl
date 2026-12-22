@@ -1,6 +1,6 @@
 name = "AbstractWaveformsTests"
 uuid = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
-version = "0.3.0"
+version = "0.4.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -29,7 +29,7 @@ GWSeries = {path = "../GWSeries"}
 TestItems = "1"
 TestItemRunner = "1"
 ADTypes = "1"
-AbstractWaveforms = "0.5"
+AbstractWaveforms = "0.6"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 FFTW = "1"

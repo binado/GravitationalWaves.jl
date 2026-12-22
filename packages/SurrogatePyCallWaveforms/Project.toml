@@ -5,6 +5,7 @@ authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
 PyCall = "438e738f-606a-5dbb-bf0a-cddfbfd45ab0"
 
 [sources]
@@ -12,6 +13,7 @@ AbstractWaveforms = {path = "../AbstractWaveforms"}
 AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
 GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 GWSeries = {path = "../GWSeries"}
+GWSourceParameters = {path = "../GWSourceParameters"}
 SurrogateWaveforms = {path = "../SurrogateWaveforms"}
 
 [compat]
@@ -20,8 +22,10 @@ TestItemRunner = "1"
 FFTW = "1"
 GWMatchedFiltering = "0.3"
 GWSeries = "0.3.1"
+GWSourceParameters = "0.1"
 AbstractWaveforms = "0.5"
 AbstractWaveformsTests = "0.3"
+LinearAlgebra = "1"
 PyCall = "1"
 SurrogateWaveforms = "0.3"
 Test = "1"
@@ -31,6 +35,7 @@ julia = "1.12"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
 GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
 GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
@@ -39,4 +44,4 @@ SurrogateWaveforms = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["AbstractWaveformsTests", "GWMatchedFiltering", "GWSeries", "PyCall", "SurrogateWaveforms", "Test", "TestItems", "TestItemRunner", "FFTW"]
+test = ["AbstractWaveformsTests", "GWMatchedFiltering", "GWSeries", "LinearAlgebra", "PyCall", "SurrogateWaveforms", "Test", "TestItems", "TestItemRunner", "FFTW"]

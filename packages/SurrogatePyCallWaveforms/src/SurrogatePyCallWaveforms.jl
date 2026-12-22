@@ -10,7 +10,17 @@ module SurrogatePyCallWaveforms
 using PyCall
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
-import AbstractWaveforms: mode_angles, spherical_modes
+import AbstractWaveforms: mode_angles, spherical_modes, waveform_parameters
+using GWSourceParameters:
+    AlignedSpins,
+    CBCParameters,
+    NoTides,
+    PrecessingSpins,
+    QuasiCircular,
+    is_aligned,
+    require,
+    source_parameters,
+    spins_to_lal_frame
 
 export PyCallGenerator, load_generator, spherical_modes
 
@@ -61,25 +71,30 @@ end
 
 Return signed inertial modes in seconds and physical strain. `dt = nothing` keeps the native
 model grid.
+
+`params` is a named tuple with bilby's names, a `CBCParameters`, or the value
+`waveform_parameters(generator, params)` returns. Spins refer to the reference frequency of the
+generator. Precessing spins need `f_ref > 0`; aligned spins also accept `f_ref = 0`, the start of
+the model. Tides and eccentricity must be zero.
 """
-spherical_modes(
-    t::AbstractVector{<:Real},
-    params::NamedTuple,
-    g::PyCallGenerator,
-) = upstream_modes(params, g; times = t)
-spherical_modes(params::NamedTuple, g::PyCallGenerator; dt = nothing) = upstream_modes(
-    params,
+spherical_modes(t::AbstractVector{<:Real}, params, g::PyCallGenerator) = upstream_modes(
+    waveform_parameters(g, params).values,
+    g;
+    times = t,
+)
+spherical_modes(params, g::PyCallGenerator; dt = nothing) = upstream_modes(
+    waveform_parameters(g, params).values,
     g;
     dt,
 )
 
-function upstream_modes(params, g; dt = nothing, times = nothing)
-    M = params.total_mass
+# `values` are the prepared upstream inputs; the time and strain scales are applied here only.
+function upstream_modes(values, g; dt = nothing, times = nothing)
+    M = values.total_mass
     tscale = MSUN_IN_SECONDS * M
-    ascale = tscale * SPEED_OF_LIGHT / (1.0e6 * params.luminosity_distance * PARSEC)
+    ascale = tscale * SPEED_OF_LIGHT / (1.0e6 * values.luminosity_distance * PARSEC)
     opts = PyDict()
-    opts["init_orbphase"] = get(params, :init_orbphase, 0.0)
-    haskey(params, :init_quat) && (opts["init_quat"] = collect(params.init_quat))
+    opts["init_orbphase"] = 0.0
     kw = Dict{Symbol, Any}(
         :f_low => g.f_low * tscale,
         :f_ref => g.f_ref * tscale,
@@ -88,9 +103,8 @@ function upstream_modes(params, g; dt = nothing, times = nothing)
     )
     dt === nothing || (kw[:dt] = dt / tscale)
     times === nothing || (kw[:times] = collect(times) ./ tscale)
-    q = params.mass_ratio
-    spins = [collect(params.spin_1), collect(params.spin_2)]
-    result = pycall(g.model, PyAny, q, spins[1], spins[2]; kw...)
+    spin_1, spin_2 = collect(values.spin_1), collect(values.spin_2)
+    result = pycall(g.model, PyAny, values.mass_ratio, spin_1, spin_2; kw...)
     t = Vector{Float64}(result[1]) .* tscale
     hdict = result[2]
     labels = Tuple((l, m) for l in 2:g.ell_max for m in -l:l)
@@ -107,9 +121,7 @@ AbstractWaveforms.minimum_frequency(g::PyCallGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PyCallGenerator) = nothing
 AbstractWaveforms.spin_support(::PyCallGenerator) = :precessing
 AbstractWaveforms.is_differentiable(::PyCallGenerator) = false
-mode_angles(params, ::PyCallGenerator) = (
-    params.inclination,
-    oftype(float(params.phi_ref), π) / 2 - params.phi_ref,
-)
+
+include("parameters.jl")
 
 end

@@ -3,6 +3,7 @@ using DynamicQuantities:
     AbstractQuantity,
     AbstractRealQuantity,
     AbstractSymbolicDimensions,
+    Quantity,
     UnionAbstractQuantity,
     dimension,
     uconvert,
@@ -21,7 +22,9 @@ const _RealOrQuantity = Union{Real, AbstractQuantity}
 
 Plain number for `x` in the symbolic `unit`. Plain numbers pass through. A quantity already
 in `unit` keeps its stored value exactly, because `uconvert` can round it in the last digit.
-Any other quantity is converted, and wrong dimensions throw a `DimensionError`.
+Any other quantity is multiplied by the `Float64` factor between the two units, so the
+result does not depend on the range of its number type. Wrong dimensions throw a
+`DimensionError`.
 """
 _to_unit(x, unit) = x
 
@@ -31,7 +34,10 @@ function _to_unit(x::Union{AbstractQuantity, AbstractRealQuantity}, unit)
         # The factor is one. It gives both branches the same number type.
         return ustrip(x) * one(ustrip(unit))
     end
-    return ustrip(uconvert(unit, x))
+    # `uconvert` goes through SI. On `x` itself, a `Float32` rate would underflow and an
+    # `Int` rate would throw an `InexactError`.
+    factor = ustrip(uconvert(unit, Quantity(1.0, dimension(x))))
+    return ustrip(x) * factor
 end
 
 _is_quantity(x) = false

@@ -262,3 +262,40 @@ end
         end
     end
 end
+
+@testitem "Float32 and Int masses and delays in other units" setup = [
+    Common,
+    Setup_mass_delay_quantities,
+] begin
+    in_unit(x, unit) = Quantity(x, dimension(unit))
+    solar_mass_kg = ustrip(uexpand(1.0us"Constants.M_sun"))
+
+    for (low, high) in ((20.0f0, 13.0f3), (20, 13_000))
+        for wrap in (identity, RealQuantity)
+            d = @inferred PowerLawDelay(
+                -1.0,
+                wrap(in_unit(low, us"Myr")),
+                wrap(in_unit(high, us"Myr")),
+            )
+            @test d isa PowerLawDelay{Float64}
+            @test d.low ≈ 0.02 rtol = 1.0e-12
+            @test d.high ≈ 13.0 rtol = 1.0e-12
+        end
+    end
+
+    # 2e30 kg fits in `Float32` but not in `Int64`, so integers use a larger unit.
+    for (low, high, unit, unit_kg) in (
+            (2.0f30, 4.0f30, us"kg", 1.0),
+            (2, 4, us"Constants.M_earth", ustrip(uexpand(1.0us"Constants.M_earth"))),
+        )
+        for wrap in (identity, RealQuantity)
+            d = @inferred _mdq_uniform((
+                low = wrap(in_unit(low, unit)),
+                high = wrap(in_unit(high, unit)),
+            ))
+            @test d isa OrderedUniformSourceMassPair{Float64}
+            @test d.low ≈ low * unit_kg / solar_mass_kg rtol = 1.0e-12
+            @test d.high ≈ high * unit_kg / solar_mass_kg rtol = 1.0e-12
+        end
+    end
+end

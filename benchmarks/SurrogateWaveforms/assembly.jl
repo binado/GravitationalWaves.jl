@@ -1,6 +1,7 @@
 # Run with --project=packages/SurrogateWaveforms. Model data is needed only for generation timings.
 using SurrogateWaveforms
-using AbstractWaveforms: hphc, mode_sum, spherical_modes
+using AbstractWaveforms: hphc, mode_sum, spherical_modes, waveform_parameters
+using GWSourceParameters: CBCParameters, spins_to_lal_frame
 
 function previous_sum(modes, ell_max, theta, phi_ref)
     phi = π / 2 - phi_ref
@@ -25,6 +26,21 @@ function measure(f; repeats = 20)
     f()
     times = [@elapsed f() for _ in 1:repeats]
     return (; seconds = sort(times)[cld(repeats, 2)], bytes = @allocated(f()))
+end
+
+# Inputs of the dimensionless kernels: q = mass_1 / mass_2 ≥ 1 and Cartesian spins at `f_ref`.
+function cartesian_parameters(g, θ)
+    source = CBCParameters(θ)
+    frame = spins_to_lal_frame(NamedTuple(source), g.f_ref)
+    return (;
+        total_mass = source.mass_1 + source.mass_2,
+        source.luminosity_distance,
+        mass_ratio = source.mass_1 / source.mass_2,
+        spin_1 = (frame.s1x, frame.s1y, frame.s1z),
+        spin_2 = (frame.s2x, frame.s2y, frame.s2z),
+        inclination = frame.iota,
+        phi_ref = source.phase,
+    )
 end
 
 function previous_strain(g, params; dt)
@@ -63,24 +79,32 @@ end
 for model in (:NRSur7dq4, :NRSur7dq4v2)
     surrogate = SurrogateWaveforms.load_surrogate(model; download = false)
     g = SurrogateWaveforms.PrecessingGenerator(surrogate; f_ref = 25.0)
-    params = (;
+    θ = (;
         total_mass = 60.0,
+        mass_ratio = 1 / 2.2,
+        a_1 = 0.54,
+        a_2 = 0.59,
+        tilt_1 = 0.73,
+        tilt_2 = 2.1,
+        phi_12 = 1.2,
+        phi_jl = 0.9,
         luminosity_distance = 400.0,
-        mass_ratio = 2.2,
-        spin_1 = (0.3, 0.2, 0.4),
-        spin_2 = (-0.1, 0.5, -0.3),
-        inclination = 0.7,
-        phi_ref = 0.3,
+        theta_jn = 0.7,
+        phase = 0.3,
     )
-    old = () -> previous_strain(g, params; dt = 1 / 4096)
-    shared = () -> hphc(params, g; dt = 1 / 4096)
+    cartesian = cartesian_parameters(g, θ)
+    # The previous path takes converted inputs, so compare it with prepared parameters.
+    p = waveform_parameters(g, θ)
+    old = () -> previous_strain(g, cartesian; dt = 1 / 4096)
+    shared = () -> hphc(p, g; dt = 1 / 4096)
     # Columns of the plus/cross TimeSeries.
     @assert old().hplus ≈ parent(shared())[:, 1]
     @assert old().hcross ≈ parent(shared())[:, 2]
     println((;
         model,
         previous = measure(old),
-        modes = measure(() -> spherical_modes(params, g; dt = 1 / 4096)),
-        strain = measure(() -> hphc(params, g; dt = 1 / 4096)),
+        preparation = measure(() -> waveform_parameters(g, θ)),
+        modes = measure(() -> spherical_modes(p, g; dt = 1 / 4096)),
+        strain = measure(shared),
     ))
 end

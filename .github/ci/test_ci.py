@@ -46,7 +46,6 @@ class SelectionTests(unittest.TestCase):
             ".gitignore",
             "packages/NewPackage/src/new.jl",
             "new-tool.sh",
-            "docs/new.md",
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_packages([path]), list(PACKAGES))
@@ -78,7 +77,16 @@ class SelectionTests(unittest.TestCase):
 
     def test_documentation_only_and_empty(self):
         self.assertEqual(
-            select_packages(["README.md", "AGENTS.md", "CLAUDE.md", "LICENSE"]), []
+            select_packages([
+                "README.md",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "LICENSE",
+                "docs/make.jl",
+                "docs/src/index.md",
+                ".github/workflows/Documentation.yml",
+            ]),
+            [],
         )
         self.assertEqual(select_packages([]), [])
 

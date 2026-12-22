@@ -1,44 +1,39 @@
 # LALWaveforms
 
-Frequency- and time-domain compact-binary waveforms from LALSimulation, with bilby
-parameter names and units. See the [workspace installation instructions](../../README.md#installation)
-for installing the package and its sibling dependencies.
+Frequency- and time-domain compact-binary waveforms from LALSimulation via direct `ccall`, using [bilby](https://bilby-dev.github.io/bilby/) parameter names and units.
 
-Provide the directory containing `liblal` and `liblalsimulation` through
-`LALWAVEFORMS_LIBDIR` or `LALWaveforms.set_libdir!`. The package loads before
-the libraries are configured. Creating an `LALWaveformGenerator` loads them.
+## Setup
+
+See [Installation](../../README.md#installation) and [LAL setup](../../README.md#lal-setup) to point `LALWAVEFORMS_LIBDIR` (or `LALWaveforms.set_libdir!`) at the directory containing `liblal` and `liblalsimulation`. The package loads before LAL is configured; libraries load lazily when you construct an `LALWaveformGenerator`.
+
+## Usage
 
 ```julia
 using LALWaveforms
 
 generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
-f = 0.0:0.25:1024.0  # A band such as 20.0:0.25:1024.0 also works when aligned with DC.
+f = 0.0:0.25:1024.0   # DC-aligned bands such as 20.0:0.25:1024.0 also work
 params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3)
-h = hphc(f, params, generator)  # FrequencySeries
-hphc!(h, params, generator)  # overwrites h
+
+h = hphc(f, params, generator)  # FrequencySeries (:plus, :cross)
+hphc!(h, params, generator)     # overwrites h
 ```
 
-`hphc` accepts uniform frequencies and returns a `FrequencySeries` with channels
-`(:plus, :cross)`. `hphc!` evaluates LAL once and copies into the destination.
-The default constructor selects LAL's native domain, preferring frequency when
-both are available. Use `LALWaveformGenerator{FrequencyDomain}("IMRPhenomT")`
-or `LALWaveformGenerator{TimeDomain}("TaylorF2")` to request conversion.
-For TD, `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)`
-returns a copied `TimeSeries` on LAL's own time span; explicit time grids are
-not supported. `maximum_frequency` is not supported for TD generators.
-Load an FFT backend such as FFTW and use `FourierTransformed(generator)` for
-the opposite domain.
+## Domain and options
 
-Call `validate_parameters(params, generator; dt)` before TD evaluation to check
-that the converted component masses are finite and positive. `hphc` does not
-perform this physical validation; LAL can crash on invalid masses for some models.
+- The default constructor picks LAL's native domain (preferring frequency when both exist). Pass `LALWaveformGenerator{FrequencyDomain}("IMRPhenomT")` or `LALWaveformGenerator{TimeDomain}("TaylorF2")` to request conversion, or wrap in `FourierTransformed(generator)` with an FFT backend such as `FFTW`.
+- For time-domain models, call `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)` to receive a `TimeSeries` on LAL's native span (explicit time grids and `maximum_frequency` are not supported). Call `validate_parameters(params, generator; dt)` first — LAL can crash on invalid masses.
+- Optional `lambda_1` / `lambda_2` (or `Tides` in `CBCParameters`) specify nonnegative tidal deformabilities. Constructor `lal_dict` accepts string or symbol keys with float, `Int32`, or string values.
 
-Optional `lambda_1` and `lambda_2` parameters (or `Tides` in `CBCParameters`)
-specify nonnegative tidal deformabilities. Constructor `lal_dict` accepts
-string or symbol keys with floating-point, Int32-representable integer, or
-string values. These entries override standard PN, tidal and mode defaults;
-nonzero per-call tidal values replace both dictionary tidal values for that call.
+## Tests
 
-See the [LAL library setup](../../README.md#pointing-the-package-at-lal) for
-using libraries from a Python `lalsuite` wheel.
+From the repository root (see [Development and tests](../../README.md#development-and-tests) for Linux `LD_PRELOAD` and fixture details):
+
+```sh
+just test-pkg LALWaveforms
+```
+
+## License
+
+GPL-2.0-or-later; see [LICENSE](LICENSE).

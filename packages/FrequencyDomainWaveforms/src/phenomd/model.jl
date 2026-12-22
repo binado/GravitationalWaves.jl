@@ -685,7 +685,7 @@ end
 Set up IMRPhenomD for component masses `m1 ≥ m2` (solar masses) with aligned
 spins `chi1`, `chi2`, fixing the orbital phase `phi0` at the reference frequency `f_ref`
 (Hz). The inputs are trusted and
-[`check_waveform_inputs`](@ref) checks eta and the final spin before numerical evaluation.
+`check_waveform_inputs` checks eta and the final spin before numerical evaluation.
 """
 function phenomd_model(m1_in, m2_in, chi1_in, chi2_in, f_ref, phi0)
     m1, m2, chi1, chi2 = m1_in, m2_in, chi1_in, chi2_in

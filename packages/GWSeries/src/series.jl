@@ -28,8 +28,8 @@ end
     TimeSeries(vector, grid::TimeGrid, channel::Symbol)
     TimeSeries(matrix, grid::TimeGrid, channels::ChannelNames)
 
-Rows are time samples on the [`𝑡`](@ref) grid and columns are ordered
-[`Var`](@ref) channels. A *univariate* series is a vector with the single `channel`
+Rows are time samples on the `𝑡` grid and columns are ordered
+`Var` channels. A *univariate* series is a vector with the single `channel`
 (a `Symbol`) kept in the reference dimensions, as for a column slice `s[Var = At(:H1)]`;
 it arises only from the `channel` keyword or a positional channel name, whereas a vector
 passed with `channels` is stored as a one-column matrix. Sample times are stored relative to `reference_time`, so the first
@@ -580,7 +580,7 @@ Base.step(s::TimeSeries) = sampling_interval(s)
 sampling_frequency(s::TimeSeries) = inv(sampling_interval(s))
 """
 FFT period `nsamples * sampling_interval`, the inverse of the frequency spacing of the
-transform. It exceeds [`duration`](@ref), the span `last(times) - first(times)`, by one sample.
+transform. It exceeds `duration`, the span `last(times) - first(times)`, by one sample.
 """
 fft_period(s::TimeSeries) = nsamples(s) * sampling_interval(s)
 """Frequency of the first stored bin in Hz."""

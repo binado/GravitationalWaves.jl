@@ -40,6 +40,11 @@ lint:
 lint-fix:
     fatou lint --fix .
 
+# Build the documentation site locally (preview with `python3 -m http.server -d docs/build/1`).
+docs:
+    {{ julia }} --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
+    {{ julia }} --startup-file=no --project=docs docs/make.jl
+
 # Generate bilby reference fixtures (gitignored) and print the LAL libdir export.
 fixtures:
     uv sync --project python

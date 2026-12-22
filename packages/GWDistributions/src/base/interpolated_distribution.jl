@@ -7,7 +7,7 @@ using Random
 Tabulated unnormalized density `y` on the increasing grid `x`, with a linear interpolant.
 The density is `interp(y) / norm`, where [`normalizer`](@ref) `= ∫ y dx` by the trapezoid
 rule, and the CDF is the trapezoid cumulative integral at the nodes (linear in between),
-so [`logpdf`](@ref), `cdf`, `quantile` and `rand` all derive from the same table. The
+so `logpdf`, `cdf`, `quantile` and `rand` all derive from the same table. The
 support is the closed interval `[x[1], x[end]]`.
 
 Operation order follows `astrogwb`: `logpdf = log(interp(y) / norm)`, which gives `-Inf`

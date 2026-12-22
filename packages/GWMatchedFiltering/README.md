@@ -1,60 +1,54 @@
 # GWMatchedFiltering
 
-Whitened frequency-domain inner products, SNRs and fixed-PSD Gaussian likelihoods on plain
-arrays. Data are `(frequency, channel)` complex arrays in one-sided physical Fourier
-normalization; the noise enters through a whitening factor `W` and the frequency spacing `df`.
+Whitened frequency-domain inner products, SNRs, and fixed-PSD Gaussian log-likelihood ratios on plain arrays. Its only runtime dependency is `LinearAlgebra`.
+
+## Usage
 
 ```julia
 using GWMatchedFiltering, GWNoise, LinearAlgebra
+
 f = 0:0.25:1024
 S = band_psd(TabulatedPSD(:AplusDesign), f; fmin = 20, fmax = 512)
 W = whitening_factor(S)
 h = ones(ComplexF64, length(f))
 data = copy(h)
+
 metric = NoiseMetric(W, step(f))
-dot(h, metric, data)
+dot(h, metric, data)                  # complex inner product: 4Δf Σₖ (W aₖ)† (W bₖ)
 log_likelihood_ratio(h, data, metric)
 ```
 
 ## Whitening factor
 
-`W = L⁻¹` with `L L† = S` per bin, zero on inactive bins, in one of two shapes:
+Build `W = L⁻¹` (with `L L† = S` per bin and zero on inactive bins) using `GWNoise.whitening_factor`:
 
-- `(nf, nc)` real, `1/√S`, for independent channels (a vector for one channel);
-- `(nc, nc, nf)` lower triangular, for correlated channels.
+- `(nf, nc)` real (`1 / √S`) for independent channels, or a vector for one channel;
+- `(nc, nc, nf)` lower triangular for correlated channels.
 
-`GWNoise.whitening_factor` builds it from a PSD, validating the input once; no inverse
-covariance is ever formed. The inner product is `⟨a, b⟩ = 4Δf Σₖ (W aₖ)† (W bₖ)`, conjugating
-the first argument. Statistics read the shape of `W` through `filter_structure`, which returns
-`DiagonalFilter()` or `BlockFilter()`; `whiten(d, W)` and `whiten!(out, d, W)` are the only
-structure-dependent operations.
+`filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API
 
-`complex_inner_product(a, b, W, df)`, `noise_weighted_inner_product`, `optimal_snr_squared(h, W, df)`,
-`optimal_snr`, `matched_filter_snr(template, data, W, df)`, `residual_squared(data, template, W, df)`,
-`likelihood_statistics` and `log_likelihood_ratio` accept `NoiseMetric(W, df)` in place of the
-two trailing arguments. `dot(a, metric, b)` returns the same complex value as `complex_inner_product`.
-Kernels assume prevalidated inputs and identical data shapes. Matched-filter SNR assumes a finite
-nonzero template, so run `check_template(template, metric)` or `check_template(template, W, df)`
-explicitly on the host.
+All statistics accept either `(W, df)` or a `NoiseMetric(W, df)`:
 
-`whiten(d, metric)` and `whiten!(out, d, metric)` use the factor `W`. For strided arrays,
-`whiten!` writes directly into the supplied destination, which must match the shape of `d`
-and be disjoint from `d` and `W`.
+- `complex_inner_product(a, b, metric)` (also `dot(a, metric, b)`) and `noise_weighted_inner_product`
+- `optimal_snr_squared(h, metric)` and `optimal_snr(h, metric)`
+- `matched_filter_snr(template, data, metric)` — call `check_template(template, metric)` on the host first
+- `residual_squared(data, template, metric)`, `likelihood_statistics`, and `log_likelihood_ratio`
+- `whiten(d, metric)` and `whiten!(out, d, metric)`
 
-## Differentiation and performance
+Kernels assume prevalidated arrays with identical shapes.
 
-ForwardDiff and Mooncake acceptance lives in the package’s `test/test_acceptance_*.jl` files; only strain
-parameters are differentiated, `W` and `df` are fixed. Enzyme and Reactant are not supported
-(see `AGENTS.md` for the pitfalls found). The contraction kernels use array expressions so they
-trace and differentiate, which allocates. For three channels they are roughly 4x (diagonal) to
-6-16x (blocks) slower than hand-written host loops. A host fast path is a recorded TODO in
-`src/whitened.jl`. Layout measurements live in `benchmarks/GWMatchedFiltering`.
+## Differentiation and tests
 
-## Local acceptance tests
+ForwardDiff and Mooncake are verified with `W` and `df` held fixed. Run tests from the repository root:
 
-The acceptance items check joint metrics, waveform/projection/likelihood composition, metadata and reconstruction boundaries, single-channel vectors and fixed Planck windows.
+```sh
+just test-pkg GWMatchedFiltering
+just test-integration-inference
+just benchmark-inference
+```
 
-From the repository root, run `just test-integration-inference`. These `:integration` items are excluded
-from default `Pkg.test()` and CI. See the [selection and SNR conventions](../../README.md#development-and-tests).
+## License
+
+MIT; see [LICENSE](LICENSE).

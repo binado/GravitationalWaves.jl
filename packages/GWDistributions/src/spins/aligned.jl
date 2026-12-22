@@ -44,7 +44,7 @@ end
     UniformAlignedSpin(; a_max = 0.05)
 
 Aligned spin `Uniform(-a_max, a_max)`. The COBA default is `a_max = 0.05`. This is not
-[`AlignedSpinChiSimple`](@ref), which draws `a_max * U(0, 1) * U(0, 1)` with default
+`AlignedSpinChiSimple`, which draws `a_max * U(0, 1) * U(0, 1)` with default
 `a_max = 0.99`.
 """
 struct UniformAlignedSpin{T <: Real} <: ContinuousUnivariateDistribution

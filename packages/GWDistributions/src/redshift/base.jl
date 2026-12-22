@@ -1,4 +1,5 @@
-using BackgroundCosmology: cosmology, distance_and_volume_grid, solve
+import Hubble
+using Hubble: cosmology, solve
 using Distributions
 using Random
 
@@ -74,7 +75,7 @@ Detector-frame redshift distribution induced by a source-frame merger-rate densi
 tabulated on a linear grid and wrapped in an [`InterpolatedDistribution`](@ref), which owns
 the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
-`params` is a `NamedTuple` holding the cosmology keys of BackgroundCosmology (`H₀`, `Ωₘ`,
+`params` is a `NamedTuple` holding the cosmology keys of Hubble (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus whatever `source_frame_distribution(z, params)` reads; the
 modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
 present. Luminosity distance and all-sky `dV_c/dz` are the on-grid values of a
@@ -107,15 +108,14 @@ function RedshiftDistribution(;
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     # Grid-only: off-grid queries below interpolate these tabulated values.
     sol = solve(cosmology(params); grid = z)
-    grids = distance_and_volume_grid(sol)
-    dVc = grids.differential_comoving_volume
+    dVc = 4π .* Hubble.comoving_volume_element(sol)
     rate = [source_frame_distribution(zi, params) for zi in z]
     y = @. rate / (1 + z) * dVc
     return RedshiftDistribution(
         source_frame_distribution,
         params,
         InterpolatedDistribution(z, y),
-        grids.luminosity_distance,
+        Hubble.luminosity_distance(sol),
         dVc,
     )
 end

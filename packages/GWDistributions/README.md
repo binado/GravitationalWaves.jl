@@ -21,7 +21,7 @@ Python/NumPyro `astrogwb.distributions` and built on [Distributions.jl](https://
   (`Uniform(0, lambda_max)`, COBA default `2000`). `AlignedSpinChiSimple` is a different law;
 - the default BBH mass law (`DefaultBBHPrimaryMass` / `DefaultBBHMassPair` with `planck_taper`).
 
-Cosmology comes from [BackgroundCosmology.jl](https://github.com/binado/BackgroundCosmology.jl).
+Cosmology comes from [Hubble.jl](https://github.com/binado/Hubble.jl).
 `params` is a `NamedTuple` holding its keys (`H₀`, `Ωₘ`, optionally `w0`, `wa`) next to the rate
 parameters (`γ`, `κ`, `z_peak`, optional `local_merger_rate`) and the optional modified-propagation
 keys `xi_0`, `xi_n`, so a single tuple feeds both `cosmology(params)` and the distribution.
@@ -34,7 +34,7 @@ keys `xi_0`, `xi_n`, so a single tuple feeds both `cosmology(params)` and the di
 using Pkg
 Pkg.add([
     PackageSpec(name = "Distributions"),
-    PackageSpec(url = "https://github.com/binado/BackgroundCosmology.jl"),
+    PackageSpec(url = "https://github.com/binado/Hubble.jl"),
     PackageSpec(url = "https://github.com/binado/GravitationalWaves.jl", subdir = "packages/GWDistributions"),
 ])
 ```

@@ -1,9 +1,9 @@
-using BackgroundCosmology: AbstractCosmology, E, FlatLCDM, H₀, age, Ωₘ
+using Hubble: AbstractCosmology, E, FlatLCDM, H₀, age, Ωₘ
 
 # Hubble time 1/H₀ in Gyr. Distances in Mpc do not use this factor (`c/H₀` cancels it);
 # only the cosmic-time conversion does. The megaparsec is the LAL parsec,
 # `LAL_PC_SI * 1e6` (`LALConstants.h`): the same product as
-# `GWParameterConversion.PC_SI * 1e6` and `BackgroundCosmology.METERS_PER_MPC`.
+# `GWParameterConversion.PC_SI * 1e6` and `Hubble.METERS_PER_MPC`.
 # The truncated `3.085677581e22` is that definition with the tail removed.
 const _LAL_PC_SI = 3.085677581491367278913937957796471611e16
 const _METERS_PER_MPC = _LAL_PC_SI * 1.0e6

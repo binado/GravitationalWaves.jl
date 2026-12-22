@@ -43,7 +43,7 @@ end
             70627.64881799121,
         ] rtol = 1.0e-10
 
-    # BackgroundCosmology's lookback time is Gauss–Legendre rather than closed form.
+    # Hubble's lookback time is Gauss–Legendre rather than closed form.
     td = madau_dickinson_time_delayed_redshift_distribution(;
         params,
         time_delay_distribution = PowerLawDelay(-1.0, 0.02, 13.0),

@@ -12,6 +12,24 @@ component is the larger one. There is no lower truncation on the secondary. On `
         + logpdf(truncated(Normal(mass_mean, mass_sigma), -Inf, m₁), m₂),
 
 which cancels `logcdf` and equals `log(2) + log φ(m₁) + log φ(m₂)`. Elsewhere it is `-Inf`.
+
+`mass_mean` and `mass_sigma` are plain numbers in solar masses or DynamicQuantities
+quantities with mass dimensions. Both kinds can be mixed, and a quantity with other
+dimensions throws a `DimensionError`. Quantities are converted once here, so the
+distribution stores plain numbers. Evaluate it at plain solar masses; its density is per
+solar mass squared whatever the input units.
+
+These calls are equivalent:
+
+    OrderedGaussianMassPair(; mass_mean = 1.33, mass_sigma = 0.09)
+
+    using DynamicQuantities
+    Msun = us"Constants.M_sun"
+    OrderedGaussianMassPair(; mass_mean = 1.33Msun, mass_sigma = 0.09Msun)
+
+Masses in kg and expanded inputs (`u"..."`) can round in the last digit. DynamicQuantities
+and LAL use slightly different solar masses, so masses given in kg differ from the LAL
+scale by about 3.5e-10 (relative).
 """
 struct OrderedGaussianMassPair{T <: Real} <: SourceMassPairDistribution
     mass_mean::T
@@ -22,8 +40,11 @@ struct OrderedGaussianMassPair{T <: Real} <: SourceMassPairDistribution
     end
 end
 
-function OrderedGaussianMassPair(; mass_mean::Real, mass_sigma::Real)
-    μ, σ = promote(float(mass_mean), float(mass_sigma))
+function OrderedGaussianMassPair(; mass_mean::_RealOrQuantity, mass_sigma::_RealOrQuantity)
+    μ, σ = promote(
+        float(_to_unit(mass_mean, _MASS_UNIT)),
+        float(_to_unit(mass_sigma, _MASS_UNIT)),
+    )
     return OrderedGaussianMassPair{typeof(μ)}(μ, σ)
 end
 

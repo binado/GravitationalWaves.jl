@@ -1,8 +1,14 @@
 using TestItems
 
 @testsnippet Setup_time_delayed begin
-    using Hubble: cosmology, lookback_time, redshift_at_lookback_time
+    using Hubble:
+        comoving_volume_element,
+        cosmology,
+        lookback_time,
+        redshift_at_lookback_time,
+        solve
     using Distributions
+    using DynamicQuantities: @us_str, ustrip
     using ForwardDiff
     using QuadGK
     using Random
@@ -17,6 +23,39 @@ using TestItems
     )
     const _TD_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
     _td_ψ(z, p) = GWDistributions._madau_dickinson_source_frame(z, p)
+
+    const _TD_W0WA = merge(_TD_PARAMS, (w0 = -0.9, wa = 0.2))
+    _td_quantity(p) = merge(p, (H₀ = p.H₀ * us"km/s/Constants.Mpc",))
+
+    # Formation rate that records the `params` of every call.
+    struct RecordingRate
+        received::Vector{Any}
+    end
+    RecordingRate() = RecordingRate([])
+    function (r::RecordingRate)(z, params)
+        push!(r.received, params)
+        return _td_ψ(z, params)
+    end
+
+    _td_table(
+        params;
+        formation_rate = _td_ψ,
+        delay = _TD_DELAY,
+        n_grid = 13,
+    ) = TimeDelayedRedshiftDistribution(;
+        params,
+        source_frame_distribution = formation_rate,
+        time_delay_distribution = delay,
+        maximum_redshift = 3.0,
+        n_grid,
+    )
+
+    # The table ordinates rebuilt from the pointwise rate.
+    function _td_pointwise_table(d)
+        z = redshift_grid(d)
+        dVc = 4π .* comoving_volume_element(solve(ustrip(cosmology(d.params)); grid = z))
+        return merger_rate.(Ref(d), z) ./ (1 .+ z) .* dVc
+    end
 end
 
 @testitem "time_delayed_merger_rate" setup = [Common, Setup_time_delayed] begin
@@ -67,6 +106,71 @@ end
         n_grid = 61,
     )
     @test normalizer(d2) == normalizer(d)
+end
+
+@testitem "delayed table prepares the rate once" setup = [Common, Setup_time_delayed] begin
+    for plain_params in (_TD_PARAMS, _TD_W0WA)
+        params = _td_quantity(plain_params)
+
+        # One evaluation is `ψ(0)`, the normalizing integral and the integral at `z`.
+        standalone = RecordingRate()
+        time_delayed_merger_rate(
+            1.0,
+            params;
+            formation_rate = standalone,
+            delay = _TD_DELAY,
+        )
+        integral_calls = (length(standalone.received) - 1) ÷ 2
+        @test length(standalone.received) == 1 + 2 * integral_calls
+        @test integral_calls >= 48
+
+        # Each further node adds one integral.
+        for n_grid in (2, 3, 13)
+            formation_rate = RecordingRate()
+            d = _td_table(params; formation_rate, n_grid)
+            @test length(formation_rate.received) == 1 + (1 + n_grid) * integral_calls
+            # The callback gets the original tuple, with the quantity `H₀`.
+            @test all(p -> p === params, formation_rate.received)
+            @test d.params === params
+            @test d.merger_rate_fn isa TimeDelayedMergerRate
+            @test d.merger_rate_fn.formation_rate === formation_rate
+        end
+    end
+end
+
+@testitem "delayed table matches the pointwise rate" setup = [
+    Common,
+    Setup_time_delayed,
+] begin
+    for plain_params in (_TD_PARAMS, _TD_W0WA)
+        for params in (plain_params, _td_quantity(plain_params))
+            d = _td_table(params)
+            @test d.dist.y ≈ _td_pointwise_table(d)
+            @test merger_rate.(Ref(d), redshift_grid(d)) ==
+                time_delayed_merger_rate.(
+                    redshift_grid(d),
+                    Ref(params);
+                    formation_rate = _td_ψ,
+                    delay = _TD_DELAY,
+                )
+        end
+
+        with_H₀(h) = _td_table(merge(plain_params, (H₀ = h,)))
+        with_quantity_H₀(h) = _td_table(_td_quantity(merge(plain_params, (H₀ = h,))))
+        with_Ωₘ(Ωₘ) = _td_table(merge(plain_params, (Ωₘ = Ωₘ,)))
+        with_slope(α) = _td_table(plain_params; delay = PowerLawDelay(α, 0.02, 13.0))
+        for (build, x) in (
+                (with_H₀, plain_params.H₀),
+                (with_quantity_H₀, plain_params.H₀),
+                (with_Ωₘ, plain_params.Ωₘ),
+                (with_slope, -0.5),
+            )
+            table = ForwardDiff.derivative(v -> build(v).dist.y, x)
+            @test all(isfinite, table)
+            @test !iszero(table)
+            @test table ≈ ForwardDiff.derivative(v -> _td_pointwise_table(build(v)), x)
+        end
+    end
 end
 
 @testitem "time-delayed AD" setup = [Common, Setup_time_delayed] begin

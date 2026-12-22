@@ -28,6 +28,8 @@ export effective_spin,
     transform_precessing_initial_conditions,
     spins_to_lal_frame
 export convert_parameters, InconsistentParametersError
+export Bilby, source_parameters
+public require
 export CBCParameters,
     AbstractSpins,
     AlignedSpins,
@@ -40,11 +42,13 @@ export CBCParameters,
     Eccentric
 
 include("constants.jl")
+include("require.jl")
 include("masses.jl")
 include("mass_coordinates.jl")
 include("spins.jl")
 include("frames.jl")
 include("convert.jl")
 include("parameters.jl")
+include("conventions.jl")
 
 end

@@ -112,9 +112,14 @@ _tuple(x::Tuple) = x
 _tuple(x) = (x,)
 
 function _check(given, derived, key, from, rtol)
-    isapprox(given, derived; rtol, atol = rtol) ||
-        throw(InconsistentParametersError(key, given, derived, from))
-    return nothing
+    return require(
+        isapprox(given, derived; rtol, atol = rtol),
+        InconsistentParametersError,
+        key,
+        given,
+        derived,
+        from,
+    )
 end
 
 # Plan the entries to run: a forward pass applies every entry that can fill something new until

@@ -6,9 +6,11 @@ using AbstractWaveforms
 using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
     amplitude_phase,
+    amplitude_phase!,
     check_frequency_grid,
     frequency_bounds,
-    polarizations
+    polarizations,
+    polarizations!
 using GWSeries
 using GWNoise: TabulatedPSD, band_psd, whitening_factor
 using GWMatchedFiltering
@@ -26,7 +28,7 @@ export load_cases, default_cases, applicable_cases, fd_parameters, surrogate_par
 export scaled_coordinates,
     fd_adapter,
     surrogate_adapter,
-    waveform_parameters,
+    fixture_parameters,
     waveform_adapter
 export mismatch, flat_whitening, detector_whitening, test_reference, test_td_reference
 export FixedObjective,

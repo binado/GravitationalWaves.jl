@@ -204,7 +204,7 @@ function test_waveform_ad(
     isempty(grids) && throw(ArgumentError("no waveform grids supplied"))
     isempty(backends) && throw(ArgumentError("no differentiation backends supplied"))
     for (id, case) in cases
-        p = waveform_parameters(g, case)
+        p = fixture_parameters(g, case)
         parameters === nothing || (p = merge(p, parameters(case)))
         x, scales = coordinates(g, p)
         adapter = WaveformAdapter(coordinate_names(g), p, scales)

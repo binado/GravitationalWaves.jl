@@ -10,8 +10,12 @@ using TestItems
     using AbstractWaveforms
     using AbstractWaveforms: check_frequency_grid, frequency_bounds
     using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase
-    using AbstractWaveforms: waveform_parameters
     using AbstractWaveformsTests
+
+    # The same binary as a named tuple, in the form a backend accepts besides one.
+    struct Source{P <: NamedTuple}
+        values::P
+    end
 
     # Prepared parameters bound to a generator. No `theta_jn` property, as backends may choose.
     struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple}
@@ -25,6 +29,7 @@ using TestItems
         )
         return Prepared(g, params)
     end
+    prepare(g, source::Source, names) = prepare(g, source.values, names)
     function reuse(g, p::Prepared)
         p.generator === g ||
             throw(ArgumentError("parameters were prepared for another generator"))
@@ -48,11 +53,10 @@ using TestItems
         return hcat(h, h)
     end
 
-    AbstractWaveforms.waveform_parameters(g::Dummy, params::NamedTuple) = prepare(
-        g,
-        params,
-        (:mass_1, :mass_2),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::Dummy,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:mass_1, :mass_2))
     AbstractWaveforms.waveform_parameters(g::Dummy, p::Prepared) = reuse(g, p)
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
@@ -76,11 +80,10 @@ using TestItems
         return (; amplitude, phase)
     end
 
-    AbstractWaveforms.waveform_parameters(g::DummyQuadrupole, params::NamedTuple) = prepare(
-        g,
-        params,
-        (:theta_jn, :phase),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::DummyQuadrupole,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:theta_jn, :phase))
     AbstractWaveforms.waveform_parameters(g::DummyQuadrupole, p::Prepared) = reuse(g, p)
     AbstractWaveforms.mode_angles(p::Prepared, ::DummyQuadrupole) = (
         p.values.theta_jn,

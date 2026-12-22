@@ -6,6 +6,7 @@ using TestItems
     module DownstreamContracts
     using AbstractWaveforms
     using GWSeries
+    import ..Prepared, ..prepare
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::ModesFD) = "ModesFD"
@@ -13,23 +14,17 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::ModesFD) = 20.0
     AbstractWaveforms.maximum_frequency(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
-    function AbstractWaveforms.validate_parameters(
-        ::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::ModesFD,
+    AbstractWaveforms.waveform_parameters(g::ModesFD, params) = prepare(
+        g,
+        params,
+        (:theta_jn, :a_1, :tilt_1),
     )
-        foreach(
-            k -> k == :theta_jn || throw(ArgumentError("unknown parameter $k")),
-            keys(params),
-        )
-        return nothing
-    end
-    function AbstractWaveforms.spherical_modes(
-        f::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::ModesFD,
-    )
-        pos = [20.0 <= fi <= 80.0 ? complex(1.0, 0.05 * fi) : 0.0im for fi in f]
+    function AbstractWaveforms.spherical_modes(f::AbstractRange{<:Real}, params, g::ModesFD)
+        p = waveform_parameters(g, params).values
+        # In-plane spin ties the modes to the line of sight, as bilby's angles do.
+        in_plane = get(p, :a_1, 0.0) * sin(get(p, :tilt_1, 0.0))
+        amplitude = 1.0 + in_plane * p.theta_jn
+        pos = [20.0 <= fi <= 80.0 ? complex(amplitude, 0.05 * fi) : 0.0im for fi in f]
         neg = zeros(ComplexF64, length(f))
         return (;
             mode_indices = ((2, 2),),
@@ -37,7 +32,7 @@ using TestItems
             negative = reshape(neg, :, 1),
         )
     end
-    AbstractWaveforms.mode_angles(p::NamedTuple, ::ModesFD) = (p.theta_jn, 0.0)
+    AbstractWaveforms.mode_angles(p::Prepared, ::ModesFD) = (p.values.theta_jn, 0.0)
 
     struct DirectQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain} end
     AbstractWaveforms.approximant(::DirectQuadTD) = "DirectQuadTD"
@@ -45,23 +40,21 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::DirectQuadTD) = 0.0
     AbstractWaveforms.maximum_frequency(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
-    function AbstractWaveforms.validate_parameters(
-        ::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::DirectQuadTD,
+    AbstractWaveforms.waveform_parameters(g::DirectQuadTD, params) = prepare(
+        g,
+        params,
+        (:a,),
     )
-        foreach(k -> k == :a || throw(ArgumentError("unknown parameter $k")), keys(params))
-        return nothing
-    end
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
-        params::NamedTuple,
-        ::DirectQuadTD,
+        params,
+        g::DirectQuadTD,
     )
+        p = waveform_parameters(g, params).values
         w = [exp(-(ti / 0.05)^2) * cos(2π * 80 * ti) for ti in t]
-        return hcat(params.a .* w, 0.5 .* params.a .* w)
+        return hcat(p.a .* w, 0.5 .* p.a .* w)
     end
-    function AbstractWaveforms.hphc(params::NamedTuple, g::DirectQuadTD; dt::Real)
+    function AbstractWaveforms.hphc(params, g::DirectQuadTD; dt::Real)
         t = range(-0.25, 0.25; step = dt)
         return TimeSeries(
             AbstractWaveforms.polarizations(t, params, g);
@@ -83,11 +76,23 @@ using TestItems
         recursive = false,
     ))
 
+    p = (; theta_jn = 0.4)
     test_generator_contract(
         DownstreamContracts.ModesFD();
-        params = (; theta_jn = 0.4),
+        params = p,
+        source = Source(p),
         f = 0.0:1.0:100.0,
     )
+
+    for spins in ((;), (; a_1 = 0.3, tilt_1 = 0.0), (; a_1 = 0.3, tilt_1 = 0.7))
+        q = merge(p, spins)
+        test_modes_fd_contract(
+            DownstreamContracts.ModesFD();
+            params = q,
+            source = Source(q),
+            f = 0.0:1.0:100.0,
+        )
+    end
 
     w_quad = @inferred FourierTransformed(DownstreamContracts.DirectQuadTD())
     @test w_quad isa
@@ -95,6 +100,7 @@ using TestItems
     test_fourier_transformed_contract(
         w_quad;
         params = (; a = 1.2),
+        source = Source((; a = 1.2)),
         grid = 0.0:1.0:500.0,
         time_samples = 2048,
     )
@@ -118,6 +124,7 @@ end
     AbstractWaveforms.minimum_frequency(::Generator) = 0.0
     AbstractWaveforms.maximum_frequency(::Generator) = nothing
     AbstractWaveforms.spin_support(::Generator) = :aligned
+    AbstractWaveforms.waveform_parameters(::Generator, params::NamedTuple) = params
     function values(t, p, g)
         plus = [
             exp(-((x - g.shift) / 0.06)^2) * cos(2π * 32 * (x - g.shift) + p.phase)

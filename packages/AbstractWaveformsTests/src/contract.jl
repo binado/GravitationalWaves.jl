@@ -2,13 +2,81 @@ using Test
 using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
     amplitude_phase,
-    frequency_bounds
+    amplitude_phase!,
+    frequency_bounds,
+    polarizations,
+    polarizations!
+
+# Every contract evaluates three forms of one binary: the named tuple `params`, the same binary
+# as the `source` value the backend accepts (`CBCParameters` for the CBC backends), and the value
+# `waveform_parameters` prepares from `params`. All three must give the same samples.
+
+# Check preparation of both raw forms and return the inputs that must match `params`.
+function test_preparation(g, params, source)
+    prepared = waveform_parameters(g, params)
+    @test waveform_parameters(g, prepared) === prepared
+    from_source = waveform_parameters(g, source)
+    @test waveform_parameters(g, from_source) === from_source
+    return (; source, prepared)
+end
+
+# A prepared value holds no grid: it serves another valid grid, and an incompatible grid or
+# destination still fails without spoiling it. `expected` is the waveform on the range `x`.
+function test_prepared_grids(
+    compare,
+    expected,
+    x::AbstractRange,
+    params,
+    prepared,
+    g;
+    kwargs...,
+)
+    @testset "prepared value on several grids" begin
+        shorter = x[begin:(end - 2)]
+        @test compare(
+            parent(hphc(shorter, prepared, g; kwargs...)),
+            parent(hphc(shorter, params, g; kwargs...)),
+        )
+        uneven = collect(float(x))
+        uneven[2] = (uneven[1] + uneven[2]) / 2
+        other_domain = domain(g) == FrequencyDomain ?
+            TimeGrid(0.0:1.0:4.0) :
+            SpectralGrid(0.0:1.0:4.0)
+        out = similar(expected)
+        for grid in (uneven, other_domain)
+            @test_throws ArgumentError hphc(grid, prepared, g; kwargs...)
+            @test_throws ArgumentError hphc!(
+                similar(expected, length(grid), 2),
+                grid,
+                prepared,
+                g;
+                kwargs...,
+            )
+        end
+        if domain(g) == FrequencyDomain
+            negative = range(-step(x); step = step(x), length = length(x))
+            @test_throws ArgumentError hphc(negative, prepared, g; kwargs...)
+            @test_throws ArgumentError hphc!(out, negative, prepared, g; kwargs...)
+        end
+        @test_throws DimensionMismatch hphc!(out, shorter, prepared, g; kwargs...)
+        @test compare(parent(hphc(x, prepared, g; kwargs...)), expected)
+    end
+    return nothing
+end
+
+# Whether the bilby parameters describe spins along the orbital angular momentum.
+is_aligned(g, params) = spin_support(g) !== :precessing ||
+    (
+        is_aligned_spin(get(params, :a_1, 0), get(params, :tilt_1, 0)) &&
+            is_aligned_spin(get(params, :a_2, 0), get(params, :tilt_2, 0))
+    )
+is_aligned_spin(a, tilt) = iszero(a) || iszero(tilt) || tilt ≈ π
 
 # Shared checks for frequency-domain generators, evaluated through `hphc` and `hphc!`.
 #
 # `params` must be valid for `g`, `f` a valid frequency range, and the support of `g` must lie
 # inside `f` with some of it strictly inside, so the masking can be checked on both sides.
-function test_generator_contract(g; params, f)
+function test_generator_contract(g; params, source, f)
     return @testset "contract: $(sprint(show, g))" begin
         @testset "accessors" begin
             @test approximant(g) isa String
@@ -22,25 +90,12 @@ function test_generator_contract(g; params, f)
             @test occursin(approximant(g), sprint(show, g))
         end
 
-        @testset "parameter validation" begin
-            @test validate_parameters(f, params, g) === nothing
-            @test_throws ArgumentError validate_parameters(
-                f,
-                merge(params, (; not_a_parameter = 1.0)),
-                g,
-            )
-            if eltype(f) !== Float32
-                f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
-                @test validate_parameters(f32, params, g) === nothing
-            end
-        end
-
         if g isa AlignedSpinQuadrupolarWaveformGenerator
-            test_amplitude_phase_contract(g; params, f)
+            test_amplitude_phase_contract(g; params, source, f)
         end
 
         @testset "output" begin
-            h = test_frequency_output(g, params, f)
+            h = test_frequency_output(g, params, source, f)
 
             f_min, f_max = frequency_bounds(g, f)
             outside = [!(f_min <= fi <= f_max) for fi in f]
@@ -55,7 +110,24 @@ function test_generator_contract(g; params, f)
     end
 end
 
-function test_frequency_output(g, params, f)
+function test_frequency_output(g, params, source, f)
+    inputs = test_preparation(g, params, source)
+    h = test_frequency_grid(g, params, inputs, f)
+    test_prepared_grids(==, parent(h), f, params, inputs.prepared, g)
+    if eltype(f) !== Float32
+        f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
+        f32_as_f64 = range(
+            Float64(first(f32));
+            step = Float64(step(f32)),
+            length = length(f32),
+        )
+        h32 = test_frequency_grid(g, params, inputs, f32)
+        @test parent(h32) ≈ parent(hphc(f32_as_f64, params, g))
+    end
+    return h
+end
+
+function test_frequency_grid(g, params, inputs, f)
     h = hphc(f, params, g)
     @test domain(g) == FrequencyDomain
     @test h isa FrequencySeries
@@ -65,28 +137,23 @@ function test_frequency_output(g, params, f)
     @test frequencies(h) == f
     @test eltype(frequencies(h)) === eltype(f)
     @test epoch(h) == 0
-    @test hphc(collect(f), params, g) ≈ h
-    test_hphc_matrix!(==, parent(h), f, params, g)
-    test_hphc_series!(==, parent(h), similar(h), params, g)
-    if eltype(f) !== Float32
-        f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
-        f32_as_f64 = range(
-            Float64(first(f32));
-            step = Float64(step(f32)),
-            length = length(f32),
-        )
-        h32 = hphc(f32, params, g)
-        @test h32 isa FrequencySeries
-        @test size(h32) == (length(f32), 2)
-        @test eltype(h32) <: Complex
-        @test frequencies(h32) == f32
-        @test eltype(frequencies(h32)) === Float32
-        @test hphc(collect(f32), params, g) ≈ h32
-        test_hphc_matrix!(==, parent(h32), f32, params, g)
-        test_hphc_series!(==, parent(h32), similar(h32), params, g)
-        @test parent(h32) ≈ parent(hphc(f32_as_f64, params, g))
+    for p in (params, inputs...)
+        @test hphc(f, p, g) == h
+        @test hphc(collect(f), p, g) ≈ h
+        test_polarizations(parent(h), f, p, g)
+        test_hphc_matrix!(==, parent(h), f, p, g)
+        test_hphc_series!(==, parent(h), similar(h), p, g)
     end
     return h
+end
+
+# The matrix form, allocating and in place.
+function test_polarizations(expected, x, params, g; kwargs...)
+    @test polarizations(x, params, g; kwargs...) == expected
+    out = fill!(similar(expected), unwritten(eltype(expected)))
+    @test polarizations!(out, x, params, g; kwargs...) === out
+    @test out == expected
+    return nothing
 end
 
 # A destination row the call does not write keeps its NaN and fails the comparison.
@@ -118,9 +185,24 @@ function test_hphc_series!(
 end
 
 # Additional contract for the optional aligned-spin quadrupole interface.
-function test_amplitude_phase_contract(g; params, f)
+function test_amplitude_phase_contract(g; params, source, f)
     return @testset "amplitude/phase contract" begin
+        inputs = test_preparation(g, params, source)
         a = amplitude_phase(f, params, g)
+        for p in inputs
+            @test amplitude_phase(f, p, g) == a
+        end
+        buffers = map(similar, a)
+        # The in-place form is optional, but where it exists it takes every input.
+        if hasmethod(amplitude_phase!, typeof((buffers..., f, params, g)))
+            for p in (params, inputs...)
+                foreach(x -> fill!(x, unwritten(eltype(x))), buffers)
+                written = amplitude_phase!(buffers..., f, p, g)
+                @test written.amplitude === buffers.amplitude
+                @test written.phase === buffers.phase
+                @test written == a
+            end
+        end
         @test keys(a) == (:amplitude, :phase)
         @test a.amplitude isa AbstractVector{<:Real}
         @test a.phase isa AbstractVector{<:Real}
@@ -149,6 +231,9 @@ function test_amplitude_phase_contract(g; params, f)
             )
             a32 = amplitude_phase(f32, params, g)
             a32_64 = amplitude_phase(f32_as_f64, params, g)
+            for p in inputs
+                @test amplitude_phase(f32, p, g) == a32
+            end
             @test a32.amplitude isa AbstractVector{<:Real} &&
                 a32.phase isa AbstractVector{<:Real}
             @test length(a32.amplitude) == length(a32.phase) == length(f32)
@@ -164,10 +249,12 @@ function test_amplitude_phase_contract(g; params, f)
 end
 
 # Domain-specific contracts: modes in both domains have explicit, ordered signed labels.
-# Backends choose alternate viewing parameters through `viewing_params` when necessary.
+# Backends choose alternate viewing parameters through `viewing_params` when necessary. They are
+# compared for aligned sources only: bilby's precessing angles tie the spins to the line of sight.
 function test_modes_td_contract(
     g;
     params,
+    source,
     viewing_params = merge(params, (; theta_jn = 0.2)),
     kwargs...,
 )
@@ -178,7 +265,11 @@ function test_modes_td_contract(
         modes(p) = haskey(kwargs, :times) ?
             spherical_modes(kwargs[:times], p, g) :
             spherical_modes(p, g; kwargs...)
+        inputs = test_preparation(g, params, source)
         r = modes(params)
+        for p in inputs
+            @test modes(p) == r
+        end
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
         @test all(label -> label isa Tuple{Integer, Integer}, r.mode_indices)
@@ -188,25 +279,27 @@ function test_modes_td_contract(
         @test r.modes isa AbstractMatrix{<:Complex}
         @test size(r.modes) == (length(r.t), length(r.mode_indices))
         @test all(isfinite, r.t) && all(isfinite, r.modes)
-        other = modes(viewing_params)
-        @test r == other
-        theta, phi = AbstractWaveforms.mode_angles(params, g)
+        is_aligned(g, params) && @test r == modes(viewing_params)
+        theta, phi = AbstractWaveforms.mode_angles(inputs.prepared, g)
         h = AbstractWaveforms.mode_sum(r.modes, r.mode_indices, theta, phi)
         call_kwargs = Base.structdiff(NamedTuple(kwargs), (; dt = nothing, times = nothing))
         # Explicit times use hphc when uniform and the matrix form otherwise;
         # without them, the generator chooses its own span.
         t, out = if haskey(kwargs, :times)
             t = kwargs[:times]
-            (
-                t,
-                t isa AbstractRange ?
-                    hphc(t, params, g; call_kwargs...) :
-                    polarizations(t, params, g; call_kwargs...),
-            )
+            evaluate = t isa AbstractRange ? hphc : polarizations
+            h_t = evaluate(t, params, g; call_kwargs...)
+            for p in inputs
+                @test evaluate(t, p, g; call_kwargs...) == h_t
+            end
+            (t, h_t)
         else
             span = hphc(params, g; kwargs...)
             @test span isa TimeSeries
             @test channels(span) == (:plus, :cross)
+            for p in inputs
+                @test hphc(p, g; kwargs...) == span
+            end
             (times(span), parent(span))
         end
         @test out isa AbstractMatrix{<:Real}
@@ -223,18 +316,33 @@ function test_modes_td_contract(
             @test parent(explicit) ≈ expected
             @test channels(explicit) == (:plus, :cross)
             @test times(explicit) == sub
-            if length(sub) >= 2
-                @test hphc(collect(sub), params, g; call_kwargs...) ≈ explicit
+            for p in (params, inputs...)
+                @test hphc(sub, p, g; call_kwargs...) == explicit
+                if length(sub) >= 2
+                    @test hphc(collect(sub), p, g; call_kwargs...) ≈ explicit
+                end
+                test_polarizations(parent(explicit), sub, p, g; call_kwargs...)
+                test_hphc_matrix!(==, parent(explicit), sub, p, g; call_kwargs...)
+                test_hphc_series!(
+                    ==,
+                    parent(explicit),
+                    similar(explicit),
+                    p,
+                    g;
+                    call_kwargs...,
+                )
             end
-            test_hphc_matrix!(==, parent(explicit), sub, params, g; call_kwargs...)
-            test_hphc_series!(
-                ==,
-                parent(explicit),
-                similar(explicit),
-                params,
-                g;
-                call_kwargs...,
-            )
+            if length(sub) >= 5
+                test_prepared_grids(
+                    ==,
+                    parent(explicit),
+                    sub,
+                    params,
+                    inputs.prepared,
+                    g;
+                    call_kwargs...,
+                )
+            end
         end
         if length(t) >= 3
             # Irregular times reach the matrix form directly: drop the second sample.
@@ -242,6 +350,9 @@ function test_modes_td_contract(
             irregular = polarizations(collect(t)[kept], params, g; call_kwargs...)
             @test irregular isa AbstractMatrix{<:Real}
             @test irregular ≈ out[kept, :]
+            for p in inputs
+                @test polarizations(collect(t)[kept], p, g; call_kwargs...) == irregular
+            end
         end
     end
 end
@@ -249,6 +360,7 @@ end
 function test_modes_fd_contract(
     g;
     params,
+    source,
     f,
     viewing_params = merge(params, (; theta_jn = 0.2)),
 )
@@ -256,7 +368,11 @@ function test_modes_fd_contract(
         @test domain(g) == FrequencyDomain
         @test supports_tides(g) isa Bool
         check_frequency_grid(f; require_dc = false)
+        inputs = test_preparation(g, params, source)
         r = spherical_modes(f, params, g)
+        for p in inputs
+            @test spherical_modes(f, p, g) == r
+        end
         @test r.mode_indices isa Tuple
         @test !isempty(r.mode_indices)
         @test all(label -> label isa Tuple{Integer, Integer}, r.mode_indices)
@@ -272,23 +388,26 @@ function test_modes_fd_contract(
             @test all(isfinite, branch)
             @test all(iszero, branch[outside, :])
         end
-        @test r == spherical_modes(f, viewing_params, g)
-        test_frequency_output(g, params, f)
+        is_aligned(g, params) && @test r == spherical_modes(f, viewing_params, g)
+        test_frequency_output(g, params, source, f)
     end
 end
 
 """
-    test_fourier_transformed_contract(w; params, grid, kwargs...)
+    test_fourier_transformed_contract(w; params, source, grid, kwargs...)
 
-Check the transformed output on uniform coordinates and both destination forms.
+Check the transformed output on uniform coordinates and both destination forms, for the named
+tuple `params`, the same binary as a `source` value, and the value the wrapper prepares.
 """
-function test_fourier_transformed_contract(w; params, grid, kwargs...)
+function test_fourier_transformed_contract(w; params, source, grid, kwargs...)
     return @testset "Fourier-transformed contract: $(sprint(show, w))" begin
         @test approximant(w) isa String
         @test occursin(approximant(w), sprint(show, w))
         @test domain(w) != domain(w.generator)
         @test is_differentiable(w) isa Bool
-        @test validate_parameters(grid, params, w) === nothing
+        inputs = test_preparation(w, params, source)
+        # The wrapper prepares for the generator it wraps.
+        @test waveform_parameters(w.generator, inputs.prepared) === inputs.prepared
         h = hphc(grid, params, w; kwargs...)
         @test size(h) == (length(grid), 2)
         @test channels(h) == (:plus, :cross)
@@ -307,7 +426,19 @@ function test_fourier_transformed_contract(w; params, grid, kwargs...)
             @test eltype(h) <: Real
             @test times(h) == grid
         end
-        test_hphc_matrix!(isapprox, parent(h), grid, params, w; kwargs...)
-        test_hphc_series!(isapprox, parent(h), similar(h), params, w)
+        for p in (params, inputs...)
+            @test hphc(grid, p, w; kwargs...) ≈ h
+            test_hphc_matrix!(isapprox, parent(h), grid, p, w; kwargs...)
+            test_hphc_series!(isapprox, parent(h), similar(h), p, w)
+        end
+        test_prepared_grids(
+            isapprox,
+            parent(h),
+            grid,
+            params,
+            inputs.prepared,
+            w;
+            kwargs...,
+        )
     end
 end

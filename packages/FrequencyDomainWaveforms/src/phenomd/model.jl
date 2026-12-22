@@ -672,7 +672,7 @@ struct PhenomDModel{A, P, N, PF, C, T}
 end
 
 # Symmetric mass ratio with `PhenomInternal_nudge`: eta is snapped to 1/4 if it exceeds it only
-# through rounding. Larger values are rejected by `check_waveform_inputs`.
+# through rounding.
 function nudged_eta(m1, m2)
     M = m1 + m2
     eta = m1 * m2 / (M * M)
@@ -684,8 +684,7 @@ end
 
 Set up IMRPhenomD for component masses `m1 ≥ m2` (solar masses) with aligned
 spins `chi1`, `chi2`, fixing the orbital phase `phi0` at the reference frequency `f_ref`
-(Hz). The inputs are trusted and
-`check_waveform_inputs` checks eta and the final spin before numerical evaluation.
+(Hz). The inputs are trusted; `prepare_model` checks the final spin first.
 """
 function phenomd_model(m1_in, m2_in, chi1_in, chi2_in, f_ref, phi0)
     m1, m2, chi1, chi2 = m1_in, m2_in, chi1_in, chi2_in
@@ -764,22 +763,31 @@ end
     k.cutoff,
 )
 
-# IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`) kernel preparation: zero outside `[f_start, f_max]`
-# and above `min(f_max, 0.2 / M)`. The upper edge is rounded down to a multiple of `step(f)` and
-# excluded, as in LAL. Inputs are trusted; run `validate_parameters` on the host first.
-function build_kernel(f::AbstractRange{<:Real}, p, g::IMRPhenomD, f_start, f_max)
+# Grid-independent coefficients of IMRPhenomD, with its intrinsic cutoff `0.2 / M`.
+function prepare_model(p, g::IMRPhenomD)
     m1 = p.mass_1
     m2 = p.mass_2
+    require(
+        final_spin_0815(nudged_eta(m1, m2), m1, m2, p.chi_1, p.chi_2) <= 1.0,
+        "final spin > 1.0 is not supported",
+    )
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
+    coefficients = phenomd_model(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
+    amp0 = phenom_amplitude_scale(m1, m2, p.luminosity_distance)
     f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)
+    return (; coefficients, amp0, f_cut)
+end
+
+# IMRPhenomD (`XLALSimIMRPhenomDGenerateFD`): zero outside `[f_start, f_max]` and above
+# `min(f_max, f_cut)`. The upper edge is rounded down to a multiple of `step(f)` and excluded, as
+# in LAL.
+function build_kernel(f::AbstractRange{<:Real}, p, ::IMRPhenomD, f_max)
+    (; coefficients, amp0, f_cut) = p.model
     f_max_val = f_max + zero(f_cut)
     f_max_eff = ifelse(f_cut < f_max_val, f_cut, f_max_val)
     delta_f = Float64(step(f))
     cutoff = floor(f_max_eff / delta_f) * delta_f
-
-    f_ref = phenom_reference_frequency(g, f_start)
-    model = phenomd_model(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
-    amp0 = phenom_amplitude_scale(m1, m2, p.luminosity_distance)
-    return PhenomDKernel(model, amp0, cutoff)
+    return PhenomDKernel(coefficients, amp0, cutoff)
 end
 
 # Scalar evaluation at a positive frequency in Hz. Coefficients and the LAL-rounded upper
@@ -796,30 +804,4 @@ function phenomd_sample(frequency, model, amp0)
     phi = _phenomd_phase(model, Mf, pm) -
         (model.t0 * (Mf - model.mf_ref) + model.phi_precalc)
     return canonical_amplitude_phase(amp, -phi)
-end
-
-# Inputs `amplitude_phase` does not check; run by `validate_parameters`.
-function check_waveform_inputs(g::IMRPhenomD, delta_f, params::NamedTuple, f_start, f_max)
-    m1 = params.mass_1
-    m2 = params.mass_2
-    f_ref_in = g.reference_frequency
-    f_ref_in >= 0 || throw(ArgumentError("reference frequency must not be negative"))
-    delta_f > 0 || throw(ArgumentError("frequency step must be positive"))
-    f_start > 0 || throw(ArgumentError("minimum frequency must be positive"))
-    f_max > 0 || throw(ArgumentError(MAX_FREQUENCY_ISCO_MESSAGE))
-    check_phenom_parameters(params)
-
-    f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)
-    f_cut > f_start ||
-        throw(ArgumentError("f_cut = $f_cut Hz is not above f_min = $f_start Hz"))
-    f_max_prime = f_max > f_cut ? f_cut : f_max
-    f_max_prime > f_start || throw(ArgumentError("f_max <= f_min"))
-
-    m1 >= m2 || throw(ArgumentError("IMRPhenomD requires mass_1 ≥ mass_2"))
-    eta = m1 * m2 / ((m1 + m2) * (m1 + m2))
-    0 <= eta <= 0.25 + 5.0e-7 ||
-        throw(ArgumentError("unphysical eta; must be between 0 and 0.25"))
-    final_spin_0815(nudged_eta(m1, m2), m1, m2, params.chi_1, params.chi_2) > 1.0 &&
-        throw(ArgumentError("final spin > 1.0 is not supported"))
-    return nothing
 end

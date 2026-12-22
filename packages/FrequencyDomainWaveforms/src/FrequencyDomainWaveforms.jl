@@ -18,13 +18,12 @@ using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
 using GWSourceParameters:
-    MASS_KEYS,
     MSUN_SI,
     MTSUN_SI,
     PC_SI,
-    aligned_spins_to_lal_frame,
     convert_parameters,
-    is_aligned,
+    require,
+    source_parameters,
     spins_to_lal_frame
 using GWSourceParameters:
     AbstractOrbit,
@@ -42,6 +41,7 @@ using AbstractWaveforms:
     AbstractWaveformGenerator,
     AlignedSpinQuadrupolarWaveformGenerator,
     FourierTransformed,
+    check_frequency_grid,
     frequency_bounds,
     sylm_m2
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
@@ -54,12 +54,13 @@ import AbstractWaveforms:
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
+    mode_angles,
     polarizations,
     polarizations!,
     reference_frequency,
     spin_support,
     supports_tides,
-    validate_parameters
+    waveform_parameters
 
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
@@ -68,7 +69,7 @@ export hphc,
     FourierTransformed,
     amplitude_phase,
     amplitude_phase!,
-    validate_parameters
+    waveform_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable
 export IMRPhenomXP, IMRPhenomXPHM

@@ -1,24 +1,41 @@
 # Shared fused frequency-loop drivers.
 
-const AlignedBBHGenerator = Union{TaylorF2, IMRPhenomD, IMRPhenomXAS}
-
-function prepare_parameters(params, ::AlignedBBHGenerator)
-    T, p = promote_parameters(aligned_parameters(params))
-    return T, promote_kernel_parameters(p)
-end
-function prepare_parameters(params, ::IMRPhenomXAS_NRTidalv3)
-    base = aligned_parameters(params)
-    T, p = promote_parameters(merge(base, tidal_lambdas(params, base)))
-    return T, promote_kernel_parameters(p)
-end
-
-output_eltype(::Type{T}, f::AbstractRange{<:Real}) where {T} = typeof(
+output_eltype(::PreparedParameters{T}, f::AbstractRange{<:Real}) where {T} = typeof(
     zero(T) + zero(eltype(f)),
 )
 
+# Everything that depends on the grid, checked before any sample is written.
+function check_evaluation(f, p, g)
+    Base.require_one_based_indexing(f)
+    check_frequency_grid(f; require_dc = false)
+    f_min, f_max = frequency_bounds(g, f)
+    f_start = start_frequency(g, f_min)
+    require(f_max > 0, MAX_FREQUENCY_ISCO_MESSAGE)
+    require(f_max > f_start, _empty_band, "maximum frequency", f_max, f_start)
+    check_cutoff(p, g, f_start)
+    return nothing
+end
+
+# TaylorF2 has no intrinsic cutoff. The other models stop at a frequency set by the total mass.
+check_cutoff(p, ::TaylorF2, f_start) = nothing
+function check_cutoff(p, g, f_start)
+    return require(
+        p.model.f_cut > f_start,
+        _empty_band,
+        "model cutoff",
+        p.model.f_cut,
+        f_start,
+    )
+end
+
+function _empty_band(name, value, f_start)
+    return ArgumentError("$name $value Hz must exceed the starting frequency $f_start Hz")
+end
+
 function _amplitude_phase(f::AbstractRange{<:Real}, params, g)
-    T, p = prepare_parameters(params, g)
-    S = output_eltype(T, f)
+    p = waveform_parameters(g, params)
+    check_evaluation(f, p, g)
+    S = output_eltype(p, f)
     amplitude = zeros(S, length(f))
     phase = zeros(S, length(f))
     return write_amplitude_phase!(amplitude, phase, f, p, g)
@@ -31,7 +48,8 @@ function _amplitude_phase!(amplitude, phase, f, params, g)
     # fatou-ignore non-public-access: Base.mightalias is the only aliasing check; it has no public equivalent
     Base.mightalias(amplitude, phase) &&
         throw(ArgumentError("amplitude and phase buffers must not alias"))
-    _, p = prepare_parameters(params, g)
+    p = waveform_parameters(g, params)
+    check_evaluation(f, p, g)
     fill!(amplitude, zero(eltype(amplitude)))
     fill!(phase, zero(eltype(phase)))
     return write_amplitude_phase!(amplitude, phase, f, p, g)
@@ -40,10 +58,9 @@ end
 # Output is zero on entry. Evaluate the model once per active frequency bin.
 function write_amplitude_phase!(amplitude, phase, f, p, g)
     f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
+    lo, hi = frequency_slice(f, start_frequency(g, f_min), f_min, f_max)
     lo > hi && return (; amplitude, phase)
-    kernel = build_kernel(f, p, g, f_start, f_max)
+    kernel = build_kernel(f, p, g, f_max)
     for i in lo:hi
         amplitude[i], phase[i] = kernel(f, i)
     end
@@ -51,8 +68,9 @@ function write_amplitude_phase!(amplitude, phase, f, p, g)
 end
 
 function _hphc_kernel(f::AbstractRange{<:Real}, params, g)
-    T, p = prepare_parameters(params, g)
-    S = output_eltype(T, f)
+    p = waveform_parameters(g, params)
+    check_evaluation(f, p, g)
+    S = output_eltype(p, f)
     # `complex(zero(S))`, not `Complex{S}`: `S` may be a traced number type.
     h = zeros(typeof(complex(zero(S))), length(f), 2)
     return write_polarizations!(h, f, p, g)
@@ -62,19 +80,19 @@ function _hphc_kernel!(h, f, params, g)
     Base.require_one_based_indexing(h)
     size(h) == (length(f), 2) ||
         throw(DimensionMismatch("polarization output must have size (length(f), 2)"))
-    _, p = prepare_parameters(params, g)
+    p = waveform_parameters(g, params)
+    check_evaluation(f, p, g)
     fill!(h, zero(eltype(h)))
     return write_polarizations!(h, f, p, g)
 end
 
 function write_polarizations!(h, f, p, g)
     f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    lo, hi = frequency_slice(f, f_start, f_min, f_max)
+    lo, hi = frequency_slice(f, start_frequency(g, f_min), f_min, f_max)
     lo > hi && return h
-    cfac = cos(p.inclination)
+    cfac = cos(p.values.theta_jn)
     pfac = oftype(cfac, 0.5) * (one(cfac) + cfac * cfac)
-    kernel = build_kernel(f, p, g, f_start, f_max)
+    kernel = build_kernel(f, p, g, f_max)
     for i in lo:hi
         amp, phi = kernel(f, i)
         s, c = sincos(phi)
@@ -86,35 +104,11 @@ function write_polarizations!(h, f, p, g)
     return h
 end
 
-function amplitude_phase(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedBBHParameters},
-    g::AlignedBBHGenerator,
-)
+function amplitude_phase(f::AbstractRange{<:Real}, params, g::AlignedGenerator)
     return _amplitude_phase(f, params, g)
 end
 
-function amplitude_phase(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedTidalParameters},
-    g::IMRPhenomXAS_NRTidalv3,
-)
-    return _amplitude_phase(f, params, g)
-end
-
-function polarizations(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedBBHParameters},
-    g::AlignedBBHGenerator,
-)
-    return _hphc_kernel(f, params, g)
-end
-
-function polarizations(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedTidalParameters},
-    g::IMRPhenomXAS_NRTidalv3,
-)
+function polarizations(f::AbstractRange{<:Real}, params, g::AlignedGenerator)
     return _hphc_kernel(f, params, g)
 end
 
@@ -122,18 +116,8 @@ function amplitude_phase!(
     amplitude::AbstractVector,
     phase::AbstractVector,
     f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedBBHParameters},
-    g::AlignedBBHGenerator,
-)
-    return _amplitude_phase!(amplitude, phase, f, params, g)
-end
-
-function amplitude_phase!(
-    amplitude::AbstractVector,
-    phase::AbstractVector,
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedTidalParameters},
-    g::IMRPhenomXAS_NRTidalv3,
+    params,
+    g::AlignedGenerator,
 )
     return _amplitude_phase!(amplitude, phase, f, params, g)
 end
@@ -141,17 +125,8 @@ end
 function polarizations!(
     h::AbstractMatrix,
     f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedBBHParameters},
-    g::AlignedBBHGenerator,
-)
-    return _hphc_kernel!(h, f, params, g)
-end
-
-function polarizations!(
-    h::AbstractMatrix,
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, AlignedTidalParameters},
-    g::IMRPhenomXAS_NRTidalv3,
+    params,
+    g::AlignedGenerator,
 )
     return _hphc_kernel!(h, f, params, g)
 end

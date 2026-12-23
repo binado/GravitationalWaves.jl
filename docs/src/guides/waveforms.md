@@ -196,8 +196,11 @@ h = hphc(θ, sur; dt = 1 / 4096)
 - Modes of precessing binaries depend on `theta_jn` and `phase`, because bilby's spin angles refer
   to the total angular momentum and the line of sight. Only for aligned spins does one set of
   modes serve every viewing angle.
-- Nonzero tides or eccentricity throw `ArgumentError`. Mass ratios and spins outside the
-  calibration range of the surrogate are not rejected.
+- Nonzero tides or eccentricity throw `ArgumentError`.
+- The models are trained for `mass_1 / mass_2 ≤ 4` and spin magnitudes up to 0.8, and other binaries
+  throw `ArgumentError`. Pass `extrapolate = true` to the generator to allow `mass_1 / mass_2 ≤ 6`
+  and spin magnitudes up to 1, where the models are less accurate. Check that a prior stays inside
+  the range you choose. The dimensionless kernels do not check it.
 
 `gwsurrogate`'s C++ spline selects the wrong interval for an isolated point in the final
 interval of a short knot window; `SurrogateWaveforms` intentionally uses the corrected
@@ -229,7 +232,8 @@ h = hphc(f, p, g)
 ```
 
 `waveform_parameters` does not see the grid, so an invalid grid or `dt` now fails at evaluation.
-Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`.
+Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`. The surrogates also reject
+binaries outside their trained range unless the generator has `extrapolate = true`.
 
 ### From Cartesian surrogate tuples
 

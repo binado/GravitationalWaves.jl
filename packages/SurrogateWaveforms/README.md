@@ -22,6 +22,7 @@ h = hphc(range(-0.2; step = 1 / 4096, length = 800), p, g)
 - `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to the model's `q = mass_1 / mass_2`.
 - Spins are defined at `f_ref`. Precessing spins need `f_ref > 0`. Aligned spins (`chi_1`, `chi_2`, or tilts of 0 or π) also work with `f_ref = 0`, the start of the model.
 - Precessing modes depend on `theta_jn` and `phase`, because bilby defines the spin angles relative to the total angular momentum and the line of sight. One set of modes therefore serves many viewing angles only for aligned spins.
+- Binaries with `mass_1 / mass_2 > 4` or a spin magnitude above 0.8 are outside the trained range and throw an `ArgumentError`. Pass `extrapolate = true` to the generator to allow `mass_1 / mass_2 ≤ 6` and any spin magnitude up to 1, with lower accuracy. The dimensionless kernels do not check the range.
 - Nonzero tides or eccentricity throw an `ArgumentError`. So do the keys of the former Cartesian interface: `spin_1`, `spin_2`, `inclination`, `phi_ref`, `init_quat` and `init_orbphase`.
 
 The dimensionless kernels keep the model's own conventions, with `q = mass_1 / mass_2 ≥ 1` and Cartesian spins in the LAL source frame:

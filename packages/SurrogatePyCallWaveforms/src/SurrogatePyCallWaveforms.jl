@@ -35,13 +35,18 @@ struct PyCallGenerator{P} <: HigherModesWaveformGenerator{TimeDomain}
     ell_max::Int
     f_ref::Float64
     f_low::Float64
+    extrapolate::Bool
 end
 
 """
-    load_generator(path; model=:NRSur7dq4, ell_max=4, f_ref, f_low=0)
+    load_generator(path; model=:NRSur7dq4, ell_max=4, f_ref, f_low=0, extrapolate=false)
 
 Load an upstream `gwsurrogate` model from an existing HDF5 file. Pass the same file
 path used by `SurrogateWaveforms.data_path` to share the Julia package's cached model data.
+
+Binaries beyond the trained range (`mass_1 / mass_2 ≤ 4`, spin magnitudes up to 0.8) throw an
+`ArgumentError`, unless `extrapolate = true` allows `mass_1 / mass_2 ≤ 6` and any spin magnitude up
+to 1. Upstream still warns when it extrapolates.
 """
 function load_generator(
     path::AbstractString;
@@ -49,6 +54,7 @@ function load_generator(
     ell_max::Integer = 4,
     f_ref::Real,
     f_low::Real = 0.0,
+    extrapolate::Bool = false,
 )
     model in (:NRSur7dq4, :NRSur7dq4v2) || throw(ArgumentError("unsupported model $model"))
     2 <= ell_max <= (model === :NRSur7dq4 ? 4 : 5) ||
@@ -62,6 +68,7 @@ function load_generator(
         Int(ell_max),
         Float64(f_ref),
         Float64(f_low),
+        extrapolate,
     )
 end
 

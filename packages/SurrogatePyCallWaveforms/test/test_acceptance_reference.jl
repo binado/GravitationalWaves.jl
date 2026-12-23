@@ -89,6 +89,35 @@ end
                 end
             end
 
+            # Beyond the trained range the port must extrapolate as upstream does.
+            @testset "extrapolation" begin
+                path = SurrogateWaveforms.data_path(model)
+                opts = (; ell_max, f_ref = F_REF, extrapolate = true)
+                wide = (
+                    SurrogateWaveforms.PrecessingGenerator(surrogate; opts...),
+                    SurrogatePyCallWaveforms.load_generator(path; model, opts...),
+                )
+                source = CBCParameters((;
+                    mass_1 = 75.0,
+                    mass_2 = 15.0,
+                    a_1 = 0.9,
+                    a_2 = 0.85,
+                    tilt_1 = 0.9,
+                    tilt_2 = 2.0,
+                    phi_12 = 0.7,
+                    phi_jl = 1.1,
+                    luminosity_distance = 500.0,
+                    theta_jn = 0.6,
+                    phase = 0.4,
+                ))
+                actual, expected = map(g -> spherical_modes(TIMES, source, g), wide)
+                AbstractWaveformsTests.check_pointwise(
+                    actual.modes,
+                    expected.modes;
+                    rtol = 1.0e-10,
+                )
+            end
+
             # Windowed polarizations compared through the physical rfft.
             test_reference(
                 native,

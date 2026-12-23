@@ -193,6 +193,56 @@ end
     end
 end
 
+@testitem "trained range" setup = [Common, CartesianReference, Setup_parameters] begin
+    extrapolating = SurrogateWaveforms.PrecessingGenerator(
+        SURROGATE;
+        f_ref = 25.0,
+        extrapolate = true,
+    )
+    ratio(params, q) = merge(params, (; mass_1 = 10.0 * q, mass_2 = 10.0))
+    accepted = (
+        ratio(ALIGNED, 4),
+        merge(ALIGNED, (; chi_1 = 0.8, chi_2 = -0.8)),
+        merge(PRECESSING, (; a_1 = 0.8, a_2 = 0.8)),
+    )
+    untrained = (
+        ratio(ALIGNED, 5),
+        ratio(PRECESSING, 6),
+        merge(ALIGNED, (; chi_1 = 0.9)),
+        merge(ALIGNED, (; chi_2 = -0.9)),
+        merge(PRECESSING, (; a_1 = 0.9)),
+        merge(PRECESSING, (; a_2 = 1.0)),
+    )
+    for params in accepted
+        @test waveform_parameters(GENERATOR, params).values ==
+            waveform_parameters(extrapolating, params).values
+    end
+    for params in untrained, p in (params, CBCParameters(params))
+        @test_throws ArgumentError waveform_parameters(GENERATOR, p)
+        @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
+        @test waveform_parameters(extrapolating, p).generator === extrapolating
+    end
+    for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
+        @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))
+        @test_throws "extrapolation limit" waveform_parameters(g, ratio(params, 7))
+    end
+
+    t = range(-0.1; step = DT, length = 32)
+    @test_throws "extrapolate = true" hphc(t, first(untrained), GENERATOR)
+    @test all(isfinite, parent(hphc(t, first(untrained), extrapolating)))
+    # Derivatives exist on the edge of the trained range.
+    loss(x) = 1.0e42 *
+        sum(
+            abs2,
+            parent(hphc(
+                t,
+                merge(ALIGNED, (; mass_1 = x[1], mass_2 = 15.0, chi_1 = x[2])),
+                GENERATOR,
+            )),
+        )
+    @test all(isfinite, ForwardDiff.gradient(loss, [60.0, 0.8]))
+end
+
 @testitem "shared contracts" setup = [Common, CartesianReference, Setup_parameters] begin
     for params in (ALIGNED, PRECESSING)
         source = CBCParameters(params)

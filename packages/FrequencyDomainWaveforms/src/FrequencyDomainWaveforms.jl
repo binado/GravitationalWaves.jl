@@ -18,6 +18,7 @@ using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
 using GWSourceParameters:
+    MRSUN_SI,
     MSUN_SI,
     MTSUN_SI,
     PC_SI,

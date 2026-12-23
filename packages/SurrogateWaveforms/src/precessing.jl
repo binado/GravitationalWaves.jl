@@ -269,13 +269,17 @@ const SPEED_OF_LIGHT = 299792458.0
 const PARSEC = 3.085677581491367e+16
 
 """
-    PrecessingGenerator(surrogate; ell_max, f_ref, f_low)
+    PrecessingGenerator(surrogate; ell_max, f_ref, f_low = 0, extrapolate = false)
 
 Time-domain waveform generator around a [`PrecessingSurrogate`](@ref): the settings that are
 fixed across draws. `f_ref` and `f_low` are the reference and starting frequencies of the
 (2, 2) mode in Hz (`f_low = 0` returns the whole surrogate); the reference epoch is where the
 coprecessing-frame orbital frequency equals `f_ref / 2`. Precessing binaries need `f_ref > 0`;
 `f_ref = 0` refers aligned spins to the start of the model.
+
+The surrogates are trained for `mass_1 / mass_2 ≤ 4` and spin magnitudes up to 0.8. Other binaries
+throw an `ArgumentError`, unless `extrapolate = true` allows `mass_1 / mass_2 ≤ 6` and any spin
+magnitude up to 1, where the model is less accurate.
 """
 struct PrecessingGenerator{S <: PrecessingSurrogate} <:
     HigherModesWaveformGenerator{TimeDomain}
@@ -283,6 +287,7 @@ struct PrecessingGenerator{S <: PrecessingSurrogate} <:
     ell_max::Int
     f_ref::Float64
     f_low::Float64
+    extrapolate::Bool
 end
 
 function PrecessingGenerator(
@@ -290,11 +295,18 @@ function PrecessingGenerator(
     ell_max::Integer = SurrogateWaveforms.ell_max(surrogate),
     f_ref::Real,
     f_low::Real = 0.0,
+    extrapolate::Bool = false,
 )
     2 <= ell_max <= SurrogateWaveforms.ell_max(surrogate) ||
         throw(ArgumentError("ell_max out of range"))
     f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
-    return PrecessingGenerator(surrogate, Int(ell_max), Float64(f_ref), Float64(f_low))
+    return PrecessingGenerator(
+        surrogate,
+        Int(ell_max),
+        Float64(f_ref),
+        Float64(f_low),
+        extrapolate,
+    )
 end
 
 """

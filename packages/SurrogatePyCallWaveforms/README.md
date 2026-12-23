@@ -33,6 +33,7 @@ Generators take the same parameters as [SurrogateWaveforms](../SurrogateWaveform
 
 - `mass_ratio` is `mass_2 / mass_1 ≤ 1`. The adapter passes `mass_1 / mass_2` to `gwsurrogate`.
 - Spins are defined at `f_ref`. Precessing spins need `f_ref > 0`. Aligned spins also work with `f_ref = 0`, the start of the model.
+- Binaries with `mass_1 / mass_2 > 4` or a spin magnitude above 0.8 are outside the trained range and throw an `ArgumentError`. Pass `extrapolate = true` to the generator to allow `mass_1 / mass_2 ≤ 6` and any spin magnitude up to 1; `gwsurrogate` then still warns.
 - Nonzero tides or eccentricity throw an `ArgumentError`. So do the keys of the former Cartesian interface: `spin_1`, `spin_2`, `inclination`, `phi_ref`, `init_quat` and `init_orbphase`.
 
 ## Tests

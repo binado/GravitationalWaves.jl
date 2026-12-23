@@ -6,7 +6,14 @@ using TestItems
 
     # Adapters around stand-ins for the models: preparation needs neither gwsurrogate nor data.
     const MODEL = pyimport("unittest.mock").MagicMock()
-    generator(f_ref) = PyCallGenerator(MODEL, "NRSur7dq4", 2, f_ref, 0.0)
+    generator(f_ref; extrapolate = false) = PyCallGenerator(
+        MODEL,
+        "NRSur7dq4",
+        2,
+        f_ref,
+        0.0,
+        extrapolate,
+    )
     const GENERATOR = generator(25.0)
     const AT_START = generator(0.0)
     const ALIGNED = (;
@@ -107,6 +114,37 @@ end
         @test r.t ≈ [0, tscale]
         @test r.modes[:, 1] ≈
             [1, 2im] .* (tscale * 299792458.0 / (500.0e6 * 3.085677581491367e16))
+    end
+end
+
+@testitem "trained range" setup = [Common, CartesianReference, Setup_parameters] begin
+    extrapolating = generator(25.0; extrapolate = true)
+    ratio(params, q) = merge(params, (; mass_1 = 10.0 * q, mass_2 = 10.0))
+    accepted = (
+        ratio(ALIGNED, 4),
+        merge(ALIGNED, (; chi_1 = 0.8, chi_2 = -0.8)),
+        merge(PRECESSING, (; a_1 = 0.8, a_2 = 0.8)),
+    )
+    untrained = (
+        ratio(ALIGNED, 5),
+        ratio(PRECESSING, 6),
+        merge(ALIGNED, (; chi_1 = 0.9)),
+        merge(ALIGNED, (; chi_2 = -0.9)),
+        merge(PRECESSING, (; a_1 = 0.9)),
+        merge(PRECESSING, (; a_2 = 1.0)),
+    )
+    for params in accepted
+        @test waveform_parameters(GENERATOR, params).values ==
+            waveform_parameters(extrapolating, params).values
+    end
+    for params in untrained, p in (params, CBCParameters(params))
+        @test_throws ArgumentError waveform_parameters(GENERATOR, p)
+        @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
+        @test waveform_parameters(extrapolating, p).generator === extrapolating
+    end
+    for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
+        @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))
+        @test_throws "extrapolation limit" waveform_parameters(g, ratio(params, 7))
     end
 end
 

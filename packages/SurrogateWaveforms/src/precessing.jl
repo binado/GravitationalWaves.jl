@@ -309,6 +309,42 @@ function PrecessingGenerator(
     )
 end
 
+const NRSur7dq4 = PrecessingGenerator{PrecessingSurrogate{NRSur7dq4Params}}
+const NRSur7dq4v2 = PrecessingGenerator{PrecessingSurrogate{NRSur7dq4v2Params}}
+
+"""
+    NRSur7dq4(; path = data_path(:NRSur7dq4), f_ref, f_low = 0, ell_max = 4, extrapolate = false)
+    NRSur7dq4v2(; path = data_path(:NRSur7dq4v2), f_ref, f_low = 0, ell_max = 5, extrapolate = false)
+
+Waveform generator of the named model; the settings are those of [`PrecessingGenerator`](@ref).
+
+The default `path` is downloaded once and cached, see [`data_path`](@ref). Every call reads the
+whole file and holds its own copy of the model. To build many generators from one copy, pass the
+result of [`load_surrogate`](@ref) to `PrecessingGenerator`.
+"""
+function NRSur7dq4(; path::AbstractString = data_path(:NRSur7dq4), f_ref::Real, kwargs...)
+    return PrecessingGenerator(read_model(:NRSur7dq4, path); f_ref, kwargs...)
+end
+
+"See [`NRSur7dq4`](@ref)."
+function NRSur7dq4v2(;
+    path::AbstractString = data_path(:NRSur7dq4v2),
+    f_ref::Real,
+    kwargs...,
+)
+    return PrecessingGenerator(read_model(:NRSur7dq4v2, path); f_ref, kwargs...)
+end
+
+# The files do not name their model, and the fits of one model evaluate with the parameters of the
+# other, so tell them apart by their largest `ell`.
+function read_model(model::Symbol, path)
+    info = MODEL_FILES[model]
+    surrogate = load_surrogate(path, info.params)
+    ell_max(surrogate) == info.ell_max ||
+        throw(ArgumentError("$path does not contain the data of $model"))
+    return surrogate
+end
+
 """
     spherical_modes(t, params, generator) -> (; t, mode_indices, modes)
     spherical_modes(params, generator; dt = nothing) -> (; t, mode_indices, modes)
@@ -367,12 +403,8 @@ function physical_modes(values, g; dt = nothing, times = nothing)
     return (; t = r.t .* t_scale, mode_indices, modes = r.modes)
 end
 
-AbstractWaveforms.approximant(
-    ::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4Params}},
-) = "NRSur7dq4"
-AbstractWaveforms.approximant(
-    ::PrecessingGenerator{<:PrecessingSurrogate{NRSur7dq4v2Params}},
-) = "NRSur7dq4v2"
+AbstractWaveforms.approximant(::NRSur7dq4) = "NRSur7dq4"
+AbstractWaveforms.approximant(::NRSur7dq4v2) = "NRSur7dq4v2"
 AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
 AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing

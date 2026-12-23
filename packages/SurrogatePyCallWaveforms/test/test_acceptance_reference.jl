@@ -45,9 +45,9 @@ end
                 ell_max,
                 f_ref = F_REF,
             )
-            reference = SurrogatePyCallWaveforms.load_generator(
-                SurrogateWaveforms.data_path(model);
-                model,
+            reference = SurrogatePyCallWaveforms.PyCallGenerator(
+                model;
+                path = SurrogateWaveforms.data_path(model),
                 ell_max,
                 f_ref = F_REF,
             )
@@ -95,7 +95,7 @@ end
                 opts = (; ell_max, f_ref = F_REF, extrapolate = true)
                 wide = (
                     SurrogateWaveforms.PrecessingGenerator(surrogate; opts...),
-                    SurrogatePyCallWaveforms.load_generator(path; model, opts...),
+                    SurrogatePyCallWaveforms.PyCallGenerator(model; path, opts...),
                 )
                 source = CBCParameters((;
                     mass_1 = 75.0,

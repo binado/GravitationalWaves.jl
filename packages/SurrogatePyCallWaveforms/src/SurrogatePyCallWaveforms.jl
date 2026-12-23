@@ -22,7 +22,7 @@ using GWSourceParameters:
     source_parameters,
     spins_to_lal_frame
 
-export PyCallGenerator, load_generator, spherical_modes
+export PyCallGenerator, spherical_modes
 
 const MSUN_IN_SECONDS = 4.925491025543576e-6
 const SPEED_OF_LIGHT = 299792458.0
@@ -39,33 +39,36 @@ struct PyCallGenerator{P} <: HigherModesWaveformGenerator{TimeDomain}
 end
 
 """
-    load_generator(path; model=:NRSur7dq4, ell_max=4, f_ref, f_low=0, extrapolate=false)
+    PyCallGenerator(approximant; path, ell_max, f_ref, f_low = 0, extrapolate = false)
 
-Load an upstream `gwsurrogate` model from an existing HDF5 file. Pass the same file
-path used by `SurrogateWaveforms.data_path` to share the Julia package's cached model data.
+Load the upstream `gwsurrogate` model `approximant` ("NRSur7dq4" or "NRSur7dq4v2", or a `Symbol`)
+from the existing HDF5 file `path`. `SurrogateWaveforms.data_path` gives the file that the Julia
+package has cached. `ell_max` defaults to the largest of the model.
 
 Binaries beyond the trained range (`mass_1 / mass_2 ≤ 4`, spin magnitudes up to 0.8) throw an
 `ArgumentError`, unless `extrapolate = true` allows `mass_1 / mass_2 ≤ 6` and any spin magnitude up
 to 1. Upstream still warns when it extrapolates.
 """
-function load_generator(
-    path::AbstractString;
-    model::Symbol = :NRSur7dq4,
-    ell_max::Integer = 4,
+function PyCallGenerator(
+    approximant::Union{Symbol, AbstractString};
+    path::AbstractString,
+    ell_max::Union{Nothing, Integer} = nothing,
     f_ref::Real,
     f_low::Real = 0.0,
     extrapolate::Bool = false,
 )
-    model in (:NRSur7dq4, :NRSur7dq4v2) || throw(ArgumentError("unsupported model $model"))
-    2 <= ell_max <= (model === :NRSur7dq4 ? 4 : 5) ||
-        throw(ArgumentError("ell_max out of range"))
+    name = String(approximant)
+    name in ("NRSur7dq4", "NRSur7dq4v2") ||
+        throw(ArgumentError("unsupported approximant $name"))
+    largest = name == "NRSur7dq4" ? 4 : 5
+    ell = something(ell_max, largest)
+    2 <= ell <= largest || throw(ArgumentError("ell_max out of range"))
     f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
     top = pyimport("gwsurrogate.surrogate")
-    py_model = getproperty(top, String(model))(String(path))
     return PyCallGenerator(
-        py_model,
-        String(model),
-        Int(ell_max),
+        getproperty(top, name)(String(path)),
+        name,
+        Int(ell),
         Float64(f_ref),
         Float64(f_low),
         extrapolate,

@@ -4,8 +4,9 @@
 Differentiable Julia ports of the NRSur7dq4 family of numerical-relativity surrogates from
 `gwsurrogate` (MIT). The model data is CC-BY-4.0 (Zenodo 10.5281/zenodo.22257361).
 
-The coorbital waveform surrogate loads its model data (HDF5) lazily from a cache, downloading it
-from Zenodo on first use unless `GWSURROGATES_DATA_DIR` points at a local copy.
+[`NRSur7dq4`](@ref) and [`NRSur7dq4v2`](@ref) build the generators. Constructing one reads the model
+data (HDF5) from a cache, which is filled from Zenodo on first use unless `GWSURROGATES_DATA_DIR`
+points at a local copy.
 
 The kernels (natural cubic splines, quaternion Wigner-D rotations, guarded norms) are written
 for ForwardDiff and Mooncake: no `try`/`catch`, no `Dict`, and branches only through
@@ -28,6 +29,7 @@ using GWSourceParameters:
     source_parameters,
     spins_to_lal_frame
 
+export NRSur7dq4, NRSur7dq4v2
 public NaturalCubicSpline,
     spline_eval,
     wigner_D,

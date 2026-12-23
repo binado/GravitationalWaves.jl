@@ -182,13 +182,15 @@ files to skip automatic downloading into Scratch.
 ```julia
 using SurrogateWaveforms
 
-model = SurrogateWaveforms.load_surrogate(:NRSur7dq4)
-sur = SurrogateWaveforms.PrecessingGenerator(model; f_ref = 25.0)
+sur = NRSur7dq4(; f_ref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
     phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
 h = hphc(θ, sur; dt = 1 / 4096)
 ```
 
+- The first call downloads and caches the model data; `path` selects another file. Every call reads
+  the file again, so to build many generators, load the model once with
+  `SurrogateWaveforms.load_surrogate` and pass it to `SurrogateWaveforms.PrecessingGenerator`.
 - The generator takes the same parameters as the other backends, with
   `mass_ratio = mass_2 / mass_1 ≤ 1`, and converts them to the model's own conventions.
 - Spins are defined at `f_ref`. Precessing spins need `f_ref > 0`; aligned spins also accept
@@ -234,6 +236,12 @@ h = hphc(f, p, g)
 `waveform_parameters` does not see the grid, so an invalid grid or `dt` now fails at evaluation.
 Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`. The surrogates also reject
 binaries outside their trained range unless the generator has `extrapolate = true`.
+
+### From `load_generator`
+
+`SurrogatePyCallWaveforms.load_generator(path; model = :NRSur7dq4, f_ref)` is now
+`PyCallGenerator("NRSur7dq4"; path, f_ref)`. Its `ell_max` defaults to the largest of the model, which
+is 5 instead of 4 for `NRSur7dq4v2`.
 
 ### From Cartesian surrogate tuples
 

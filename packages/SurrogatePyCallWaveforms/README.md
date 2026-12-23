@@ -23,7 +23,7 @@ Reuse an existing HDF5 model file from `SurrogateWaveforms`' Scratch cache or a 
 using AbstractWaveforms, SurrogateWaveforms, SurrogatePyCallWaveforms
 
 path = SurrogateWaveforms.data_path(:NRSur7dq4)
-g = SurrogatePyCallWaveforms.load_generator(path; model = :NRSur7dq4, ell_max = 4, f_ref = 25.0)
+g = PyCallGenerator("NRSur7dq4"; path, f_ref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
      phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
 h = hphc(θ, g; dt = 1 / 4096)

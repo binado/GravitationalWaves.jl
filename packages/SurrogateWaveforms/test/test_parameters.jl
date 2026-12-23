@@ -193,6 +193,37 @@ end
     end
 end
 
+@testitem "named constructors" setup = [Common, CartesianReference, Setup_parameters] begin
+    using AbstractWaveforms: approximant, minimum_frequency, reference_frequency
+    models = ((:NRSur7dq4, NRSur7dq4, 4), (:NRSur7dq4v2, NRSur7dq4v2, 5))
+    @testset "$name" for (name, constructor, ell_max) in models
+        g = constructor(; f_ref = 25.0)
+        @test g isa constructor
+        @test approximant(g) == String(name)
+        @test (g.ell_max, g.f_ref, g.f_low, g.extrapolate) == (ell_max, 25.0, 0.0, false)
+        path = SurrogateWaveforms.data_path(name)
+        custom = constructor(;
+            path,
+            f_ref = 30.0,
+            f_low = 28.0,
+            ell_max = 2,
+            extrapolate = true,
+        )
+        @test (custom.ell_max, custom.extrapolate) == (2, true)
+        @test (reference_frequency(custom), minimum_frequency(custom)) == (30.0, 28.0)
+        shared = SurrogateWaveforms.PrecessingGenerator(
+            SurrogateWaveforms.load_surrogate(name);
+            f_ref = 25.0,
+        )
+        @test hphc(ALIGNED, g; dt = DT) == hphc(ALIGNED, shared; dt = DT)
+        @test_throws UndefKeywordError constructor()
+    end
+    # The data of one model must not be read with the fit parameters of the other.
+    v1, v2 = SurrogateWaveforms.data_path.((:NRSur7dq4, :NRSur7dq4v2))
+    @test_throws "NRSur7dq4v2" NRSur7dq4v2(; path = v1, f_ref = 25.0)
+    @test_throws ArgumentError NRSur7dq4(; path = v2, f_ref = 25.0)
+end
+
 @testitem "trained range" setup = [Common, CartesianReference, Setup_parameters] begin
     extrapolating = SurrogateWaveforms.PrecessingGenerator(
         SURROGATE;

@@ -13,14 +13,7 @@ using TestItems
     using QuadGK
     using Random
 
-    const _TD_PARAMS = (
-        H₀ = 67.66,
-        Ωₘ = 0.30966,
-        γ = 2.7,
-        κ = 3.0,
-        z_peak = 2.0,
-        local_merger_rate = 17.0,
-    )
+    const _TD_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
     const _TD_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
     _td_ψ(z, p) = GWDistributions._madau_dickinson_source_frame(z, p)
 
@@ -93,7 +86,7 @@ end
     )
     @test d isa TimeDelayedRedshiftDistribution
     @test d isa RedshiftDistribution
-    @test merger_rate(d, 0.0) ≈ _TD_PARAMS.local_merger_rate
+    @test merger_rate(d, 0.0) ≈ _TD_PARAMS.R₀
     @test merger_rate(d, 1.0) ≈
         time_delayed_merger_rate(1.0, _TD_PARAMS; formation_rate = _td_ψ, delay = _TD_DELAY)
     # The accessor returns the formation rate, not the delayed rate.

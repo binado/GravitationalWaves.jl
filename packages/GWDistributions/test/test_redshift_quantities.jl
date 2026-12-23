@@ -16,14 +16,7 @@ using TestItems
     using ForwardDiff
     using Random
 
-    const _RQ_FLAT = (
-        H₀ = 67.66,
-        Ωₘ = 0.30966,
-        γ = 2.7,
-        κ = 3.0,
-        z_peak = 2.0,
-        local_merger_rate = 17.0,
-    )
+    const _RQ_FLAT = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
     const _RQ_MODELS = (
         _RQ_FLAT,
         merge(_RQ_FLAT, (; Ωₖ = 0.05)),
@@ -58,7 +51,7 @@ using TestItems
     )
 
     const _RQ_RATE_UNIT = us"Constants.Gpc^-3 * yr^-1"
-    _rq_amplitude(params, local_merger_rate) = merge(params, (; local_merger_rate))
+    _rq_amplitude(params, R₀) = merge(params, (; R₀))
 
     # The same rate in Gpc⁻³ yr⁻¹ as quantities of every kind.
     function _rq_rate_variants(rate)
@@ -196,7 +189,7 @@ end
 ] begin
     for plain_params in _RQ_MODELS
         for params in (_rq_symbolic(plain_params), _rq_expanded(plain_params))
-            @test _rq_rate(0.0, params) ≈ params.local_merger_rate
+            @test _rq_rate(0.0, params) ≈ params.R₀
             for z in (0.3, 1.0, 3.0)
                 value = @inferred _rq_rate(z, params)
                 @test value isa Float64
@@ -318,13 +311,13 @@ end
     delayed = TimeDelayedMergerRate(rate, _RQ_DELAY, GWDistributions.gausslegendre(8), 20.0)
     params = _rq_amplitude(_RQ_FLAT, 17.0 * _RQ_RATE_UNIT)
     prepared = GWDistributions._prepare_rate(rate, params)
-    @test prepared.local_merger_rate === 17.0
+    @test prepared.R₀ === 17.0
     # The nodes of a delayed rate all use the prepared formation rate.
     @test GWDistributions._prepare_rate(delayed, params).rate.formation_rate === prepared
 
     # Another tuple brings its own amplitude. Without one the amplitude is 1.
     other = _rq_amplitude(_RQ_FLAT, 34.0e-9us"Constants.Mpc^-3 * yr^-1")
-    unit_params = Base.structdiff(_RQ_FLAT, (; local_merger_rate = nothing))
+    unit_params = Base.structdiff(_RQ_FLAT, (; R₀ = nothing))
     for build in (_rq_direct, _rq_delayed)
         d = build(params)
         value = source_frame_distribution(d, 1.0, params)
@@ -345,7 +338,7 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
-    keyword(R₀) = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀)
+    keyword(R₀) = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀)
     positional(R₀) = MadauDickinsonSourceFrame(2.7, 3.0, 2.0, R₀)
     for build in (keyword, positional)
         plain = build(17.0)
@@ -370,16 +363,13 @@ end
     end
 
     # Plain keywords are promoted together; plain positional arguments keep their types.
-    promoted = MadauDickinsonSourceFrame(; γ = 3, κ = 3.0f0, zpeak = 2, R₀ = 17.0)
+    promoted = MadauDickinsonSourceFrame(; γ = 3, κ = 3.0f0, z_peak = 2, R₀ = 17.0)
     @test promoted isa MadauDickinsonSourceFrame{Float64, Float64, Float64, Float64}
     kept = MadauDickinsonSourceFrame(3, 3.0f0, 2.0, 17)
     @test kept isa MadauDickinsonSourceFrame{Int, Float32, Float64, Int}
 end
 
-@testitem "local_merger_rate with the wrong dimensions" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
+@testitem "R₀ with the wrong dimensions" setup = [Common, Setup_redshift_quantities] begin
     for amplitude in _rq_wrong_rates(17.0)
         params = _rq_amplitude(_RQ_FLAT, amplitude)
         @test_throws DimensionError _rq_direct(params)
@@ -399,7 +389,7 @@ end
 ] begin
     R₀ = 17.0 * _RQ_RATE_UNIT
     d = _rq_direct(_rq_amplitude(_RQ_FLAT, R₀))
-    sf = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀)
+    sf = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀)
 
     # Gpc⁻³ yr⁻¹ for the `NamedTuple` rate, events s⁻¹ Mpc⁻³ for the source frame.
     @test source_frame_distribution(d, 0.0, d.params) ≈ 17.0
@@ -466,7 +456,7 @@ end
 ] begin
     # The dual goes inside a `Quantity`: dual times `RealQuantity` is ambiguous.
     frame_rate(R₀) = source_frame_distribution(
-        MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀),
+        MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀),
         1.0,
     )
     total(build) = x -> total_merger_rate(build(_rq_amplitude(_RQ_FLAT, x)))
@@ -485,7 +475,7 @@ end
     # In SI these rates are below the `Float32` range and are not integers.
     per_Mpc³ = dimension(us"Constants.Mpc^-3 * yr^-1")
     per_Myr = dimension(us"Constants.Gpc^-3 * Myr^-1")
-    frame(R₀) = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, zpeak = 2.0, R₀)
+    frame(R₀) = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀)
     for (x, plain) in (
             (Quantity(17.0f-9, per_Mpc³), 1.0e9 * 17.0f-9),
             (Quantity(17.0f6, per_Myr), 17.0),

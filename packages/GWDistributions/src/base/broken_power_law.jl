@@ -5,8 +5,8 @@ struct BrokenPowerLaw{T <: Real, P1 <: TruncatedPowerLaw, P2 <: TruncatedPowerLa
     ContinuousUnivariateDistribution
     low_weight::T # z1 / (z1 + z2): P(a draw lands below the break)
     log_norm::T   # log(z1 + z2)
-    lower::P1     # truncated power law on [low, m_break]
-    upper::P2     # truncated power law on [m_break, high]
+    lower::P1     # density ∝ m^(-α1) on [low, m_break]
+    upper::P2     # density ∝ m^(-α2) on [m_break, high]
 end
 
 function BrokenPowerLaw(α1::Real, α2::Real, m_break::Real, low::Real, high::Real)
@@ -22,8 +22,8 @@ function BrokenPowerLaw(α1::Real, α2::Real, m_break::Real, low::Real, high::Re
         throw(ArgumentError(
             "broken power-law bounds must satisfy 0 < low < m_break < high",
         ))
-    lower = TruncatedPowerLaw(T(α1), T(m_break), T(low), T(m_break))
-    upper = TruncatedPowerLaw(T(α2), T(m_break), T(m_break), T(high))
+    lower = TruncatedPowerLaw(-T(α1), T(m_break), T(low), T(m_break))
+    upper = TruncatedPowerLaw(-T(α2), T(m_break), T(m_break), T(high))
     z1 = normalizer(lower)
     z2 = normalizer(upper)
     z = z1 + z2
@@ -43,9 +43,9 @@ end
 function Distributions.logpdf(d::BrokenPowerLaw, value::Real)
     insupport(d, value) || return -Inf
     if value < d.lower.high
-        return -d.lower.α * log(value / d.lower.pivot) - d.log_norm
+        return d.lower.exponent * log(value / d.lower.pivot) - d.log_norm
     end
-    return -d.upper.α * log(value / d.upper.pivot) - d.log_norm
+    return d.upper.exponent * log(value / d.upper.pivot) - d.log_norm
 end
 
 function Distributions.cdf(d::BrokenPowerLaw, value::Real)

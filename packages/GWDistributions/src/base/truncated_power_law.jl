@@ -1,33 +1,76 @@
 using Distributions
 using Random
 
-const _SQRT_EPS_FLOAT64 = sqrt(eps(Float64))
+# Below this magnitude the closed forms of `expm1(x) / x` and `log1p(y) / y` cancel; the
+# truncation error of the series is O(x³) ≈ 1e-19 there.
+const _SERIES_THRESHOLD = 1.0e-6
 
-@inline function _power_integral(low::Real, high::Real, exponent::Real)
-    high > low || return zero(promote_type(typeof(low), typeof(high), typeof(exponent)))
-    T = promote_type(typeof(low), typeof(high), typeof(exponent))
-    a = exponent + one(T)
-    if abs(a) <= _SQRT_EPS_FLOAT64
-        return log(high / low)
-    end
-    return (high^a - low^a) / a
+"""`expm1(x) / x`, equal to 1 at 0 and smooth through it."""
+@inline function _expm1_ratio(x::Real)
+    abs(x) < _SERIES_THRESHOLD && return 1 + x / 2 + x^2 / 6
+    return expm1(x) / x
 end
 
+"""`log1p(y) / y`, equal to 1 at 0 and smooth through it."""
+@inline function _log1p_ratio(y::Real)
+    abs(y) < _SERIES_THRESHOLD && return 1 - y / 2 + y^2 / 3
+    return log1p(y) / y
+end
+
+"""
+    _power_integral(low, high, exponent)
+
+`∫ x^exponent dx` over `[low, high]` (`0 < low`), zero when `high < low`. With
+`a = exponent + 1`, `ℓ = log(high/low)` and `h(x) = expm1(x)/x` it is
+`low^a ℓ h(aℓ) = high^a ℓ h(-aℓ)`, which has no special case at `exponent = -1`: the value and
+its derivatives are smooth through it. The form with the negative argument is used, so `h ≤ 1`
+and a steep slope does not overflow.
+"""
+@inline function _power_integral(low::Real, high::Real, exponent::Real)
+    high >= low || return zero(promote_type(typeof(low), typeof(high), typeof(exponent)))
+    a = exponent + 1
+    ℓ = log(high / low)
+    a > 0 && return high^a * ℓ * _expm1_ratio(-a * ℓ)
+    return low^a * ℓ * _expm1_ratio(a * ℓ)
+end
+
+"""
+    _power_quantile(u, low, high, exponent)
+
+Inverse CDF at probability `u` of the density `∝ x^exponent` on `[low, high]`. In the notation
+of [`_power_integral`](@ref) and with `g(y) = log1p(y)/y` it is
+`low exp[g(y) u ℓ h(aℓ)]`, `y = u a ℓ h(aℓ)`, also smooth through `exponent = -1`. For
+`|aℓ| > 1` it solves `x^a = (1 - u) low^a + u high^a`, scaled by the larger term so that
+nothing overflows.
+"""
+function _power_quantile(u::Real, low::Real, high::Real, exponent::Real)
+    a = exponent + 1
+    ℓ = log(high / low)
+    if a * ℓ > 1
+        x = high * exp(log(u + (1 - u) * exp(-a * ℓ)) / a)
+    elseif a * ℓ < -1
+        x = low * exp(log((1 - u) + u * exp(a * ℓ)) / a)
+    else
+        scaled = u * ℓ * _expm1_ratio(a * ℓ)
+        x = low * exp(_log1p_ratio(a * scaled) * scaled)
+    end
+    # The smaller term can underflow at the far end of the support.
+    return clamp(x, low, high)
+end
+
+# The density is ∝ (x / pivot)^exponent. The pivot cancels in the normalized density, but not
+# in `normalizer`: `BrokenPowerLaw` uses it to join two segments continuously.
 struct TruncatedPowerLaw{T <: Real} <: ContinuousUnivariateDistribution
-    α::T     # power-law slope (density ∝ (m / pivot)^(-α))
-    pivot::T # shared pivot for scale continuity
+    exponent::T
+    pivot::T
     low::T
     high::T
 end
 
-function TruncatedPowerLaw(α::Real, pivot::Real, low::Real, high::Real)
-    T = promote_type(Float64, typeof(α), typeof(pivot), typeof(low), typeof(high))
-    α = T(α)
-    pivot = T(pivot)
-    low = T(low)
-    high = T(high)
+function TruncatedPowerLaw(exponent::Real, pivot::Real, low::Real, high::Real)
+    T = promote_type(Float64, typeof(exponent), typeof(pivot), typeof(low), typeof(high))
     0 < low < high || throw(ArgumentError("bounds must satisfy 0 < low < high"))
-    d = TruncatedPowerLaw{T}(α, pivot, low, high)
+    d = TruncatedPowerLaw{T}(T(exponent), T(pivot), T(low), T(high))
     normalizer(d) > 0 ||
         throw(ArgumentError("truncated power-law normalizer must be positive"))
     return d
@@ -44,23 +87,18 @@ end
 
 function Distributions.logpdf(d::TruncatedPowerLaw, value::Real)
     insupport(d, value) || return -Inf
-    return -d.α * log(value / d.pivot) - log(normalizer(d))
+    return d.exponent * log(value / d.pivot) - log(normalizer(d))
 end
 
 @inline function normalizer(d::TruncatedPowerLaw)
-    d.high > d.low || return zero(d.α)
-    a = one(d.α) - d.α
-    if abs(a) <= _SQRT_EPS_FLOAT64
-        return d.pivot * log(d.high / d.low)
-    end
-    return d.pivot * ((d.high / d.pivot)^a - (d.low / d.pivot)^a) / a
+    return d.pivot * _power_integral(d.low / d.pivot, d.high / d.pivot, d.exponent)
 end
 
 # Mass of the (unnormalized) density between `a` and `b`, both clamped to the support.
 @inline function _truncated_power_mass(d::TruncatedPowerLaw, a::Real, b::Real)
     lo = clamp(a, d.low, d.high)
     hi = clamp(b, d.low, d.high)
-    return d.pivot * _power_integral(lo / d.pivot, hi / d.pivot, -d.α)
+    return d.pivot * _power_integral(lo / d.pivot, hi / d.pivot, d.exponent)
 end
 
 function Distributions.cdf(d::TruncatedPowerLaw, value::Real)
@@ -71,23 +109,8 @@ function Distributions.ccdf(d::TruncatedPowerLaw, value::Real)
     return _truncated_power_mass(d, value, d.high) / normalizer(d)
 end
 
-# Inverse CDF of the density ∝ x^exponent on [low, high] at probability `u`.
-function _quantile_scaled_power(u::Real, low::Real, high::Real, exponent::Real)
-    a = exponent + 1
-    if abs(a) <= _SQRT_EPS_FLOAT64
-        return low * exp(u * log(high / low))
-    end
-    return (low^a + u * (high^a - low^a))^(1 / a)
-end
-
-function _rand_scaled_power(rng::AbstractRNG, low::Real, high::Real, exponent::Real)
-    return _quantile_scaled_power(rand(rng), low, high, exponent)
-end
-
-function Random.rand(rng::AbstractRNG, d::TruncatedPowerLaw)
-    return _rand_scaled_power(rng, d.low, d.high, -d.α)
-end
-
 function Distributions.quantile(d::TruncatedPowerLaw, q::Real)
-    return _quantile_scaled_power(q, d.low, d.high, -d.α)
+    return _power_quantile(q, d.low, d.high, d.exponent)
 end
+
+Random.rand(rng::AbstractRNG, d::TruncatedPowerLaw) = quantile(d, rand(rng))

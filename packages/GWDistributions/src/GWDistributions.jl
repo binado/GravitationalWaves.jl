@@ -17,7 +17,6 @@ export AbstractSourceFrame,
     merger_rate,
     source_frame_distribution,
     redshift_grid,
-    n_grid,
     distance_ratio
 export DefaultBBHPrimaryMass, DefaultBBHMassPair, planck_taper
 export MaxOfTwoNormals,

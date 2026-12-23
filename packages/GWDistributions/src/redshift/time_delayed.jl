@@ -142,7 +142,7 @@ end
 [`RedshiftDistribution`](@ref) whose merger rate is `source_frame_distribution` (read as
 the *formation* rate `ψ`) delayed by `time_delay_distribution` (in Gyr, e.g.
 `PowerLawDelay(-1, 0.02, 13)`); see [`TimeDelayedMergerRate`](@ref). The delayed rate is
-rescaled to `R_m(0) = ψ(0)`, so `local_merger_rate` keeps meaning the merger rate today.
+rescaled to `R_m(0) = ψ(0)`, so `R₀` keeps meaning the merger rate today.
 Formation is cut off above `maximum_formation_redshift`, independently of
 `maximum_redshift`, which bounds only the merger redshift. The formation rate must be a plain
 number in Gpc⁻³ yr⁻¹; a quantity throws an `ArgumentError`.

@@ -168,7 +168,7 @@ end
     g1 = peak1
     g2 = peak2
     m_break = broken.lower.pivot
-    broken_pdf(m) = (m / m_break)^(-(m < m_break ? broken.lower.α : broken.upper.α)) / z
+    broken_pdf(m) = (m / m_break)^(m < m_break ? -1.5 : -4.0) / z
 
     for m in (6.0, 15.0, 35.0, 75.0, 119.0)
         expected = d.λ0 * broken_pdf(m) + d.λ1 * pdf(g1, m) + d.λ2 * pdf(g2, m)
@@ -327,8 +327,8 @@ end
     @test cdf(d, 200.0) ≈ 1.0
     @test ccdf(d, 4.0) ≈ 1.0
 
-    # The α = 1 branch of the power integral is logarithmic.
-    t = GWDistributions.TruncatedPowerLaw(1.0, 10.0, 5.0, 50.0)
+    # At exponent -1 the power integral is logarithmic.
+    t = GWDistributions.TruncatedPowerLaw(-1.0, 10.0, 5.0, 50.0)
     @test cdf(t, sqrt(5.0 * 50.0)) ≈ 0.5
     @test cdf(t, 20.0) + ccdf(t, 20.0) ≈ 1.0
 end
@@ -344,11 +344,60 @@ end
     # Continuous across the break, where the CDF equals `low_weight`.
     @test quantile(d, d.low_weight) ≈ 35.0
 
-    for α in (-1.0, 0.0, 1.0, 2.3)
-        t = GWDistributions.TruncatedPowerLaw(α, 10.0, 5.0, 50.0)
+    for exponent in (1.0, 0.0, -1.0, -2.3)
+        t = GWDistributions.TruncatedPowerLaw(exponent, 10.0, 5.0, 50.0)
         for q in qs
             @test cdf(t, quantile(t, q)) ≈ q atol = 1.0e-12
         end
+    end
+end
+
+@testitem "power-law slopes are differentiable through α = 1" setup = [
+    Common,
+    Setup_mass,
+] begin
+    # d/dα ∫ (m/p)^(-α) dm = -p ∫ log(x)/x dx at α = 1, with x = m/p on [5/35, 1].
+    normalizer_at(α) = GWDistributions.normalizer(GWDistributions.TruncatedPowerLaw(
+        -α,
+        35.0,
+        5.0,
+        35.0,
+    ))
+    exact = 35 * log(5 / 35)^2 / 2
+    for δ in (0.0, 1.0e-9, 2.0e-8, 1.0e-6)
+        @test ForwardDiff.derivative(normalizer_at, 1 + δ) ≈ exact rtol = 1.0e-5
+    end
+    slope_logpdf(key, v) = logpdf(
+        DefaultBBHPrimaryMass(; _primary_params(; NamedTuple{(key,)}((v,))...)...),
+        12.0,
+    )
+    for key in (:α1, :α2)
+        f = Base.Fix1(slope_logpdf, key)
+        h = 1.0e-4
+        @test ForwardDiff.derivative(f, 1.0) ≈ (f(1 + h) - f(1 - h)) / (2h) rtol = 1.0e-6
+    end
+end
+
+@testitem "steep power laws stay finite" setup = [Common, Setup_mass] begin
+    # Reference: the integral in extended precision, as a difference of antiderivatives.
+    integral(low, high, e) = Float64((big(high)^(e + 1) - big(low)^(e + 1)) / (e + 1))
+    for (low, high) in ((0.05, 1.0), (1.0, 1000.0)), e in (-90.0, -8.0, 8.0, 90.0, 250.0)
+        high^(e + 1) < Inf || continue
+        @test GWDistributions._power_integral(low, high, e) ≈
+            integral(low, high, e) rtol = 1.0e-12
+    end
+    for (low, high) in ((0.05, 1.0), (1.0, 1000.0)), e in (-250.0, -8.0, 8.0, 250.0)
+        @test GWDistributions._power_quantile(0.0, low, high, e) ≈ low
+        @test GWDistributions._power_quantile(1.0, low, high, e) ≈ high
+        x = GWDistributions._power_quantile(0.3, low, high, e)
+        a = big(e) + 1
+        @test (big(x)^a - big(low)^a) / (big(high)^a - big(low)^a) ≈ 0.3 rtol = 1.0e-10
+    end
+    # Both formulas of the quantile agree where they meet, at |a log(high/low)| = 1.
+    for a in (-1.0, 1.0), u in (0.01, 0.5, 0.99)
+        inner = GWDistributions._power_quantile(u, 1.0, exp(1 - 1.0e-9), a - 1)
+        outer = GWDistributions._power_quantile(u, 1.0, exp(1 + 1.0e-9), a - 1)
+        @test inner ≈ outer rtol = 1.0e-8
     end
 end
 
@@ -439,7 +488,7 @@ end
 
 @testitem "OrderedGaussianMassPair" setup = [Common, Setup_mass] begin
     μ, σ = 1.4, 0.1
-    d = OrderedGaussianMassPair(; mass_mean = μ, mass_sigma = σ)
+    d = OrderedGaussianMassPair(; μ = μ, σ = σ)
     @test length(d) == 2
     component = Normal(μ, σ)
     for (m1, m2) in ((1.5, 1.2), (1.4, 1.4), (0.5, -2.0), (μ, μ - 5σ))
@@ -466,13 +515,10 @@ end
     @test all(i -> isfinite(logpdf(d, (draws[1, i], draws[2, i]))), axes(draws, 2))
 
     grad = ForwardDiff.gradient(
-        v -> logpdf(
-            OrderedGaussianMassPair(; mass_mean = v[1], mass_sigma = v[2]),
-            (1.5, 1.2),
-        ),
+        v -> logpdf(OrderedGaussianMassPair(; μ = v[1], σ = v[2]), (1.5, 1.2)),
         [μ, σ],
     )
     @test all(isfinite, grad)
     @test grad != zeros(2)
-    @test_throws ArgumentError OrderedGaussianMassPair(; mass_mean = 1.0, mass_sigma = 0.0)
+    @test_throws ArgumentError OrderedGaussianMassPair(; μ = 1.0, σ = 0.0)
 end

@@ -59,7 +59,7 @@ using TestItems
         ),
         (
             build = _mdq_gaussian,
-            fields = (mass_mean = 1.33, mass_sigma = 0.09),
+            fields = (μ = 1.33, σ = 0.09),
             unit = _MDQ_MSUN,
             other_unit = us"kg",
             interior = (1.4, 1.3),

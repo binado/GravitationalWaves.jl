@@ -27,7 +27,7 @@ A single `params` NamedTuple feeds both `Hubble.cosmology(params)` and the distr
 using Distributions, GWDistributions
 import Hubble
 
-params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
 
 d = madau_dickinson_redshift_distribution(; params)
 logpdf(d, 0.5)           # detector-frame density at z = 0.5
@@ -41,7 +41,7 @@ Hubble.luminosity_distance(Hubble.cosmology(params), 0.5) * distance_ratio(d, 0.
 td = madau_dickinson_time_delayed_redshift_distribution(;
     params, time_delay_distribution = PowerLawDelay(-1.0, 0.02, 13.0),
 )
-merger_rate(td, 0.0)     # == local_merger_rate
+merger_rate(td, 0.0)     # == R₀
 ```
 
 All distributions are differentiable with ForwardDiff via fixed-order Gauss–Legendre quadrature.
@@ -53,10 +53,10 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 | Fields | Unit of a plain number |
 | --- | --- |
 | `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
-| `local_merger_rate` in `params`, `R₀` of `MadauDickinsonSourceFrame` | Gpc⁻³ yr⁻¹ |
+| `R₀` in `params` and of `MadauDickinsonSourceFrame` | Gpc⁻³ yr⁻¹ |
 | `m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
 | `m2_low`, `δm2` of `DefaultBBHMassPair` | solar mass |
-| `mass_mean`, `mass_sigma` of `OrderedGaussianMassPair` | solar mass |
+| `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
 | `low`, `high` of `OrderedUniformSourceMassPair` | solar mass |
 | `low`, `high` of `PowerLawDelay` | Gyr |
 
@@ -67,13 +67,13 @@ using DynamicQuantities: @us_str
 using GWDistributions
 
 params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, local_merger_rate = 17.0)
+    z_peak = 2.0, R₀ = 17.0)
 plain = madau_dickinson_time_delayed_redshift_distribution(;
     params, time_delay_distribution = PowerLawDelay(-1.0, 0.02, 13.0),
 )
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, local_merger_rate = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
+    z_peak = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 quantity = madau_dickinson_time_delayed_redshift_distribution(;
     params = params_u,
     time_delay_distribution = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"),
@@ -82,9 +82,9 @@ quantity = madau_dickinson_time_delayed_redshift_distribution(;
 total_merger_rate(quantity) ≈ total_merger_rate(plain)  # true; mergers per second
 
 # Masses work the same way.
-OrderedGaussianMassPair(; mass_mean = 1.33, mass_sigma = 0.09)
+OrderedGaussianMassPair(; μ = 1.33, σ = 0.09)
 OrderedGaussianMassPair(;
-    mass_mean = 1.33us"Constants.M_sun", mass_sigma = 0.09us"Constants.M_sun",
+    μ = 1.33us"Constants.M_sun", σ = 0.09us"Constants.M_sun",
 )
 ```
 

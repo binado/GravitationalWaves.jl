@@ -1,8 +1,10 @@
 # Spin-frame conversions.
 #
 # Provenance: `transform_precessing_initial_conditions` was derived from published definitions,
-# as set out below, and written without consulting the LALSimulation source or the
-# implementation it replaced. LAL is only a numerical test oracle.
+# as set out below, by an AI model that did not open the LALSimulation source or the previous
+# implementation while writing it. Its training data may include LALSimulation. The conventions
+# that the sources do not give were fixed by comparing numbers: the output of the previous
+# implementation, run as a black box, and of LAL.
 #
 # Derivation (G = c = 1, unit vectors L̂ along the orbital angular momentum, Ĵ along the total
 # angular momentum and N̂ along the line of sight):
@@ -13,21 +15,21 @@
 #      - ϕ₁₂ (`phi_12`) is the azimuth of spin 2 minus that of spin 1 about L̂;
 #      - θ_JN (`theta_jn`) is the angle between Ĵ and N̂;
 #      - ϕ_JL (`phi_jl`) is the azimuth of L̂ about Ĵ.
-#    The table does not give the origin of ϕ_JL. It was fixed by comparing numbers with LAL: N̂
-#    is at azimuth π/2 about Ĵ.
+#    The table gives neither the sense of the two differences nor the origin of ϕ_JL. The senses
+#    above, and N̂ at azimuth π/2 about Ĵ, are conventions fixed numerically.
 #
 # 2. Orbital angular momentum, from Kidder (gr-qc/9506022). For total mass M, reduced mass μ
 #    and symmetric mass ratio η, his nonspinning 1PN expression is
-#        L = μ |x × v| [1 + (1 - 3η) v²/2 + (3 + η) M/r].
-#    His 1PN equations of motion give ω² = (M/r³) [1 - (3 - η) M/r] for a circular orbit. With
-#    v₀ = (M ω)^(1/3) and ω = π f_ref this inverts to M/r = v₀² [1 + (1 - η/3) v₀²], so
+#        L = μ |x × v| [1 + (1 - 3η) v²/2 + (3 + η) M/r]                      (Eq. 2.9b).
+#    His 1PN equations of motion (nonspinning part of Eq. 4.5) give ω² = (M/r³) [1 - (3 - η) M/r] for a circular orbit. With
+#    v₀ = (M ω)^(1/3), M in seconds, and ω = π f_ref, half the GW angular frequency, this inverts to M/r = v₀² [1 + (1 - η/3) v₀²], so
 #        μ r² ω = (μ M / v₀) [1 - (2 - 2η/3) v₀²],
 #    and, as v² = M/r = v₀² at leading order inside the bracket,
 #        L = (μ M / v₀) [1 + (3/2 + η/6) v₀²].
 #
 # 3. Total angular momentum. In the orbital axes, with L̂ along z and spin 1 at azimuth 0, the
 #    spins 𝐒ᵢ = mᵢ² 𝛘ᵢ, with |𝛘ᵢ| = aᵢ, have azimuths 0 and ϕ₁₂, and 𝐉 = 𝐋 + 𝐒₁ + 𝐒₂. Call β and
-#    ψ the polar angle and azimuth of 𝐉 in these axes.
+#    ψ the polar angle and azimuth of 𝐉 (Eq. 2.8) in these axes.
 #
 # 4. Line of sight. In axes with Ĵ along z, N̂ has polar angle θ_JN and azimuth π/2, and L̂ has
 #    polar angle β and azimuth ϕ_JL. The orbital axes follow from two requirements:
@@ -37,8 +39,11 @@
 #    So N̂ has orbital components R_z(ψ) R_y(β) R_z(π - ϕ_JL) N̂_J.
 #
 # 5. Output frame. It shares the z axis with the orbital axes and has N̂ at azimuth π/2 - ϕ_c,
-#    where ϕ_c is `phase`. With α the azimuth of N̂ in the orbital axes, all vectors turn by
+#    where ϕ_c is `phase`, another convention fixed numerically. With α the azimuth of N̂ in the orbital axes, all vectors turn by
 #    R_z(π/2 - ϕ_c - α), and ι is the polar angle of N̂.
+#
+# 6. When N̂ is (anti-)parallel to L̂, α is undefined. It is then taken as the limit from larger
+#    θ_JN if parallel, and from smaller θ_JN if anti-parallel: the azimuth of ±∂N̂/∂θ_JN.
 
 """
     is_aligned(a, tilt)
@@ -101,6 +106,27 @@ function _polar_angle(𝐯::SVector{3})
 end
 
 """
+    _line_of_sight_angles(N̂, ∂N̂) -> (ι, α)
+
+Polar angle and azimuth of the unit vector `N̂`. Within rounding of the z axis the azimuth of `N̂`
+is noise, so `α` is that of `∂N̂`, the direction in which `N̂` moves as `theta_jn` grows, reversed
+near the negative z axis (step 6). `ι` is measured along `α`, so that its derivative with respect
+to `theta_jn` stays correct there; it can leave `[0, π]` by rounding.
+"""
+function _line_of_sight_angles(N̂::SVector{3}, ∂N̂::SVector{3})
+    x, y, z = N̂
+    # N̂ comes out of three rotations, so "along z" means within a few ulps of 1.
+    tol = 16 * eps(one(x))
+    along_z = (abs(x) < tol) & (abs(y) < tol)
+    α = _azimuth(ifelse.(along_z, sign(z) .* ∂N̂, N̂))
+    sinα, cosα = sincos(α)
+    ρ = x * cosα + y * sinα
+    # Not `atan(ρ, z)`: rounding can make ρ slightly negative, which would give ι ≈ -π at z < 0.
+    ι = ifelse(z > 0, atan(ρ, z), oftype(ρ + z, π) - atan(ρ, -z))
+    return ι, α
+end
+
+"""
     _direction(θ, ϕ)
 
 Unit vector with polar angle `θ` and azimuth `ϕ`.
@@ -144,7 +170,15 @@ dimensionless components in the LAL source frame, where L̂ is the z axis and th
 N̂ has inclination `iota` and azimuth `π/2 - phase`.
 
 The orbital angular momentum is the nonspinning 1PN expression at `v₀ = (π M f_ref)^(1/3)`.
-When N̂ is (anti-)parallel to L̂ its azimuth is undefined; the direction of Ĵ is used then.
+`mass_1`, `mass_2` and `f_ref` must be positive and finite, or an `ArgumentError` is thrown.
+
+When N̂ is (anti-)parallel to L̂ its azimuth is undefined. The result is then the limit from
+larger `theta_jn` if parallel, and from smaller `theta_jn` if anti-parallel.
+
+Where Ĵ is parallel to L̂ (aligned or zero spins) the transform is not differentiable in the spin
+magnitudes and tilts: the derivatives are finite, but those with respect to `a_2` and `tilt_2`
+need not equal a one-sided derivative. [`spins_to_lal_frame`](@ref) takes the aligned path for
+exactly aligned spins.
 """
 function transform_precessing_initial_conditions(
     θ_JN::Number,
@@ -159,6 +193,10 @@ function transform_precessing_initial_conditions(
     f_ref::Number,
     ϕ_c::Number,
 )
+    _require_positive("mass_1", m₁)
+    _require_positive("mass_2", m₂)
+    _require_positive("f_ref", f_ref)
+
     # Dimensionless spins in the orbital axes.
     𝛘₁ = a₁ * _direction(θ₁, zero(ϕ₁₂))
     𝛘₂ = a₂ * _direction(θ₂, ϕ₁₂)
@@ -175,8 +213,10 @@ function transform_precessing_initial_conditions(
     π_T = oftype(ψ + ϕ_JL + ϕ_c, π)
 
     # Line of sight, turned from the axes of 𝐉 to the orbital axes (step 4).
-    N̂ = _Rz(ψ) * _Ry(β) * _Rz(π_T - ϕ_JL) * _direction(θ_JN, π_T / 2)
-    ι, α = _polar_angle(N̂), _azimuth(N̂)
+    Q = _Rz(ψ) * _Ry(β) * _Rz(π_T - ϕ_JL)
+    N̂ = Q * _direction(θ_JN, π_T / 2)
+    ∂N̂ = Q * _direction(θ_JN + π_T / 2, π_T / 2)
+    ι, α = _line_of_sight_angles(N̂, ∂N̂)
 
     # Turn about L̂ until the line of sight is at azimuth π/2 - ϕ_c (step 5).
     R = _Rz(π_T / 2 - ϕ_c - α)

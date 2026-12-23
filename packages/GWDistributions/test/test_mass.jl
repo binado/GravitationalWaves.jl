@@ -367,13 +367,37 @@ end
     for δ in (0.0, 1.0e-9, 2.0e-8, 1.0e-6)
         @test ForwardDiff.derivative(normalizer_at, 1 + δ) ≈ exact rtol = 1.0e-5
     end
+    slope_logpdf(key, v) = logpdf(
+        DefaultBBHPrimaryMass(; _primary_params(; NamedTuple{(key,)}((v,))...)...),
+        12.0,
+    )
     for key in (:α1, :α2)
-        f = v -> logpdf(
-            DefaultBBHPrimaryMass(; _primary_params(; NamedTuple{(key,)}((v,))...)...),
-            12.0,
-        )
+        f = Base.Fix1(slope_logpdf, key)
         h = 1.0e-4
         @test ForwardDiff.derivative(f, 1.0) ≈ (f(1 + h) - f(1 - h)) / (2h) rtol = 1.0e-6
+    end
+end
+
+@testitem "steep power laws stay finite" setup = [Common, Setup_mass] begin
+    # Reference: the integral in extended precision, as a difference of antiderivatives.
+    integral(low, high, e) = Float64((big(high)^(e + 1) - big(low)^(e + 1)) / (e + 1))
+    for (low, high) in ((0.05, 1.0), (1.0, 1000.0)), e in (-90.0, -8.0, 8.0, 90.0, 250.0)
+        high^(e + 1) < Inf || continue
+        @test GWDistributions._power_integral(low, high, e) ≈
+            integral(low, high, e) rtol = 1.0e-12
+    end
+    for (low, high) in ((0.05, 1.0), (1.0, 1000.0)), e in (-250.0, -8.0, 8.0, 250.0)
+        @test GWDistributions._power_quantile(0.0, low, high, e) ≈ low
+        @test GWDistributions._power_quantile(1.0, low, high, e) ≈ high
+        x = GWDistributions._power_quantile(0.3, low, high, e)
+        a = big(e) + 1
+        @test (big(x)^a - big(low)^a) / (big(high)^a - big(low)^a) ≈ 0.3 rtol = 1.0e-10
+    end
+    # Both formulas of the quantile agree where they meet, at |a log(high/low)| = 1.
+    for a in (-1.0, 1.0), u in (0.01, 0.5, 0.99)
+        inner = GWDistributions._power_quantile(u, 1.0, exp(1 - 1.0e-9), a - 1)
+        outer = GWDistributions._power_quantile(u, 1.0, exp(1 + 1.0e-9), a - 1)
+        @test inner ≈ outer rtol = 1.0e-8
     end
 end
 

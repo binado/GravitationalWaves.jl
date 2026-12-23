@@ -56,6 +56,25 @@ end
         ))
     end
 
+    @testset "symbols that would be dropped" begin
+        symbols = (;
+            χ₁ = :chi_1,
+            a₂ = :a_2,
+            θ₁ = :tilt_1,
+            Λ₂ = :lambda_2,
+            e = :eccentricity,
+        )
+        for (key, name) in pairs(symbols)
+            θ = merge(Base.structdiff(source, (; chi_1 = 0)), NamedTuple{(key,)}((0.1,)))
+            @test_throws "`to_bilby` (`$name`)" source_parameters(θ)
+        end
+        # A sample that also has the bilby name loses nothing.
+        @test source_parameters(merge(joint, (; χ₁ = 0.2))) === CBCParameters(source)
+        # Other symbols can be unrelated parameters.
+        @test source_parameters(merge(joint, (; α = 2.0, z = 1.0))) ===
+            CBCParameters(source)
+    end
+
     @testset "custom conventions" begin
         θ = (;
             Mc = 28.0,
@@ -74,4 +93,47 @@ end
         @test_throws "chi_1" source_parameters(LogDistance(), merge(θ, (; χ₁ = 1.5)))
         @test source_parameters(ScaledDistance(1000.0), joint).luminosity_distance == 4.0e5
     end
+end
+
+@testitem "to_bilby" setup = [Common] begin
+    θ = (;
+        ℳ = 28.0,
+        q = 0.8f0,
+        χ₁ = 0.2,
+        d_L = 400.0,
+        θ_JN = 0.3,
+        ϕ_c = 0.0,
+        α = 1.2,
+        δ = -0.4,
+        ψ = 0.7,
+        t_c = 1126259462,
+        label = "a",
+    )
+    expected = (;
+        chirp_mass = 28.0,
+        mass_ratio = 0.8f0,
+        chi_1 = 0.2,
+        luminosity_distance = 400.0,
+        theta_jn = 0.3,
+        phase = 0.0,
+        ra = 1.2,
+        dec = -0.4,
+        psi = 0.7,
+        geocent_time = 1126259462,
+        label = "a",
+    )
+    @test expected === @inferred to_bilby(θ)
+    @test to_bilby(expected) === expected
+    @test to_bilby((;)) === (;)
+    @test source_parameters(to_bilby(θ)).spins === AlignedSpins(0.2, 0.0)
+
+    # Every source parameter without a `_source` suffix has one symbol.
+    names = GWSourceParameters.BILBY_NAMES
+    @test allunique(values(names))
+    plain = filter(k -> !endswith(String(k), "_source"), GWSourceParameters.CBC_KEYS)
+    @test issubset(plain, values(names))
+    @test isdisjoint(keys(names), GWSourceParameters.CBC_KEYS)
+
+    @test_throws "same parameter" to_bilby((; χ₁ = 0.1, chi_1 = 0.1))
+    @test_throws "use `ϕ_c`" to_bilby((; φ_c = 0.1))
 end

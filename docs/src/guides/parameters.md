@@ -75,6 +75,20 @@ catch err
 end
 ```
 
+### Symbolic names
+
+`to_bilby` renames the keys of a sample written in the usual symbols. Other keys pass through:
+
+```@example params
+θ_symbols = (; ℳ = 28.0, q = 0.8, χ₁ = 0.2, d_L = 400.0, θ_JN = 0.3, ϕ_c = 0.0,
+    α = 1.2, δ = 0.4, ψ = 0.7, t_c = 1126259462.25)
+to_bilby(θ_symbols)
+```
+
+`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring lists all symbols. Translate the whole sample before anything reads it, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself: `model ∘ to_bilby` takes symbolic samples, and `fisher(model ∘ to_bilby, θ_symbols, metric)` labels its result with the symbols.
+
+A symbolic spin, tide or eccentricity key passed without translation throws, because those parameters default to zero and the key would otherwise be ignored.
+
 ### Custom conventions
 
 To use other coordinates, define a method of `source_parameters` on a type you own. The type
@@ -104,11 +118,11 @@ position for detector projection.
 your own coordinates, add the source in bilby's names and compose:
 
 ```@example params
-to_bilby(θ) = merge(θ, NamedTuple(source_parameters(LogDistance(), θ)))
-to_bilby(sample)
+add_source(θ) = merge(θ, NamedTuple(source_parameters(LogDistance(), θ)))
+add_source(sample)
 ```
 
-`model ∘ to_bilby` then works with `GaussianLikelihood` and `fisher`.
+`model ∘ add_source` then works with `GaussianLikelihood` and `fisher`.
 
 ## Typed parameters
 

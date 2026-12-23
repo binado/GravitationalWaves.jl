@@ -7,6 +7,7 @@ Population-distribution building blocks for gravitational-wave source modeling, 
 - **Redshift**: `RedshiftDistribution`, `madau_dickinson_redshift_distribution`, `madau_dickinson_time_delayed_redshift_distribution`, `MadauDickinsonSourceFrame`, `RedshiftInterpolatedDistribution`, and `PowerLawDelay`.
 - **Mass**: `DefaultBBHPrimaryMass`, `DefaultBBHMassPair` (with `planck_taper`), `OrderedUniformSourceMassPair`, and `OrderedGaussianMassPair`.
 - **Spin, tidal & orientation**: `UniformAlignedSpin`, `AlignedSpinChiSimple`, `UniformTidal`, `UniformCosine`, `MaxOfTwoNormals`, `MaxOfTwoUniforms`, and `InterpolatedDistribution`.
+- **Populations**: `Population`, `colnames`, `extrinsic`, and `unit_transform`.
 
 ## Installation
 
@@ -45,6 +46,69 @@ merger_rate(td, 0.0)     # == R₀
 ```
 
 All distributions are differentiable with ForwardDiff via fixed-order Gauss–Legendre quadrature.
+
+## Populations
+
+A `Population` combines independent named laws, some of which can be joint, and draws and scores events:
+
+```julia
+using GWDistributions, Distributions, Random, StructArrays
+
+rng = Xoshiro(42)
+pop = Population(;
+    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+    inclination = UniformCosine(),
+)
+keys(pop)                         # (:source_frame_mass, :inclination)
+colnames(pop)                     # (:source_frame_mass_1, :source_frame_mass_2, :inclination)
+length(pop)                       # 3 scalar coordinates
+pop[:inclination]                 # the law
+masses = pop[(:source_frame_mass,)]
+merge(masses, pop[(:inclination,)])
+
+row = rand(rng, pop)              # flat NamedTuple
+events = rand(rng, pop, 1024)     # StructVector of flat NamedTuples
+length(events)                    # 1024 events
+propertynames(events)             # the fields, equal to colnames(pop)
+events[1]                         # one row
+events.source_frame_mass_1        # first component column
+StructArrays.components(events)   # all columns, as a NamedTuple of vectors
+
+logpdf(masses, events)            # 1024 joint mass log densities
+logpdf(pop, row)                  # one event gives a number
+```
+
+`logpdf` accepts a `StructVector`, a named tuple of vectors or one event. It ignores fields that the population does not have, and throws an `ArgumentError` for missing ones.
+
+`extrinsic(z)` adds isotropic sky positions and orientations, in radians, to a redshift distribution. Merge it with the intrinsic parameters:
+
+```julia
+z = madau_dickinson_redshift_distribution(;
+    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
+)
+full = merge(pop, extrinsic(z))   # adds redshift, right_ascension, declination,
+                                  # polarization_angle and coa_phase
+rand(rng, full, 1024)
+```
+
+### Quasi-Monte Carlo draws
+
+Install and import [QuasiMonteCarlo.jl](https://github.com/SciML/QuasiMonteCarlo.jl) to call its `sample` function on a population. The result has the same type and fields as `rand(pop, n)`:
+
+```julia
+import QuasiMonteCarlo
+net = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample())
+```
+
+The count must be positive, and a power of two for `SobolSample`. Built-in transforms cover univariate laws that implement `quantile`, products of those laws, multivariate normals and lognormals, and both ordered mass pairs. For another joint law, add a method that maps points of the unit hypercube, one per column, to a matrix of samples of the same size:
+
+```julia
+function GWDistributions.unit_transform(law::MyLaw, U::AbstractMatrix{<:Real})
+    # U is length(law) × n
+end
+```
+
+The [populations guide](../../docs/src/guides/populations.md) has a complete custom law.
 
 ## Units
 

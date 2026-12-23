@@ -1,6 +1,6 @@
 name = "GWDistributions"
 uuid = "04d2795f-0c6c-4919-9dae-19f280fe5e84"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -9,6 +9,13 @@ Hubble = "2d447719-857e-46c1-9a42-11db63d1a3c6"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+StructArrays = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
+
+[weakdeps]
+QuasiMonteCarlo = "8a4e6c94-4038-4cdc-81c3-7e6ffdb2a71b"
+
+[extensions]
+GWDistributionsQuasiMonteCarloExt = "QuasiMonteCarlo"
 
 [sources]
 Hubble = {url = "https://github.com/binado/Hubble.jl", rev = "dd23f61bdd4a8d4a0c1c4c864215aacb9f592e68"}
@@ -24,7 +31,9 @@ FastGaussQuadrature = "1"
 ForwardDiff = "1"
 JET = "0.12, 0.13"
 QuadGK = "2.11.3"
+QuasiMonteCarlo = "0.5.1"
 Random = "1.11.0"
+StructArrays = "0.7"
 Test = "1"
 julia = "1.12"
 
@@ -35,7 +44,8 @@ Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 QuadGK = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
+QuasiMonteCarlo = "8a4e6c94-4038-4cdc-81c3-7e6ffdb2a71b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "ForwardDiff", "JET", "QuadGK", "Test", "TestItems", "TestItemRunner"]
+test = ["Aqua", "ForwardDiff", "JET", "QuadGK", "QuasiMonteCarlo", "Test", "TestItems", "TestItemRunner"]

@@ -31,7 +31,7 @@ the delay distribution using fixed-order Gauss–Legendre quadrature. It rescale
 the result so that `R₀` remains the merger rate density at redshift zero.
 
 To supply a custom model, subtype `AbstractSourceFrameDensity` and implement
-`GWDistributions.source_frame_density(model, z, params)` in Gpc⁻³ yr⁻¹.
+`GWDistributions.source_frame_density(model, z::Real, params)` in Gpc⁻³ yr⁻¹.
 You can pass the model directly to `RedshiftDistribution` or wrap it in `TimeDelayed`.
 
 ## Population

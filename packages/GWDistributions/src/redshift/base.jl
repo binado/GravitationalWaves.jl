@@ -15,12 +15,13 @@ abstract type AbstractSourceFrameDensity end
 Base.broadcastable(model::AbstractSourceFrameDensity) = Ref(model)
 
 """
-    source_frame_density(model::AbstractSourceFrameDensity, z, params)
+    source_frame_density(model::AbstractSourceFrameDensity, z::Real, params)
 
 Source-frame rate density at redshift `z`, as a plain number in Gpc⁻³ yr⁻¹.
 `params` is the original parameter `NamedTuple`, including any quantities.
 Implement this method to define a model for [`RedshiftDistribution`](@ref)
-or a formation rate for [`TimeDelayed`](@ref).
+or a formation rate for [`TimeDelayed`](@ref). Annotate `z::Real`: an untyped `z` is
+ambiguous with the vector method below.
 """
 function source_frame_density end
 
@@ -35,6 +36,25 @@ function _check_plain_rates(rates)
             "the rate function must return a plain number in Gpc⁻³ yr⁻¹, not a quantity",
         ))
     return nothing
+end
+
+"""
+    source_frame_density(model::AbstractSourceFrameDensity, z::AbstractVector, params)
+
+Source-frame rate density at each redshift in `z`, in order, as plain numbers in
+Gpc⁻³ yr⁻¹. Work that does not depend on redshift, such as the normalization of
+[`TimeDelayed`](@ref), is done once per call. If the model returns a quantity, even a
+dimensionless one, this throws an `ArgumentError`.
+"""
+function source_frame_density(
+    model::AbstractSourceFrameDensity,
+    z::AbstractVector{<:Real},
+    params::NamedTuple,
+)
+    prepared = _prepare_rate(model, params)
+    rate = source_frame_density.(Ref(prepared), z, Ref(params))
+    _check_plain_rates(rate)
+    return rate
 end
 
 """
@@ -84,9 +104,7 @@ function RedshiftDistribution(
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
-    prepared_rate = _prepare_rate(model, params)
-    rate = source_frame_density.(Ref(prepared_rate), z, Ref(params))
-    _check_plain_rates(rate)
+    rate = source_frame_density(model, z, params)
     y = @. rate / (1 + z) * dVc
     return RedshiftDistribution(model, params, InterpolatedDistribution(z, y))
 end

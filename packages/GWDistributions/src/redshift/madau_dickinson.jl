@@ -1,5 +1,5 @@
 using DynamicQuantities: ustrip
-using Hubble: AbstractCosmology, comoving_volume_element
+using Hubble: AbstractCosmology, CosmologySolution, comoving_volume_element
 
 """
     madau_dickinson_rate(z, γ, κ, z_peak, R₀ = 1)
@@ -18,6 +18,16 @@ function madau_dickinson_rate(z::Real, γ::Real, κ::Real, z_peak::Real, R₀::R
     return R₀ * (normalization * one_plus_z^γ / (1 + (one_plus_z / (1 + z_peak))^exponent))
 end
 
+# Total rate in Hz from `volume`, the all-sky dV_c/dz at `z` in Mpc³, and dz `weights`.
+function _integrate_merger_rate(z, weights, merger_rate, volume)
+    length(z) == length(weights) == length(merger_rate) ||
+        throw(DimensionMismatch(
+            "got $(length(z)) redshifts, $(length(weights)) weights and " *
+                "$(length(merger_rate)) merger rates",
+        ))
+    return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
+end
+
 """
     total_merger_rate(z, weights, merger_rate, c::AbstractCosmology) -> Real
 
@@ -33,7 +43,27 @@ function total_merger_rate(
     c::AbstractCosmology,
 )
     volume = @. 4π * comoving_volume_element(ustrip(c), z)
-    return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
+    return _integrate_merger_rate(z, weights, merger_rate, volume)
+end
+
+"""
+    total_merger_rate(sol::CosmologySolution, weights, merger_rate) -> Real
+
+Total merger rate in mergers per second by quadrature over the nodes `sol.grid`, reusing the
+distances tabulated in `sol`. `weights` are for `dz`, including the Jacobian of any change of
+variable, and `merger_rate` is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number
+even when `sol` carries units. `sol` must have its distance integral.
+
+    sol = solve(cosmology(params); grid = z)
+    total_merger_rate(sol, weights, source_frame_density(MadauDickinson(), z, params))
+"""
+function total_merger_rate(
+    sol::CosmologySolution,
+    weights::AbstractVector{<:Real},
+    merger_rate::AbstractVector{<:Real},
+)
+    volume = 4π .* ustrip.(comoving_volume_element(sol))
+    return _integrate_merger_rate(sol.grid, weights, merger_rate, volume)
 end
 
 """

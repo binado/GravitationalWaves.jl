@@ -44,7 +44,7 @@ end
                 ht,
             )
         end
-        spectrum = to_frequencydomain(pad(ht; after = n - nsamples(ht)))
+        spectrum = rfft(pad(ht; after = n - nsamples(ht)))
         rows = round(Int, first(f) / step(f)) .+ eachindex(f)
         @test frequencies(spectrum)[rows] ≈ f
         lo, hi = AbstractWaveforms.frequency_bounds(w, f)
@@ -162,8 +162,8 @@ end
             sampling_interval = step(grid),
             channels = channels(h_ref),
         )
-        actual_fd = to_frequencydomain(h_actual)
-        expected_fd = to_frequencydomain(h_expected)
+        actual_fd = rfft(h_actual)
+        expected_fd = rfft(h_expected)
         f = frequencies(expected_fd)
         low = max(first(f), maximum(minimum_frequency, (g, twin)))
         highs = filter(!isnothing, map(maximum_frequency, (g, twin)))

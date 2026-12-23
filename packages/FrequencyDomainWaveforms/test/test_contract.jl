@@ -186,7 +186,7 @@ end
     ht = hphc(t, FOURIER_PARAMS, w)
     @test times(ht) == t
     @test eltype(parent(ht)) === Float64
-    spectrum = to_frequencydomain(ht)
+    spectrum = rfft(ht)
     @test frequencies(spectrum) == f
     recovered = parent(spectrum) .* cis.(-2π .* f .* first(t))
     @test iszero(native[1, :]) && iszero(native[end, :])

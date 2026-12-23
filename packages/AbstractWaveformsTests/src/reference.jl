@@ -16,7 +16,7 @@ end
 # `prepare(::TimeSeries)` (window, padding, ...) and the physical rfft bring them to FD.
 function evaluate_polarizations(g, params, grid, prepare)
     h = hphc(grid, params, g)
-    spectrum = domain(g) == FrequencyDomain ? h : to_frequencydomain(prepare(h))
+    spectrum = domain(g) == FrequencyDomain ? h : rfft(prepare(h))
     return parent(spectrum), frequencies(spectrum)
 end
 
@@ -208,8 +208,8 @@ function test_td_reference_case(
         sampling_interval = step(grid),
         channels = channels(h_ref),
     )
-    actual_fd = to_frequencydomain(h_actual)
-    expected_fd = to_frequencydomain(h_expected)
+    actual_fd = rfft(h_actual)
+    expected_fd = rfft(h_expected)
     f = frequencies(expected_fd)
     @test size(actual_fd) == size(expected_fd)
     @test all(isfinite, parent(actual_fd)) && all(isfinite, parent(expected_fd))

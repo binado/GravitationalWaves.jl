@@ -37,14 +37,14 @@ end
     t = [0.0, 0.3, 0.9, 1.4, 2.2, 3.0, 3.1, 4.5]
     u0 = @. sin(2t) + 0.1t^2
     @testset "spline, data" begin
-        check_gradients(u -> G.spline_eval(G.NaturalCubicSpline(t, u), 1.234), u0)
+        check_gradients(u -> G.NaturalCubicSpline(t, u)(1.234), u0)
     end
     @testset "spline, evaluation point" begin
         spline = G.NaturalCubicSpline(t, u0)
-        check_gradients(x -> G.spline_eval(spline, x[1]), [1.234])
+        check_gradients(x -> spline(x[1]), [1.234])
     end
     @testset "spline, knots" begin
-        check_gradients(tt -> G.spline_eval(G.NaturalCubicSpline(tt, u0), 1.234), t)
+        check_gradients(tt -> G.NaturalCubicSpline(tt, u0)(1.234), t)
     end
     @testset "Wigner-D" begin
         check_gradients(

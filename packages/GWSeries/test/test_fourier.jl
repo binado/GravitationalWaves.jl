@@ -37,25 +37,22 @@ end
         @test channels(h) == channels(x)
         @test parent(irfft(h, n)) ≈ a
         @test grid_metadata(irfft(h, n)) == grid_metadata(x)
-        @test parent(to_timedomain(to_frequencydomain(x); nsamples = n)) ≈ a
         @test_throws ArgumentError rfft(x, 2)
         @test_throws ArgumentError ifft(h)
         @test_throws ArgumentError fft(x)
         @test_throws ArgumentError fft!(x)
-        @test_throws ArgumentError to_timedomain(h[2:end, :]; nsamples = n)
+        @test_throws ArgumentError irfft(h[2:end, :], n)
         @test h[2:end, :] isa FrequencySeries
         @test_throws ArgumentError rfft(h)
         @test_throws ArgumentError irfft(x, n)
         @test_throws ArgumentError plan_rfft(h)
         @test_throws ArgumentError plan_irfft(x, n)
         @test time_samples(h) == n
-        @test parent(to_timedomain(h)) ≈ a
         @test parent(irfft(h)) ≈ a
         @test parent(plan_irfft(h) * h) ≈ a
         # N and N+1 (or N-1) can share a bin count; the recorded length disambiguates.
         @test_throws ArgumentError irfft(h, n + 1)
         @test_throws ArgumentError irfft(h, n - 1)
-        @test_throws ArgumentError to_timedomain(h; nsamples = n + 1)
         @test_throws ArgumentError irfft(h, 2n)
         let
             p = plan_rfft(x)
@@ -98,18 +95,17 @@ end
     )
     @test_throws ArgumentError rfft(x)
     @test_throws ArgumentError plan_fft(x)
-    @test_throws ArgumentError to_frequencydomain(x)
     @test_throws ArgumentError plan_rfft(x)
-    h = to_frequencydomain(real.(x))
+    h = rfft(real.(x))
     @test sum(abs2, parent(x)) ≈ sum(abs2, fft(parent(x), 1)) / size(x, 1)
-    @test_throws ArgumentError to_frequencydomain(TimeSeries(
+    @test_throws ArgumentError rfft(TimeSeries(
         ones(1);
         start_time = 0,
         sampling_frequency = 1,
         channels = (:H1,),
     ))
     @test_throws DimensionMismatch mul!(zeros(1, 1), plan_rfft(real.(x)), parent(real.(x)))
-    @test to_timedomain(h; nsamples = 16) isa TimeSeries
+    @test irfft(h, 16) isa TimeSeries
     bins = frequency_bins(h; fmin = 1.1, fmax = 2.6)
     full = copy(h)
     fill!(full, 0)
@@ -136,7 +132,6 @@ end
     )
     @test time_samples(bare) === nothing
     @test_throws ArgumentError irfft(bare)
-    @test_throws ArgumentError to_timedomain(bare)
     @test irfft(bare, 8) isa TimeSeries
     @test irfft(bare, 9) isa TimeSeries
     # Recorded and unrecorded spectra share a grid; two different recorded lengths do not.

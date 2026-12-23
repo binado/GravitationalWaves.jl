@@ -152,7 +152,7 @@ end
         @test back isa TimeSeries{<:Real, 1}
         @test parent(back) ≈ a
         @test grid_metadata(back) == grid_metadata(x)
-        @test parent(to_timedomain(to_frequencydomain(x))) ≈ a
+        @test parent(irfft(rfft(x))) ≈ a
         plan = plan_rfft(x)
         @test parent(plan * x) ≈ parent(h)
         out = FrequencySeries(zeros(Complex{T}, n ÷ 2 + 1); grid_metadata(h)...)
@@ -180,7 +180,7 @@ end
     using ForwardDiff, Mooncake, DifferentiationInterface
     n, dt = 9, 0.25
     a = sin.(1.0:n)
-    fourier(x) = parent(to_frequencydomain(TimeSeries(
+    fourier(x) = parent(rfft(TimeSeries(
         x;
         channel = :H1,
         start_time = 0.0,

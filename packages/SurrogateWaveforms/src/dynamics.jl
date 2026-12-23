@@ -95,15 +95,15 @@ right-hand side). `powers` is a buffer of length `n_fit_powers(s.settings)`.
 function node_derivative(s::DynamicsSurrogate, node::Integer, q, y, powers)
     ds_fit_powers!(powers, s, q, y)
     f = 9 * node
-    r1 = eval_fit(s.fits, f + 1, powers)
-    r2 = eval_fit(s.fits, f + 2, powers)
-    r3 = eval_fit(s.fits, f + 3, powers)
-    r4 = eval_fit(s.fits, f + 4, powers)
-    r5 = eval_fit(s.fits, f + 5, powers)
-    r6 = eval_fit(s.fits, f + 6, powers)
-    r7 = eval_fit(s.fits, f + 7, powers)
-    r8 = eval_fit(s.fits, f + 8, powers)
-    r9 = eval_fit(s.fits, f + 9, powers)
+    r1 = s.fits(f + 1, powers)
+    r2 = s.fits(f + 2, powers)
+    r3 = s.fits(f + 3, powers)
+    r4 = s.fits(f + 4, powers)
+    r5 = s.fits(f + 5, powers)
+    r6 = s.fits(f + 6, powers)
+    r7 = s.fits(f + 7, powers)
+    r8 = s.fits(f + 8, powers)
+    r9 = s.fits(f + 9, powers)
     cp = cos(y[5])
     sp = sin(y[5])
     # Rotate the coorbital-frame quantities to the coprecessing frame.
@@ -127,7 +127,7 @@ end
 "Orbital frequency `ω` of the fits of 0-based node `node` at the state `y`."
 function node_omega(s::DynamicsSurrogate, node::Integer, q, y, powers)
     ds_fit_powers!(powers, s, q, y)
-    return eval_fit(s.fits, 9 * node + 3, powers)
+    return s.fits(9 * node + 3, powers)
 end
 
 # Natural cubic spline through four knots, evaluated at `x`; the data are vectors.
@@ -240,8 +240,8 @@ end
 @inline node_time_index(r) = ifelse(r < 3, 2r, r + 3)
 
 # One RK4 step from row `r`, forward or backward (`direction` = ±1), with spline-interpolated
-# derivatives; returns the new state and the first stage derivative.
-function rk4_step(s::DynamicsSurrogate, q, y, r, direction, normA, normB, powers)
+# derivatives; writes the new state into `y` and returns the first stage derivative.
+function rk4_step!(y, s::DynamicsSurrogate, q, r, direction, normA, normB, powers)
     it = node_time_index(r)
     t1 = s.t[it + 1]
     if direction > 0
@@ -261,9 +261,9 @@ function rk4_step(s::DynamicsSurrogate, q, y, r, direction, normA, normB, powers
 end
 
 function integrate_forward!(
+    y,
     s::DynamicsSurrogate,
     q,
-    y,
     normA,
     normB,
     i0,
@@ -288,9 +288,9 @@ function integrate_forward!(
 end
 
 function integrate_backward!(
+    y,
     s::DynamicsSurrogate,
     q,
-    y,
     normA,
     normB,
     i0,
@@ -461,23 +461,23 @@ function dynamics(
             k_ab4 = _tuple_set(k_ab4, k1, i + 1)
         end
         dt_ab4 = (s.dt_ab4[1], s.dt_ab4[2], s.dt_ab4[3])
-        integrate_forward!(s, q, y, normA, normB, 3, k_ab4, dt_ab4, powers)
+        integrate_forward!(y, s, q, normA, normB, 3, k_ab4, dt_ab4, powers)
     elseif i0 > 2
         k_ab4 = ntuple(_ -> zero(State{T}), 3)
         for i in 0:2
             k_ab4 = _tuple_set(
                 k_ab4,
-                rk4_step(s, q, y, i0 - i, -1, normA, normB, powers),
+                rk4_step!(y, s, q, i0 - i, -1, normA, normB, powers),
                 i + 1,
             )
         end
         dt_ab4 = (s.dt_ab4[i0], s.dt_ab4[i0 - 1], s.dt_ab4[i0 - 2])
-        integrate_backward!(s, q, y, normA, normB, i0 - 3, k_ab4, dt_ab4, powers)
+        integrate_backward!(y, s, q, normA, normB, i0 - 3, k_ab4, dt_ab4, powers)
         tmp_k = node_derivative(s, i0, q, y[i0 - 3 + 1], powers)
         integrate_forward!(
+            y,
             s,
             q,
-            y,
             normA,
             normB,
             i0,
@@ -490,17 +490,17 @@ function dynamics(
         for i in 0:2
             k_ab4 = _tuple_set(
                 k_ab4,
-                rk4_step(s, q, y, i0 + i, 1, normA, normB, powers),
+                rk4_step!(y, s, q, i0 + i, 1, normA, normB, powers),
                 i + 1,
             )
         end
         dt_ab4 = (s.dt_ab4[i0 + 1], s.dt_ab4[i0 + 2], s.dt_ab4[i0 + 3])
-        integrate_forward!(s, q, y, normA, normB, i0 + 3, k_ab4, dt_ab4, powers)
+        integrate_forward!(y, s, q, normA, normB, i0 + 3, k_ab4, dt_ab4, powers)
         tmp_k = node_derivative(s, i0 + 3, q, y[i0 + 3 + 1], powers)
         integrate_backward!(
+            y,
             s,
             q,
-            y,
             normA,
             normB,
             i0,

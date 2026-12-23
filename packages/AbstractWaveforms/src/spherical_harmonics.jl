@@ -34,36 +34,36 @@ function half_angle_powers(x)
     return p
 end
 
-function harmonic_coefficient(l, m, cp, sp, phi)
+function harmonic_coefficient(l, m, cp, sp, ϕ)
     d = zero(eltype(cp))
     for n in 0:(2l)
         c = oftype(d, HARMONIC_COEFFICIENTS[l * l + l + m - 3, n + 1])
         d += c * cp[2l - n + 1] * sp[n + 1]
     end
-    return d * cis(m * phi)
+    return d * cis(m * ϕ)
 end
 
 """
-    sylm_m2(l, m, theta, phi)
+    sylm_m2(l, m, θ, ϕ)
 
-Spin-weight -2 spherical harmonic sqrt((2l+1)/4π) dˡ_{m,2}(theta) exp(im*m*phi),
+Spin-weight -2 spherical harmonic sqrt((2l+1)/4π) dˡ_{m,2}(θ) exp(im*m*ϕ),
 for all signed modes with `2 ≤ l ≤ 5`. A real half-angle polynomial preserves finite
-angle derivatives at both poles, without divisions by sin(theta).
+angle derivatives at both poles, without divisions by sin(θ).
 """
-function sylm_m2(l::Integer, m::Integer, theta, phi)
-    theta, phi = promote(float(theta), float(phi))
+function sylm_m2(l::Integer, m::Integer, θ, ϕ)
+    θ, ϕ = promote(float(θ), float(ϕ))
     return harmonic_coefficient(
         l,
         m,
-        half_angle_powers(cos(theta / 2)),
-        half_angle_powers(sin(theta / 2)),
-        phi,
+        half_angle_powers(cos(θ / 2)),
+        half_angle_powers(sin(θ / 2)),
+        ϕ,
     )
 end
 
-function mode_coefficients(labels, theta, phi)
-    theta, phi = promote(float(theta), float(phi))
-    cp = half_angle_powers(cos(theta / 2))
-    sp = half_angle_powers(sin(theta / 2))
-    return [harmonic_coefficient(l, m, cp, sp, phi) for (l, m) in labels]
+function mode_coefficients(labels, θ, ϕ)
+    θ, ϕ = promote(float(θ), float(ϕ))
+    cp = half_angle_powers(cos(θ / 2))
+    sp = half_angle_powers(sin(θ / 2))
+    return [harmonic_coefficient(l, m, cp, sp, ϕ) for (l, m) in labels]
 end

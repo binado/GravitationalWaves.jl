@@ -96,11 +96,11 @@ function fit_powers!(powers::AbstractVector, s::FitSettings, x)
 end
 
 """
-    eval_fit(fits, k, powers)
+    (fits::FitSet)(k, powers)
 
 Evaluate fit `k` of `fits` with the power table `powers` filled by [`fit_powers!`](@ref).
 """
-function eval_fit(fits::FitSet, k::Integer, powers::AbstractVector)
+function (fits::FitSet)(k::Integer, powers::AbstractVector)
     acc = zero(eltype(powers))
     for t in (fits.offsets[k] + 1):fits.offsets[k + 1]
         prod = powers[fits.slots[1, t]]

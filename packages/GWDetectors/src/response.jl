@@ -1,5 +1,5 @@
 # Shared Earth-fixed sky geometry: `direction` points from the geocenter toward
-# the source, and `e1`/`e2` are the orthonormal transverse basis at `psi = 0`.
+# the source, and `e1`/`e2` are the orthonormal transverse basis at `ψ = 0`.
 function _sky_basis(ra, dec, gmst)
     sg, cg = sincos(gmst - ra)
     sd, cd = sincos(dec)
@@ -13,10 +13,10 @@ end
 # overlay rejects traced scalar elements.
 @inline _contract(a, b) = sum(a .* b)
 
-function _antenna(ra, dec, psi, gmst, D)
+function _antenna(ra, dec, ψ, gmst, D)
     basis = _sky_basis(ra, dec, gmst)
-    sp, cp = sincos(psi)
-    # Rotate the transverse basis by psi into the wave-frame polarization vectors.
+    sp, cp = sincos(ψ)
+    # Rotate the transverse basis by ψ into the wave-frame polarization vectors.
     p = cp * basis.e1 + sp * basis.e2
     q = cp * basis.e2 - sp * basis.e1
     plus = _contract(p, D * p) - _contract(q, D * q)
@@ -26,19 +26,19 @@ end
 
 """
     antenna_pattern(params::NamedTuple, detector)
-    antenna_pattern(ra::Number, dec::Number, psi::Number, gmst::Number, detector)
+    antenna_pattern(ra::Number, dec::Number, ψ::Number, gmst::Number, detector)
 
 Return `(; plus, cross)` using a fixed, long-wavelength detector response.
 `ra` is right ascension (radians, conventionally in `[0, 2π)`), `dec` is
-declination (radians, in `[-π/2, π/2]`), and `psi` is the polarization angle
+declination (radians, in `[-π/2, π/2]`), and `ψ` is the polarization angle
 (radians, periodic modulo `π`). `gmst` is the Greenwich mean sidereal angle in
 radians and may be unwrapped. The `params` named tuple supplies `ra`, `dec`,
 `psi`, and `geocent_time` in GPS seconds, including fractions; its epoch follows
 the conventions of [`greenwich_mean_sidereal_time`](@ref). Extra keys are
 ignored. Inputs are assumed finite and real; argument values are not validated.
 """
-function antenna_pattern(ra::Number, dec::Number, psi::Number, gmst::Number, d::Detector)
-    return _antenna(ra, dec, psi, gmst, detector_tensor(d))
+function antenna_pattern(ra::Number, dec::Number, ψ::Number, gmst::Number, d::Detector)
+    return _antenna(ra, dec, ψ, gmst, detector_tensor(d))
 end
 
 function antenna_pattern(params::NamedTuple, d::Detector)
@@ -163,7 +163,8 @@ function project_fd!(
     reference_time::Real = 0.0,
     gmst_time = sky.geocent_time,
 )
-    return _project_fd(
+    return _project_fd!(
+        out,
         first(frequencies),
         step(frequencies),
         length(frequencies),
@@ -172,8 +173,7 @@ function project_fd!(
         p,
         sky,
         d,
-        gmst_time;
-        out,
+        gmst_time,
     )
 end
 
@@ -190,7 +190,7 @@ function project_fd!(
     reference_time::Real = 0.0,
     gmst_time = sky.geocent_time,
 )
-    return project_series(p, sky, d, start_time, reference_time, gmst_time; out)
+    return project_series!(out, p, sky, d, start_time, reference_time, gmst_time)
 end
 
 function project_fd(
@@ -212,20 +212,15 @@ function project_fd(
     )
 end
 
-function project_series(
-    polarizations,
-    sky,
-    d,
-    start_time,
-    reference_time,
-    gmst_time;
-    out = nothing,
-)
+function series_columns(polarizations::FrequencySeries)
     channels(polarizations) == (:plus, :cross) ||
         throw(ArgumentError("polarizations must have channels (:plus, :cross)"))
-    # The source FFT is relative to its first sample, which may precede the peak.
-    # Add the source offset after subtracting GPS epochs to retain timing precision.
-    source = polarization_columns(parent(polarizations))
+    return polarization_columns(parent(polarizations))
+end
+
+# The source FFT is relative to its first sample, which may precede the peak. The source epoch is
+# added after subtracting the GPS epochs to retain timing precision.
+function project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
     f = frequencies(polarizations)
     return _project_fd(
         first(f),
@@ -233,14 +228,50 @@ function project_series(
         length(f),
         start_time,
         reference_time,
-        source,
+        series_columns(polarizations),
         sky,
         d,
         gmst_time,
-        GWSeries.epoch(polarizations);
-        out,
+        GWSeries.epoch(polarizations),
     )
 end
+
+function project_series!(out, polarizations, sky, d, start_time, reference_time, gmst_time)
+    f = frequencies(polarizations)
+    return _project_fd!(
+        out,
+        first(f),
+        step(f),
+        length(f),
+        start_time,
+        reference_time,
+        series_columns(polarizations),
+        sky,
+        d,
+        gmst_time,
+        GWSeries.epoch(polarizations),
+    )
+end
+
+function check_polarization_axes(polarizations, indices)
+    axes(polarizations.plus) == (indices,) && axes(polarizations.cross) == (indices,) ||
+        throw(DimensionMismatch("polarization axes must match frequency grid"))
+    return nothing
+end
+
+# Antenna factors and the phase per hertz shared by all bins.
+function projection_factors(start_time, reference_time, sky, d, gmst_time, source_epoch)
+    gmst = greenwich_mean_sidereal_time(gmst_time)
+    factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
+    delay = time_delay_from_geocenter(sky, d)
+    # Subtract the large destination epochs before adding the small offsets.
+    dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
+    phase_scale = ((-2 * Float64(π)) * dt) * im
+    return (; factors.plus, factors.cross, phase_scale)
+end
+
+# One scalar broadcast function prevents Base's range arithmetic shortcuts
+# from constructing a floating-point range inside differentiated code.
 function _project_fd(
     f0,
     df,
@@ -251,38 +282,49 @@ function _project_fd(
     sky,
     d,
     gmst_time,
-    source_epoch = 0.0;
-    out = nothing,
+    source_epoch = 0.0,
 )
-    hp, hc = polarizations.plus, polarizations.cross
     indices = Base.OneTo(n)
-    axes(hp) == (indices,) && axes(hc) == (indices,) ||
-        throw(DimensionMismatch("polarization axes must match frequency grid"))
-    if !isnothing(out)
-        axes(out) == (indices,) ||
-            throw(DimensionMismatch("output axes must match frequency grid"))
-    end
-    gmst = greenwich_mean_sidereal_time(gmst_time)
-    factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
-    delay = time_delay_from_geocenter(sky, d)
-    # Subtract the large destination epochs before adding the small offsets.
-    dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
-    phase_scale = ((-2 * Float64(π)) * dt) * im
-    # One scalar broadcast function prevents Base's range arithmetic shortcuts
-    # from constructing a floating-point range inside differentiated code.
-    if isnothing(out)
-        return project_bin.(
-            hp,
-            hc,
-            indices,
-            factors.plus,
-            factors.cross,
-            phase_scale,
-            f0,
-            df,
-        )
-    end
-    out .= project_bin.(hp, hc, indices, factors.plus, factors.cross, phase_scale, f0, df)
+    check_polarization_axes(polarizations, indices)
+    (; plus, cross, phase_scale) = projection_factors(
+        start_time,
+        reference_time,
+        sky,
+        d,
+        gmst_time,
+        source_epoch,
+    )
+    hp, hc = polarizations.plus, polarizations.cross
+    return project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
+end
+
+function _project_fd!(
+    out,
+    f0,
+    df,
+    n,
+    start_time,
+    reference_time,
+    polarizations,
+    sky,
+    d,
+    gmst_time,
+    source_epoch = 0.0,
+)
+    indices = Base.OneTo(n)
+    check_polarization_axes(polarizations, indices)
+    axes(out) == (indices,) ||
+        throw(DimensionMismatch("output axes must match frequency grid"))
+    (; plus, cross, phase_scale) = projection_factors(
+        start_time,
+        reference_time,
+        sky,
+        d,
+        gmst_time,
+        source_epoch,
+    )
+    hp, hc = polarizations.plus, polarizations.cross
+    out .= project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
     return out
 end
 

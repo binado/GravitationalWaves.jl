@@ -77,7 +77,7 @@ end
                 function strain(z)
                     h = parent(hphc(SNR_TIMES, adapter(z), generator))
                     samples = vcat(apply_window(SNR_WINDOW, h), SNR_PADDING)
-                    spectrum = to_frequencydomain(TimeSeries(samples; SNR_META...))
+                    spectrum = rfft(TimeSeries(samples; SNR_META...))
                     return project_strain(parent(spectrum))
                 end
                 for name in PSD_NAMES

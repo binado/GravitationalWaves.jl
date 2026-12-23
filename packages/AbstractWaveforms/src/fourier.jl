@@ -148,7 +148,7 @@ function frequency_waveform(
         ))
     # Re-grid on host constants: a parameter-dependent start time must not reach the FFT scaling.
     samples = TimeSeries(parent(ht); sampling_interval = dt, channels = channels(ht))
-    spectrum = parent(to_frequencydomain(pad(apply_taper(w.taper, samples); after = n - m)))
+    spectrum = parent(rfft(pad(apply_taper(w.taper, samples); after = n - m)))
     offset = round(Int, first(f) / df)
     band = spectrum[(offset + 1):(offset + length(f)), :]
     lo, hi = frequency_bounds(w, f)
@@ -174,5 +174,5 @@ function time_waveform(grid, params, w::FourierTransformed{TimeDomain})
         channels = (:plus, :cross),
         time_samples = n,
     )
-    return TimeSeries(parent(to_timedomain(spectrum)), grid, (:plus, :cross))
+    return TimeSeries(parent(irfft(spectrum)), grid, (:plus, :cross))
 end

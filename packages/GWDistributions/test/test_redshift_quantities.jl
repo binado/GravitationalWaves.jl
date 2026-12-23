@@ -73,18 +73,18 @@ using TestItems
     struct UnitRate{U} <: AbstractSourceFrameDensity
         unit::U
     end
-    GWDistributions.source_frame_density(r::UnitRate, z, params) = (1 + z) * r.unit
+    GWDistributions.source_frame_density(r::UnitRate, z::Real, params) = (1 + z) * r.unit
 
     struct RecordedRate <: AbstractSourceFrameDensity
         seen::Vector{NamedTuple}
     end
-    function GWDistributions.source_frame_density(r::RecordedRate, z, params)
+    function GWDistributions.source_frame_density(r::RecordedRate, z::Real, params)
         push!(r.seen, params)
         return source_frame_density(MadauDickinson(), z, params)
     end
 
     struct UncalledRate <: AbstractSourceFrameDensity end
-    GWDistributions.source_frame_density(::UncalledRate, z, params) = error(
+    GWDistributions.source_frame_density(::UncalledRate, z::Real, params) = error(
         "the rate model was called",
     )
 end

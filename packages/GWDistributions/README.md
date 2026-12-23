@@ -50,14 +50,28 @@ source_frame_density(delayed, 1.0, params)  # delayed merger rate at z = 1
 
 `TimeDelayed` uses fixed-order Gauss–Legendre quadrature so ForwardDiff can differentiate through the delay integral.
 
+### Rates on your own grid
+
+To integrate on your own redshift nodes without building a distribution, evaluate the rate on the whole grid and reuse one cosmology solution. The weights are for `dz`.
+
+```julia
+z = range(0.1, 2.0; length = 200)
+weights = fill(step(z), length(z))  # trapezoid rule
+weights[[1, end]] ./= 2
+
+rate = source_frame_density(delayed, z, params)  # prepares the delay normalization once
+sol = Hubble.solve(Hubble.cosmology(params); grid = z)
+total_merger_rate(sol, weights, rate)            # mergers per second
+```
+
 ### Custom source-frame rates
 
-Subtype `AbstractSourceFrameDensity` and implement `source_frame_density(model, z, params)`. The method receives the original `params` and returns a plain number in Gpc⁻³ yr⁻¹.
+Subtype `AbstractSourceFrameDensity` and implement `source_frame_density(model, z::Real, params)`. Keep the `::Real`: an untyped `z` is ambiguous with the vector method. The method receives the original `params` and returns a plain number in Gpc⁻³ yr⁻¹.
 
 ```julia
 struct PowerLawRate <: AbstractSourceFrameDensity end
 
-function GWDistributions.source_frame_density(::PowerLawRate, z, params)
+function GWDistributions.source_frame_density(::PowerLawRate, z::Real, params)
     return params.R₀ * (1 + z)^params.γ
 end
 
@@ -169,7 +183,7 @@ OrderedGaussianMassPair(;
 ```
 
 - Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `total_merger_rate` is in mergers per second and `merger_rate` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
-- Custom rate models receive `params` as given, including any quantities. Building a table from a model that returns a quantity throws an `ArgumentError`.
+- Custom rate models receive `params` as given, including any quantities. Building a table from a model that returns a quantity, or evaluating it on a vector of redshifts, throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.
 - Units do not distinguish source-frame from detector-frame masses. These masses are source-frame.

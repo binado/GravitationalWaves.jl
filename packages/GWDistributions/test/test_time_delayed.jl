@@ -31,7 +31,7 @@ using TestItems
         push!(r.prepared, params)
         return r
     end
-    function GWDistributions.source_frame_density(r::RecordingRate, z, params)
+    function GWDistributions.source_frame_density(r::RecordingRate, z::Real, params)
         push!(r.received, params)
         push!(r.redshifts, z)
         return _td_ψ(z, params)

@@ -5,15 +5,15 @@ Frequency-domain plus and cross polarisations on the uniform grid `f` (Hz), foll
 bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names and
 units: required `mass_1`, `mass_2` (detector-frame solar masses),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`,
-`tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. `CBCParameters` without tides are also
-accepted (see [`bilby_parameters`](@ref)).
+`tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`, `lambda_1`, `lambda_2`. Other keys are
+ignored. `CBCParameters` and the result of [`waveform_parameters`](@ref) are also accepted.
 
 `f` may select a contiguous band of LAL’s zero-origin grid. The output is zero
 outside `minimum_frequency ≤ f ≤ maximum_frequency`.
 
-Throws [`LALError`](@ref) when LAL rejects the input, and `ArgumentError` for
-malformed `params` or `f`; mass parameters other than `mass_1`, `mass_2` are converted
-with `GWParameterConversion.convert_parameters`.
+Throws `ArgumentError` for a malformed `f` and for `params` that
+[`waveform_parameters`](@ref) rejects, and [`LALError`](@ref) when LAL rejects the input.
+Other mass parameters that determine `mass_1` and `mass_2` may replace them.
 """
 # LAL evaluates in double precision. Keep Float64 ranges verbatim for exact bin arithmetic.
 function lal_frequencies(f::AbstractRange{<:Real})
@@ -27,7 +27,7 @@ function polarizations(
     params,
     g::LALWaveformGenerator{FrequencyDomain},
 )
-    p = bilby_parameters(params)
+    p = waveform_parameters(g, params)
     offset = lal_bin_offset(f)
     f64 = lal_frequencies(f)
     df = step(f64)
@@ -51,8 +51,6 @@ function polarizations(
     else
         f_min
     end
-
-    spins = bilby_to_lalsimulation_spins(p, f_ref)
 
     fn = g.native_domain ? fns.XLALSimInspiralChooseFDWaveform : fns.XLALSimInspiralFD
     hp = Ref{Ptr{COMPLEX16FrequencySeries}}(C_NULL)
@@ -90,16 +88,16 @@ function polarizations(
             ),
             hp,
             hc,
-            p.mass_1 * MSUN_SI,
-            p.mass_2 * MSUN_SI,
-            spins.s1x,
-            spins.s1y,
-            spins.s1z,
-            spins.s2x,
-            spins.s2y,
-            spins.s2z,
-            p.luminosity_distance * 1.0e6 * PC_SI,
-            spins.iota,
+            p.mass_1,
+            p.mass_2,
+            p.s1x,
+            p.s1y,
+            p.s1z,
+            p.s2x,
+            p.s2y,
+            p.s2z,
+            p.luminosity_distance,
+            p.iota,
             p.phase,
             0.0,
             p.eccentricity,
@@ -185,21 +183,4 @@ function time_shift!(h, f, f_min, f_max, dt)
         end
     end
     return h
-end
-
-"""
-    validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::LALWaveformGenerator) -> nothing
-
-Check the grid and the parameter names and redundant mass parameters, as [`hphc`](@ref) does
-before calling LAL (which itself rejects unphysical values with a [`LALError`](@ref)). Provided
-so generic code can validate with any backend.
-"""
-function validate_parameters(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, CBCParameters},
-    ::LALWaveformGenerator{FrequencyDomain},
-)
-    lal_bin_offset(f)
-    bilby_parameters(params)
-    return nothing
 end

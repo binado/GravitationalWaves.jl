@@ -50,7 +50,6 @@ end
         h = hphc(f, p, s)
         @test h == AbstractWaveforms.polarizations(f, p, s)
         band = h[161:801, :]
-        @test validate_parameters(frequencies(band), p, s) === nothing
         @test parent(hphc(frequencies(band), p, s)) == parent(band)
         @test h[:, 1] isa FrequencySeries{ComplexF64, 1} &&
             h[:, 2] isa FrequencySeries{ComplexF64, 1}
@@ -69,17 +68,16 @@ end
     @testset "errors" begin
         @test_throws LALError LALWaveformGenerator("NotAnApproximant")
         s = LALWaveformGenerator("IMRPhenomD")
-        @test_throws ArgumentError hphc(f, merge(p, (spin = 1.0,)), s)
         @test_throws ArgumentError hphc(f, (mass_1 = 1.0,), s)
         # A band misaligned with LAL's DC-origin grid.
-        @test_throws ArgumentError hphc(range(1.1, 1024; step = 0.25), p, s)
-        @test_throws ArgumentError hphc(range(0, 1024; step = -0.25), p, s)
-        @test_throws LALError hphc(f, merge(p, (mass_2 = -1.0,)), s)
+        prepared = waveform_parameters(s, p)
+        for q in (p, prepared)
+            @test_throws ArgumentError hphc(range(1.1, 1024; step = 0.25), q, s)
+            @test_throws ArgumentError hphc(range(0, 1024; step = -0.25), q, s)
+            @test_throws ArgumentError hphc([0.0, 0.25, 1.0], q, s)
+        end
+        @test_throws ArgumentError hphc(f, merge(p, (mass_2 = -1.0,)), s)
         @test hphc(collect(f), p, s) == hphc(f, p, s)
-        @test_throws ArgumentError hphc([0.0, 0.25, 1.0], p, s)
-        @test validate_parameters(f, p, s) === nothing
-        @test_throws ArgumentError validate_parameters(f, merge(p, (spin = 1.0,)), s)
-        @test_throws ArgumentError validate_parameters(range(1.1, 1024; step = 0.25), p, s)
         # A failure must not poison the next call.
         @test any(!iszero, hphc(f, p, s)[:, 1])
     end
@@ -122,16 +120,10 @@ end
             maximum_frequency = 500.0,
         )
         f32 = 0.0f0:0.25f0:1024.0f0
-        @test validate_parameters(f32, p, s) === nothing
-        @test validate_parameters(1.0f0:0.1f0:10.0f0, p, s) === nothing
-        @test validate_parameters(0:1:1024, p, s) === nothing
-        @test validate_parameters(4:2:1024, p, s) === nothing
-        @test_throws ArgumentError validate_parameters(
-            range(1.1f0, 1024.0f0; step = 0.25f0),
-            p,
-            s,
-        )
-        @test_throws ArgumentError validate_parameters(3:2:1025, p, s)
+        @test all(iszero, hphc(1.0f0:0.1f0:10.0f0, p, s))
+        @test any(!iszero, hphc(4:2:1024, p, s))
+        @test_throws ArgumentError hphc(range(1.1f0, 1024.0f0; step = 0.25f0), p, s)
+        @test_throws ArgumentError hphc(3:2:1025, p, s)
         h32 = hphc(f32, p, s)
         @test eltype(h32) === ComplexF64
         @test eltype(frequencies(h32)) === Float32
@@ -264,7 +256,7 @@ end
         @test parent(hphc(f, CBCParameters(tidal), g)) == nonzero
         @test parent(hphc(f, bns, g)) == zero
         @test_throws ArgumentError hphc(f, merge(bns, (lambda_1 = -1,)), g)
-        @test_throws LALError hphc(f, merge(tidal, (mass_2 = -1.0,)), g)
+        @test_throws ArgumentError hphc(f, merge(tidal, (mass_2 = -1.0,)), g)
         GC.gc()
         @test parent(hphc(f, tidal, g)) == nonzero
         tasks = [Threads.@spawn parent(hphc(f, q, g)) for q in (bns, tidal, bns, tidal)]
@@ -278,7 +270,7 @@ end
             parent(hphc(f, merge(bns, (lambda_1 = 400.0,)), g))
 
         fns = LW.lal()
-        p_tidal = LW.bilby_parameters(tidal)
+        p_tidal = waveform_parameters(g, tidal)
         nullfn = @cfunction(null_duplicate, Ptr{Cvoid}, (Ptr{Cvoid},))
         failing = replace_lal_function(fns, Dict(:XLALDictDuplicate => nullfn))
         @test_throws LALError LW.tidal_dict(failing, g, p_tidal)

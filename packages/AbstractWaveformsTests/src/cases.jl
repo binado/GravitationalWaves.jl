@@ -13,7 +13,6 @@ const FIELDS = (
     :lambda_1,
     :lambda_2,
 )
-const SURROGATE_FIELDS = FIELDS[1:11]
 
 """
     load_cases(path = <bundled parameters.csv>)
@@ -91,24 +90,25 @@ function applicable_cases(gs::Tuple, cases::AbstractDict = default_cases(); ids 
     ]
 end
 
-"""Aligned-spin parameters with bilby names; throws for rows with transverse spin."""
+"""Aligned-spin parameters with signed `chi_1`, `chi_2`; throws for rows with transverse spin."""
 function fd_parameters(p)
     has_transverse_spin(p) &&
         throw(ArgumentError("FD fixtures must have no transverse spins"))
     return (
         mass_1 = p.mass_1_msun,
         mass_2 = p.mass_2_msun,
-        a_1 = abs(p.spin_1z),
-        a_2 = abs(p.spin_2z),
-        tilt_1 = p.spin_1z < 0 ? Float64(π) : 0.0,
-        tilt_2 = p.spin_2z < 0 ? Float64(π) : 0.0,
+        chi_1 = p.spin_1z,
+        chi_2 = p.spin_2z,
         luminosity_distance = p.distance_mpc,
         theta_jn = p.inclination_rad,
         phase = p.phase_rad,
     )
 end
 
-"""Surrogate parameters: total mass, q = m1/m2, Cartesian spins, inclination and reference phase."""
+"""
+Cartesian form of a case for reference tests of surrogate kernels: total mass, q = m1/m2, spins in
+the LAL source frame, inclination and reference phase. Waveform generators do not accept it.
+"""
 function surrogate_parameters(p)
     return (
         total_mass = p.mass_1_msun + p.mass_2_msun,
@@ -122,55 +122,45 @@ function surrogate_parameters(p)
 end
 
 """
-    scaled_coordinates(p; precessing = false) -> (x, scales)
+    scaled_coordinates(p) -> (x, scales)
 
 Dimensionless coordinates for differentiation: masses and distance are divided by their fixture
 values, spins and angles are untouched. This avoids polar spin-coordinate singularities at zero spin.
 """
-function scaled_coordinates(p; precessing = false)
-    x = precessing ?
-        collect(values(p))[1:11] :
-        [
-            p.mass_1_msun,
-            p.mass_2_msun,
-            p.spin_1z,
-            p.spin_2z,
-            p.distance_mpc,
-            p.inclination_rad,
-            p.phase_rad,
-        ]
+function scaled_coordinates(p)
+    x = [
+        p.mass_1_msun,
+        p.mass_2_msun,
+        p.spin_1z,
+        p.spin_2z,
+        p.distance_mpc,
+        p.inclination_rad,
+        p.phase_rad,
+    ]
     scales = ones(length(x))
     scales[1:2] .= x[1:2]
     scales[end - 2] = p.distance_mpc
     return x ./ scales, scales
 end
 
-"""Map scaled aligned-spin coordinates to bilby parameters. Tilt is fixed at preparation so the differentiated amplitude is smooth through zero."""
+"""Map scaled aligned-spin coordinates of the case `p` to bilby parameters. Spins are signed, so the map is smooth through zero."""
 function fd_adapter(p, scales)
-    s1 = p.spin_1z < 0 ? -1.0 : 1.0
-    s2 = p.spin_2z < 0 ? -1.0 : 1.0
     return z -> begin
         x = z .* scales
         (
             mass_1 = x[1],
             mass_2 = x[2],
-            a_1 = s1 * x[3],
-            a_2 = s2 * x[4],
-            tilt_1 = s1 < 0 ? Float64(π) : 0.0,
-            tilt_2 = s2 < 0 ? Float64(π) : 0.0,
+            chi_1 = x[3],
+            chi_2 = x[4],
             luminosity_distance = x[5],
             theta_jn = x[6],
             phase = x[7],
         )
     end
 end
-"""Map scaled full-spin coordinates to surrogate parameters."""
-surrogate_adapter(scales) = z -> surrogate_parameters(NamedTuple{SURROGATE_FIELDS}(Tuple(
-    z .* scales,
-)))
 
 """Map a supported fixture to bilby parameters; precessing angles are synthetic, not a frame inversion."""
-function waveform_parameters(g::AbstractWaveformGenerator, p::NamedTuple)
+function fixture_parameters(g::AbstractWaveformGenerator, p::NamedTuple)
     supports_case(g, p) || throw(ArgumentError("case has unsupported spins"))
     support = spin_support(g)
     base = (;
@@ -209,7 +199,7 @@ end
 function coordinate_names(g)
     support = spin_support(g)
     spins = support === :aligned ?
-        (:a_1, :a_2) :
+        (:chi_1, :chi_2) :
         support === :precessing ? (:a_1, :a_2, :tilt_1, :tilt_2, :phi_12, :phi_jl) : ()
     tides = supports_tides(g) ? (:lambda_1, :lambda_2) : ()
     return (:mass_1, :mass_2, spins..., tides..., :luminosity_distance, :theta_jn, :phase)
@@ -229,7 +219,7 @@ end
 """Dimensionless coordinates for a generator and supported fixture."""
 scaled_coordinates(g::AbstractWaveformGenerator, p::NamedTuple) = coordinates(
     g,
-    waveform_parameters(g, p),
+    fixture_parameters(g, p),
 )
 
 struct WaveformAdapter{N, P, S}
@@ -242,11 +232,11 @@ function (adapter::WaveformAdapter)(z)
     return merge(adapter.parameters, NamedTuple{adapter.names}(Tuple(values)))
 end
 
-"""Reconstruct bilby parameters from scaled coordinates, retaining fixed tilts."""
+"""Reconstruct bilby parameters from scaled coordinates."""
 function waveform_adapter(
     g::AbstractWaveformGenerator,
     p::NamedTuple,
     scales::AbstractVector{<:Real},
 )
-    return WaveformAdapter(coordinate_names(g), waveform_parameters(g, p), scales)
+    return WaveformAdapter(coordinate_names(g), fixture_parameters(g, p), scales)
 end

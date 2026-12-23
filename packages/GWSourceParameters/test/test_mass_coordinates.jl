@@ -163,13 +163,13 @@ end
             inv = :InverseFunctions in deps
             fd = :ForwardDiff in deps
             script = """
-            using GWParameterConversion
-            @assert Base.get_extension(GWParameterConversion, :GWParameterConversionChangesOfVariablesExt) === nothing
-            @assert Base.get_extension(GWParameterConversion, :GWParameterConversionInverseFunctionsExt) === nothing
+            using GWSourceParameters
+            @assert Base.get_extension(GWSourceParameters, :GWSourceParametersChangesOfVariablesExt) === nothing
+            @assert Base.get_extension(GWSourceParameters, :GWSourceParametersInverseFunctionsExt) === nothing
             $imports
-            @assert (Base.get_extension(GWParameterConversion, :GWParameterConversionChangesOfVariablesExt) !== nothing) == $cov
-            @assert (Base.get_extension(GWParameterConversion, :GWParameterConversionInverseFunctionsExt) !== nothing) == $inv
-            f = GWParameterConversion.chirp_mass_and_mass_ratio_to_component_masses
+            @assert (Base.get_extension(GWSourceParameters, :GWSourceParametersChangesOfVariablesExt) !== nothing) == $cov
+            @assert (Base.get_extension(GWSourceParameters, :GWSourceParametersInverseFunctionsExt) !== nothing) == $inv
+            f = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses
             p = (; chirp_mass = 28.0, mass_ratio = 0.8)
             @assert keys(f(p)) == (:mass_1, :mass_2)
             """
@@ -177,7 +177,7 @@ end
                 script *= "\n@assert ChangesOfVariables.with_logabsdet_jacobian(f, p)[1] == f(p)"
             end
             if inv
-                script *= "\n@assert InverseFunctions.inverse(f) === GWParameterConversion.component_masses_to_chirp_mass_and_mass_ratio"
+                script *= "\n@assert InverseFunctions.inverse(f) === GWSourceParameters.component_masses_to_chirp_mass_and_mass_ratio"
             end
             if fd
                 script *= "\n@assert isfinite(ForwardDiff.derivative(q -> f((; chirp_mass = 28.0, mass_ratio = q)).mass_1, 1.0))"

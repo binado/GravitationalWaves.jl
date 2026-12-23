@@ -7,5 +7,5 @@ Direct `ccall` bindings to LALSimulation waveforms matching bilby's parameters, 
 - Register new XLAL symbols in `LIBLAL_SYMBOLS` / `LIBSIM_SYMBOLS` (`src/library.jl`) to preserve type-stable `LALFunctions` pointer fields.
 - `GC.@preserve` the generator around every `ccall` using `dict.ptr`, and destroy returned LAL series and temporary tidal dictionaries in `finally`.
 - Wrap XLAL calls with `clear_errno!` → `ccall` → `check(rc, name, fns)` so errors raise `LALError`.
-- TD `hphc` does not validate physical masses (invalid masses can crash LAL); callers must call `validate_parameters` explicitly.
+- Invalid masses can crash LAL. Keep `waveform_parameters` as the only path from user input to a `ccall`, and check the `Float64` SI values there before the spin-frame call. Check the grid and `dt` at evaluation.
 - Keep per-case `rtol` in `python/cases.json` for Linux `libopenlibm` vs `glibc` libm differences.

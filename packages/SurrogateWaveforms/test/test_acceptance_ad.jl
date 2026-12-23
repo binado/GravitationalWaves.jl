@@ -162,10 +162,14 @@ end
                             total_mass = p[1],
                             luminosity_distance = 400.0,
                             mass_ratio = p[2],
-                            spin_1 = (p[3], p[4], p[5]),
-                            spin_2 = (p[6], 0.5, -0.3),
-                            inclination = p[7],
-                            phi_ref = p[8],
+                            a_1 = p[3],
+                            tilt_1 = p[4],
+                            phi_12 = p[5],
+                            a_2 = p[6],
+                            tilt_2 = 2.0,
+                            phi_jl = 1.1,
+                            theta_jn = p[7],
+                            phase = p[8],
                         )
                         out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024)
                         n = length(out[Var = At(:plus)])
@@ -176,7 +180,7 @@ end
                         end
                         1.0e21 * acc
                     end,
-                    [60.0, 2.2, 0.3, 0.2, 0.4, -0.1, 0.7, 0.3];
+                    [60.0, 0.45, 0.5, 0.9, 0.7, 0.6, 0.7, 0.3];
                     rtol = 1.0e-5,
                     atol = 1.0e-5,
                 )

@@ -20,8 +20,8 @@ function enzyme_parameters(x, g)
     p = (;
         mass_1 = x[1],
         mass_2 = x[2],
-        a_1 = x[3],
-        a_2 = x[4],
+        chi_1 = x[3],
+        chi_2 = x[4],
         luminosity_distance = x[5],
         theta_jn = x[6],
         phase = x[7],
@@ -35,9 +35,11 @@ function enzyme_outputs(x, g)
     return parent(hphc(ENZYME_GRID, p, g)), a, phi
 end
 
+# Prepares once, inside the differentiated function, and evaluates twice.
 function enzyme_inplace(x, g)
     tides = g isa IMRPhenomXAS_NRTidalv3 ? Tides(x[8], x[9]) : NoTides()
-    p = CBCParameters(x[1], x[2], x[5], x[6], x[7], AlignedSpins(x[3], x[4]), tides)
+    source = CBCParameters(x[1], x[2], x[5], x[6], x[7], AlignedSpins(x[3], x[4]), tides)
+    p = waveform_parameters(g, source)
     n = length(ENZYME_GRID)
     h = zeros(typeof(complex(x[1])), n, 2)
     a = zeros(eltype(x), n)

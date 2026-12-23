@@ -43,13 +43,13 @@ prerequisite stages are available in General:
 
 | Stage | Packages | Runtime prerequisites from this repository |
 |---|---|---|
-| 1 | `GWSeries`, `GWParameterConversion`, `GWNoise`, `GWMatchedFiltering` | None |
+| 1 | `GWSeries`, `GWSourceParameters`, `GWNoise`, `GWMatchedFiltering` | None |
 | 2 | `AbstractWaveforms`, `GWDetectors` | `GWSeries` |
-| 3 | `TimeDomainWaveforms` | `AbstractWaveforms`, `GWParameterConversion`, `GWSeries` |
-| 3 | `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWParameterConversion` |
+| 3 | `TimeDomainWaveforms` | `AbstractWaveforms`, `GWSourceParameters`, `GWSeries` |
+| 3 | `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 | 3 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWSeries` |
 | 3 | `GWInference` | `AbstractWaveforms`, `GWDetectors`, `GWMatchedFiltering`, `GWSeries` |
-| 3 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms` |
+| 3 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 
 `GWDistributions` can be registered independently once General has a compatible `Hubble`
 `0.7.x` release. `SurrogatePyCallWaveforms` is a local reference adapter outside the

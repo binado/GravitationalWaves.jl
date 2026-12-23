@@ -7,7 +7,7 @@ using TestItems
         get(ENV, "CI", "") == "true" ? error(msg) : @warn msg
     else
         data_path(model) = SurrogateWaveforms.data_path(model)
-        params = (
+        cartesian = (
             total_mass = 65.0,
             luminosity_distance = 500.0,
             mass_ratio = 1.24,
@@ -16,6 +16,7 @@ using TestItems
             inclination = 0.4,
             phi_ref = 1.3,
         )
+        params = bilby_parameters(cartesian, 25.0)
         times = range(-0.1, 0.01; step = 1 / 2048)
         g = load_generator(
             data_path(:NRSur7dq4);
@@ -26,7 +27,11 @@ using TestItems
     end
 end
 
-@testitem "accessors" tags = [:python] setup = [Common, ModelFixture] begin
+@testitem "accessors" tags = [:python] setup = [
+    Common,
+    CartesianReference,
+    ModelFixture,
+] begin
     if READY
         @test AbstractWaveforms.approximant(g) == "NRSur7dq4"
         @test AbstractWaveforms.reference_frequency(g) == 25.0
@@ -39,20 +44,38 @@ end
     end
 end
 
-@testitem "time-domain mode contract" tags = [:python] setup = [Common, ModelFixture] begin
+@testitem "time-domain mode contract" tags = [:python] setup = [
+    Common,
+    CartesianReference,
+    ModelFixture,
+] begin
     if READY
-        test_modes_td_contract(g; params, times)
+        other = load_generator(
+            data_path(:NRSur7dq4);
+            model = :NRSur7dq4,
+            ell_max = 4,
+            f_ref = 30.0,
+        )
+        aligned = bilby_parameters(
+            merge(cartesian, (; spin_1 = (0.0, 0.0, 0.4), spin_2 = (0.0, 0.0, -0.3))),
+            25.0,
+        )
+        for p in (params, aligned)
+            source = CBCParameters(p)
+            test_modes_td_contract(g; params = p, source, other, times)
+            test_modes_td_contract(g; params = p, source, other, dt = 1 / 2048)
+        end
     else
         @test_skip READY
     end
 end
 
-@testitem "units" tags = [:python] setup = [Common, ModelFixture] begin
+@testitem "units" tags = [:python] setup = [Common, CartesianReference, ModelFixture] begin
     if READY
         base = spherical_modes(times, params, g)
         # Time scales with the total mass; the strain amplitude with mass over distance.
         # The reference frequency is in Hz, so halve it to keep the same dimensionless initial condition.
-        heavier = merge(params, (; total_mass = 2params.total_mass))
+        heavier = merge(params, (; mass_1 = 2params.mass_1, mass_2 = 2params.mass_2))
         g_half = load_generator(
             data_path(:NRSur7dq4);
             model = :NRSur7dq4,
@@ -74,7 +97,11 @@ end
     end
 end
 
-@testitem "argument validation" tags = [:python] setup = [Common, ModelFixture] begin
+@testitem "argument validation" tags = [:python] setup = [
+    Common,
+    CartesianReference,
+    ModelFixture,
+] begin
     if READY
         @test_throws MethodError spherical_modes(times, params, g; dt = 1 / 2048)
         @test_throws ArgumentError load_generator(

@@ -12,6 +12,30 @@ using TestItems
     using AbstractWaveforms: AlignedSpinQuadrupolarWaveformGenerator, amplitude_phase
     using AbstractWaveformsTests
 
+    # The same binary as a named tuple, in the form a backend accepts besides one.
+    struct Source{P <: NamedTuple}
+        values::P
+    end
+
+    # Prepared parameters bound to a generator. No `theta_jn` property, as backends may choose.
+    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple}
+        generator::G
+        values::P
+    end
+    function prepare(g, params::NamedTuple, names)
+        foreach(
+            k -> k in names || throw(ArgumentError("unknown parameter $k")),
+            keys(params),
+        )
+        return Prepared(g, params)
+    end
+    prepare(g, source::Source, names) = prepare(g, source.values, names)
+    function reuse(g, p::Prepared)
+        p.generator === g ||
+            throw(ArgumentError("parameters were prepared for another generator"))
+        return p
+    end
+
     struct Dummy <: AbstractWaveformGenerator{FrequencyDomain}
         maximum::Union{Nothing, Float64}
     end
@@ -21,67 +45,60 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
     AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
 
-    function AbstractWaveforms.polarizations(
-        f::AbstractRange{<:Real},
-        params::NamedTuple,
-        g::Dummy,
-    )
+    function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
+        waveform_parameters(g, params)
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)
         h = [f_min <= fi <= f_max ? complex(1.0, fi) : 0.0im for fi in f]
         return hcat(h, h)
     end
 
-    function AbstractWaveforms.validate_parameters(
-        f::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::Dummy,
-    )
-        foreach(
-            k -> k in (:mass_1, :mass_2) || throw(ArgumentError("unknown parameter $k")),
-            keys(params),
-        )
-        return nothing
-    end
+    AbstractWaveforms.waveform_parameters(
+        g::Dummy,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:mass_1, :mass_2))
+    AbstractWaveforms.waveform_parameters(g::Dummy, p::Prepared) = reuse(g, p)
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
-    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain} end
+    struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
+        reference_frequency::Float64
+    end
+    DummyQuadrupole() = DummyQuadrupole(50.0)
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
-    AbstractWaveforms.reference_frequency(::DummyQuadrupole) = 50.0
+    AbstractWaveforms.reference_frequency(g::DummyQuadrupole) = g.reference_frequency
     AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned
     AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
     AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
 
     function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
-        params::NamedTuple,
+        params,
         g::DummyQuadrupole,
     )
+        p = waveform_parameters(g, params)
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
         amplitude = [lo <= fi <= hi ? 2.0 : 0.0 for fi in f]
-        phase = [lo <= fi <= hi ? 0.1 * fi - 2get(params, :phase, 0.0) : 0.0 for fi in f]
+        phase = [lo <= fi <= hi ? 0.1 * fi - 2get(p.values, :phase, 0.0) : 0.0 for fi in f]
         return (; amplitude, phase)
     end
 
-    function AbstractWaveforms.validate_parameters(
-        f::AbstractRange{<:Real},
-        params::NamedTuple,
-        ::DummyQuadrupole,
+    AbstractWaveforms.waveform_parameters(
+        g::DummyQuadrupole,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:theta_jn, :phase))
+    AbstractWaveforms.waveform_parameters(g::DummyQuadrupole, p::Prepared) = reuse(g, p)
+    AbstractWaveforms.mode_angles(p::Prepared, ::DummyQuadrupole) = (
+        p.values.theta_jn,
+        zero(p.values.theta_jn),
     )
-        check_frequency_grid(f)
-        foreach(
-            k -> k == :theta_jn || throw(ArgumentError("unknown parameter $k")),
-            keys(params),
-        )
-        return nothing
-    end
 
     # Records the coordinates a kernel receives.
     struct GridProbe{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
         seen::Base.RefValue{Any}
     end
     GridProbe(d) = GridProbe{d}(Ref{Any}(nothing))
+    AbstractWaveforms.waveform_parameters(::GridProbe, params::NamedTuple) = params
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -100,12 +117,14 @@ using TestItems
     end
 
     struct FallbackGenerator <: AbstractWaveformGenerator{FrequencyDomain} end
+    AbstractWaveforms.waveform_parameters(::FallbackGenerator, params::NamedTuple) = params
 
     # Counts calls through the allocating hook. The TD hook takes a `scale` keyword.
     struct Counting{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
         calls::Base.RefValue{Int}
     end
     Counting(d) = Counting{d}(Ref(0))
+    AbstractWaveforms.waveform_parameters(::Counting, params::NamedTuple) = params
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -143,6 +162,7 @@ using TestItems
 
     # Time-domain only, through the allocating hook.
     struct TimeOnly <: AbstractWaveformGenerator{TimeDomain} end
+    AbstractWaveforms.waveform_parameters(::TimeOnly, params::NamedTuple) = params
     AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,

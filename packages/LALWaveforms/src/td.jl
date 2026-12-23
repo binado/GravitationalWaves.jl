@@ -5,18 +5,6 @@ function validate_td_dt(dt)
     return dt64
 end
 
-function validate_parameters(
-    params::Union{NamedTuple, CBCParameters},
-    ::LALWaveformGenerator{TimeDomain};
-    dt::Real,
-)
-    validate_td_dt(dt)
-    p = bilby_parameters(params)
-    isfinite(p.mass_1) && p.mass_1 > 0 && isfinite(p.mass_2) && p.mass_2 > 0 ||
-        throw(ArgumentError("component masses must be finite and positive"))
-    return nothing
-end
-
 function polarizations(
     ::AbstractVector{<:Real},
     params,
@@ -28,13 +16,9 @@ function polarizations(
     ))
 end
 
-function hphc(
-    params::Union{NamedTuple, CBCParameters},
-    g::LALWaveformGenerator{TimeDomain};
-    dt::Real,
-)
+function hphc(params, g::LALWaveformGenerator{TimeDomain}; dt::Real)
     dt64 = validate_td_dt(dt)
-    p = bilby_parameters(params)
+    p = waveform_parameters(g, params)
     fns = lal()
     silent_errors!(fns)
     start_frequency = if g.pn_amplitude_order != 0
@@ -49,7 +33,6 @@ function hphc(
     else
         g.minimum_frequency
     end
-    spins = bilby_to_lalsimulation_spins(p, g.reference_frequency)
     fn = g.native_domain ? fns.XLALSimInspiralChooseTDWaveform : fns.XLALSimInspiralTD
     hp = Ref{Ptr{REAL8TimeSeries}}(C_NULL)
     hc = Ref{Ptr{REAL8TimeSeries}}(C_NULL)
@@ -85,16 +68,16 @@ function hphc(
             ),
             hp,
             hc,
-            p.mass_1 * MSUN_SI,
-            p.mass_2 * MSUN_SI,
-            spins.s1x,
-            spins.s1y,
-            spins.s1z,
-            spins.s2x,
-            spins.s2y,
-            spins.s2z,
-            p.luminosity_distance * 1.0e6 * PC_SI,
-            spins.iota,
+            p.mass_1,
+            p.mass_2,
+            p.s1x,
+            p.s1y,
+            p.s1z,
+            p.s2x,
+            p.s2y,
+            p.s2z,
+            p.luminosity_distance,
+            p.iota,
             p.phase,
             0.0,
             p.eccentricity,

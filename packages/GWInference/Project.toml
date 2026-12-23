@@ -21,14 +21,14 @@ GWSeries = {path = "../GWSeries"}
 TimeDomainWaveforms = {path = "../TimeDomainWaveforms"}
 
 [compat]
-AbstractWaveforms = "0.5"
+AbstractWaveforms = "0.6"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 DimensionalData = "0.30"
 FFTW = "1"
 FiniteDiff = "2"
 ForwardDiff = "1"
-FrequencyDomainWaveforms = "0.6"
+FrequencyDomainWaveforms = "0.7"
 GWDetectors = "0.3"
 GWMatchedFiltering = "0.3.1"
 GWSeries = "0.3.1"
@@ -38,7 +38,7 @@ Random = "1"
 Test = "1"
 TestItemRunner = "1"
 TestItems = "1"
-TimeDomainWaveforms = "0.3"
+TimeDomainWaveforms = "0.4"
 Turing = "0.45"
 julia = "1.12"
 

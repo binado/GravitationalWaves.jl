@@ -30,6 +30,8 @@ GWInference.residual(ℓ, θ)
 fisher(ℓ, θ; parameters)
 ```
 
+The same sample `θ` supplies the source to the waveform and the sky position and time to the projection, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
+
 `DetectorSignal` projects into every detector in tuple order; supply data and whitening columns in the same order. For a `FourierTransformed` time-domain model, pass `time_samples` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
@@ -50,7 +52,7 @@ chain = sample(binary(ℓ, θ), NUTS(), 1000)
 
 ## Fisher information
 
-`fisher` returns a `DimArray` wrapping a `Symmetric` matrix with `:row` and `:column` labelled by `parameters` (defaults to all keys of `θ`). Select entries with `Γ[row = At(:mass_1), column = At(:phase)]` or unwrap with `parent(Γ)`. To change coordinates, pass a composed model such as `model ∘ to_component_masses`.
+`fisher` returns a `DimArray` wrapping a `Symmetric` matrix with `:row` and `:column` labelled by `parameters` (defaults to all keys of `θ`). Select entries with `Γ[row = At(:mass_1), column = At(:phase)]` or unwrap with `parent(Γ)`. To change coordinates, pass a composed model such as `model ∘ to_bilby`, where `to_bilby` adds the source in bilby's names to the sample (see [Parameters and Coordinates](../../docs/src/guides/parameters.md#Custom-conventions)).
 
 ForwardDiff is the default; for generators without dual-number support, load `FiniteDiff` and `DifferentiationInterface` and pass `backend = AutoFiniteDiff()`.
 

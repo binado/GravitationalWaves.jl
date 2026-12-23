@@ -12,14 +12,14 @@ The LAL shared libraries are not bundled: point the package at them with the
 """
 module LALWaveforms
 
-using GWParameterConversion:
-    MASS_KEYS,
+using GWSourceParameters:
     MSUN_SI,
     PC_SI,
     aligned_spins_to_lal_frame,
-    convert_parameters,
-    is_aligned
-using GWParameterConversion:
+    is_aligned,
+    require,
+    source_parameters
+using GWSourceParameters:
     AbstractOrbit,
     AbstractSpins,
     AbstractTides,
@@ -48,14 +48,14 @@ import AbstractWaveforms:
     reference_frequency,
     spin_support,
     supports_tides,
-    validate_parameters
+    waveform_parameters
 using Libdl
 using GWSeries: TimeSeries
 using Preferences
 
 export domain, TimeDomain, FrequencyDomain
 export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
-export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed, validate_parameters
+export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed, waveform_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable
 export CBCParameters,

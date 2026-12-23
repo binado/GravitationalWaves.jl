@@ -35,7 +35,7 @@ using TestItems
     struct FixtureParameters{G}
         generator::G
     end
-    (f::FixtureParameters)(case) = waveform_parameters(f.generator, case)
+    (f::FixtureParameters)(case) = fixture_parameters(f.generator, case)
 
     function report_reference_measurement(
         g,
@@ -69,8 +69,8 @@ using TestItems
     const CASES_BY_ID = default_cases()
     const BBH = fd_parameters(CASES_BY_ID["bbh_unequal"])
     const BNS = fd_parameters(CASES_BY_ID["bns"])
-    const ALIGNED = (a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = 0.0)
-    const ANTIALIGNED = (a_1 = 0.5, a_2 = 0.3, tilt_1 = Float64(π), tilt_2 = 0.0)
+    const ALIGNED = (chi_1 = 0.5, chi_2 = 0.3)
+    const ANTIALIGNED = (chi_1 = -0.5, chi_2 = 0.3)
     const IDS = (
         "bbh_equal",
         "bbh_unequal",
@@ -96,14 +96,14 @@ using TestItems
         (
             "XAS high spin",
             "IMRPhenomXAS",
-            merge(BBH, (; a_1 = 0.99, a_2 = 0.99)),
+            merge(BBH, (; chi_1 = 0.99, chi_2 = 0.99)),
             (;),
             1.0e-10,
         ),
         (
             "XAS high ratio",
             "IMRPhenomXAS",
-            merge(BBH, (; mass_1 = 100.0, mass_2 = 1.0, a_1 = 0.2)),
+            merge(BBH, (; mass_1 = 100.0, mass_2 = 1.0, chi_1 = 0.2)),
             (;),
             1.0e-10,
         ),
@@ -150,14 +150,14 @@ using TestItems
         (
             "D high spin",
             "IMRPhenomD",
-            merge(BBH, (; a_1 = 0.9, a_2 = 0.9, tilt_1 = 0.0, tilt_2 = 0.0)),
+            merge(BBH, (; chi_1 = 0.9, chi_2 = 0.9)),
             (;),
             1.0e-10,
         ),
         (
             "D extreme mass ratio",
             "IMRPhenomD",
-            merge(BBH, (; mass_1 = 60.0, mass_2 = 7.0, a_1 = 0.4)),
+            merge(BBH, (; mass_1 = 60.0, mass_2 = 7.0, chi_1 = 0.4)),
             (;),
             1.0e-10,
         ),
@@ -207,7 +207,7 @@ using TestItems
         (
             "F2 aligned spins",
             "TaylorF2",
-            merge(BNS, (; a_1 = 0.05, a_2 = 0.02, tilt_1 = 0.0, tilt_2 = 0.0)),
+            merge(BNS, (; chi_1 = 0.05, chi_2 = 0.02)),
             (;),
             1.0e-10,
         ),
@@ -374,54 +374,65 @@ end
             (:L1, detector_whitening(grid, :L1)),
             (:S1, detector_whitening(grid, :S1)),
         )
-        for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
-            g = G(; reference_frequency = ref)
-            twin = lal_twin(g)
-            cases = applicable_cases(
-                g,
-                twin;
-                ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
-            )
-            for (id, case) in cases
-                actual, expected = report_reference_measurement(
+        @testset "precessing" begin
+            for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
+                g = G(; reference_frequency = ref)
+                twin = lal_twin(g)
+                cases = applicable_cases(
                     g,
-                    twin,
-                    id,
-                    waveform_parameters(g, case),
-                    grid;
-                    pointwise = true,
+                    twin;
+                    ids = ("bbh_precessing", "bbh_equal", "bbh_aligned", "bbh_high_ratio"),
                 )
-                exceptional_xphm = G === IMRPhenomXPHM && id == "bbh_aligned" && ref == 30.0
-                pointwise_bound = G === IMRPhenomXP ?
-                    (
-                        id == "bbh_high_ratio" ?
-                            1.0e-7 :
-                            id == "bbh_aligned" ? 1.0e-8 : 1.0e-10
-                    ) :
-                    (exceptional_xphm ? 2.0e-6 : 1.2e-6)
-                mismatch_bound = G === IMRPhenomXP ?
-                    1.0e-14 :
-                    (exceptional_xphm ? 5.0e-12 : 2.0e-12)
-                test_reference(
-                    g,
-                    twin,
-                    [(id, case)];
-                    grid,
-                    parameters = FixtureParameters(g),
-                    max_mismatch = mismatch_bound,
-                    rtol = pointwise_bound,
-                )
-                for (detector, W) in detector_Ws
-                    colored = mismatch(actual, expected, W, grid; maximize = :time_phase)
-                    @info "LAL reference measurement" model = approximant(
+                for (id, case) in cases
+                    actual, expected = report_reference_measurement(
                         g,
-                    ) case = id reference_frequency = reference_frequency(
+                        twin,
+                        id,
+                        fixture_parameters(g, case),
+                        grid;
+                        pointwise = true,
+                    )
+                    exceptional_xphm = G === IMRPhenomXPHM &&
+                        id == "bbh_aligned" &&
+                        ref == 30.0
+                    pointwise_bound = G === IMRPhenomXP ?
+                        (
+                            id == "bbh_high_ratio" ?
+                                1.0e-7 :
+                                id == "bbh_aligned" ? 1.0e-8 : 1.0e-10
+                        ) :
+                        (exceptional_xphm ? 2.0e-6 : 1.2e-6)
+                    mismatch_bound = G === IMRPhenomXP ?
+                        1.0e-14 :
+                        (exceptional_xphm ? 5.0e-12 : 2.0e-12)
+                    test_reference(
                         g,
-                    ) detector mismatch = colored
-                    @test colored <= 10 * mismatch_bound
+                        twin,
+                        [(id, case)];
+                        grid,
+                        parameters = FixtureParameters(g),
+                        max_mismatch = mismatch_bound,
+                        rtol = pointwise_bound,
+                    )
+                    for (detector, W) in detector_Ws
+                        colored = mismatch(
+                            actual,
+                            expected,
+                            W,
+                            grid;
+                            maximize = :time_phase,
+                        )
+                        @info "LAL reference measurement" model = approximant(
+                            g,
+                        ) case = id reference_frequency = reference_frequency(
+                            g,
+                        ) detector mismatch = colored
+                        @test colored <= 10 * mismatch_bound
+                    end
                 end
             end
         end
+
         tidal = IMRPhenomXAS_NRTidalv3()
         tidal_twin = lal_twin(tidal)
         # The macOS maximum 6.09e-7 is dominated by the LAL endpoint; see PR #174.
@@ -433,7 +444,7 @@ end
                 (lambda_1 = 1500.0, lambda_2 = 1200.0),
                 (lambda_1 = 0.0, lambda_2 = 0.0),
             )
-            p = waveform_parameters(tidal, case)
+            p = fixture_parameters(tidal, case)
             lambdas === nothing || (p = merge(p, lambdas))
             report_reference_measurement(tidal, tidal_twin, "$id lambdas=$lambdas", p, grid)
             if lambdas !== nothing && iszero(lambdas.lambda_1)

@@ -25,13 +25,26 @@ params = (
     a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),
 )
 
-validate_parameters(f, params, generator)  # host-side check; returns nothing
 h = hphc(f, params, generator)             # FrequencySeries (:plus, :cross)
 hphc!(h, params, generator)                # in place
 (; amplitude, phase) = amplitude_phase(f, params, generator)
 ```
 
-All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly. `hphc`, `hphc!`, `amplitude_phase`, and `amplitude_phase!` do **not** validate inputs — call `validate_parameters` on the host first.
+All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly.
+
+### Prepared parameters
+
+Every call checks the source, the grid and the destination, and throws before writing samples. To check and convert a source once, prepare it:
+
+```julia
+p = waveform_parameters(generator, params)  # checks the source, computes the model coefficients
+h = hphc(f, p, generator)                   # checks only the grid and the cutoff
+hphc!(h, p, generator)
+```
+
+A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
+
+The intrinsic cutoff of every model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `maximum_frequency` does not exceed the starting frequency. A valid grid that lies above the cutoff or `maximum_frequency` gives zeros.
 
 ### Precessing binaries
 
@@ -40,7 +53,6 @@ For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `ref
 ```julia
 precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
 g = IMRPhenomXPHM(; reference_frequency = 50.0)
-validate_parameters(f, precessing, g)
 h = hphc(f, precessing, g)
 hphc!(h, CBCParameters(precessing), g)
 ```
@@ -58,18 +70,17 @@ ht = hphc(t, params, FourierTransformed(generator))  # TimeSeries, merger at t =
 
 ### Typed parameters
 
-Typed `CBCParameters` (re-exported from [GWParameterConversion](../GWParameterConversion)) are also accepted. Black-hole models take `AlignedSpins` (or `PrecessingSpins` for XP/XPHM) with `NoTides` and `QuasiCircular`; `IMRPhenomXAS_NRTidalv3` also accepts `Tides`.
+Typed `CBCParameters` (re-exported from [GWSourceParameters](../GWSourceParameters)) are also accepted. Black-hole models take `AlignedSpins` (or `PrecessingSpins` for XP/XPHM) with `NoTides` and `QuasiCircular`; `IMRPhenomXAS_NRTidalv3` also accepts `Tides`. Components a model does not use are dropped when they are exactly zero and rejected otherwise.
 
 ```julia
 p = CBCParameters(params)
 p = CBCParameters(p; spins = AlignedSpins(p.spins))  # checks tilts are 0 or π
-validate_parameters(f, p, generator)
 h = hphc(f, p, generator)
 ```
 
 ## Automatic differentiation
 
-All six models support **ForwardDiff**. The four aligned models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids, generators, and `validate_parameters` outside the differentiated function.
+All six models support **ForwardDiff**. The four aligned models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function, and call `waveform_parameters` inside it: a value prepared outside is a constant.
 
 ```julia
 using ForwardDiff
@@ -93,7 +104,7 @@ input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
 compiled = @allowscalar @compile derivative(input)
 ```
 
-Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so validate on the host before compiling and calling. GPU execution is untested.
+Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with `waveform_parameters` on the host before compiling and calling. GPU execution is untested.
 
 ## Scope and fidelity
 

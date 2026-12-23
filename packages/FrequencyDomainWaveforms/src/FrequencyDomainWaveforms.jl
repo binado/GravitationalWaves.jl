@@ -17,16 +17,14 @@ module FrequencyDomainWaveforms
 using StaticArrays: SMatrix, SVector
 using LinearAlgebra: lu
 
-using GWParameterConversion:
-    MASS_KEYS,
+using GWSourceParameters:
     MSUN_SI,
     MTSUN_SI,
     PC_SI,
-    aligned_spins_to_lal_frame,
-    convert_parameters,
-    is_aligned,
+    require,
+    source_parameters,
     spins_to_lal_frame
-using GWParameterConversion:
+using GWSourceParameters:
     AbstractOrbit,
     AbstractSpins,
     AbstractTides,
@@ -42,6 +40,7 @@ using AbstractWaveforms:
     AbstractWaveformGenerator,
     AlignedSpinQuadrupolarWaveformGenerator,
     FourierTransformed,
+    check_frequency_grid,
     frequency_bounds,
     sylm_m2
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
@@ -54,12 +53,13 @@ import AbstractWaveforms:
     is_differentiable,
     maximum_frequency,
     minimum_frequency,
+    mode_angles,
     polarizations,
     polarizations!,
     reference_frequency,
     spin_support,
     supports_tides,
-    validate_parameters
+    waveform_parameters
 
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
@@ -68,7 +68,7 @@ export hphc,
     FourierTransformed,
     amplitude_phase,
     amplitude_phase!,
-    validate_parameters
+    waveform_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable
 export IMRPhenomXP, IMRPhenomXPHM
@@ -96,6 +96,7 @@ include("utils.jl")
 include("taylorf2/generator.jl")
 include("phenomd/generator.jl")
 include("phenomxas/generator.jl")
+include("phenomxp/generator.jl")
 include("parameters.jl")
 include("taylorf2/model.jl")
 include("phenomd/model.jl")
@@ -109,6 +110,5 @@ include("phenomxp/msa.jl")
 include("phenomxp/fits.jl")
 include("phenomxp/higher_modes.jl")
 include("phenomxp/model.jl")
-include("phenomxp/generator.jl")
 
 end

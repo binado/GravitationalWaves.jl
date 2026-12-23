@@ -131,10 +131,10 @@ end
 # Refine the bracket with Newton's method so the root has the implicit derivative with respect to
 # the physical parameters even though the bisection decisions are discrete.
 function time_at_frequency(target, p)
-    0 < target <= p.w[1] ||
-        throw(ArgumentError(
-            "frequency must be positive and at or below the peak frequency",
-        ))
+    require(
+        (0 < target) & (target <= p.w[1]),
+        "frequency must be positive and at or below the peak frequency",
+    )
     lo, hi = -1.0e9, 0.0
     for _ in 1:46
         mid = (lo + hi) / 2

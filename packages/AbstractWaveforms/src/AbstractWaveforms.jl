@@ -37,7 +37,7 @@ export hphc,
     FourierTransformed,
     amplitude_phase,
     amplitude_phase!,
-    validate_parameters
+    waveform_parameters
 export approximant, reference_frequency, minimum_frequency, maximum_frequency
 export spin_support, supports_tides, is_differentiable
 
@@ -67,6 +67,7 @@ series.
 Every generator subtypes `AbstractWaveformGenerator{D}` (or one of its subfamilies with `{D}`),
 which fixes [`domain`](@ref) to `D`, and defines
 
+- [`waveform_parameters`](@ref), which checks and converts the parameters. There is no fallback;
 - [`approximant`](@ref), [`reference_frequency`](@ref), [`minimum_frequency`](@ref),
   [`maximum_frequency`](@ref) and [`spin_support`](@ref);
 - the polarization matrix in its domain, by one of these routes:
@@ -85,6 +86,12 @@ where `polarizations` has the domain-appropriate signature:
 These methods take raw coordinates and return a plain `(length(x), 2)` plus/cross matrix. They
 never wrap series and never transform between domains.
 
+Inherited assembly calls `waveform_parameters` once and passes the prepared value to
+`spherical_modes`, `amplitude_phase` and [`mode_angles`](@ref).
+It reads no field of that value, so a generator whose prepared type has no `theta_jn` property
+defines `mode_angles`. Every method a backend implements accepts raw and prepared parameters and
+prepares raw ones itself. The grid is checked at evaluation, never during preparation.
+
 A generator may override an inherited method, for example to avoid temporaries. The result must
 equal the inherited assembly up to rounding. Modes or amplitude and phase may also accompany a
 direct implementation, under the same condition.
@@ -96,9 +103,10 @@ Optional methods:
 - `hphc(params, generator; dt)` returns a `TimeSeries` over the model's own span. Time-domain
   generators without one accept explicit times only, and cannot be wrapped in
   [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
-- [`validate_parameters`](@ref), [`supports_tides`](@ref) and [`is_differentiable`](@ref).
+- [`supports_tides`](@ref) and [`is_differentiable`](@ref).
 
-Unsupported parameter types should be a `MethodError`, so restrict `params` in the signature.
+Unsupported parameter types should be a `MethodError`, so restrict the parameter argument of
+`waveform_parameters`.
 """
 abstract type AbstractWaveformGenerator{D <: AbstractDomain} end
 
@@ -110,7 +118,8 @@ Generator for aligned-spin, quadrupole-only radiation in domain `D`. Frequency-d
 with the usual generator accessors to obtain the default [`polarizations`](@ref) assembly.
 The default evaluates it once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for
 plus and `-im * cos(theta_jn)` for cross.
-The inclination is `params.theta_jn`, since the orbital and total angular momenta are aligned.
+The inclination `theta_jn` is the first angle of [`mode_angles`](@ref),
+since the orbital and total angular momenta are aligned. The second angle is not used.
 Time-domain quadrupolar generators (`AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}`) supply
 their own [`polarizations`](@ref) matrix method.
 Generators retain fixed configuration; parameter-dependent coefficients are evaluated per call.
@@ -151,7 +160,7 @@ Both arrays are zero at DC, outside the configured frequency bounds, and outside
 support. Phase is also zero wherever amplitude vanishes. This is a finite placeholder: phase
 and its derivatives there have no physical meaning. Never evaluate singular formulas at DC.
 
-Parameters, grid requirements and host validation follow [`hphc`](@ref). The arrays exclude
+Parameters and grid requirements follow [`hphc`](@ref). The arrays exclude
 inclination factors; changing `theta_jn` does not change their values. Differentiable backends
 must support this method under the same conditions as their `hphc` implementation.
 """
@@ -192,7 +201,6 @@ function check_destination(out::AbstractMatrix, n::Integer)
     return out
 end
 
-# `params` only needs a `theta_jn` property here; backends restrict it through `amplitude_phase`.
 function assemble_hphc(amplitude, phase, theta_jn)
     cfac = cos(theta_jn)
     pfac = oftype(cfac, 0.5) * (one(cfac) + cfac * cfac)
@@ -214,26 +222,29 @@ function polarizations(
     params,
     g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
 )
-    a = amplitude_phase(f, params, g)
-    return assemble_hphc(a.amplitude, a.phase, params.theta_jn)
+    p = waveform_parameters(g, params)
+    a = amplitude_phase(f, p, g)
+    theta_jn, _ = mode_angles(p, g)
+    return assemble_hphc(a.amplitude, a.phase, theta_jn)
 end
 
 """
-    validate_parameters(f, params, generator::AbstractWaveformGenerator) -> nothing
+    waveform_parameters(generator, params)
 
-Check that `hphc(f, params, generator)` is well defined: the grid, the parameter names, and the
-parameter values (positive masses and distance, aligned spins, ...). Throws `ArgumentError` (or
-a more specific error) on invalid input and returns `nothing` otherwise.
+Check `params` and convert them to the values `generator` evaluates. Pass the result to
+[`hphc`](@ref), [`hphc!`](@ref), [`amplitude_phase`](@ref) or [`spherical_modes`](@ref) in place of
+`params` to skip repeated parameter checks. Both forms give the same waveform.
 
-Meant to run once on the host, before compiling `hphc` or sampling with it, for the backends
-whose `hphc` does not check parameter values. The fallback accepts everything.
+A prepared value belongs to the generator that made it: preparing it again with the same generator
+returns it unchanged, and any other generator configuration is an `ArgumentError`. It holds no
+grid, so one value serves many grids, each checked at evaluation. Its type and fields are private
+to the backend.
+
+Invalid values and unsupported physics are an `ArgumentError`. Every generator defines this
+function; there is no fallback. A [`FourierTransformed`](@ref) wrapper prepares for its inner
+generator.
 """
-validate_parameters(f::AbstractRange{<:Real}, params, ::AbstractWaveformGenerator) = nothing
-validate_parameters(
-    f::AbstractVector{<:Real},
-    params,
-    g::AbstractWaveformGenerator,
-) = validate_parameters(coordinates(f), params, g)
+function waveform_parameters end
 
 """
     approximant(generator) -> String
@@ -386,12 +397,11 @@ supply `dt` to sample the model's own time span.
 (detector-frame solar masses, or other mass parameters that convert to them),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`, `tilt_1`,
 `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`. Tidal generators also accept dimensionless
-`lambda_1` and `lambda_2` (default 0); other generators reject those keys. Backends may also
-accept `GWParameterConversion.CBCParameters`, dispatching on its spin, tide and orbit components
-so that unsupported physics is a `MethodError`. Backends document any other parameter names.
+`lambda_1` and `lambda_2` (default 0); other generators reject nonzero values. Backends may also
+accept `GWSourceParameters.CBCParameters`. Backends document any other parameter names.
 
-Backends that avoid runtime checks trust the parameter values and leave the checks to
-[`validate_parameters`](@ref), which callers run once on the host.
+`params` may also be the result of [`waveform_parameters`](@ref) for the same generator. Other
+inputs are prepared, and so checked, once per call. The grid is checked on every call.
 
 # Matrix form
 

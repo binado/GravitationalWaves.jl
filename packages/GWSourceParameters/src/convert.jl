@@ -11,6 +11,14 @@ struct Conversion{N, M, F}
     f::F
 end
 
+function _checked_mass_ratio(eta)
+    require(
+        _at_most_one(4 * eta),
+        "chirp_mass and total_mass imply symmetric_mass_ratio > 1/4",
+    )
+    return symmetric_mass_ratio_to_mass_ratio(eta)
+end
+
 # Order matters: when several routes could fill a key, the earliest registered entry wins, and
 # component masses are always preferred as the source for the other mass parameters.
 const MASS_CONVERSIONS = (
@@ -28,11 +36,7 @@ const MASS_CONVERSIONS = (
         (:mass_1, :mass_2),
         total_mass_and_mass_ratio_to_component_masses,
     ),
-    Conversion(
-        (:symmetric_mass_ratio,),
-        (:mass_ratio,),
-        symmetric_mass_ratio_to_mass_ratio,
-    ),
+    Conversion((:symmetric_mass_ratio,), (:mass_ratio,), _checked_mass_ratio),
     Conversion(
         (:chirp_mass, :total_mass),
         (:symmetric_mass_ratio,),
@@ -112,9 +116,14 @@ _tuple(x::Tuple) = x
 _tuple(x) = (x,)
 
 function _check(given, derived, key, from, rtol)
-    isapprox(given, derived; rtol, atol = rtol) ||
-        throw(InconsistentParametersError(key, given, derived, from))
-    return nothing
+    return require(
+        isapprox(given, derived; rtol, atol = rtol),
+        InconsistentParametersError,
+        key,
+        given,
+        derived,
+        from,
+    )
 end
 
 # Plan the entries to run: a forward pass applies every entry that can fill something new until

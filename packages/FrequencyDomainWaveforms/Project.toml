@@ -1,11 +1,11 @@
 name = "FrequencyDomainWaveforms"
 uuid = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
-version = "0.6.0"
+version = "0.7.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
-GWParameterConversion = "8025f710-d0ad-4738-9700-57195c00f751"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
@@ -24,7 +24,7 @@ GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 GWNoise = {path = "../GWNoise"}
 GWSeries = {path = "../GWSeries"}
 AbstractWaveforms = {path = "../AbstractWaveforms"}
-GWParameterConversion = {path = "../GWParameterConversion"}
+GWSourceParameters = {path = "../GWSourceParameters"}
 
 [compat]
 Enzyme = "0.13"
@@ -35,17 +35,17 @@ TestItemRunner = "1"
 ADTypes = "1"
 GWNoise = "0.3"
 Mooncake = "0.5"
-AbstractWaveforms = "0.5"
-AbstractWaveformsTests = "0.3"
+AbstractWaveforms = "0.6"
+AbstractWaveformsTests = "0.4"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 FiniteDifferences = "0.12"
 ForwardDiff = "1"
 GWMatchedFiltering = "0.3"
-GWParameterConversion = "0.1"
 GWSeries = "0.3.1"
+GWSourceParameters = "0.2"
 JET = "0.12, 0.13"
-LALWaveforms = "0.5"
+LALWaveforms = "0.6"
 LinearAlgebra = "1"
 StaticArrays = "1"
 Test = "1"

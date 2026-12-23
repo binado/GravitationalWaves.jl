@@ -212,6 +212,7 @@ end
         allocating::Base.RefValue{Int}
     end
     InPlace() = InPlace(Ref(0), Ref(0))
+    AbstractWaveforms.waveform_parameters(::InPlace, params::NamedTuple) = params
     function AbstractWaveforms.polarizations!(
         out::AbstractMatrix,
         f::AbstractRange{<:Real},

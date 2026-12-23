@@ -108,7 +108,7 @@ end
 
 """
     test_td_reference(target, reference, cases = applicable_cases(target, reference);
-        dt, max_mismatch, parameters = case -> waveform_parameters(target, case),
+        dt, max_mismatch, parameters = case -> fixture_parameters(target, case),
         skip_first = 1, rtol = nothing, whitening = nothing, maximize = :time_phase,
         max_shift = 0.05, inclinations = nothing, phases = nothing)
 
@@ -125,7 +125,7 @@ function test_td_reference(
     cases = applicable_cases(target, reference);
     dt::Real,
     max_mismatch::Real,
-    parameters = case -> waveform_parameters(target, case),
+    parameters = case -> fixture_parameters(target, case),
     skip_first::Int = 1,
     rtol::Union{Nothing, Real} = nothing,
     whitening = nothing,

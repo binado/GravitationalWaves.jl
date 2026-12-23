@@ -26,6 +26,7 @@ using TestItems
     }["ForwardDiff" => AutoForwardDiff(), "Mooncake" => AutoMooncake(; config = nothing)]
 
     struct ADModes{D <: AbstractDomain} <: HigherModesWaveformGenerator{D} end
+    AbstractWaveforms.waveform_parameters(::ADModes, params::NamedTuple) = params
     function AbstractWaveforms.spherical_modes(f, p, ::ADModes{FrequencyDomain})
         modes = complex.(p.x[1] .* collect(f), p.x[2] .* collect(f) .+ collect(f).^2)
         return (;
@@ -44,6 +45,7 @@ using TestItems
 
     struct ADQuadrupole <:
         AbstractWaveforms.AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain} end
+    AbstractWaveforms.waveform_parameters(::ADQuadrupole, params::NamedTuple) = params
     function AbstractWaveforms.amplitude_phase(f::AbstractRange{<:Real}, p, ::ADQuadrupole)
         amp = [p.x[1] * fi + p.x[2] for fi in f]
         phase = [p.x[3] * fi + p.x[4] for fi in f]

@@ -1,190 +1,100 @@
-const REQUIRED_KEYS = (:mass_1, :mass_2, :luminosity_distance, :theta_jn, :phase)
-const OPTIONAL_KEYS = (:a_1, :a_2, :tilt_1, :tilt_2, :phi_12, :phi_jl, :eccentricity)
-const TIDAL_KEYS = (:lambda_1, :lambda_2)
-# Any mass parameterisation is accepted; it is converted to mass_1 and mass_2.
-const ALLOWED_KEYS = Tuple(unique((REQUIRED_KEYS..., OPTIONAL_KEYS..., MASS_KEYS...)))
+const AlignedGenerator = Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3}
+const NativeGenerator = Union{AlignedGenerator, XPGenerator}
 
-# Typed parameters each model accepts: the dispatch makes unsupported physics a `MethodError`.
-const AlignedBBHParameters = CBCParameters{<:Number, <:AlignedSpins, NoTides, QuasiCircular}
-const AlignedTidalParameters = CBCParameters{
-    <:Number,
-    <:AlignedSpins,
-    <:AbstractTides,
-    QuasiCircular,
+# What a generator evaluates from one checked source. `T` is the element type of the source, which
+# sets that of the output. `values` holds the source in the kernel precision, at least `Float64`,
+# and `model` the derived values that do not depend on the frequency grid.
+struct PreparedParameters{
+    T,
+    G <: AbstractWaveformGenerator{FrequencyDomain},
+    P <: NamedTuple,
+    M <: NamedTuple,
 }
+    generator::G
+    values::P
+    model::M
 
-function parameter_keys(tidal::Bool)
-    return tidal ? (ALLOWED_KEYS..., TIDAL_KEYS...) : ALLOWED_KEYS
+    function PreparedParameters{T}(generator::G, values::P, model::M) where {
+        T,
+        G <: AbstractWaveformGenerator{FrequencyDomain},
+        P <: NamedTuple,
+        M <: NamedTuple,
+    }
+        return new{T, G, P, M}(generator, values, model)
+    end
 end
 
 """
-    aligned_parameters(params::NamedTuple) -> NamedTuple
+    waveform_parameters(generator, params)
 
-Convert `params` (bilby's names and units, as for `LALWaveforms.hphc`) to
-`(; mass_1, mass_2, luminosity_distance, inclination, phase, chi_1, chi_2)`: detector-frame
-masses in solar masses, distance in Mpc, and the dimensionless spin components along the
-orbital angular momentum. Element types are promoted from the inputs, so dual numbers pass through.
+Check `params` and compute the coefficients of the generator that do not depend on the frequency
+grid. `params` is a `NamedTuple` with bilby's names and units, from which
+`GWSourceParameters.source_parameters` selects the source keys, or a `CBCParameters`.
 
-The values are not checked; see
-[`validate_parameters`](@ref) for that. The spin components are `a cos(tilt)`, which is exact
-for the (anti-)aligned spins the models support.
+All models need a circular orbit. `IMRPhenomXP` and `IMRPhenomXPHM` take aligned or precessing
+spins, which they convert at the reference frequency; the others need spins along the orbital
+angular momentum. Exactly aligned `PrecessingSpins`, zero `Tides` and zero `Eccentric` orbits are
+narrowed where the model drops them. Other values throw `ArgumentError`, as do sources outside the
+range of the model. `IMRPhenomXAS_NRTidalv3` keeps the tides and reads absent ones as zero.
+
+A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
+for any other. Frequency grids and cutoffs are checked when the waveform is evaluated: before any
+sample is written, a grid, a `maximum_frequency` or a model cutoff that does not exceed the
+starting frequency throws `ArgumentError`. A valid grid above the cutoff or `maximum_frequency`
+gives zeros.
 """
-function aligned_parameters(params::NamedTuple)
-    nt = convert_parameters(params, (:mass_1, :mass_2); check_consistency = false)
-    z = zero(nt.theta_jn)
-    spins = aligned_spins_to_lal_frame(
-        nt.theta_jn,
-        get(nt, :a_1, z),
-        get(nt, :tilt_1, z),
-        get(nt, :a_2, z),
-        get(nt, :tilt_2, z),
-    )
-    return (;
-        mass_1 = nt.mass_1,
-        mass_2 = nt.mass_2,
-        luminosity_distance = nt.luminosity_distance,
-        inclination = spins.iota,
-        phase = nt.phase,
-        chi_1 = spins.s1z,
-        chi_2 = spins.s2z,
-    )
+function waveform_parameters(g::NativeGenerator, params::NamedTuple)
+    return waveform_parameters(g, source_parameters(params))
 end
 
-"""
-    aligned_parameters(params::CBCParameters) -> NamedTuple
-
-The same normalized form from typed parameters with `AlignedSpins`; the spin components
-are taken as given and the inclination is `theta_jn`.
-"""
-function aligned_parameters(p::CBCParameters{<:Number, <:AlignedSpins})
-    return (;
-        p.mass_1,
-        p.mass_2,
-        p.luminosity_distance,
-        inclination = p.theta_jn,
-        p.phase,
-        p.spins.chi_1,
-        p.spins.chi_2,
-    )
+function waveform_parameters(g::AlignedGenerator, source::CBCParameters)
+    check_generator(g)
+    T, p = promote_parameters(aligned_values(g, source))
+    values = promote_kernel_parameters(p)
+    return PreparedParameters{T}(g, values, prepare_model(values, g))
 end
 
-# The checks on `params` alone: names, redundant mass parameters, and the model assumptions.
-# `precessing = true` accepts spins that are not aligned, as the precessing models do.
-function check_parameters(params::NamedTuple, tidal::Bool; precessing::Bool = false)
-    allowed = parameter_keys(tidal)
-    for k in keys(params)
-        k in allowed ||
-            throw(ArgumentError(
-                "unknown parameter `$k`; allowed keys are $(join(allowed, ", "))",
-            ))
-    end
-    nt = convert_parameters(params, (:mass_1, :mass_2))
-    for k in REQUIRED_KEYS
-        haskey(nt, k) || throw(ArgumentError("missing required parameter `$k`"))
-    end
-    if tidal
-        for key in TIDAL_KEYS
-            lambda = get(nt, key, 0.0)
-            (isfinite(lambda) && lambda >= 0) ||
-                throw(ArgumentError(
-                    "tidal deformability `$key` must be finite and nonnegative, got $lambda",
-                ))
-        end
-    end
-    a_1, a_2 = get(nt, :a_1, 0.0), get(nt, :a_2, 0.0)
-    tilt_1, tilt_2 = get(nt, :tilt_1, 0.0), get(nt, :tilt_2, 0.0)
-    precessing ||
-        (is_aligned(a_1, tilt_1) && is_aligned(a_2, tilt_2)) ||
-        throw(ArgumentError(
-            "only aligned or anti-aligned spins are supported (tilt_1 and tilt_2 must be 0 or π, " *
-                "or the spin magnitude zero)",
-        ))
-    iszero(get(nt, :eccentricity, 0.0)) ||
-        throw(ArgumentError("eccentric orbits are not supported (eccentricity must be 0)"))
+function waveform_parameters(g::NativeGenerator, p::PreparedParameters)
+    require(
+        p.generator === g,
+        "parameters were prepared for another generator; prepare them again from the source",
+    )
+    return p
+end
+
+function mode_angles(p::PreparedParameters, ::AlignedGenerator)
+    return (p.values.theta_jn, zero(p.values.theta_jn))
+end
+
+# The coefficients are fixed at the reference frequency, or at the starting frequency instead.
+function check_generator(g)
+    require(g.reference_frequency >= 0, "reference frequency must not be negative")
+    require(
+        start_frequency(g, g.minimum_frequency) > 0,
+        "minimum frequency must be positive",
+    )
     return nothing
 end
 
-# Typed parameters: the component types replace the key and model-assumption checks.
-function check_parameters(p::CBCParameters, tidal::Bool)
-    p.spins isa AlignedSpins ||
-        throw(ArgumentError(
-            "only AlignedSpins are supported; narrow with " *
-                "`CBCParameters(p; spins = AlignedSpins(p.spins))`, which checks the tilts",
-        ))
-    p.orbit isa QuasiCircular ||
-        throw(ArgumentError(
-            "eccentric orbits are not supported; narrow with " *
-                "`CBCParameters(p; orbit = QuasiCircular(p.orbit))`, which checks the eccentricity",
-        ))
-    check_tides(p.tides, tidal)
-    return nothing
-end
-
-check_tides(::NoTides, tidal::Bool) = nothing
-function check_tides(tides::Tides, tidal::Bool)
-    tidal || throw(ArgumentError("this generator does not accept Tides; use NoTides()"))
-    for (key, lambda) in pairs((; tides.lambda_1, tides.lambda_2))
-        (isfinite(lambda) && lambda >= 0) ||
-            throw(ArgumentError(
-                "tidal deformability `$key` must be finite and nonnegative, got $lambda",
-            ))
-    end
-    return nothing
-end
-
-"""
-    tidal_lambdas(params, aligned) -> NamedTuple
-
-`lambda_1` and `lambda_2` from `params`, defaulting to zero of the promoted mass type.
-"""
-function tidal_lambdas(params::NamedTuple, aligned::NamedTuple)
-    zero_lambda = zero(aligned.mass_1)
-    return (;
-        lambda_1 = get(params, :lambda_1, zero_lambda),
-        lambda_2 = get(params, :lambda_2, zero_lambda),
+# The narrowing constructors reject every nonzero component they would drop.
+function aligned_values(g, source::CBCParameters)
+    spins = AlignedSpins(source.spins)
+    QuasiCircular(source.orbit)
+    values = (;
+        source.mass_1,
+        source.mass_2,
+        source.luminosity_distance,
+        source.theta_jn,
+        source.phase,
+        spins.chi_1,
+        spins.chi_2,
     )
-end
-
-tidal_lambdas(p::CBCParameters, aligned::NamedTuple) = tidal_lambdas(p.tides, aligned)
-function tidal_lambdas(::NoTides, aligned::NamedTuple)
-    zero_lambda = zero(aligned.mass_1)
-    return (; lambda_1 = zero_lambda, lambda_2 = zero_lambda)
-end
-tidal_lambdas(tides::Tides, ::NamedTuple) = (; tides.lambda_1, tides.lambda_2)
-
-"""
-    validate_parameters(f::AbstractRange{<:Real}, params::Union{NamedTuple, CBCParameters}, generator::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}) -> nothing
-
-For the aligned generators, everything [`hphc`](@ref) assumes but does not check: the grid, the parameter names, redundant mass parameters, spins that are not aligned
-or anti-aligned with the orbital angular momentum, a nonzero `eccentricity`, and the ranges of the
-masses, distance and frequencies. Throws `ArgumentError` (`InconsistentParametersError` for
-redundant mass parameters that disagree) and returns `nothing` otherwise. The aligned models require
-quasi-circular orbits and aligned spins. `IMRPhenomXAS_NRTidalv3` also accepts nonnegative `lambda_1` and
-`lambda_2`; the other generators reject those keys.
-
-For aligned generators with `CBCParameters`, the components must be `AlignedSpins` and `QuasiCircular`, and
-`Tides` are accepted only by `IMRPhenomXAS_NRTidalv3`; otherwise `ArgumentError` names the
-narrowing conversion to apply. These are the combinations [`hphc`](@ref) dispatches on.
-
-Call it on the host with the parameters of one draw, before differentiating or sampling `hphc`.
-"""
-function validate_parameters(
-    f::AbstractRange{<:Real},
-    params::Union{NamedTuple, CBCParameters},
-    g::Union{TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3},
-)
-    Base.require_one_based_indexing(f)
-    length(f) >= 2 || throw(ArgumentError("frequency grid needs at least two points"))
-    isfinite(first(f)) && isfinite(last(f)) && first(f) >= 0 && step(f) > 0 ||
-        throw(ArgumentError("frequency grid must be finite, nonnegative and increasing"))
-    tidal = supports_tides(g)
-    check_parameters(params, tidal)
-    aligned_params = aligned_parameters(params)
-    if tidal
-        aligned_params = merge(aligned_params, tidal_lambdas(params, aligned_params))
+    if supports_tides(g)
+        return merge(values, tidal_values(source.tides, zero(source.mass_1)))
     end
-    f_min, f_max = frequency_bounds(g, f)
-    f_start = start_frequency(g, f_min)
-    check_waveform_inputs(g, step(f), aligned_params, f_start, f_max)
-    return nothing
+    NoTides(source.tides)
+    return values
 end
+
+tidal_values(::NoTides, z) = (; lambda_1 = z, lambda_2 = z)
+tidal_values(tides::Tides, z) = (; tides.lambda_1, tides.lambda_2)

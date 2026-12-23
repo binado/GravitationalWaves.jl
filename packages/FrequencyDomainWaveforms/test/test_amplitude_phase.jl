@@ -21,7 +21,9 @@ end
             g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
-            test_amplitude_phase_contract(g; params, f)
+            source = CBCParameters(params)
+            other = G(; minimum_frequency = 20.2, maximum_frequency = 400.3)
+            test_amplitude_phase_contract(g; params, source, other, f)
             a = @inferred amplitude_phase(f, params, g)
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
             amplitude = fill(NaN, length(f))
@@ -79,12 +81,12 @@ end
             distant = amplitude_phase(f, merge(params, (; luminosity_distance = 1000.0)), g)
             @test distant.amplitude == a.amplitude ./ 2
             @test distant.phase == a.phase
-            empty = G(; minimum_frequency = 600.0, maximum_frequency = 700.0)
-            @test all(iszero, amplitude_phase(f, params, empty).amplitude)
-            amplitude_phase!(amplitude, phase, f, params, empty)
+            above = range(513.0; step = step(f), length = length(f))
+            @test all(iszero, amplitude_phase(above, params, g).amplitude)
+            amplitude_phase!(amplitude, phase, above, params, g)
             @test all(iszero, amplitude) && all(iszero, phase)
-            @test all(iszero, hphc!(h, f, params, empty))
-            @test_throws ArgumentError validate_parameters(
+            @test all(iszero, hphc!(h, above, params, g))
+            @test_throws ArgumentError amplitude_phase(
                 f,
                 params,
                 G(; maximum_frequency = 0.0),
@@ -110,7 +112,6 @@ end
         g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
         full = 0.0:0.125:512.0
         cropped = full[164:end]
-        @test validate_parameters(cropped, params, g) === nothing
         a = amplitude_phase(full, params, g)
         b = @inferred amplitude_phase(cropped, params, g)
         @test b.amplitude == a.amplitude[164:end]
@@ -134,7 +135,7 @@ end
                 100.0:-1.0:20.0,
                 range(20.0; step = 1.0, length = 1),
             )
-            @test_throws ArgumentError validate_parameters(bad, params, g)
+            @test_throws ArgumentError amplitude_phase(bad, params, g)
         end
     end
 end

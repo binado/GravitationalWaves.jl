@@ -102,12 +102,13 @@ end
     for (name, native) in (("IMRPhenomT", true), ("TaylorF2", false))
         g = LALWaveformGenerator{TimeDomain}(name)
         @test g.native_domain == native
-        @test validate_parameters(p, g; dt) === nothing
+        prepared = waveform_parameters(g, p)
         for bad in (0.0, -1.0, Inf, NaN, big"1e1000", big"1e-1000")
-            @test_throws ArgumentError validate_parameters(p, g; dt = bad)
             @test_throws ArgumentError hphc(p, g; dt = bad)
+            @test_throws ArgumentError hphc(prepared, g; dt = bad)
         end
         @test_throws ArgumentError hphc(0.0:dt:1.0, p, g)
+        @test_throws ArgumentError hphc(0.0:dt:1.0, prepared, g)
         h = hphc(p, g; dt)
         @test h isa TimeSeries{Float64}
         @test channels(h) == (:plus, :cross)
@@ -119,7 +120,9 @@ end
         saved = copy(parent(h))
         GC.gc()
         @test parent(h) == saved
-        @test parent(hphc(p, g; dt)) == saved
+        for input in (p, CBCParameters(p), prepared)
+            @test hphc(input, g; dt) == h
+        end
         transformed = FourierTransformed(g)
         @test domain(transformed) == FrequencyDomain
         spectrum = hphc(0.0:0.25:4096.0, p, transformed; time_samples = 32768)
@@ -127,7 +130,6 @@ end
         @test all(isfinite, parent(spectrum))
         @test any(!iszero, parent(spectrum))
         fft_dt = 1 / 8192
-        @test validate_parameters(p, g; dt = fft_dt) === nothing
         source = hphc(p, g; dt = fft_dt)
         unshifted = TimeSeries(
             parent(source);
@@ -201,9 +203,7 @@ end
             previous_calls = td_calls[]
             for key in (:mass_1, :mass_2), value in (-1.0, 0.0, Inf, -Inf, NaN)
                 bad = merge(p, NamedTuple{(key,)}((value,)))
-                @test_throws ArgumentError validate_parameters(bad, g; dt)
-                typed = CBCParameters(bad)
-                @test_throws ArgumentError validate_parameters(typed, g; dt)
+                @test_throws ArgumentError hphc(bad, g; dt)
             end
             @test td_calls[] == previous_calls
             @test_throws LALError hphc(merge(p, (lambda_1 = 1.0,)), g; dt)

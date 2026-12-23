@@ -49,6 +49,60 @@ using TestItems
     @test_throws DimensionMismatch GaussianLikelihood(waveform, data[1:2], metric)
 end
 
+@testitem "Joint sample drives waveform, projection and Fisher derivatives" begin
+    using FrequencyDomainWaveforms, GWDetectors, GWMatchedFiltering, GWSeries
+    using LinearAlgebra
+    import DimensionalData as DD
+
+    grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
+    network = (detectors.H1, detectors.L1)
+    source = (;
+        chirp_mass = 28.0,
+        mass_ratio = 0.8,
+        chi_1 = 0.3,
+        chi_2 = -0.2,
+        luminosity_distance = 500.0,
+        theta_jn = 0.4,
+        phase = 1.3,
+    )
+    sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
+    θ = merge(sky, source)
+    f = parent(grid)
+    epochs = (; start_time = start_time(grid), reference_time = reference_time(grid))
+    # The same sample works for every generator, whatever it needs from the source.
+    for g in (
+            TaylorF2(; minimum_frequency = 20.0),
+            IMRPhenomD(; minimum_frequency = 20.0),
+            IMRPhenomXP(; minimum_frequency = 20.0),
+        )
+        strain = DetectorSignal(g, network, grid)(θ)
+        @test all(isfinite, strain) && !iszero(strain)
+        # Reference: the source and the sky position kept apart.
+        for params in (source, CBCParameters(source), waveform_parameters(g, θ))
+            pol = parent(hphc(f, params, g))
+            for (i, d) in pairs(network)
+                @test strain[:, i] == project_fd(pol, sky, d; frequencies = f, epochs...)
+            end
+        end
+    end
+
+    g = IMRPhenomD(; minimum_frequency = 20.0)
+    model = DetectorSignal(g, network, grid)
+    W = [x >= 20 ? 1.0e23 : 0.0 for x in grid, _ in network]
+    metric = NoiseMetric(W, step(grid))
+    Γ = fisher(model, θ, metric)
+    @test DD.val(DD.dims(Γ, :row)) == collect(keys(θ))
+    @test all(isfinite, Γ)
+    @test all(>(0), diag(parent(Γ)))
+    # The strain scales as the inverse distance, and a delay adds the phase -2πft. The Earth's
+    # rotation changes the antenna factors too, about 1e-6 times slower than the phase.
+    h = model(θ)
+    entry(name) = Γ[row = DD.At(name), column = DD.At(name)]
+    @test entry(:luminosity_distance) ≈
+        optimal_snr_squared(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
+    @test entry(:geocent_time) ≈ optimal_snr_squared(2π .* f .* h, metric) rtol = 1.0e-5
+end
+
 @testitem "DetectorSignal validation and display" begin
     using GWDetectors, GWSeries, GWMatchedFiltering
     g = nothing

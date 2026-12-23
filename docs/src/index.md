@@ -14,7 +14,7 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [LALWaveforms](api/lal-waveforms.md) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](api/surrogate-waveforms.md) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
 | [GWSeries](api/gw-series.md) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
-| [GWParameterConversion](api/gw-parameter-conversion.md) | Dependency-free mass, spin, and frame conversions | GPL-2.0-or-later |
+| [GWSourceParameters](api/gw-source-parameters.md) | Dependency-free source conventions, checked binaries, and mass, spin, and frame conversions | GPL-2.0-or-later |
 | [GWDetectors](api/gw-detectors.md) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWNoise](api/gw-noise.md) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
 | [GWMatchedFiltering](api/gw-matched-filtering.md) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
@@ -36,11 +36,12 @@ using Random, LinearAlgebra
 
 f = 0.0:0.25:512.0
 g = IMRPhenomD(; minimum_frequency = 20.0)
-p = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
-sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
+# One joint sample: the waveform reads the source, the projection the sky position and time.
+θ = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
+    ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
-pol = parent(hphc(f, p, g))
-h = project_fd(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
+pol = parent(hphc(f, θ, g))
+h = project_fd(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
 S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
 noise = GaussianNoise(S, step(f))

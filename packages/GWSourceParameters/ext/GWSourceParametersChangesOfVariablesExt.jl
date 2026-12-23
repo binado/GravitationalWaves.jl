@@ -1,6 +1,6 @@
-module GWParameterConversionChangesOfVariablesExt
+module GWSourceParametersChangesOfVariablesExt
 
-using GWParameterConversion:
+using GWSourceParameters:
     chirp_mass_and_mass_ratio_to_component_masses,
     component_masses_to_chirp_mass_and_mass_ratio,
     component_masses_to_total_mass_and_mass_ratio,

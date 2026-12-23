@@ -25,6 +25,7 @@ end
         FrequencyDomainWaveforms,
         GWMatchedFiltering
     using DifferentiationInterface, ForwardDiff, LinearAlgebra
+    import FiniteDiff
     import Mooncake
 
     grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
@@ -83,6 +84,23 @@ end
         ForwardDiff.gradient(loss, x) rtol = 1.0e-7
     Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
     @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
+
+    # Every coordinate of the joint sample. Rescale to a unit diagonal, because the arrival time
+    # would otherwise hide errors in the other entries.
+    names = keys(θ)
+    joint = parent(fisher(ℓ, θ))
+    scale = Diagonal(inv.(sqrt.(diag(joint))))
+    joint_loss(x) = ℓ(NamedTuple{names}(Tuple(x)))
+    hessian = ForwardDiff.hessian(joint_loss, collect(values(θ)))
+    @test scale * joint * scale ≈ -scale * hessian * scale rtol = 1.0e-7
+    # A finite step relative to a GPS time is far too large, so leave the arrival time out.
+    parameters = filter(!=(:geocent_time), names)
+    kept = [name in parameters for name in names]
+    # Forward differences lose too many digits in the masses, whose phase varies fast.
+    backend = AutoFiniteDiff(; fdjtype = Val(:central))
+    differences = parent(fisher(ℓ, θ; parameters, backend))
+    @test scale[kept, kept] * differences * scale[kept, kept] ≈
+        scale[kept, kept] * joint[kept, kept] * scale[kept, kept] rtol = 1.0e-5
 end
 
 @testitem "Wrapped PhenomT network" tags = [:integration] begin
@@ -146,4 +164,9 @@ end
         FiniteDiff.finite_difference_gradient(loss, x) rtol = 1.0e-5
     Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
     @test Γ ≈ -ForwardDiff.hessian(loss, [θ.mass_1, θ.phase]) rtol = 1.0e-8
+    # Source and sky coordinates of the same sample.
+    parameters = (:mass_1, :ra, :dec)
+    sky_loss(x) = ℓ(merge(θ, NamedTuple{parameters}(Tuple(x))))
+    @test fisher(ℓ, θ; parameters) ≈
+        -ForwardDiff.hessian(sky_loss, [θ.mass_1, θ.ra, θ.dec]) rtol = 1.0e-8
 end

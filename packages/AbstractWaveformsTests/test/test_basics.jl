@@ -5,28 +5,40 @@ using TestItems
 end
 
 @testitem "contract on dummy generators" setup = [Common] begin
-    test_generator_contract(DummyQuadrupole(); params = (; theta_jn = 0.4), f = 0:0.5:100)
+    p = (; theta_jn = 0.4)
     test_generator_contract(
         DummyQuadrupole();
-        params = (; theta_jn = 0.4f0),
+        params = p,
+        source = Source(p),
+        other = DummyQuadrupole(40.0),
+        f = 0:0.5:100,
+    )
+    p32 = (; theta_jn = 0.4f0)
+    test_generator_contract(
+        DummyQuadrupole();
+        params = p32,
+        source = Source(p32),
+        other = DummyQuadrupole(40.0),
         f = 0.0f0:0.5f0:100.0f0,
     )
-    test_generator_contract(
-        Dummy(nothing);
-        params = (mass_1 = 30.0, mass_2 = 30.0),
-        f = 0:0.5:100,
-    )
-    test_generator_contract(
-        Dummy(60.0);
-        params = (mass_1 = 30.0, mass_2 = 30.0),
-        f = 0:0.5:100,
-    )
+    masses = (mass_1 = 30.0, mass_2 = 30.0)
+    for (g, other) in ((Dummy(nothing), Dummy(60.0)), (Dummy(60.0), Dummy(nothing)))
+        test_generator_contract(
+            g;
+            params = masses,
+            source = Source(masses),
+            other,
+            f = 0:0.5:100,
+        )
+    end
 end
 
 @testitem "Fourier-transformed contract" setup = [Common] begin
     test_fourier_transformed_contract(
         FourierTransformed(Shifted(0.0, 0.0));
         params = (;),
+        source = Source((;)),
+        other = FourierTransformed(Shifted(0.1, 0.0)),
         grid = -1.0:0.001:1.0,
     )
 end
@@ -48,10 +60,16 @@ end
     x, scales = scaled_coordinates(p)
     @test fd_adapter(p, scales)(x).mass_1 ≈ p.mass_1_msun
     @test fd_adapter(p, scales)(x).luminosity_distance ≈ p.distance_mpc
-    @test surrogate_adapter(first(scaled_coordinates(p; precessing = true)) .* 0 .+ 1)(ones(
-        11,
-    )).total_mass >
-        0
+    antialigned = cases["bbh_antialigned"]
+    y, antialigned_scales = scaled_coordinates(antialigned)
+    signed = fd_adapter(antialigned, antialigned_scales)(y)
+    @test signed.chi_1 == fd_parameters(antialigned).chi_1 == -0.5
+    @test signed.chi_2 == fd_parameters(antialigned).chi_2 == 0.3
+    @test isempty(intersect(keys(signed), (:a_1, :a_2, :tilt_1, :tilt_2)))
+    @test isempty(intersect(
+        keys(fd_parameters(antialigned)),
+        (:a_1, :a_2, :tilt_1, :tilt_2),
+    ))
     @test_throws ErrorException load_cases(joinpath((@__DIR__), "runtests.jl"))
 end
 
@@ -249,6 +267,7 @@ end
         h = ifelse.(f .>= minimum_frequency(g), v, zero(eltype(v)))
         return hcat(h, 0.5 .* h)
     end
+    AbstractWaveforms.waveform_parameters(::Parametrized, p::NamedTuple) = p
     grid = 0.0:2.0:200.0
     test_waveform_jacobian(
         Parametrized(),
@@ -277,6 +296,7 @@ end
     )
         amp = (p.mass_1 + 0.3p.mass_2) / p.luminosity_distance
         amp *= 1 + 0.1get(p, :a_1, 0) + 0.2get(p, :a_2, 0)
+        amp *= 1 + 0.1get(p, :chi_1, 0) + 0.2get(p, :chi_2, 0)
         amp *= 1 + 0.0001get(p, :lambda_1, 0) + 0.0002get(p, :lambda_2, 0)
         phase = p.phase +
             0.1p.theta_jn +
@@ -287,6 +307,8 @@ end
         h = [amp * (1 + 0.001t) * cis(phase + 0.01t) for t in grid]
         return hcat(h, 0.5 .* h)
     end
+
+    AbstractWaveforms.waveform_parameters(::MockWaveform, p::NamedTuple) = p
 
     # Divergent finite gradients expose accidental pairwise comparisons. The captured
     # inputs also prove overrides are applied before coordinates are built.
@@ -318,6 +340,7 @@ end
             MockWaveform{FrequencyDomain}(:aligned, false),
         )
     end
+    AbstractWaveforms.waveform_parameters(::EqualMassOnly, p::NamedTuple) = p
     cases = default_cases()
     @test cases["bns"].lambda_1 == 400 && cases["bns"].lambda_2 == 300
     @test cases["bns_aligned"].lambda_1 == 500 && cases["bns_aligned"].lambda_2 == 400
@@ -353,14 +376,17 @@ end
     aligned = MockWaveform{FrequencyDomain}(:aligned, true)
     precessing = MockWaveform{FrequencyDomain}(:precessing, false)
     spinless = MockWaveform{FrequencyDomain}(:none, false)
-    @test_throws ArgumentError waveform_parameters(aligned, cases["bbh_precessing"])
-    @test_throws ArgumentError waveform_parameters(spinless, cases["bbh_aligned"])
-    @test !hasproperty(waveform_parameters(spinless, cases["bbh_equal"]), :a_1)
-    p = waveform_parameters(precessing, cases["bbh_precessing"])
+    @test_throws ArgumentError fixture_parameters(aligned, cases["bbh_precessing"])
+    @test_throws ArgumentError fixture_parameters(spinless, cases["bbh_aligned"])
+    @test isempty(intersect(
+        keys(fixture_parameters(spinless, cases["bbh_equal"])),
+        (:a_1, :chi_1),
+    ))
+    p = fixture_parameters(precessing, cases["bbh_precessing"])
     @test p.a_1 ≈ sqrt(0.14)
     @test p.phi_12 ≈ mod(atan(0.2, -0.1) - atan(-0.1, 0.2), 2π)
     @test p.phi_jl == 0
-    zero = waveform_parameters(precessing, cases["bbh_equal"])
+    zero = fixture_parameters(precessing, cases["bbh_equal"])
     @test zero.tilt_1 == zero.tilt_2 == zero.phi_12 == 0
     for (g, case) in (
             (aligned, cases["bns_aligned"]),
@@ -369,15 +395,16 @@ end
         )
         x, scales = scaled_coordinates(g, case)
         @test all(!iszero, scales)
-        @test waveform_adapter(g, case, scales)(x) == waveform_parameters(g, case)
+        @test waveform_adapter(g, case, scales)(x) == fixture_parameters(g, case)
     end
-    x, scales = scaled_coordinates(cases["bbh_precessing"]; precessing = true)
-    @test length(x) == 11
-    @test surrogate_adapter(scales)(x) == surrogate_parameters(cases["bbh_precessing"])
+    cartesian = AbstractWaveformsTests.surrogate_parameters(cases["bbh_unequal"])
+    @test cartesian.mass_ratio > 1
+    @test cartesian.total_mass / (1 + cartesian.mass_ratio) ≈
+        cases["bbh_unequal"].mass_2_msun
     smooth = AbstractWaveformsTests.smooth_waveform_case
-    @test !smooth(aligned, waveform_parameters(aligned, cases["bbh_equal"]))
-    @test !smooth(aligned, waveform_parameters(aligned, cases["bbh_unequal"]))
-    @test smooth(aligned, waveform_parameters(aligned, cases["bns"]))
+    @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_equal"]))
+    @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_unequal"]))
+    @test smooth(aligned, fixture_parameters(aligned, cases["bns"]))
     @test !smooth(precessing, zero)
     @test smooth(precessing, p)
     selected = [("bbh_unequal", cases["bbh_unequal"]), ("bbh_equal", cases["bbh_equal"])]

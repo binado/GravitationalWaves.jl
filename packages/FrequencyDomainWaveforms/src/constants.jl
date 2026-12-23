@@ -1,5 +1,5 @@
 # Constants as defined in LALConstants.h (lalsuite 7.26). `PC_SI` and `MTSUN_SI`
-# come from GWParameterConversion.
+# come from GWSourceParameters.
 
 # Geometrised solar mass, G M_sun / c^2 in metres.
 const MRSUN_SI = 1.476625038050124729627979840144936351e3

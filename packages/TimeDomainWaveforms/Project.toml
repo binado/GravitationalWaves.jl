@@ -1,35 +1,41 @@
 name = "TimeDomainWaveforms"
 uuid = "ae7d3aae-61cb-40f2-885e-45e14a2d8167"
-version = "0.3.0"
+version = "0.4.0"
 
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
-GWParameterConversion = "8025f710-d0ad-4738-9700-57195c00f751"
 GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [sources]
 AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
 AbstractWaveforms = {path = "../AbstractWaveforms"}
-GWParameterConversion = {path = "../GWParameterConversion"}
+FrequencyDomainWaveforms = {path = "../FrequencyDomainWaveforms"}
+GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 GWSeries = {path = "../GWSeries"}
+GWSourceParameters = {path = "../GWSourceParameters"}
 LALWaveforms = {path = "../LALWaveforms"}
+SurrogateWaveforms = {path = "../SurrogateWaveforms"}
 
 [compat]
-AbstractWaveformsTests = "0.3"
+AbstractWaveformsTests = "0.4"
 FFTW = "1"
 ADTypes = "1"
-AbstractWaveforms = "0.5"
+AbstractWaveforms = "0.6"
 Aqua = "0.8"
 ForwardDiff = "1"
-GWParameterConversion = "0.1"
+FrequencyDomainWaveforms = "0.7"
+GWMatchedFiltering = "0.3"
 GWSeries = "0.3.1"
+GWSourceParameters = "0.2"
 JET = "0.12, 0.13"
-LALWaveforms = "0.5"
+LALWaveforms = "0.6"
 LinearAlgebra = "1"
 Mooncake = "0.5"
 StaticArrays = "1"
+SurrogateWaveforms = "0.4"
 Test = "1"
 TestItems = "1"
 TestItemRunner = "1"
@@ -41,12 +47,15 @@ AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+FrequencyDomainWaveforms = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
+GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 LALWaveforms = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+SurrogateWaveforms = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 
 [targets]
-test = ["AbstractWaveformsTests", "ADTypes", "Aqua", "FFTW", "ForwardDiff", "JET", "LALWaveforms", "Mooncake", "Test", "TestItems", "TestItemRunner"]
+test = ["AbstractWaveformsTests", "ADTypes", "Aqua", "FFTW", "ForwardDiff", "FrequencyDomainWaveforms", "GWMatchedFiltering", "JET", "LALWaveforms", "Mooncake", "SurrogateWaveforms", "Test", "TestItems", "TestItemRunner"]

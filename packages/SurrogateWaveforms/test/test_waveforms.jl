@@ -21,7 +21,11 @@ end
     end
 end
 
-@testitem "precessing waveform" tags = [:reference] setup = [Common, Setup_waveforms] begin
+@testitem "precessing waveform" tags = [:reference] setup = [
+    Common,
+    CartesianReference,
+    Setup_waveforms,
+] begin
     ci = get(ENV, "CI", "false") == "true"
     for (model, params) in pairs(MODEL_PARAMS)
         fixture = joinpath(FIXTURE_DIR, "$(model)_waveforms.npz")
@@ -74,7 +78,7 @@ end
             end
 
             @testset "SI strain end to end" begin
-                params = (
+                cartesian = (
                     total_mass = ref["mks_M"],
                     luminosity_distance = ref["mks_dist_mpc"],
                     mass_ratio = ref["mks_q"],
@@ -83,6 +87,7 @@ end
                     inclination = ref["mks_inclination"],
                     phi_ref = ref["mks_phi_ref"],
                 )
+                params = bilby_parameters(cartesian, ref["mks_f_ref"])
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = ref["mks_f_ref"])
                 out = AbstractWaveforms.hphc(params, gen; dt = ref["mks_dt"])
                 grid = times(out)[2:(end - 1)]
@@ -158,15 +163,13 @@ end
                 )
                 @test modes_si.mode_indices ==
                     Tuple((l, m) for l in 2:gen.ell_max for m in (-l):l)
-                unseen = merge(params, (; inclination = 0.1, phi_ref = 0.8))
                 test_modes_td_contract(
                     gen;
                     params,
-                    viewing_params = unseen,
+                    source = CBCParameters(params),
+                    other = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 30.0),
                     dt = ref["mks_dt"],
                 )
-                @test SurrogateWaveforms.spherical_modes(unseen, gen; dt = ref["mks_dt"]) ==
-                    modes_si
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing
                 @test SurrogateWaveforms.AbstractWaveforms.is_differentiable(gen)
@@ -271,10 +274,14 @@ end
                         total_mass = p[1],
                         luminosity_distance = 400.0,
                         mass_ratio = p[2],
-                        spin_1 = (p[3], p[4], p[5]),
-                        spin_2 = (p[6], 0.5, -0.3),
-                        inclination = p[7],
-                        phi_ref = p[8],
+                        a_1 = p[3],
+                        tilt_1 = p[4],
+                        phi_12 = p[5],
+                        a_2 = p[6],
+                        tilt_2 = 2.0,
+                        phi_jl = 1.1,
+                        theta_jn = p[7],
+                        phase = p[8],
                     )
                     out = AbstractWaveforms.hphc(
                         range(-0.4, 0.01; length = 40),
@@ -287,12 +294,12 @@ end
                                 2 .* out[Var = At(:cross)],
                         )
                 end
-                p0 = [60.0, 2.2, 0.3, 0.2, 0.4, -0.1, 0.7, 0.3]
+                p0 = [60.0, 0.45, 0.5, 0.9, 0.7, 0.6, 0.7, 0.3]
                 g = ForwardDiff.gradient(objective, p0)
                 @test all(isfinite, g)
                 @test g ≈ grad(fdm, objective, p0)[1] rtol = 1.0e-5 atol = 1.0e-5
 
-                p0[3:5] .= 0.0
+                p0[3] = 0.0
                 @test all(isfinite, ForwardDiff.gradient(objective, p0))
             end
 

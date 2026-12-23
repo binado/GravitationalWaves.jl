@@ -18,12 +18,17 @@ params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
 
 h = hphc(f, params, generator)  # FrequencySeries (:plus, :cross)
 hphc!(h, params, generator)     # overwrites h
+
+p = waveform_parameters(generator, params)  # check and convert once
+hphc(f, p, generator)                       # same waveform on any valid grid
 ```
+
+Parameters are a `NamedTuple` with bilby's names (keys that do not describe the source are ignored), a `CBCParameters`, or the result of `waveform_parameters` for the same generator. Invalid masses, distances and spins, and spins the approximant does not support, throw `ArgumentError` before the waveform call. LAL itself judges tides and eccentricity and reports a `LALError`. Grids and `dt` are checked on every evaluation.
 
 ## Domain and options
 
 - The default constructor picks LAL's native domain (preferring frequency when both exist). Pass `LALWaveformGenerator{FrequencyDomain}("IMRPhenomT")` or `LALWaveformGenerator{TimeDomain}("TaylorF2")` to request conversion, or wrap in `FourierTransformed(generator)` with an FFT backend such as `FFTW`.
-- For time-domain models, call `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)` to receive a `TimeSeries` on LAL's native span (explicit time grids and `maximum_frequency` are not supported). Call `validate_parameters(params, generator; dt)` first — LAL can crash on invalid masses.
+- For time-domain models, call `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)` to receive a `TimeSeries` on LAL's native span (explicit time grids and `maximum_frequency` are not supported).
 - Optional `lambda_1` / `lambda_2` (or `Tides` in `CBCParameters`) specify nonnegative tidal deformabilities. Constructor `lal_dict` accepts string or symbol keys with float, `Int32`, or string values.
 
 ## Tests

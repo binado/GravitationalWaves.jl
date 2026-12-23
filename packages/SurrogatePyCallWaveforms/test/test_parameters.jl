@@ -152,7 +152,7 @@ end
     t = range(-0.1; step = 1 / 2048, length = 16)
     native = SurrogateWaveforms.PrecessingGenerator(
         SurrogateWaveforms.load_surrogate(:NRSur7dq4);
-        f_ref = 25.0,
+        reference_frequency = 25.0,
     )
     entries(g) = (
         p -> waveform_parameters(g, p),
@@ -184,7 +184,7 @@ end
     @testset "precession without a reference frequency" begin
         for p in (PRECESSING, CBCParameters(PRECESSING))
             @test_throws ArgumentError waveform_parameters(AT_START, p)
-            @test_throws "f_ref" spherical_modes(p, AT_START)
+            @test_throws "reference_frequency" spherical_modes(p, AT_START)
         end
     end
 

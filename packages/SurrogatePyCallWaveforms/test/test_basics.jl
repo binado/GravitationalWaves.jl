@@ -22,7 +22,7 @@ using TestItems
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 25.0,
+            reference_frequency = 25.0,
         )
     end
 end
@@ -54,7 +54,7 @@ end
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 30.0,
+            reference_frequency = 30.0,
         )
         aligned = bilby_parameters(
             merge(cartesian, (; spin_1 = (0.0, 0.0, 0.4), spin_2 = (0.0, 0.0, -0.3))),
@@ -80,7 +80,7 @@ end
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 12.5,
+            reference_frequency = 12.5,
         )
         scaled = spherical_modes(2 .* times, heavier, g_half)
         @test scaled.t ≈ 2 .* base.t
@@ -107,19 +107,19 @@ end
         @test_throws ArgumentError PyCallGenerator(
             "nonsense";
             path = data_path(:NRSur7dq4),
-            f_ref = 25.0,
+            reference_frequency = 25.0,
         )
         @test_throws ArgumentError PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
             ell_max = 9,
-            f_ref = 25.0,
+            reference_frequency = 25.0,
         )
         @test_throws ArgumentError PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            f_ref = 10.0,
-            f_low = 20.0,
+            reference_frequency = 10.0,
+            minimum_frequency = 20.0,
         )
     else
         @test_skip READY

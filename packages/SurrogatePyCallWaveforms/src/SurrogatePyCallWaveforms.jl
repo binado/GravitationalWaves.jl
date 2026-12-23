@@ -33,13 +33,14 @@ struct PyCallGenerator{P} <: HigherModesWaveformGenerator{TimeDomain}
     model::P
     name::String
     ell_max::Int
-    f_ref::Float64
-    f_low::Float64
+    reference_frequency::Float64
+    minimum_frequency::Float64
     extrapolate::Bool
 end
 
 """
-    PyCallGenerator(approximant; path, ell_max, f_ref, f_low = 0, extrapolate = false)
+    PyCallGenerator(approximant; path, reference_frequency, minimum_frequency = 0, ell_max,
+                    extrapolate = false)
 
 Load the upstream `gwsurrogate` model `approximant` ("NRSur7dq4" or "NRSur7dq4v2", or a `Symbol`)
 from the existing HDF5 file `path`. `SurrogateWaveforms.data_path` gives the file that the Julia
@@ -53,8 +54,8 @@ function PyCallGenerator(
     approximant::Union{Symbol, AbstractString};
     path::AbstractString,
     ell_max::Union{Nothing, Integer} = nothing,
-    f_ref::Real,
-    f_low::Real = 0.0,
+    reference_frequency::Real,
+    minimum_frequency::Real = 0.0,
     extrapolate::Bool = false,
 )
     name = String(approximant)
@@ -63,14 +64,15 @@ function PyCallGenerator(
     largest = name == "NRSur7dq4" ? 4 : 5
     ell = something(ell_max, largest)
     2 <= ell <= largest || throw(ArgumentError("ell_max out of range"))
-    f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
+    reference_frequency >= minimum_frequency >= 0 ||
+        throw(ArgumentError("need reference_frequency >= minimum_frequency >= 0"))
     top = pyimport("gwsurrogate.surrogate")
     return PyCallGenerator(
         getproperty(top, name)(String(path)),
         name,
         Int(ell),
-        Float64(f_ref),
-        Float64(f_low),
+        Float64(reference_frequency),
+        Float64(minimum_frequency),
         extrapolate,
     )
 end
@@ -84,8 +86,8 @@ model grid.
 
 `params` is a named tuple with bilby's names, a `CBCParameters`, or the value
 `waveform_parameters(generator, params)` returns. Spins refer to the reference frequency of the
-generator. Precessing spins need `f_ref > 0`; aligned spins also accept `f_ref = 0`, the start of
-the model. Tides and eccentricity must be zero.
+generator. Precessing spins need `reference_frequency > 0`; aligned spins also accept
+`reference_frequency = 0`, the start of the model. Tides and eccentricity must be zero.
 """
 spherical_modes(t::AbstractVector{<:Real}, params, g::PyCallGenerator) = upstream_modes(
     waveform_parameters(g, params).values,
@@ -106,8 +108,8 @@ function upstream_modes(values, g; dt = nothing, times = nothing)
     opts = PyDict()
     opts["init_orbphase"] = 0.0
     kw = Dict{Symbol, Any}(
-        :f_low => g.f_low * tscale,
-        :f_ref => g.f_ref * tscale,
+        :f_low => g.minimum_frequency * tscale,
+        :f_ref => g.reference_frequency * tscale,
         :ellMax => g.ell_max,
         :precessing_opts => opts,
     )
@@ -126,8 +128,8 @@ function upstream_modes(values, g; dt = nothing, times = nothing)
 end
 
 AbstractWaveforms.approximant(g::PyCallGenerator) = g.name
-AbstractWaveforms.reference_frequency(g::PyCallGenerator) = g.f_ref
-AbstractWaveforms.minimum_frequency(g::PyCallGenerator) = g.f_low
+AbstractWaveforms.reference_frequency(g::PyCallGenerator) = g.reference_frequency
+AbstractWaveforms.minimum_frequency(g::PyCallGenerator) = g.minimum_frequency
 AbstractWaveforms.maximum_frequency(::PyCallGenerator) = nothing
 AbstractWaveforms.spin_support(::PyCallGenerator) = :precessing
 AbstractWaveforms.is_differentiable(::PyCallGenerator) = false

@@ -56,11 +56,14 @@ end
     f = LinRange(0.0, (n ÷ 2) / (n * step(t)), n ÷ 2 + 1)
     for model in (:NRSur7dq4, :NRSur7dq4v2)
         sur = SurrogateWaveforms.load_surrogate(model)
-        # f_ref=0 fixes the reference to the first dynamics node, avoiding a
+        # A zero frequency fixes the reference to the first dynamics node, avoiding a
         # parameter-dependent frequency-to-reference-time search.
-        at_start = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 0.0)
+        at_start = SurrogateWaveforms.PrecessingGenerator(sur; reference_frequency = 0.0)
         # Bilby's precessing angles are only defined at a positive reference frequency.
-        at_frequency = SurrogateWaveforms.PrecessingGenerator(sur; f_ref = 25.0)
+        at_frequency = SurrogateWaveforms.PrecessingGenerator(
+            sur;
+            reference_frequency = 25.0,
+        )
         for (id, p) in applicable_cases(at_start; ids = SNR_IDS)
             @testset "$model / $id" begin
                 precessing = id == "bbh_precessing"

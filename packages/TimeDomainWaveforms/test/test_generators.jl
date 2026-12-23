@@ -30,7 +30,7 @@ using TestItems
         grid = SpectralGrid(f; time_samples = 8192)
         band = (; minimum_frequency = 20.0, reference_frequency = 30.0)
         taper = (0.1, 0.005)
-        surrogate = SurrogateWaveforms.NRSur7dq4(; f_ref = 30.0, ell_max = 2)
+        surrogate = SurrogateWaveforms.NRSur7dq4(; reference_frequency = 30.0, ell_max = 2)
         lal = LALWaveformGenerator{FrequencyDomain}("IMRPhenomXAS"; band...)
         generators = (;
             frequency_domain = IMRPhenomXAS(; band...),

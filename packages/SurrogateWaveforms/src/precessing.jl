@@ -269,13 +269,15 @@ const SPEED_OF_LIGHT = 299792458.0
 const PARSEC = 3.085677581491367e+16
 
 """
-    PrecessingGenerator(surrogate; ell_max, f_ref, f_low = 0, extrapolate = false)
+    PrecessingGenerator(surrogate; reference_frequency, minimum_frequency = 0, ell_max,
+                        extrapolate = false)
 
 Time-domain waveform generator around a [`PrecessingSurrogate`](@ref): the settings that are
-fixed across draws. `f_ref` and `f_low` are the reference and starting frequencies of the
-(2, 2) mode in Hz (`f_low = 0` returns the whole surrogate); the reference epoch is where the
-coprecessing-frame orbital frequency equals `f_ref / 2`. Precessing binaries need `f_ref > 0`;
-`f_ref = 0` refers aligned spins to the start of the model.
+fixed across draws. `reference_frequency` and `minimum_frequency` are the reference and starting
+frequencies of the (2, 2) mode in Hz (`minimum_frequency = 0` returns the whole surrogate); the
+reference epoch is where the coprecessing-frame orbital frequency equals `reference_frequency / 2`.
+Precessing binaries need `reference_frequency > 0`; `reference_frequency = 0` refers aligned spins to
+the start of the model.
 
 The surrogates are trained for `mass_1 / mass_2 ≤ 4` and spin magnitudes up to 0.8. Other binaries
 throw an `ArgumentError`, unless `extrapolate = true` allows `mass_1 / mass_2 ≤ 6` and any spin
@@ -285,26 +287,27 @@ struct PrecessingGenerator{S <: PrecessingSurrogate} <:
     HigherModesWaveformGenerator{TimeDomain}
     surrogate::S
     ell_max::Int
-    f_ref::Float64
-    f_low::Float64
+    reference_frequency::Float64
+    minimum_frequency::Float64
     extrapolate::Bool
 end
 
 function PrecessingGenerator(
     surrogate::PrecessingSurrogate;
     ell_max::Integer = SurrogateWaveforms.ell_max(surrogate),
-    f_ref::Real,
-    f_low::Real = 0.0,
+    reference_frequency::Real,
+    minimum_frequency::Real = 0.0,
     extrapolate::Bool = false,
 )
     2 <= ell_max <= SurrogateWaveforms.ell_max(surrogate) ||
         throw(ArgumentError("ell_max out of range"))
-    f_ref >= f_low >= 0 || throw(ArgumentError("need f_ref >= f_low >= 0"))
+    reference_frequency >= minimum_frequency >= 0 ||
+        throw(ArgumentError("need reference_frequency >= minimum_frequency >= 0"))
     return PrecessingGenerator(
         surrogate,
         Int(ell_max),
-        Float64(f_ref),
-        Float64(f_low),
+        Float64(reference_frequency),
+        Float64(minimum_frequency),
         extrapolate,
     )
 end
@@ -313,8 +316,10 @@ const NRSur7dq4 = PrecessingGenerator{PrecessingSurrogate{NRSur7dq4Params}}
 const NRSur7dq4v2 = PrecessingGenerator{PrecessingSurrogate{NRSur7dq4v2Params}}
 
 """
-    NRSur7dq4(; path = data_path(:NRSur7dq4), f_ref, f_low = 0, ell_max = 4, extrapolate = false)
-    NRSur7dq4v2(; path = data_path(:NRSur7dq4v2), f_ref, f_low = 0, ell_max = 5, extrapolate = false)
+    NRSur7dq4(; path = data_path(:NRSur7dq4), reference_frequency, minimum_frequency = 0,
+              ell_max = 4, extrapolate = false)
+    NRSur7dq4v2(; path = data_path(:NRSur7dq4v2), reference_frequency, minimum_frequency = 0,
+                ell_max = 5, extrapolate = false)
 
 Waveform generator of the named model; the settings are those of [`PrecessingGenerator`](@ref).
 
@@ -322,17 +327,25 @@ The default `path` is downloaded once and cached, see [`data_path`](@ref). Every
 whole file and holds its own copy of the model. To build many generators from one copy, pass the
 result of [`load_surrogate`](@ref) to `PrecessingGenerator`.
 """
-function NRSur7dq4(; path::AbstractString = data_path(:NRSur7dq4), f_ref::Real, kwargs...)
-    return PrecessingGenerator(read_model(:NRSur7dq4, path); f_ref, kwargs...)
+function NRSur7dq4(;
+    path::AbstractString = data_path(:NRSur7dq4),
+    reference_frequency::Real,
+    kwargs...,
+)
+    return PrecessingGenerator(read_model(:NRSur7dq4, path); reference_frequency, kwargs...)
 end
 
 "See [`NRSur7dq4`](@ref)."
 function NRSur7dq4v2(;
     path::AbstractString = data_path(:NRSur7dq4v2),
-    f_ref::Real,
+    reference_frequency::Real,
     kwargs...,
 )
-    return PrecessingGenerator(read_model(:NRSur7dq4v2, path); f_ref, kwargs...)
+    return PrecessingGenerator(
+        read_model(:NRSur7dq4v2, path);
+        reference_frequency,
+        kwargs...,
+    )
 end
 
 # The files do not name their model, and the fits of one model evaluate with the parameters of the
@@ -351,8 +364,9 @@ end
 
 Inertial-frame modes in SI units (seconds, strain) of the binary `params`: a named tuple with
 bilby's names, a `CBCParameters`, or the value `waveform_parameters(generator, params)` returns.
-Spins refer to the reference frequency of the generator. Precessing spins need `f_ref > 0`; aligned
-spins also accept `f_ref = 0`, the start of the model. Tides and eccentricity must be zero.
+Spins refer to the reference frequency of the generator. Precessing spins need
+`reference_frequency > 0`; aligned spins also accept `reference_frequency = 0`, the start of the
+model. Tides and eccentricity must be zero.
 
 Time is zero at the peak of the waveform. Pass the times `t` (s), or sample the model span with
 the step `dt` (s); the default `dt = nothing` keeps the native, irregular model grid.
@@ -392,8 +406,8 @@ function physical_modes(values, g; dt = nothing, times = nothing)
         values.spin_1,
         values.spin_2;
         ell_max = g.ell_max,
-        f_ref = g.f_ref * t_scale,
-        f_low = g.f_low * t_scale,
+        f_ref = g.reference_frequency * t_scale,
+        f_low = g.minimum_frequency * t_scale,
         dt = dt === nothing ? nothing : dt / t_scale,
         times = times === nothing ? nothing : times ./ t_scale,
     )
@@ -405,8 +419,8 @@ end
 
 AbstractWaveforms.approximant(::NRSur7dq4) = "NRSur7dq4"
 AbstractWaveforms.approximant(::NRSur7dq4v2) = "NRSur7dq4v2"
-AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.f_ref
-AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.f_low
+AbstractWaveforms.reference_frequency(g::PrecessingGenerator) = g.reference_frequency
+AbstractWaveforms.minimum_frequency(g::PrecessingGenerator) = g.minimum_frequency
 AbstractWaveforms.maximum_frequency(::PrecessingGenerator) = nothing
 AbstractWaveforms.spin_support(::PrecessingGenerator) = :precessing
 AbstractWaveforms.is_differentiable(::PrecessingGenerator) = true

@@ -68,7 +68,7 @@ function waveform_parameters(g::PyCallGenerator, source::CBCParameters)
         mass_ratio,
         source.luminosity_distance,
         phi_ref = source.phase,
-        reference_frame(source.spins, source, g.f_ref)...,
+        reference_frame(source.spins, source, g.reference_frequency)...,
     )
     return PreparedParameters(g, values)
 end
@@ -85,10 +85,7 @@ end
 
 function reference_frame(spins::PrecessingSpins, source, f_ref)
     aligned = is_aligned(spins.a_1, spins.tilt_1) & is_aligned(spins.a_2, spins.tilt_2)
-    require(
-        aligned | (f_ref > 0),
-        "precessing spins need a positive reference frequency `f_ref`",
-    )
+    require(aligned | (f_ref > 0), "precessing spins need a positive `reference_frequency`")
     # Selects the exact aligned components itself, whatever the reference frequency.
     frame = spins_to_lal_frame(NamedTuple(source), f_ref)
     return (;

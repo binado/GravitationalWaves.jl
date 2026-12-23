@@ -231,6 +231,10 @@ bilby's `bilby_to_lalsimulation_spins` for a parameter `NamedTuple` with detecto
 `mass_1`, `mass_2` (solar masses), `theta_jn`, `phase`, and optional (default 0) `a_1`, `a_2`,
 `tilt_1`, `tilt_2`, `phi_12`, `phi_jl`. Aligned spins select the exact aligned result; otherwise
 [`transform_precessing_initial_conditions`](@ref) is used.
+
+When both spins are aligned or zero, the derivatives of `iota` and of the in-plane components
+with respect to the tilts, and to a zero magnitude, are zero, unlike the one-sided derivatives.
+No joint gradient exists there.
 """
 function spins_to_lal_frame(p::NamedTuple, f_ref::Number)
     a_1, a_2 = get(p, :a_1, 0.0), get(p, :a_2, 0.0)

@@ -47,7 +47,7 @@ function model(source, spins, g)
     chi1, chi2 = spins.chi_1, spins.chi_2
     mass = m1 + m2
     seconds = mass * MTSUN_SI
-    scale = mass * 1476.6250380501247 / (source.luminosity_distance * 1.0e6 * PC_SI)
+    scale = mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI)
     delta = (m1 - m2) / mass
     eta = (1 - delta^2) / 4
     S = (m1^2 * chi1 + m2^2 * chi2) / (m1^2 + m2^2)

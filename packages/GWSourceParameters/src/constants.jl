@@ -13,3 +13,5 @@ const MSUN_SI = Float64(big"1.3271244e20" / big"6.67430e-11")
 const PC_SI = Float64(648000 * big"149597870700" / big(π))
 # G M_sun / c³ in s.
 const MTSUN_SI = Float64(big"1.3271244e20" / big"299792458"^3)
+# G M_sun / c² in m.
+const MRSUN_SI = Float64(big"1.3271244e20" / big"299792458"^2)

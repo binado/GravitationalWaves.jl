@@ -5,6 +5,7 @@ using LinearAlgebra: dot, lu
 using GWSourceParameters:
     AlignedSpins,
     CBCParameters,
+    MRSUN_SI,
     MTSUN_SI,
     NoTides,
     PC_SI,

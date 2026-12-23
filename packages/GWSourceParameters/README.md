@@ -1,6 +1,6 @@
 # GWSourceParameters.jl
 
-Dependency-free conversions between gravitational-wave source parameters following [bilby](https://bilby-dev.github.io/bilby/)'s names and conventions (`mass_1 ≥ mass_2`, `mass_ratio = mass_2 / mass_1 ≤ 1`). Arguments accept generic real-valued `Number` types for ForwardDiff and other AD tools.
+Lightweight conversions between gravitational-wave source parameters following [bilby](https://bilby-dev.github.io/bilby/)'s names and conventions (`mass_1 ≥ mass_2`, `mass_ratio = mass_2 / mass_1 ≤ 1`). Arguments accept generic real-valued `Number` types for ForwardDiff and other AD tools.
 
 ## Usage
 
@@ -33,7 +33,7 @@ total = GWSourceParameters.component_masses_to_total_mass_and_mass_ratio(masses)
 GWSourceParameters.total_mass_and_mass_ratio_to_component_masses(total)
 ```
 
-Load `ChangesOfVariables` and/or `InverseFunctions` to enable analytic log-determinant Jacobians and inverses (no extra runtime dependencies):
+Load `ChangesOfVariables` and/or `InverseFunctions` to enable analytic log-determinant Jacobians and inverses (both are optional):
 
 ```julia
 using ChangesOfVariables: with_logabsdet_jacobian

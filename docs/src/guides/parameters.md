@@ -1,6 +1,6 @@
 # Parameters and Coordinates
 
-`GWSourceParameters` provides dependency-free conversions between gravitational-wave
+`GWSourceParameters` provides lightweight conversions between gravitational-wave
 source parameters following bilby's names and conventions (`mass_1 ≥ mass_2`,
 `mass_ratio = mass_2 / mass_1 ≤ 1`).
 

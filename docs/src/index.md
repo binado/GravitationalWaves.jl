@@ -14,7 +14,7 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [LALWaveforms](api/lal-waveforms.md) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](api/surrogate-waveforms.md) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
 | [GWSeries](api/gw-series.md) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
-| [GWSourceParameters](api/gw-source-parameters.md) | Dependency-free source conventions, checked binaries, and mass, spin, and frame conversions | GPL-2.0-or-later |
+| [GWSourceParameters](api/gw-source-parameters.md) | Lightweight source conventions, checked binaries, and mass, spin, and frame conversions | GPL-2.0-or-later |
 | [GWDetectors](api/gw-detectors.md) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWNoise](api/gw-noise.md) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
 | [GWMatchedFiltering](api/gw-matched-filtering.md) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |

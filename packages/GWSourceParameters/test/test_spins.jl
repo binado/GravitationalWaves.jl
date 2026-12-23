@@ -141,14 +141,18 @@ end
     with(; changes...) = merge(angles, rest, values(changes))
 
     @testset "input angles are recovered from the output vectors" begin
-        for phi_jl in (0.3, 2.5, 4.0, 6.0), theta_jn in (0.05, 0.9, 2.6)
-            p = with(; phi_jl, theta_jn)
+        for T in (Float64, BigFloat), phi_jl in (0.3, 2.5, 4.0, 6.0), theta_jn in (
+                0.05,
+                0.9,
+                2.6,
+            )
+            p = map(T, with(; phi_jl, theta_jn))
             s = frame(p)
             mass = p.mass_1 + p.mass_2
             eta = p.mass_1 * p.mass_2 / mass^2
             v0 = cbrt(π * mass * GWSourceParameters.MTSUN_SI * p.f_ref)
             l_hat = [0.0, 0.0, 1.0]
-            azimuth_n = π / 2 - p.phase
+            azimuth_n = T(π) / 2 - p.phase
             n_hat = [
                 sin(s.iota) * cos(azimuth_n),
                 sin(s.iota) * sin(azimuth_n),

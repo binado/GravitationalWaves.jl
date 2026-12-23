@@ -7,11 +7,14 @@
 # Derivation (G = c = 1, unit vectors L̂ along the orbital angular momentum, Ĵ along the total
 # angular momentum and N̂ along the line of sight):
 #
-# 1. Angles, from Table E1 of Romero-Shaw et al. (arXiv:2006.00714). `tilt_i` is the angle
-#    between spin i and L̂, `phi_12` the azimuth of spin 2 minus that of spin 1 about L̂,
-#    `theta_jn` the angle between Ĵ and N̂, and `phi_jl` the azimuth of L̂ about Ĵ. The table
-#    does not give the origin of `phi_jl`. It was fixed by comparing numbers with LAL: N̂ is at
-#    azimuth π/2 about Ĵ.
+# 1. Angles, from Table E1 of Romero-Shaw et al. (arXiv:2006.00714), in the symbols of the
+#    `Symbolic` convention:
+#      - θᵢ (`tilt_i`) is the angle between spin i and L̂;
+#      - ϕ₁₂ (`phi_12`) is the azimuth of spin 2 minus that of spin 1 about L̂;
+#      - θ_JN (`theta_jn`) is the angle between Ĵ and N̂;
+#      - ϕ_JL (`phi_jl`) is the azimuth of L̂ about Ĵ.
+#    The table does not give the origin of ϕ_JL. It was fixed by comparing numbers with LAL: N̂
+#    is at azimuth π/2 about Ĵ.
 #
 # 2. Orbital angular momentum, from Kidder (gr-qc/9506022). For total mass M, reduced mass μ
 #    and symmetric mass ratio η, his nonspinning 1PN expression is
@@ -22,21 +25,20 @@
 #    and, as v² = M/r = v₀² at leading order inside the bracket,
 #        L = (μ M / v₀) [1 + (3/2 + η/6) v₀²].
 #
-# 3. Total angular momentum. In axes with L̂ along z and spin 1 at azimuth 0, the spins
-#    S_i = a_i m_i² have azimuths 0 and `phi_12`, and J = L + S₁ + S₂. This gives the azimuth
-#    ψ of J about L̂ and the angle β between Ĵ and L̂.
+# 3. Total angular momentum. In the orbital axes, with L̂ along z and spin 1 at azimuth 0, the
+#    spins 𝐒ᵢ = mᵢ² 𝛘ᵢ, with |𝛘ᵢ| = aᵢ, have azimuths 0 and ϕ₁₂, and 𝐉 = 𝐋 + 𝐒₁ + 𝐒₂. Call β and
+#    ψ the polar angle and azimuth of 𝐉 in these axes.
 #
-# 4. Line of sight. In axes with Ĵ along z,
-#        N̂ = (0, sin θ_JN, cos θ_JN),  L̂ = (sin β cos ϕ_JL, sin β sin ϕ_JL, cos β).
-#    The components of N̂ along L̂, along the part e₁ = (Ĵ - cos β L̂) / sin β of Ĵ normal to
-#    L̂, and along e₂ = L̂ × e₁ = (sin ϕ_JL, -cos ϕ_JL, 0) are
-#        N̂·L̂  = cos θ_JN cos β + sin θ_JN sin β sin ϕ_JL
-#        N̂·e₁ = cos θ_JN sin β - sin θ_JN cos β sin ϕ_JL
-#        N̂·e₂ = -sin θ_JN cos ϕ_JL.
-#    The first is cos(iota). The other two give the azimuth λ of N̂ about L̂, measured from Ĵ.
+# 4. Line of sight. In axes with Ĵ along z, N̂ has polar angle θ_JN and azimuth π/2, and L̂ has
+#    polar angle β and azimuth ϕ_JL. The orbital axes follow from two requirements:
+#      - R_y(β) R_z(π - ϕ_JL) takes L̂ to z: the first rotation brings L̂ to azimuth π, the
+#        second tips it by β onto z. It takes Ĵ to polar angle β and azimuth 0.
+#      - R_z(ψ) then takes Ĵ to its azimuth ψ, leaving L̂ on z.
+#    So N̂ has orbital components R_z(ψ) R_y(β) R_z(π - ϕ_JL) N̂_J.
 #
-# 5. Output frame. N̂ is at azimuth ψ + λ from spin 1 and must end up at π/2 - phase, so
-#    spin 1 is at azimuth π/2 - phase - ψ - λ and spin 2 is `phi_12` ahead of it.
+# 5. Output frame. It shares the z axis with the orbital axes and has N̂ at azimuth π/2 - ϕ_c,
+#    where ϕ_c is `phase`. With α the azimuth of N̂ in the orbital axes, all vectors turn by
+#    R_z(π/2 - ϕ_c - α), and ι is the polar angle of N̂.
 
 """
     is_aligned(a, tilt)
@@ -74,15 +76,59 @@ function aligned_spins_to_lal_frame(
 end
 
 """
-    _azimuth(x, y)
+    _azimuth(𝐯)
 
-Azimuth of the vector `(x, y)`, or zero with zero derivatives when the vector vanishes. The
-comparisons are strict for the reason given in [`is_aligned`](@ref).
+Azimuth of `𝐯`, or zero with zero derivatives when `𝐯` is along z. The comparisons are strict for
+the reason given in [`is_aligned`](@ref).
 """
-function _azimuth(x::Number, y::Number)
+function _azimuth(𝐯::SVector{3})
+    x, y, _ = 𝐯
     tiny = floatmin(Float64)
     vanishes = (abs(x) < tiny) & (abs(y) < tiny)
     return atan(ifelse(vanishes, zero(y), y), ifelse(vanishes, one(x), x))
+end
+
+"""
+    _polar_angle(𝐯)
+
+Angle between `𝐯` and the z axis. The transverse norm is a projection onto the azimuth of `𝐯`,
+which unlike `hypot` keeps derivatives finite when `𝐯` is along z.
+"""
+function _polar_angle(𝐯::SVector{3})
+    x, y, z = 𝐯
+    sinϕ, cosϕ = sincos(_azimuth(𝐯))
+    return atan(x * cosϕ + y * sinϕ, z)
+end
+
+"""
+    _direction(θ, ϕ)
+
+Unit vector with polar angle `θ` and azimuth `ϕ`.
+"""
+function _direction(θ::Number, ϕ::Number)
+    sinθ, cosθ = sincos(θ)
+    sinϕ, cosϕ = sincos(ϕ)
+    return SVector(sinθ * cosϕ, sinθ * sinϕ, cosθ)
+end
+
+"""
+    _Ry(θ)
+
+Rotation of vectors by `θ` about the y axis, taking z towards x.
+"""
+function _Ry(θ::Number)
+    s, c = sincos(θ)
+    return @SMatrix [c 0 s; 0 1 0; -s 0 c]
+end
+
+"""
+    _Rz(ϕ)
+
+Rotation of vectors by `ϕ` about the z axis, taking x towards y.
+"""
+function _Rz(ϕ::Number)
+    s, c = sincos(ϕ)
+    return @SMatrix [c -s 0; s c 0; 0 0 1]
 end
 
 """
@@ -101,62 +147,40 @@ The orbital angular momentum is the nonspinning 1PN expression at `v₀ = (π M 
 When N̂ is (anti-)parallel to L̂ its azimuth is undefined; the direction of Ĵ is used then.
 """
 function transform_precessing_initial_conditions(
-    theta_jn::Number,
-    phi_jl::Number,
-    tilt_1::Number,
-    tilt_2::Number,
-    phi_12::Number,
-    a_1::Number,
-    a_2::Number,
-    mass_1::Number,
-    mass_2::Number,
+    θ_JN::Number,
+    ϕ_JL::Number,
+    θ₁::Number,
+    θ₂::Number,
+    ϕ₁₂::Number,
+    a₁::Number,
+    a₂::Number,
+    m₁::Number,
+    m₂::Number,
     f_ref::Number,
-    phase::Number,
+    ϕ_c::Number,
 )
-    sin_tilt_1, cos_tilt_1 = sincos(tilt_1)
-    sin_tilt_2, cos_tilt_2 = sincos(tilt_2)
-    sin_phi_12, cos_phi_12 = sincos(phi_12)
-    sin_theta_jn, cos_theta_jn = sincos(theta_jn)
-    sin_phi_jl, cos_phi_jl = sincos(phi_jl)
+    # Dimensionless spins in the orbital axes.
+    𝛘₁ = a₁ * _direction(θ₁, zero(ϕ₁₂))
+    𝛘₂ = a₂ * _direction(θ₂, ϕ₁₂)
 
-    # Angular momenta in units of M² (steps 2 and 3).
-    mass = mass_1 + mass_2
-    eta = mass_1 * mass_2 / mass^2
-    v0 = cbrt(π * mass * MTSUN_SI * f_ref)
-    orbital = eta / v0 * (1 + (3 / 2 + eta / 6) * v0^2)
-    spin_1 = a_1 * (mass_1 / mass)^2
-    spin_2 = a_2 * (mass_2 / mass)^2
-    jx = spin_1 * sin_tilt_1 + spin_2 * sin_tilt_2 * cos_phi_12
-    jy = spin_2 * sin_tilt_2 * sin_phi_12
-    jz = orbital + spin_1 * cos_tilt_1 + spin_2 * cos_tilt_2
+    # Total angular momentum in units of M² (steps 2 and 3).
+    M = m₁ + m₂
+    η = m₁ * m₂ / M^2
+    v₀ = cbrt(π * M * MTSUN_SI * f_ref)
+    𝐋 = SVector(0, 0, η / v₀ * (1 + (3 / 2 + η / 6) * v₀^2))
+    𝐉 = 𝐋 + (m₁ / M)^2 * 𝛘₁ + (m₂ / M)^2 * 𝛘₂
+    β, ψ = _polar_angle(𝐉), _azimuth(𝐉)
 
-    # Norms of planar vectors are projections onto their own azimuth, which unlike `hypot`
-    # keeps derivatives finite when the vector vanishes.
-    azimuth_j = _azimuth(jx, jy)
-    j = sqrt(jx^2 + jy^2 + jz^2)
-    sin_beta = (jx * cos(azimuth_j) + jy * sin(azimuth_j)) / j
-    cos_beta = jz / j
+    # π in the type of the inputs: π / 2 alone would limit BigFloat inputs to Float64 precision.
+    π_T = oftype(ψ + ϕ_JL + ϕ_c, π)
 
-    # Line of sight relative to L̂ (step 4).
-    n_l = cos_theta_jn * cos_beta + sin_theta_jn * sin_beta * sin_phi_jl
-    n_1 = cos_theta_jn * sin_beta - sin_theta_jn * cos_beta * sin_phi_jl
-    n_2 = -sin_theta_jn * cos_phi_jl
-    azimuth_n = _azimuth(n_1, n_2)
-    iota = atan(n_1 * cos(azimuth_n) + n_2 * sin(azimuth_n), n_l)
+    # Line of sight, turned from the axes of 𝐉 to the orbital axes (step 4).
+    N̂ = _Rz(ψ) * _Ry(β) * _Rz(π_T - ϕ_JL) * _direction(θ_JN, π_T / 2)
+    ι, α = _polar_angle(N̂), _azimuth(N̂)
 
-    # Spins in the output frame (step 5).
-    azimuth_1 = π / 2 - phase - azimuth_j - azimuth_n
-    sin_azimuth_1, cos_azimuth_1 = sincos(azimuth_1)
-    sin_azimuth_2, cos_azimuth_2 = sincos(azimuth_1 + phi_12)
-    components = promote(
-        iota,
-        a_1 * sin_tilt_1 * cos_azimuth_1,
-        a_1 * sin_tilt_1 * sin_azimuth_1,
-        a_1 * cos_tilt_1,
-        a_2 * sin_tilt_2 * cos_azimuth_2,
-        a_2 * sin_tilt_2 * sin_azimuth_2,
-        a_2 * cos_tilt_2,
-    )
+    # Turn about L̂ until the line of sight is at azimuth π/2 - ϕ_c (step 5).
+    R = _Rz(π_T / 2 - ϕ_c - α)
+    components = promote(ι, (R * 𝛘₁)..., (R * 𝛘₂)...)
     return NamedTuple{(:iota, :s1x, :s1y, :s1z, :s2x, :s2y, :s2z)}(components)
 end
 

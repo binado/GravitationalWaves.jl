@@ -132,6 +132,65 @@ end
     end
 end
 
+@testitem "precessing frame geometry" setup = [Common, Setup_spins] begin
+    using LinearAlgebra: cross, dot, normalize
+
+    angles = (theta_jn = 0.9, phi_jl = 2.5, tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1)
+    rest = (a_1 = 0.6, a_2 = 0.4, mass_1 = 40.0, mass_2 = 25.0, f_ref = 30.0, phase = 2.1)
+    frame(p) = transform_precessing_initial_conditions(values(p)...)
+    with(; changes...) = merge(angles, rest, values(changes))
+
+    @testset "input angles are recovered from the output vectors" begin
+        for phi_jl in (0.3, 2.5, 4.0, 6.0), theta_jn in (0.05, 0.9, 2.6)
+            p = with(; phi_jl, theta_jn)
+            s = frame(p)
+            mass = p.mass_1 + p.mass_2
+            eta = p.mass_1 * p.mass_2 / mass^2
+            v0 = cbrt(π * mass * GWSourceParameters.MTSUN_SI * p.f_ref)
+            l_hat = [0.0, 0.0, 1.0]
+            azimuth_n = π / 2 - p.phase
+            n_hat = [
+                sin(s.iota) * cos(azimuth_n),
+                sin(s.iota) * sin(azimuth_n),
+                cos(s.iota),
+            ]
+            j_hat = normalize(
+                eta / v0 * (1 + (3 / 2 + eta / 6) * v0^2) * l_hat +
+                    (p.mass_1 / mass)^2 * [s.s1x, s.s1y, s.s1z] +
+                    (p.mass_2 / mass)^2 * [s.s2x, s.s2y, s.s2z],
+            )
+            @test acos(dot(j_hat, n_hat)) ≈ theta_jn
+            # Azimuth of L̂ about Ĵ, with N̂ at π/2.
+            y = normalize(n_hat - dot(n_hat, j_hat) * j_hat)
+            x = cross(y, j_hat)
+            @test mod2pi(atan(dot(l_hat, y), dot(l_hat, x))) ≈ phi_jl
+        end
+    end
+
+    @testset "derivatives are finite where an azimuth is undefined" begin
+        cases = (
+            with(; tilt_1 = 0.0, tilt_2 = 0.0),
+            with(; tilt_1 = Float64(π), tilt_2 = 0.0),
+            with(; a_1 = 0.0, a_2 = 0.0),
+            with(; theta_jn = 0.0, tilt_1 = 0.0, tilt_2 = 0.0),
+        )
+        for p in cases
+            jac = ForwardDiff.jacobian(collect(values(p))) do x
+                collect(values(transform_precessing_initial_conditions(x...)))
+            end
+            @test all(isfinite, jac)
+        end
+    end
+
+    @testset "number types" begin
+        s = frame(with())
+        s_big = frame(map(big, with()))
+        @test s_big isa NamedTuple{keys(s), NTuple{7, BigFloat}}
+        @test collect(values(s_big)) ≈ collect(values(s)) rtol = 1.0e-14
+        @test allequal(map(typeof, values(frame(map(Float32, with())))))
+    end
+end
+
 @testitem "alignment under dual numbers" setup = [Common, Setup_spins] begin
     using ForwardDiff: Dual, jacobian
     @testset "tests look at values, not partials" begin

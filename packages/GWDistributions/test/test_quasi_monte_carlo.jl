@@ -92,6 +92,21 @@ end
     @test cov(m1, m2) ≈ σ^2 / π atol = 2.0e-4
 end
 
+@testitem "QuasiMonteCarlo sample types" setup = [Common, Setup_quasi_monte_carlo] begin
+    pop = Population(;
+        flag = Bernoulli(0.2),
+        x = Normal(0.0f0, 1.0f0),
+        masses = OrderedUniformSourceMassPair(; low = 1.0f0, high = 2.0f0),
+    )
+    iid = rand(Xoshiro(1), pop, 8)
+    for alg in (SobolSample(), QuasiMonteCarlo.HaltonSample())
+        events = QuasiMonteCarlo.sample(Int32(8), pop, alg)
+        @test typeof(events) == typeof(iid)
+        @test length(events) == 8
+        @test all(isfinite, logpdf(pop, events))
+    end
+end
+
 @testitem "QuasiMonteCarlo prefix selection" setup = [Common, Setup_quasi_monte_carlo] begin
     pop = _qmc_population()
     full = QuasiMonteCarlo.sample(16, pop, SobolSample())

@@ -18,7 +18,9 @@ function _transform_block(law::Distribution, U::AbstractMatrix{<:Real})
         throw(DimensionMismatch(
             "unit_transform for $(typeof(law)) returned size $(size(block)), expected $(size(U))",
         ))
-    return block
+    # Match the sample storage used by Distributions.rand even when the cube is Float64.
+    T = law isa ContinuousDistribution ? float(eltype(law)) : eltype(law)
+    return convert(Matrix{T}, block)
 end
 
 """
@@ -42,7 +44,7 @@ function QuasiMonteCarlo.sample(
 )
     _check_count(alg, n)
     laws = values(GWDistributions._laws(pop))
-    U = QuasiMonteCarlo.sample(n, length(pop), alg)
+    U = QuasiMonteCarlo.sample(Int(n), length(pop), alg)
     dims = length.(laws)
     stops = cumsum(dims)
     rows = range.(stops .- dims .+ 1, stops)

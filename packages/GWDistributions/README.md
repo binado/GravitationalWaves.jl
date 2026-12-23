@@ -100,7 +100,7 @@ import QuasiMonteCarlo
 net = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample())
 ```
 
-The count must be positive, and a power of two for `SobolSample`. Built-in transforms cover univariate laws, multivariate normals and lognormals, products of univariate laws, and both ordered mass pairs. For another joint law, add a method that maps points of the unit hypercube, one per column, to a matrix of samples of the same size:
+The count must be positive, and a power of two for `SobolSample`. Built-in transforms cover univariate laws that implement `quantile`, products of those laws, multivariate normals and lognormals, and both ordered mass pairs. For another joint law, add a method that maps points of the unit hypercube, one per column, to a matrix of samples of the same size:
 
 ```julia
 function GWDistributions.unit_transform(law::MyLaw, U::AbstractMatrix{<:Real})

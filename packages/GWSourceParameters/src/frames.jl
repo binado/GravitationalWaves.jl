@@ -1,11 +1,49 @@
-# Spin frame transform from bilby's parameterisation (angles relative to J and N) to the LAL
-# source frame, as in `bilby_to_lalsimulation_spins` and
-# `XLALSimInspiralTransformPrecessingNewInitialConditions` (LALSimInspiral.c, GPL-2.0-or-later).
+# Spin-frame conversions.
 #
-# Written from the geometric definition, not transcribed: the sign and offset conventions
-# (azimuth of L̂ about Ĵ is `phi_jl - π/2`, N̂ at azimuth `π/2 - phase` about L̂) and the
-# 1PN |L| were fitted against the LAL library, and the LALWaveforms tests keep LAL as the
-# oracle for this function.
+# Provenance: `transform_precessing_initial_conditions` was derived from published definitions,
+# as set out below, by an AI model that did not open the LALSimulation source or the previous
+# implementation while writing it. Its training data may include LALSimulation. The conventions
+# that the sources do not give were fixed by comparing numbers: the output of the previous
+# implementation, run as a black box, and of LAL.
+#
+# Derivation (G = c = 1, unit vectors L̂ along the orbital angular momentum, Ĵ along the total
+# angular momentum and N̂ along the line of sight):
+#
+# 1. Angles, from Table E1 of Romero-Shaw et al. (arXiv:2006.00714), in the symbols of the
+#    `Symbolic` convention:
+#      - θᵢ (`tilt_i`) is the angle between spin i and L̂;
+#      - ϕ₁₂ (`phi_12`) is the azimuth of spin 2 minus that of spin 1 about L̂;
+#      - θ_JN (`theta_jn`) is the angle between Ĵ and N̂;
+#      - ϕ_JL (`phi_jl`) is the azimuth of L̂ about Ĵ.
+#    The table gives neither the sense of the two differences nor the origin of ϕ_JL. The senses
+#    above, and N̂ at azimuth π/2 about Ĵ, are conventions fixed numerically.
+#
+# 2. Orbital angular momentum, from Kidder (gr-qc/9506022). For total mass M, reduced mass μ
+#    and symmetric mass ratio η, his nonspinning 1PN expression is
+#        L = μ |x × v| [1 + (1 - 3η) v²/2 + (3 + η) M/r]                      (Eq. 2.9b).
+#    His 1PN equations of motion (nonspinning part of Eq. 4.5) give ω² = (M/r³) [1 - (3 - η) M/r] for a circular orbit. With
+#    v₀ = (M ω)^(1/3), M in seconds, and ω = π f_ref, half the GW angular frequency, this inverts to M/r = v₀² [1 + (1 - η/3) v₀²], so
+#        μ r² ω = (μ M / v₀) [1 - (2 - 2η/3) v₀²],
+#    and, as v² = M/r = v₀² at leading order inside the bracket,
+#        L = (μ M / v₀) [1 + (3/2 + η/6) v₀²].
+#
+# 3. Total angular momentum. In the orbital axes, with L̂ along z and spin 1 at azimuth 0, the
+#    spins 𝐒ᵢ = mᵢ² 𝛘ᵢ, with |𝛘ᵢ| = aᵢ, have azimuths 0 and ϕ₁₂, and 𝐉 = 𝐋 + 𝐒₁ + 𝐒₂. Call β and
+#    ψ the polar angle and azimuth of 𝐉 (Eq. 2.8) in these axes.
+#
+# 4. Line of sight. In axes with Ĵ along z, N̂ has polar angle θ_JN and azimuth π/2, and L̂ has
+#    polar angle β and azimuth ϕ_JL. The orbital axes follow from two requirements:
+#      - R_y(β) R_z(π - ϕ_JL) takes L̂ to z: the first rotation brings L̂ to azimuth π, the
+#        second tips it by β onto z. It takes Ĵ to polar angle β and azimuth 0.
+#      - R_z(ψ) then takes Ĵ to its azimuth ψ, leaving L̂ on z.
+#    So N̂ has orbital components R_z(ψ) R_y(β) R_z(π - ϕ_JL) N̂_J.
+#
+# 5. Output frame. It shares the z axis with the orbital axes and has N̂ at azimuth π/2 - ϕ_c,
+#    where ϕ_c is `phase`, another convention fixed numerically. With α the azimuth of N̂ in the orbital axes, all vectors turn by
+#    R_z(π/2 - ϕ_c - α), and ι is the polar angle of N̂.
+#
+# 6. When N̂ is (anti-)parallel to L̂, α is undefined. It is then taken as the limit from larger
+#    θ_JN if parallel, and from smaller θ_JN if anti-parallel: the azimuth of ±∂N̂/∂θ_JN.
 
 """
     is_aligned(a, tilt)
@@ -42,124 +80,148 @@ function aligned_spins_to_lal_frame(
     return (; iota = theta_jn, s1x = z, s1y = z, s1z, s2x = z, s2y = z, s2z)
 end
 
-_dot(a, b) = a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
-_cross(a, b) = (
-    a[2] * b[3] - a[3] * b[2],
-    a[3] * b[1] - a[1] * b[3],
-    a[1] * b[2] - a[2] * b[1],
-)
-_norm(a) = sqrt(_dot(a, a))
-_rotz(angle, v) = (
-    cos(angle) * v[1] - sin(angle) * v[2],
-    sin(angle) * v[1] + cos(angle) * v[2],
-    v[3],
-)
-_roty(angle, v) = (
-    cos(angle) * v[1] + sin(angle) * v[3],
-    v[2],
-    -sin(angle) * v[1] + cos(angle) * v[3],
-)
+"""
+    _azimuth(𝐯)
+
+Azimuth of `𝐯`, or zero with zero derivatives when `𝐯` is along z. The comparisons are strict for
+the reason given in [`is_aligned`](@ref).
+"""
+function _azimuth(𝐯::SVector{3})
+    x, y, _ = 𝐯
+    tiny = floatmin(Float64)
+    vanishes = (abs(x) < tiny) & (abs(y) < tiny)
+    return atan(ifelse(vanishes, zero(y), y), ifelse(vanishes, one(x), x))
+end
+
+"""
+    _polar_angle(𝐯)
+
+Angle between `𝐯` and the z axis. The transverse norm is a projection onto the azimuth of `𝐯`,
+which unlike `hypot` keeps derivatives finite when `𝐯` is along z.
+"""
+function _polar_angle(𝐯::SVector{3})
+    x, y, z = 𝐯
+    sinϕ, cosϕ = sincos(_azimuth(𝐯))
+    return atan(x * cosϕ + y * sinϕ, z)
+end
+
+"""
+    _line_of_sight_angles(N̂, ∂N̂) -> (ι, α)
+
+Polar angle and azimuth of the unit vector `N̂`. Within rounding of the z axis the azimuth of `N̂`
+is noise, so `α` is that of `∂N̂`, the direction in which `N̂` moves as `theta_jn` grows, reversed
+near the negative z axis (step 6). `ι` is measured along `α`, so that its derivative with respect
+to `theta_jn` stays correct there; it can leave `[0, π]` by rounding.
+"""
+function _line_of_sight_angles(N̂::SVector{3}, ∂N̂::SVector{3})
+    x, y, z = N̂
+    # N̂ comes out of three rotations, so "along z" means within a few ulps of 1.
+    tol = 16 * eps(one(x))
+    along_z = (abs(x) < tol) & (abs(y) < tol)
+    α = _azimuth(ifelse.(along_z, sign(z) .* ∂N̂, N̂))
+    sinα, cosα = sincos(α)
+    ρ = x * cosα + y * sinα
+    # Not `atan(ρ, z)`: rounding can make ρ slightly negative, which would give ι ≈ -π at z < 0.
+    ι = ifelse(z > 0, atan(ρ, z), oftype(ρ + z, π) - atan(ρ, -z))
+    return ι, α
+end
+
+"""
+    _direction(θ, ϕ)
+
+Unit vector with polar angle `θ` and azimuth `ϕ`.
+"""
+function _direction(θ::Number, ϕ::Number)
+    sinθ, cosθ = sincos(θ)
+    sinϕ, cosϕ = sincos(ϕ)
+    return SVector(sinθ * cosϕ, sinθ * sinϕ, cosθ)
+end
+
+"""
+    _Ry(θ)
+
+Rotation of vectors by `θ` about the y axis, taking z towards x.
+"""
+function _Ry(θ::Number)
+    s, c = sincos(θ)
+    return @SMatrix [c 0 s; 0 1 0; -s 0 c]
+end
+
+"""
+    _Rz(ϕ)
+
+Rotation of vectors by `ϕ` about the z axis, taking x towards y.
+"""
+function _Rz(ϕ::Number)
+    s, c = sincos(ϕ)
+    return @SMatrix [c -s 0; s c 0; 0 0 1]
+end
 
 """
     transform_precessing_initial_conditions(theta_jn, phi_jl, tilt_1, tilt_2, phi_12, a_1, a_2,
                                             mass_1, mass_2, f_ref, phase)
         -> (; iota, s1x, s1y, s1z, s2x, s2y, s2z)
 
-Pure-Julia equivalent of `XLALSimInspiralTransformPrecessingNewInitialConditions`. Masses are
-in solar masses and `f_ref` is the GW reference frequency in Hz; angles are in radians. The
-returned spins are dimensionless components in the LAL source frame, where L̂ is the z axis
-and the line of sight N̂ has inclination `iota` and azimuth `π/2 - phase`.
+Inclination and Cartesian spins of a precessing binary from its angles relative to the total
+angular momentum. The results agree with LAL's
+`XLALSimInspiralTransformPrecessingNewInitialConditions`. Masses are in solar masses and
+`f_ref` is the GW reference frequency in Hz; angles are in radians. The returned spins are
+dimensionless components in the LAL source frame, where L̂ is the z axis and the line of sight
+N̂ has inclination `iota` and azimuth `π/2 - phase`.
 
-The orbital angular momentum is the 1PN expression at `v₀ = (π M f_ref)^(1/3)`. When N̂ is
-(anti-)parallel to L̂ the azimuth reference is undefined; a fixed direction is used then.
+The orbital angular momentum is the nonspinning 1PN expression at `v₀ = (π M f_ref)^(1/3)`.
+`mass_1`, `mass_2` and `f_ref` must be positive and finite, or an `ArgumentError` is thrown.
+
+When N̂ is (anti-)parallel to L̂ its azimuth is undefined. The result is then the limit from
+larger `theta_jn` if parallel, and from smaller `theta_jn` if anti-parallel.
+
+Where Ĵ is parallel to L̂ (aligned or zero spins) the transform is not differentiable in the spin
+magnitudes and tilts: the derivatives are finite, but those with respect to `a_2` and `tilt_2`
+need not equal a one-sided derivative. [`spins_to_lal_frame`](@ref) takes the aligned path for
+exactly aligned spins.
 """
 function transform_precessing_initial_conditions(
-    theta_jn::Number,
-    phi_jl::Number,
-    tilt_1::Number,
-    tilt_2::Number,
-    phi_12::Number,
-    a_1::Number,
-    a_2::Number,
-    mass_1::Number,
-    mass_2::Number,
+    θ_JN::Number,
+    ϕ_JL::Number,
+    θ₁::Number,
+    θ₂::Number,
+    ϕ₁₂::Number,
+    a₁::Number,
+    a₂::Number,
+    m₁::Number,
+    m₂::Number,
     f_ref::Number,
-    phase::Number,
+    ϕ_c::Number,
 )
-    # Promote values rather than constructing a scalar type: traced real numbers
-    # need not subtype Real or support type-level floating-point construction.
-    exemplar = float(first(promote(
-        theta_jn,
-        phi_jl,
-        tilt_1,
-        tilt_2,
-        phi_12,
-        a_1,
-        a_2,
-        mass_1,
-        mass_2,
-        f_ref,
-        phase,
-    )))
-    zero_T = zero(exemplar)
-    one_T = one(exemplar)
-    pi_T = oftype(exemplar, π)
+    _require_positive("mass_1", m₁)
+    _require_positive("mass_2", m₂)
+    _require_positive("f_ref", f_ref)
 
-    # Starting frame: L̂ along z, spin 1 in the x-z plane, spin 2 at azimuth phi_12 from it.
-    s1hat = (sin(tilt_1), zero_T, cos(tilt_1))
-    s2hat = (sin(tilt_2) * cos(phi_12), sin(tilt_2) * sin(phi_12), cos(tilt_2))
+    # Dimensionless spins in the orbital axes.
+    𝛘₁ = a₁ * _direction(θ₁, zero(ϕ₁₂))
+    𝛘₂ = a₂ * _direction(θ₂, ϕ₁₂)
 
-    total = mass_1 + mass_2
-    eta = mass_1 * mass_2 / (total * total)
-    v0 = cbrt(total * MTSUN_SI * π * f_ref)
-    l_mag = total * total * eta / v0 * (1 + v0 * v0 * (oftype(exemplar, 3) / 2 + eta / 6))
+    # Total angular momentum in units of M² (steps 2 and 3).
+    M = m₁ + m₂
+    η = m₁ * m₂ / M^2
+    v₀ = cbrt(π * M * MTSUN_SI * f_ref)
+    𝐋 = SVector(0, 0, η / v₀ * (1 + (3 / 2 + η / 6) * v₀^2))
+    𝐉 = 𝐋 + (m₁ / M)^2 * 𝛘₁ + (m₂ / M)^2 * 𝛘₂
+    β, ψ = _polar_angle(𝐉), _azimuth(𝐉)
 
-    j = (
-        mass_1^2 * a_1 * s1hat[1] + mass_2^2 * a_2 * s2hat[1],
-        mass_1^2 * a_1 * s1hat[2] + mass_2^2 * a_2 * s2hat[2],
-        l_mag + mass_1^2 * a_1 * s1hat[3] + mass_2^2 * a_2 * s2hat[3],
-    )
-    j_norm = _norm(j)
-    theta_0 = acos(j[3] / j_norm)
-    phi_0 = atan(j[2], j[1])
+    # π in the type of the inputs: π / 2 alone would limit BigFloat inputs to Float64 precision.
+    π_T = oftype(ψ + ϕ_JL + ϕ_c, π)
 
-    # J frame: Ĵ along z and N̂ in the x-z plane; L̂ sits at azimuth `phi_jl - π/2` on its cone.
-    to_j(v) = _rotz(phi_jl - pi_T / 2 - pi_T, _roty(-theta_0, _rotz(-phi_0, v)))
-    l_hat = to_j((zero_T, zero_T, one_T))
-    s1_j = to_j(s1hat)
-    s2_j = to_j(s2hat)
-    n_hat = (sin(theta_jn), zero_T, cos(theta_jn))
+    # Line of sight, turned from the axes of 𝐉 to the orbital axes (step 4).
+    Q = _Rz(ψ) * _Ry(β) * _Rz(π_T - ϕ_JL)
+    N̂ = Q * _direction(θ_JN, π_T / 2)
+    ∂N̂ = Q * _direction(θ_JN + π_T / 2, π_T / 2)
+    ι, α = _line_of_sight_angles(N̂, ∂N̂)
 
-    iota = atan(_norm(_cross(n_hat, l_hat)), _dot(n_hat, l_hat))
-
-    # LAL source frame: z = L̂, with N̂'s projection at azimuth π/2 - phase.
-    n_perp = n_hat .- _dot(n_hat, l_hat) .* l_hat
-    n_perp_sq = _dot(n_perp, n_perp)
-    use_projection = sqrt(n_perp_sq) > 4 * eps(one_T)
-    # Select safe radicands before sqrt/division. The unused projection can be
-    # zero, and the unused fallback can be singular when L is parallel to y.
-    n_perp_norm = sqrt(ifelse(use_projection, n_perp_sq, one_T))
-    y_cross = _cross((zero_T, one_T, zero_T), l_hat)
-    y_cross_norm = sqrt(ifelse(use_projection, one_T, _dot(y_cross, y_cross)))
-    n_perp_hat = map(n_perp, y_cross) do n, y
-        ifelse(use_projection, n / n_perp_norm, y / y_cross_norm)
-    end
-    azimuth = pi_T / 2 - phase
-    x_hat = cos(azimuth) .* n_perp_hat .- sin(azimuth) .* _cross(l_hat, n_perp_hat)
-    y_hat = _cross(l_hat, x_hat)
-
-    components(s, a) = (a * _dot(s, x_hat), a * _dot(s, y_hat), a * _dot(s, l_hat))
-    s1 = components(s1_j, a_1)
-    s2 = components(s2_j, a_2)
-    return (;
-        iota,
-        s1x = s1[1],
-        s1y = s1[2],
-        s1z = s1[3],
-        s2x = s2[1],
-        s2y = s2[2],
-        s2z = s2[3],
-    )
+    # Turn about L̂ until the line of sight is at azimuth π/2 - ϕ_c (step 5).
+    R = _Rz(π_T / 2 - ϕ_c - α)
+    components = promote(ι, (R * 𝛘₁)..., (R * 𝛘₂)...)
+    return NamedTuple{(:iota, :s1x, :s1y, :s1z, :s2x, :s2y, :s2z)}(components)
 end
 
 """
@@ -169,6 +231,10 @@ bilby's `bilby_to_lalsimulation_spins` for a parameter `NamedTuple` with detecto
 `mass_1`, `mass_2` (solar masses), `theta_jn`, `phase`, and optional (default 0) `a_1`, `a_2`,
 `tilt_1`, `tilt_2`, `phi_12`, `phi_jl`. Aligned spins select the exact aligned result; otherwise
 [`transform_precessing_initial_conditions`](@ref) is used.
+
+When both spins are aligned or zero, the derivatives of `iota` and of the in-plane components
+with respect to the tilts, and to a zero magnitude, are zero, unlike the one-sided derivatives.
+No joint gradient exists there.
 """
 function spins_to_lal_frame(p::NamedTuple, f_ref::Number)
     a_1, a_2 = get(p, :a_1, 0.0), get(p, :a_2, 0.0)

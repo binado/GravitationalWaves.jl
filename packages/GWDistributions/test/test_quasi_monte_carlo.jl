@@ -25,7 +25,8 @@ using TestItems
 end
 
 @testitem "QuasiMonteCarlo extension loading" setup = [Common] begin
-    # Fresh processes exclude the optional import from this test session.
+    # Fresh processes, because this test session already imports QuasiMonteCarlo. Hubble also
+    # loads it indirectly, so the extension can be active before the import.
     core = """
     using GWDistributions, Distributions, Random
     extension() = Base.get_extension(GWDistributions, :GWDistributionsQuasiMonteCarloExt)
@@ -34,12 +35,10 @@ end
         inclination = UniformCosine(),
     )
     """
-    absent = """
-    @assert extension() === nothing
+    draw_and_score = """
     events = rand(Xoshiro(1), pop, 8)
     @assert length(events) == 8
     @assert all(isfinite, logpdf(pop, events))
-    @assert isempty(methods(unit_transform))
     """
     active = """
     @assert extension() !== nothing
@@ -47,7 +46,7 @@ end
     @assert typeof(net) == typeof(rand(pop, 8))
     """
     qmc = "import QuasiMonteCarlo\n"
-    for script in (core * absent, core * absent * qmc * active, qmc * core * active)
+    for script in (core * draw_and_score, core * qmc * active, qmc * core * active)
         cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(dirname(Base.active_project())) -e $script`
         @test success(pipeline(cmd; stdout = stdout, stderr = stderr))
     end

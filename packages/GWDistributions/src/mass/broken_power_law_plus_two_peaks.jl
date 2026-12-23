@@ -471,12 +471,7 @@ end
 
 function _rand_q_power(rng::AbstractRNG, βq::Real, q_low::Real)
     q_low < 1 || return one(q_low)
-    u = rand(rng)
-    a = βq + 1
-    if abs(a) <= _SQRT_EPS_FLOAT64
-        return q_low * exp(u * log(1 / q_low))
-    end
-    return (q_low^a + u * (1 - q_low^a))^(1 / a)
+    return _power_quantile(rand(rng), q_low, one(q_low), βq)
 end
 
 function _rand_q(rng::AbstractRNG, d::DefaultBBHMassPair, m1::Real)

@@ -6,13 +6,13 @@
 ## Redshift and time-delay distributions
 
 A single `params` NamedTuple supplies both Hubble keys (`H₀`, `Ωₘ`, optional `w0`, `wa`)
-and rate parameters (`γ`, `κ`, `z_peak`, optional `local_merger_rate`, `xi_0`, `xi_n`):
+and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`, `xi_0`, `xi_n`):
 
 ```@example populations
 using Distributions, GWDistributions
 import Hubble
 
-params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, local_merger_rate = 17.0)
+params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
 d = madau_dickinson_redshift_distribution(; params)
 
 td = madau_dickinson_time_delayed_redshift_distribution(;
@@ -36,10 +36,10 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 | Fields | Unit of a plain number |
 | --- | --- |
 | `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
-| `local_merger_rate` in `params`, `R₀` of `MadauDickinsonSourceFrame` | Gpc⁻³ yr⁻¹ |
+| `R₀` in `params` and of `MadauDickinsonSourceFrame` | Gpc⁻³ yr⁻¹ |
 | `m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
 | `m2_low`, `δm2` of `DefaultBBHMassPair` | solar mass |
-| `mass_mean`, `mass_sigma` of `OrderedGaussianMassPair` | solar mass |
+| `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
 | `low`, `high` of `OrderedUniformSourceMassPair` | solar mass |
 | `low`, `high` of `PowerLawDelay` | Gyr |
 
@@ -49,7 +49,7 @@ The model below is the delayed model above, with units:
 using DynamicQuantities: @us_str
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, local_merger_rate = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
+    z_peak = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 tdu = madau_dickinson_time_delayed_redshift_distribution(;
     params = params_u,
     time_delay_distribution = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"),
@@ -62,8 +62,8 @@ Masses work the same way:
 
 ```@example populations
 Msun = us"Constants.M_sun"
-bns = OrderedGaussianMassPair(; mass_mean = 1.33, mass_sigma = 0.09)
-bns_u = OrderedGaussianMassPair(; mass_mean = 1.33Msun, mass_sigma = 0.09Msun)
+bns = OrderedGaussianMassPair(; μ = 1.33, σ = 0.09)
+bns_u = OrderedGaussianMassPair(; μ = 1.33Msun, σ = 0.09Msun)
 
 (; plain = logpdf(bns, (1.4, 1.3)), quantity = logpdf(bns_u, (1.4, 1.3)))
 ```

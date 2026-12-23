@@ -150,7 +150,7 @@ Random.rand(rng::AbstractRNG, d::RedshiftDistribution) = rand(rng, d.dist)
 Source-frame merger rate `ψ(z)` evaluated pointwise at the hyperparameters `d` was built
 with (not interpolated from the grid). For a time-delayed distribution this is the delayed
 rate. For the Madau–Dickinson models it is a plain number in Gpc⁻³ yr⁻¹, including when
-`local_merger_rate` is a quantity.
+`R₀` is a quantity.
 """
 merger_rate(d::RedshiftDistribution, z::Real) = d.merger_rate_fn(z, d.params)
 
@@ -163,7 +163,7 @@ _source_frame(f) = f
 
 The supplied source-frame rate shape `ψ(z)` evaluated with `params` (the formation rate
 for a time-delayed distribution). For the Madau–Dickinson models it is a plain number in
-Gpc⁻³ yr⁻¹, and its amplitude is the `local_merger_rate` of the `params` given here, which
+Gpc⁻³ yr⁻¹, and its amplitude is the `R₀` of the `params` given here, which
 can be a quantity.
 """
 source_frame_distribution(d::RedshiftDistribution, z::Real, params) = _source_frame(
@@ -172,9 +172,6 @@ source_frame_distribution(d::RedshiftDistribution, z::Real, params) = _source_fr
 
 """Redshift grid the table was built on (the interpolant abscissa)."""
 redshift_grid(d::RedshiftDistribution) = d.dist.x
-
-"""Number of grid nodes."""
-n_grid(d::RedshiftDistribution) = length(d.dist.x)
 
 """
     total_merger_rate(d) -> Real

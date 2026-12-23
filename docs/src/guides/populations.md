@@ -29,6 +29,146 @@ td = madau_dickinson_time_delayed_redshift_distribution(;
 
 All distributions use fixed-order Gauss–Legendre quadrature so ForwardDiff duals propagate.
 
+## Population
+
+A `Population` combines independent laws under names. Any univariate or multivariate distribution works as an entry:
+
+```@example populations
+using Random
+
+rng = Xoshiro(42)
+pop = Population(;
+    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+    inclination = UniformCosine(),
+)
+
+(; entries = keys(pop), columns = colnames(pop), coordinates = length(pop))
+```
+
+A univariate entry gives one column with its own name. A joint entry `k` of dimension `d` gives the columns `k_1` through `k_d`, here the larger and the smaller mass.
+
+Index with a name to get a law, or with a tuple of names to get a smaller population. `merge` joins populations that share no entry:
+
+```@example populations
+masses = pop[(:source_frame_mass,)]
+angles = pop[(:inclination,)]
+
+(; law = pop[:inclination], merged = colnames(merge(masses, angles)))
+```
+
+### Drawing events
+
+`rand(rng, pop)` draws one event as a flat named tuple:
+
+```@example populations
+row = rand(rng, pop)
+```
+
+`rand(rng, pop, n)` draws `n` independent events as a `StructVector` from [StructArrays.jl](https://github.com/JuliaArrays/StructArrays.jl). It is a vector of events that stores each field as a column. Both forms use the default generator when `rng` is omitted.
+
+```@example populations
+using StructArrays
+
+events = rand(rng, pop, 1024)
+
+(; count = length(events), fields = propertynames(events), first_event = events[1])
+```
+
+`length(events)` is the number of events, not of columns. Read one column as a property, or get all of them as a named tuple of vectors, for code that works on columns, with `StructArrays.components`:
+
+```@example populations
+columns = StructArrays.components(events)
+
+(; one = events.source_frame_mass_1 === columns.source_frame_mass_1, all = keys(columns))
+```
+
+### Scoring events
+
+`logpdf` gives one log density per event, summed over the entries. A joint entry is scored with its joint density. Columns that the population does not have are ignored, so a selection scores part of each event:
+
+```@example populations
+total = logpdf(pop, events)
+mass_only = logpdf(masses, events)
+
+(; count = length(total), splits = total ≈ mass_only .+ logpdf(angles, events))
+```
+
+A named tuple of vectors and a single event are also accepted. The single event gives a number:
+
+```@example populations
+(; from_columns = logpdf(pop, columns) == total, from_row = logpdf(pop, events[1]))
+```
+
+A missing column throws an `ArgumentError`.
+
+### Sky position, orientation and redshift
+
+`extrinsic(z)` is the population of a redshift distribution `z` with isotropic sky positions and orientations, in radians. Merge it with the intrinsic parameters. It has no inclination, so that entry comes from the other population:
+
+```@example populations
+full = merge(pop, extrinsic(d))
+catalogue = rand(rng, full, 1024)
+
+(; columns = colnames(full), finite = all(isfinite, logpdf(full, catalogue)))
+```
+
+Distances are not included. Compute them from `catalogue.redshift` with Hubble and `distance_ratio`, as in the first example.
+
+### Quasi-Monte Carlo draws
+
+Import [QuasiMonteCarlo.jl](https://github.com/SciML/QuasiMonteCarlo.jl) to draw low-discrepancy events. The result has the same type and columns as `rand(pop, n)`:
+
+```@example populations
+import QuasiMonteCarlo
+
+net = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample())
+
+(; same_type = typeof(net) == typeof(catalogue), finite = all(isfinite, logpdf(full, net)))
+```
+
+The number of events must be positive, and a power of two for `SobolSample`. The points of a net are not independent. Scramble the net with a seeded generator for reproducible randomized draws:
+
+```@example populations
+scramble = QuasiMonteCarlo.OwenScramble(; base = 2, rng = Xoshiro(1))
+scrambled = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample(; R = scramble))
+
+(; iid = mean(catalogue.source_frame_mass_1), qmc = mean(scrambled.source_frame_mass_1), exact = 2.0)
+```
+
+### Custom joint laws
+
+Univariate laws, multivariate normals and lognormals, products of univariate laws and both ordered mass pairs support quasi-Monte Carlo draws. A custom joint law needs a `GWDistributions.unit_transform` method, which maps points of the unit hypercube to samples. Its input has one row per dimension and one column per event, and its output must have the same size.
+
+This law is uniform on a disk:
+
+```@example populations
+struct UniformDisk <: ContinuousMultivariateDistribution
+    radius::Float64
+end
+
+Base.length(::UniformDisk) = 2
+Distributions.insupport(d::UniformDisk, x::AbstractVector) = hypot(x...) <= d.radius
+Distributions._logpdf(d::UniformDisk, x::AbstractVector) =
+    insupport(d, x) ? -log(π * d.radius^2) : -Inf
+
+function GWDistributions.unit_transform(d::UniformDisk, U::AbstractMatrix{<:Real})
+    r = d.radius .* sqrt.(U[1, :])
+    φ = 2π .* U[2, :]
+    return stack((r .* cos.(φ), r .* sin.(φ)); dims = 1)
+end
+
+# `rand` needs its own method. This one reuses the transform.
+Distributions._rand!(rng::AbstractRNG, d::UniformDisk, x::AbstractVector{<:Real}) =
+    copyto!(x, unit_transform(d, rand(rng, 2, 1)))
+
+disk = Population(; spin = UniformDisk(0.9))
+disk_net = QuasiMonteCarlo.sample(256, disk, QuasiMonteCarlo.SobolSample())
+
+(; columns = colnames(disk), iid = rand(rng, disk), finite = all(isfinite, logpdf(disk, disk_net)))
+```
+
+A joint law without a `unit_transform` method still works with `rand` and `logpdf`. Quasi-Monte Carlo draws from it throw a `MethodError`.
+
 ## Units
 
 The fields below accept a plain number or a [DynamicQuantities.jl](https://github.com/JuliaPhysics/DynamicQuantities.jl) quantity in any unit with the same dimensions. Quantities are converted at construction, plain numbers and quantities can be mixed, and wrong dimensions throw a `DimensionError`.

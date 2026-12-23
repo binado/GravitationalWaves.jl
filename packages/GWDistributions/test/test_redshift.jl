@@ -22,7 +22,8 @@ end
 end
 
 @testitem "RedshiftDistribution table" setup = [Common, Setup_redshift] begin
-    d = madau_dickinson_redshift_distribution(;
+    d = @inferred RedshiftDistribution(
+        MadauDickinson();
         params = _RS_PARAMS,
         maximum_redshift = 2.0,
         n_grid = 101,
@@ -55,19 +56,12 @@ end
     @test quad ≈ total_merger_rate(d) rtol = 1.0e-4
 
     @test merger_rate(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
-    @test source_frame_distribution(d, 1.3, _RS_PARAMS) == merger_rate(d, 1.3)
-    @test d isa MadauDickinsonRedshiftDistribution
-    same = @inferred MadauDickinsonRedshiftDistribution(;
-        params = _RS_PARAMS,
-        maximum_redshift = 2.0,
-        n_grid = 101,
+    @test source_frame_density(d, 1.3, _RS_PARAMS) == merger_rate(d, 1.3)
+    @test d isa RedshiftDistribution{MadauDickinson}
+    @test_throws "R₀" RedshiftDistribution(
+        MadauDickinson();
+        params = merge(_RS_PARAMS, (; local_merger_rate = 17.0)),
     )
-    @test typeof(same) === typeof(d)
-    @test normalizer(same) == normalizer(d)
-    @test_throws "R₀" madau_dickinson_redshift_distribution(; params = merge(
-        _RS_PARAMS,
-        (; local_merger_rate = 17.0),
-    ))
 
     # Support behaviour.
     @test isfinite(logpdf(d, 0.5))
@@ -79,7 +73,8 @@ end
 end
 
 @testitem "distance_ratio" setup = [Common, Setup_redshift] begin
-    build(params) = madau_dickinson_redshift_distribution(;
+    build(params) = RedshiftDistribution(
+        MadauDickinson();
         params,
         maximum_redshift = 2.0,
         n_grid = 11,
@@ -96,7 +91,8 @@ end
 
 @testitem "RedshiftDistribution with w0waCDM" setup = [Common, Setup_redshift] begin
     p = merge(_RS_PARAMS, (w0 = -0.9, wa = 0.1))
-    d = madau_dickinson_redshift_distribution(;
+    d = RedshiftDistribution(
+        MadauDickinson();
         params = p,
         maximum_redshift = 2.0,
         n_grid = 51,
@@ -108,7 +104,8 @@ end
 @testitem "RedshiftDistribution preserves AD" setup = [Common, Setup_redshift] begin
     f = Ωₘ -> begin
         p = (H₀ = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
-        d = madau_dickinson_redshift_distribution(;
+        d = RedshiftDistribution(
+            MadauDickinson();
             params = p,
             maximum_redshift = 2.0,
             n_grid = 51,
@@ -120,7 +117,8 @@ end
 
     h = γ -> begin
         p = merge(_RS_PARAMS, (γ = γ,))
-        d = madau_dickinson_redshift_distribution(;
+        d = RedshiftDistribution(
+            MadauDickinson();
             params = p,
             maximum_redshift = 2.0,
             n_grid = 51,
@@ -131,7 +129,8 @@ end
     grad = ForwardDiff.gradient(
         v -> begin
             p = merge(_RS_PARAMS, (Ωₘ = v[1], γ = v[2]))
-            d = madau_dickinson_redshift_distribution(;
+            d = RedshiftDistribution(
+                MadauDickinson();
                 params = p,
                 maximum_redshift = 2.0,
                 n_grid = 51,
@@ -143,89 +142,24 @@ end
     @test all(isfinite, grad)
 end
 
-@testitem "MadauDickinsonSourceFrame is events per second per cubic megaparsec" setup = [
-    Common,
-    Setup_redshift,
-] begin
-    γ, κ, z_peak, R₀ = 2.7, 3.0, 2.0, 17.0
-    @test madau_dickinson_source_frame_distribution(0.0; γ, κ, z_peak) == 1.0
+@testitem "MadauDickinson density" setup = [Common, Setup_redshift] begin
+    model = MadauDickinson()
+    @test model isa AbstractSourceFrameDensity
+    @test source_frame_density(model, 0.0, _RS_PARAMS) ≈ _RS_PARAMS.R₀
     for z in (0.0, 0.4, 1.7, 3.0)
-        shape = madau_dickinson_source_frame_distribution(z; γ, κ, z_peak)
-        @test shape == madau_dickinson_rate(z, γ, κ, z_peak, 1.0)
-        @test shape ≈
-            (1 + (1 + z_peak)^(-(γ + κ))) *
-                (1 + z)^γ /
-                (1 + ((1 + z) / (1 + z_peak))^(γ + κ))
+        @test source_frame_density(model, z, _RS_PARAMS) ==
+            madau_dickinson_rate(
+                z,
+                _RS_PARAMS.γ,
+                _RS_PARAMS.κ,
+                _RS_PARAMS.z_peak,
+                _RS_PARAMS.R₀,
+            )
     end
-
-    sf = MadauDickinsonSourceFrame(; γ, κ, z_peak, R₀)
-    @test sf isa AbstractSourceFrame
-    @test source_frame_distribution(sf, 0.0) ≈ 1.0e-9 * R₀ / JULIAN_YEAR_SEC
-    @test source_frame_distribution(sf, 1.2) ≈
-        (1.0e-9 * R₀ / JULIAN_YEAR_SEC) *
-            madau_dickinson_source_frame_distribution(1.2; γ, κ, z_peak)
-    sf2 = MadauDickinsonSourceFrame(; γ, κ, z_peak, R₀ = 2 * R₀)
-    @test source_frame_distribution(sf2, 1.2) ≈ 2 * source_frame_distribution(sf, 1.2)
 
     g = ForwardDiff.derivative(
-        zp -> source_frame_distribution(
-            MadauDickinsonSourceFrame(; γ, κ, z_peak = zp, R₀),
-            1.0,
-        ),
-        z_peak,
+        zp -> source_frame_density(model, 1.0, merge(_RS_PARAMS, (; z_peak = zp))),
+        _RS_PARAMS.z_peak,
     )
     @test isfinite(g) && g != 0.0
-end
-
-@testitem "RedshiftInterpolatedDistribution uses the supplied volume" setup = [
-    Common,
-    Setup_redshift,
-] begin
-    sf = MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
-    z = [0.0, 0.5, 1.0, 2.0]
-    # Not a cosmological volume element. The constructor must use this array as given.
-    volume = [0.0, 4.0, 8.0, 3.0]
-    d = RedshiftInterpolatedDistribution(sf, volume, z)
-    y = volume .* source_frame_distribution.(Ref(sf), z) ./ (1 .+ z)
-    @test d.dist.x === z
-    @test d.dist.y ≈ y rtol = 0 atol = 0
-    @test normalizer(d) ≈ GWDistributions._trapz(y, z)
-    @test_throws DimensionMismatch RedshiftInterpolatedDistribution(sf, volume, z[1:3])
-
-    @test isfinite(logpdf(d, 0.5))
-    @test logpdf(d, -0.1) == -Inf
-    @test cdf(d, quantile(d, 0.3)) ≈ 0.3 atol = 1.0e-12
-    @test all(s -> insupport(d, s), rand(MersenneTwister(7), d, 20))
-
-    # Same grid and volume as RedshiftDistribution: the probability density matches, and
-    # the normalizer is that distribution's total merger rate in events/sec.
-    c = cosmology(_RS_PARAMS)
-    zgrid = collect(range(0.0, 2.0; length = 51))
-    dvc = @. 4π * comoving_volume_element(c, zgrid)
-    tabulated = RedshiftInterpolatedDistribution(sf, dvc, zgrid)
-    rebuilt = madau_dickinson_redshift_distribution(;
-        params = _RS_PARAMS,
-        maximum_redshift = 2.0,
-        n_grid = 51,
-    )
-    scale = 1.0e-9 / JULIAN_YEAR_SEC
-    @test tabulated.dist.y ≈ rebuilt.dist.y .* scale rtol = 1.0e-12
-    @test normalizer(tabulated) ≈ total_merger_rate(rebuilt) rtol = 1.0e-12
-    @test logpdf(tabulated, 0.8) ≈ logpdf(rebuilt, 0.8) rtol = 1.0e-10
-
-    # R₀ stays a dual through the table. A Float64 truncation would zero this derivative.
-    rate(R₀) = normalizer(RedshiftInterpolatedDistribution(
-        MadauDickinsonSourceFrame(; γ = 2.7, κ = 3.0, z_peak = 2.0, R₀),
-        [0.0, 1.0e8, 2.0e8],
-        [0.0, 1.0, 2.0],
-    ))
-    @test ForwardDiff.derivative(rate, 17.0) ≈ rate(17.0) / 17.0 rtol = 1.0e-10
-
-    density(γ) = begin
-        frame = MadauDickinsonSourceFrame(; γ, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
-        nodes = collect(range(0.0, 2.0; length = 11))
-        column = collect(range(0.0, 1.0e9; length = 11))
-        return logpdf(RedshiftInterpolatedDistribution(frame, column, nodes), 0.7)
-    end
-    @test isfinite(ForwardDiff.derivative(density, 2.7))
 end

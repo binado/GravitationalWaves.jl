@@ -48,7 +48,7 @@ end
         spin = UniformAlignedSpin(),
         inclination = UniformCosine(),
     )
-    sky = extrinsic(madau_dickinson_redshift_distribution(; params))
+    sky = extrinsic(RedshiftDistribution(MadauDickinson(); params))
     pop = merge(intrinsic, sky)
     names = (
         :source_frame_mass_1,

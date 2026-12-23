@@ -8,8 +8,14 @@ using TestItems
     using GWSourceParameters: PrecessingSpins
 
     const SURROGATE = SurrogateWaveforms.load_surrogate(:NRSur7dq4)
-    const GENERATOR = SurrogateWaveforms.PrecessingGenerator(SURROGATE; f_ref = 25.0)
-    const AT_START = SurrogateWaveforms.PrecessingGenerator(SURROGATE; f_ref = 0.0)
+    const GENERATOR = SurrogateWaveforms.PrecessingGenerator(
+        SURROGATE;
+        reference_frequency = 25.0,
+    )
+    const AT_START = SurrogateWaveforms.PrecessingGenerator(
+        SURROGATE;
+        reference_frequency = 0.0,
+    )
     const DT = 1 / 2048
     const ALIGNED = (;
         mass_1 = 40.0,
@@ -97,7 +103,7 @@ end
 ] begin
     cases = default_cases()
     # Every case has unequal masses, so a reversed ratio fails here.
-    @testset "$id, f_ref = $(g.f_ref)" for (id, g) in (
+    @testset "$id, reference_frequency = $(g.reference_frequency)" for (id, g) in (
             ("bbh_unequal", GENERATOR),
             ("bbh_aligned", GENERATOR),
             ("bbh_aligned", AT_START),
@@ -106,7 +112,7 @@ end
             ("bbh_precessing", GENERATOR),
         )
         cartesian = AbstractWaveformsTests.surrogate_parameters(cases[id])
-        params = bilby_parameters(cartesian, g.f_ref)
+        params = bilby_parameters(cartesian, g.reference_frequency)
         p = waveform_parameters(g, params).values
         @test p.mass_ratio ≈ cartesian.mass_ratio
         @test p.mass_ratio > 1
@@ -171,7 +177,11 @@ end
     @testset "precession without a reference frequency" begin
         for p in (PRECESSING, CBCParameters(PRECESSING))
             @test_throws ArgumentError waveform_parameters(AT_START, p)
-            @test_throws "f_ref" SurrogateWaveforms.spherical_modes(p, AT_START; dt = DT)
+            @test_throws "reference_frequency" SurrogateWaveforms.spherical_modes(
+                p,
+                AT_START;
+                dt = DT,
+            )
         end
     end
 
@@ -193,10 +203,42 @@ end
     end
 end
 
+@testitem "named constructors" setup = [Common, CartesianReference, Setup_parameters] begin
+    using AbstractWaveforms: approximant, minimum_frequency, reference_frequency
+    models = ((:NRSur7dq4, NRSur7dq4, 4), (:NRSur7dq4v2, NRSur7dq4v2, 5))
+    @testset "$name" for (name, constructor, ell_max) in models
+        g = constructor(; reference_frequency = 25.0)
+        @test g isa constructor
+        @test approximant(g) == String(name)
+        @test (g.ell_max, g.reference_frequency, g.minimum_frequency, g.extrapolate) ==
+            (ell_max, 25.0, 0.0, false)
+        path = SurrogateWaveforms.data_path(name)
+        custom = constructor(;
+            path,
+            reference_frequency = 30.0,
+            minimum_frequency = 28.0,
+            ell_max = 2,
+            extrapolate = true,
+        )
+        @test (custom.ell_max, custom.extrapolate) == (2, true)
+        @test (reference_frequency(custom), minimum_frequency(custom)) == (30.0, 28.0)
+        shared = SurrogateWaveforms.PrecessingGenerator(
+            SurrogateWaveforms.load_surrogate(name);
+            reference_frequency = 25.0,
+        )
+        @test hphc(ALIGNED, g; dt = DT) == hphc(ALIGNED, shared; dt = DT)
+        @test_throws UndefKeywordError constructor()
+    end
+    # The data of one model must not be read with the fit parameters of the other.
+    v1, v2 = SurrogateWaveforms.data_path.((:NRSur7dq4, :NRSur7dq4v2))
+    @test_throws "NRSur7dq4v2" NRSur7dq4v2(; path = v1, reference_frequency = 25.0)
+    @test_throws ArgumentError NRSur7dq4(; path = v2, reference_frequency = 25.0)
+end
+
 @testitem "trained range" setup = [Common, CartesianReference, Setup_parameters] begin
     extrapolating = SurrogateWaveforms.PrecessingGenerator(
         SURROGATE;
-        f_ref = 25.0,
+        reference_frequency = 25.0,
         extrapolate = true,
     )
     ratio(params, q) = merge(params, (; mass_1 = 10.0 * q, mass_2 = 10.0))
@@ -246,7 +288,10 @@ end
 @testitem "shared contracts" setup = [Common, CartesianReference, Setup_parameters] begin
     for params in (ALIGNED, PRECESSING)
         source = CBCParameters(params)
-        other = SurrogateWaveforms.PrecessingGenerator(SURROGATE; f_ref = 30.0)
+        other = SurrogateWaveforms.PrecessingGenerator(
+            SURROGATE;
+            reference_frequency = 30.0,
+        )
         test_modes_td_contract(GENERATOR; params, source, other, dt = DT)
         test_modes_td_contract(
             GENERATOR;

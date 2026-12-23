@@ -28,10 +28,11 @@ function measure(f; repeats = 20)
     return (; seconds = sort(times)[cld(repeats, 2)], bytes = @allocated(f()))
 end
 
-# Inputs of the dimensionless kernels: q = mass_1 / mass_2 ≥ 1 and Cartesian spins at `f_ref`.
+# Inputs of the dimensionless kernels: q = mass_1 / mass_2 ≥ 1 and Cartesian spins at the reference
+# frequency.
 function cartesian_parameters(g, θ)
     source = CBCParameters(θ)
-    frame = spins_to_lal_frame(NamedTuple(source), g.f_ref)
+    frame = spins_to_lal_frame(NamedTuple(source), g.reference_frequency)
     return (;
         total_mass = source.mass_1 + source.mass_2,
         source.luminosity_distance,
@@ -55,8 +56,8 @@ function previous_strain(g, params; dt)
         params.spin_1,
         params.spin_2;
         ell_max = g.ell_max,
-        f_ref = g.f_ref * t_scale,
-        f_low = g.f_low * t_scale,
+        f_ref = g.reference_frequency * t_scale,
+        f_low = g.minimum_frequency * t_scale,
         dt = dt / t_scale,
     )
     h = previous_sum(r.modes, g.ell_max, params.inclination, params.phi_ref)
@@ -78,7 +79,7 @@ for ell_max in (4, 5), n in (1, 2000, 20000)
 end
 for model in (:NRSur7dq4, :NRSur7dq4v2)
     surrogate = SurrogateWaveforms.load_surrogate(model; download = false)
-    g = SurrogateWaveforms.PrecessingGenerator(surrogate; f_ref = 25.0)
+    g = SurrogateWaveforms.PrecessingGenerator(surrogate; reference_frequency = 25.0)
     θ = (;
         total_mass = 60.0,
         mass_ratio = 1 / 2.2,

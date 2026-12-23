@@ -154,8 +154,8 @@ end
                 end
             end
 
-            @testset "SI strain with f_ref and dt" begin
-                gen = G.PrecessingGenerator(sur; ell_max = 3, f_ref = 25.0)
+            @testset "SI strain with reference_frequency and dt" begin
+                gen = G.PrecessingGenerator(sur; ell_max = 3, reference_frequency = 25.0)
                 check_gradients(
                     p -> begin
                         params = (

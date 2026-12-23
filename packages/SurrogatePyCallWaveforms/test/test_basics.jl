@@ -18,11 +18,11 @@ using TestItems
         )
         params = bilby_parameters(cartesian, 25.0)
         times = range(-0.1, 0.01; step = 1 / 2048)
-        g = load_generator(
-            data_path(:NRSur7dq4);
-            model = :NRSur7dq4,
+        g = PyCallGenerator(
+            "NRSur7dq4";
+            path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 25.0,
+            reference_frequency = 25.0,
         )
     end
 end
@@ -50,11 +50,11 @@ end
     ModelFixture,
 ] begin
     if READY
-        other = load_generator(
-            data_path(:NRSur7dq4);
-            model = :NRSur7dq4,
+        other = PyCallGenerator(
+            "NRSur7dq4";
+            path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 30.0,
+            reference_frequency = 30.0,
         )
         aligned = bilby_parameters(
             merge(cartesian, (; spin_1 = (0.0, 0.0, 0.4), spin_2 = (0.0, 0.0, -0.3))),
@@ -76,11 +76,11 @@ end
         # Time scales with the total mass; the strain amplitude with mass over distance.
         # The reference frequency is in Hz, so halve it to keep the same dimensionless initial condition.
         heavier = merge(params, (; mass_1 = 2params.mass_1, mass_2 = 2params.mass_2))
-        g_half = load_generator(
-            data_path(:NRSur7dq4);
-            model = :NRSur7dq4,
+        g_half = PyCallGenerator(
+            "NRSur7dq4";
+            path = data_path(:NRSur7dq4),
             ell_max = 4,
-            f_ref = 12.5,
+            reference_frequency = 12.5,
         )
         scaled = spherical_modes(2 .* times, heavier, g_half)
         @test scaled.t ≈ 2 .* base.t
@@ -104,20 +104,22 @@ end
 ] begin
     if READY
         @test_throws MethodError spherical_modes(times, params, g; dt = 1 / 2048)
-        @test_throws ArgumentError load_generator(
-            data_path(:NRSur7dq4);
-            model = :nonsense,
-            f_ref = 25.0,
+        @test_throws ArgumentError PyCallGenerator(
+            "nonsense";
+            path = data_path(:NRSur7dq4),
+            reference_frequency = 25.0,
         )
-        @test_throws ArgumentError load_generator(
-            data_path(:NRSur7dq4);
+        @test_throws ArgumentError PyCallGenerator(
+            "NRSur7dq4";
+            path = data_path(:NRSur7dq4),
             ell_max = 9,
-            f_ref = 25.0,
+            reference_frequency = 25.0,
         )
-        @test_throws ArgumentError load_generator(
-            data_path(:NRSur7dq4);
-            f_ref = 10.0,
-            f_low = 20.0,
+        @test_throws ArgumentError PyCallGenerator(
+            "NRSur7dq4";
+            path = data_path(:NRSur7dq4),
+            reference_frequency = 10.0,
+            minimum_frequency = 20.0,
         )
     else
         @test_skip READY

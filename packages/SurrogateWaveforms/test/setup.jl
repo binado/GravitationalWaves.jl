@@ -71,8 +71,8 @@ end
             c.spin_1,
             c.spin_2;
             ell_max = g.ell_max,
-            f_ref = g.f_ref * seconds,
-            f_low = g.f_low * seconds,
+            f_ref = g.reference_frequency * seconds,
+            f_low = g.minimum_frequency * seconds,
             dt = dt / seconds,
         )
         distance = c.luminosity_distance * 1.0e6 * 3.085677581491367e16

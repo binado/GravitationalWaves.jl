@@ -11,11 +11,13 @@ const MODEL_FILES = (
         file = "NRSur7dq4.h5",
         sha256 = "3fc2f58f6ed7a4fff58856b6c01a7dc9155954d2b9fa5d58126a7807826d45d5",
         params = NRSur7dq4Params(),
+        ell_max = 4,
     ),
     NRSur7dq4v2 = (
         file = "NRSur7dq4v2.h5",
         sha256 = "62f3afb2baeb837ea19692ff6ca8737808e336cfbd9881c474147ae133efc9de",
         params = NRSur7dq4v2Params(),
+        ell_max = 5,
     ),
 )
 

@@ -52,7 +52,7 @@ chain = sample(binary(ℓ, θ), NUTS(), 1000)
 
 ## Fisher information
 
-`fisher` returns a `DimArray` wrapping a `Symmetric` matrix with `:row` and `:column` labelled by `parameters` (defaults to all keys of `θ`). Select entries with `Γ[row = At(:mass_1), column = At(:phase)]` or unwrap with `parent(Γ)`. To change coordinates, pass a composed model such as `model ∘ to_bilby`, where `to_bilby` adds the source in bilby's names to the sample (see [Parameters and Coordinates](../../docs/src/guides/parameters.md#Custom-conventions)).
+`fisher` returns a `DimArray` wrapping a `Symmetric` matrix with `:row` and `:column` labelled by `parameters` (defaults to all keys of `θ`). Select entries with `Γ[row = At(:mass_1), column = At(:phase)]` or unwrap with `parent(Γ)`. To change coordinates, pass a composed model such as `model ∘ add_source`, where `add_source` adds the source in bilby's names to the sample (see [Parameters and Coordinates](../../docs/src/guides/parameters.md#Custom-conventions)).
 
 ForwardDiff is the default; for generators without dual-number support, load `FiniteDiff` and `DifferentiationInterface` and pass `backend = AutoFiniteDiff()`.
 

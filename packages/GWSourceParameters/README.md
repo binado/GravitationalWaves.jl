@@ -134,4 +134,4 @@ julia --project=packages/GWSourceParameters/test/reactant -e 'using Pkg; Pkg.ins
 
 ## License
 
-GPL-2.0-or-later; see [LICENSE](LICENSE).
+GPL-2.0-or-later; see [LICENSE](LICENSE). The mass and spin conversions are ported from bilby, whose MIT notice is kept in [LICENSE.bilby](LICENSE.bilby).

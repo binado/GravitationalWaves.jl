@@ -1,4 +1,5 @@
-# Spin conversions ported from bilby/gw/conversion.py (`generate_spin_parameters`).
+# Spin conversions ported from bilby/gw/conversion.py (`generate_spin_parameters`; MIT, see
+# LICENSE.bilby).
 
 """
     effective_spin(spin_1z, spin_2z, mass_ratio)

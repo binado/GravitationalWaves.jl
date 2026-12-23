@@ -379,6 +379,21 @@ function _check_mass(::Val{:symmetric_mass_ratio}, name, eta)
     return require(_at_most_one(4 * eta), _invalid, name, "at most 1/4", eta)
 end
 
+# The conversion plan can stop at the detector masses without visiting redundant
+# source-frame coordinates. Check those against the resolved binary.
+function _check_source_masses(nt, m1, m2, rtol)
+    from = (:mass_1, :mass_2, :redshift)
+    s1 = detector_to_source_mass(m1, nt.redshift)
+    s2 = detector_to_source_mass(m2, nt.redshift)
+    haskey(nt, :mass_1_source) && _check(nt.mass_1_source, s1, :mass_1_source, from, rtol)
+    haskey(nt, :mass_2_source) && _check(nt.mass_2_source, s2, :mass_2_source, from, rtol)
+    haskey(nt, :total_mass_source) &&
+        _check(nt.total_mass_source, total_mass(s1, s2), :total_mass_source, from, rtol)
+    haskey(nt, :chirp_mass_source) &&
+        _check(nt.chirp_mass_source, chirp_mass(s1, s2), :chirp_mass_source, from, rtol)
+    return nothing
+end
+
 @inline function CBCParameters(
     nt::NamedTuple;
     check_consistency::Bool = true,
@@ -387,6 +402,9 @@ end
     _check_keys(nt)
     _check_masses(nt)
     p = convert_parameters(nt, (:mass_1, :mass_2); check_consistency, rtol)
+    if check_consistency && haskey(nt, :redshift)
+        _check_source_masses(nt, p.mass_1, p.mass_2, rtol)
+    end
     for k in EXTRINSIC_KEYS
         haskey(p, k) || throw(ArgumentError("missing required parameter `$k`"))
     end

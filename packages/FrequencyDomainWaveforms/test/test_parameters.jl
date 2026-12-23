@@ -101,12 +101,14 @@ end
     function rejects(f, params, g)
         for p in (params, CBCParameters(params), waveform_parameters(g, params))
             @test_throws ArgumentError hphc(f, p, g)
-            @test_throws ArgumentError amplitude_phase(f, p, g)
             h = fill(complex(NaN, NaN), length(f), 2)
             @test_throws ArgumentError hphc!(h, f, p, g)
+            @test all(isnan, h)
+            g isa Union{IMRPhenomXP, IMRPhenomXPHM} && continue
+            @test_throws ArgumentError amplitude_phase(f, p, g)
             amplitude, phase = fill(NaN, length(f)), fill(NaN, length(f))
             @test_throws ArgumentError amplitude_phase!(amplitude, phase, f, p, g)
-            @test all(isnan, h) && all(isnan, amplitude) && all(isnan, phase)
+            @test all(isnan, amplitude) && all(isnan, phase)
         end
         return nothing
     end
@@ -119,6 +121,18 @@ end
         # A grid between the cutoff and the configured maximum misses the band.
         p = waveform_parameters(g, merge(BBH, (; mass_1 = 180.0, mass_2 = 120.0)))
         @test all(iszero, hphc(300.0:1.0:400.0, p, g))
+    end
+    for model in (
+            TaylorF2,
+            IMRPhenomD,
+            IMRPhenomXAS,
+            IMRPhenomXAS_NRTidalv3,
+            IMRPhenomXP,
+            IMRPhenomXPHM,
+        )
+        g = model(; minimum_frequency = 20.0, maximum_frequency = 512.0)
+        rejects(0.0:1.0:10.0, BBH, g)
+        rejects(0.0:1.0:20.0, BBH, g)
     end
     for g in generators()
         rejects(range(-1.0; step = 1.0, length = 100), BBH, g)

@@ -81,11 +81,11 @@ end
             distant = amplitude_phase(f, merge(params, (; luminosity_distance = 1000.0)), g)
             @test distant.amplitude == a.amplitude ./ 2
             @test distant.phase == a.phase
-            empty = G(; minimum_frequency = 600.0, maximum_frequency = 700.0)
-            @test all(iszero, amplitude_phase(f, params, empty).amplitude)
-            amplitude_phase!(amplitude, phase, f, params, empty)
+            above = range(513.0; step = step(f), length = length(f))
+            @test all(iszero, amplitude_phase(above, params, g).amplitude)
+            amplitude_phase!(amplitude, phase, above, params, g)
             @test all(iszero, amplitude) && all(iszero, phase)
-            @test all(iszero, hphc!(h, f, params, empty))
+            @test all(iszero, hphc!(h, above, params, g))
             @test_throws ArgumentError amplitude_phase(
                 f,
                 params,

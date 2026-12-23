@@ -71,6 +71,20 @@ end
             BASE,
         ))
         @test_throws ArgumentError CBCParameters(merge((chirp_mass = 28.0,), BASE))
+        @test_throws ArgumentError CBCParameters(;
+            chirp_mass = 30.0,
+            total_mass = 50.0,
+            BASE...,
+        )
+        binary = (; BASE..., mass_1 = 30.0, mass_2 = 20.0, redshift = 1.0)
+        @test CBCParameters(; binary..., total_mass_source = 25.0).mass_1 == 30.0
+        conflict = (; binary..., total_mass_source = 100.0)
+        @test_throws InconsistentParametersError CBCParameters(conflict)
+        @test CBCParameters(conflict; check_consistency = false).mass_1 == 30.0
+        @test_throws InconsistentParametersError CBCParameters(;
+            binary...,
+            chirp_mass_source = 10.0,
+        )
         bad = merge((mass_1 = m1, mass_2 = m2, chirp_mass = 20.0), BASE)
         @test_throws InconsistentParametersError CBCParameters(bad)
         @test CBCParameters(bad; check_consistency = false).mass_1 == m1

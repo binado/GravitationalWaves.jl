@@ -76,17 +76,17 @@ taylorf2_phasing_6pn_self2s(m) = (-4108.25 / 6.72 - 108.5 / 1.2 * m + 125.5 / 3.
 taylorf2_phasing_6pn_qm2s(m) = (4703.5 / 8.4 + 2935 / 6 * m - 120 * m * m) * m * m
 
 """
-    taylorf2_pn_phasing(m1, m2, chi1, chi2; spin_order = -1) -> TaylorF2Phasing
+    taylorf2_pn_phasing(m1, m2, χ1, χ2; spin_order = -1) -> TaylorF2Phasing
 
 Port of `XLALSimInspiralPNPhasing_F2` for black holes (no tides, quadrupole-monopole
-parameter 1) with aligned dimensionless spins `chi1`, `chi2` and masses in solar masses.
+parameter 1) with aligned dimensionless spins `χ1`, `χ2` and masses in solar masses.
 `spin_order` is LAL's `LAL_SIM_INSPIRAL_SPIN_ORDER` in half post-Newtonian orders:
 `-1` or `7` for everything up to 3.5PN, down to `0` for no spin terms.
 """
-function taylorf2_pn_phasing(m1, m2, chi1, chi2; spin_order::Integer = -1)
-    chi1sq = chi1 * chi1
-    chi2sq = chi2 * chi2
-    chi1dotchi2 = chi1 * chi2
+function taylorf2_pn_phasing(m1, m2, χ1, χ2; spin_order::Integer = -1)
+    χ1sq = χ1 * χ1
+    χ2sq = χ2 * χ2
+    χ1dotχ2 = χ1 * χ2
     mtot = m1 + m2
     eta = m1 * m2 / mtot / mtot
     m1_m = m1 / mtot
@@ -109,38 +109,38 @@ function taylorf2_pn_phasing(m1, m2, chi1, chi2; spin_order::Integer = -1)
     qm1 = 1.0 # 1 + d_quad_mon, zero for black holes
     qm2 = 1.0
     if so >= 7
-        v7 += taylorf2_phasing_7pn_so(m1_m) * chi1 + taylorf2_phasing_7pn_so(m2_m) * chi2
+        v7 += taylorf2_phasing_7pn_so(m1_m) * χ1 + taylorf2_phasing_7pn_so(m2_m) * χ2
     end
     if so >= 6
-        v6 += taylorf2_phasing_6pn_so(m1_m) * chi1 +
-            taylorf2_phasing_6pn_so(m2_m) * chi2 +
-            taylorf2_phasing_6pn_s1s2o(eta) * chi1 * chi2 +
+        v6 += taylorf2_phasing_6pn_so(m1_m) * χ1 +
+            taylorf2_phasing_6pn_so(m2_m) * χ2 +
+            taylorf2_phasing_6pn_s1s2o(eta) * χ1 * χ2 +
             (taylorf2_phasing_6pn_qm2s(m1_m) * qm1 + taylorf2_phasing_6pn_self2s(m1_m)) *
-                chi1sq +
+                χ1sq +
             (taylorf2_phasing_6pn_qm2s(m2_m) * qm2 + taylorf2_phasing_6pn_self2s(m2_m)) *
-                chi2sq
+                χ2sq
     end
     if so >= 5
-        so5 = taylorf2_phasing_5pn_so(m1_m) * chi1 + taylorf2_phasing_5pn_so(m2_m) * chi2
+        so5 = taylorf2_phasing_5pn_so(m1_m) * χ1 + taylorf2_phasing_5pn_so(m2_m) * χ2
         v5 += so5
         l5 += 3 * so5
     end
     if so >= 4
-        v4 += taylorf2_phasing_4pn_s1s2(eta) * chi1dotchi2 +
-            taylorf2_phasing_4pn_s1s2o(eta) * chi1 * chi2 +
+        v4 += taylorf2_phasing_4pn_s1s2(eta) * χ1dotχ2 +
+            taylorf2_phasing_4pn_s1s2o(eta) * χ1 * χ2 +
             (taylorf2_phasing_4pn_qm2so(m1_m) * qm1 + taylorf2_phasing_4pn_self2so(m1_m)) *
-                chi1 *
-                chi1 +
+                χ1 *
+                χ1 +
             (taylorf2_phasing_4pn_qm2so(m2_m) * qm2 + taylorf2_phasing_4pn_self2so(m2_m)) *
-                chi2 *
-                chi2 +
+                χ2 *
+                χ2 +
             (taylorf2_phasing_4pn_qm2s(m1_m) * qm1 + taylorf2_phasing_4pn_self2s(m1_m)) *
-                chi1sq +
+                χ1sq +
             (taylorf2_phasing_4pn_qm2s(m2_m) * qm2 + taylorf2_phasing_4pn_self2s(m2_m)) *
-                chi2sq
+                χ2sq
     end
     if so >= 3
-        v3 += taylorf2_phasing_3pn_so(m1_m) * chi1 + taylorf2_phasing_3pn_so(m2_m) * chi2
+        v3 += taylorf2_phasing_3pn_so(m1_m) * χ1 + taylorf2_phasing_3pn_so(m2_m) * χ2
     end
 
     return TaylorF2Phasing(

@@ -2,6 +2,7 @@
 module GWSeries
 
 import AbstractFFTs
+using AbstractFFTs: irfft, rfft
 import TimeseriesBase: Timeseries, freqs, times
 using TimeseriesBase: AbstractToolsArray, duration, samplingperiod, samplingrate
 using TimeseriesBase: Var, 𝑓, 𝑡
@@ -41,13 +42,9 @@ public check_data,
     check_same_frequency_grid,
     check_compatible,
     check_fourier_domain
-export minimum_frequency,
-    maximum_frequency,
-    frequency_bins,
-    crop,
-    pad,
-    to_frequencydomain,
-    to_timedomain
+export minimum_frequency, maximum_frequency, frequency_bins, crop, pad
+# Re-exported from AbstractFFTs, so transforming a series needs only a loaded backend.
+export rfft, irfft
 export PlanckWindow, apply_window, apply_window!
 
 # Construction helpers that dependent packages build prepared objects from.

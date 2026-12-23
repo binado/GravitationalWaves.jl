@@ -78,7 +78,8 @@ const PI_POWERS = useful_powers(Float64(π))
 `gsl_interp_cspline`: the natural cubic spline through `(x, y)`, with the coefficients solved
 the way GSL does (Cholesky factorisation of the symmetric tridiagonal system). Evaluating it
 is plain arithmetic on the knots, so it is differentiable in the evaluation point, and it has
-no data-dependent branch or indexing (see [`spline_eval`](@ref)).
+no data-dependent branch or indexing. Outside the knots, `s(x)` extrapolates the first and last
+cubic.
 
 `x` holds all knots; `xlo`, `ylo`, `c`, `b` and `d` are the left knot, value and the cubic
 coefficients of each of the `n - 1` segments, `y(t) = ylo + δ (b + δ (c + δ d))` with `δ = t - xlo`.
@@ -146,12 +147,7 @@ function NaturalCubicSpline(x::Vector{Float64}, y::Vector{Float64})
     return NaturalCubicSpline(x, x[segments], y[segments], c[segments], b, d)
 end
 
-"""
-    spline_eval(s::NaturalCubicSpline, x)
-
-Evaluate the spline, extrapolating the first and last cubic outside the knots.
-"""
-function spline_eval(s::NaturalCubicSpline, x)
+function (s::NaturalCubicSpline)(x)
     i = clamp(searchsortedlast(s.x, x), 1, length(s.xlo))
     delx = x - s.xlo[i]
     return s.ylo[i] + delx * (s.b[i] + delx * (s.c[i] + delx * s.d[i]))
@@ -238,8 +234,8 @@ function erad_rational_0815(eta, m1, m2, chi1, chi2)
 end
 
 # Ringdown and damping frequencies, in units of the total initial mass.
-fring(erad, finspin) = spline_eval(FRING_SPLINE, finspin) / (1.0 - erad)
-fdamp(erad, finspin) = spline_eval(FDAMP_SPLINE, finspin) / (1.0 - erad)
+fring(erad, finspin) = FRING_SPLINE(finspin) / (1.0 - erad)
+fdamp(erad, finspin) = FDAMP_SPLINE(finspin) / (1.0 - erad)
 
 # PN reduced spin parameter, eq. 5.9 of arXiv:1107.1267.
 function chi_pn(Seta, eta, chi1, chi2)

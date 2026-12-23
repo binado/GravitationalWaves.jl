@@ -65,8 +65,8 @@ GWSeries uses the `AbstractFFTs` API without bundling a backend. Load one (such 
 ```julia
 using AbstractFFTs, FFTW
 
-h = rfft(x)                      # or to_frequencydomain(x)
-z = irfft(h)                     # or to_timedomain(h); recovers original length
+h = rfft(x)
+z = irfft(h)                     # recovers the original length
 
 forward = plan_rfft(x)           # SeriesFFTPlan, scale dt
 h = forward * x
@@ -98,7 +98,7 @@ Prepare windows outside differentiation.
 
 ## Differentiation and tests
 
-Allocating `rfft` / `to_frequencydomain` and `irfft` / `to_timedomain` support sample derivatives with ForwardDiff, and with Mooncake (via `ChainRulesCore`) for dense `Float32`/`Float64` matrices. Metadata, windows, and mutable prepared plans are fixed/outside AD.
+Allocating `rfft` and `irfft` support sample derivatives with ForwardDiff, and with Mooncake (via `ChainRulesCore`) for dense `Float32`/`Float64` matrices. Metadata, windows, and mutable prepared plans are fixed/outside AD.
 
 From the repository root:
 

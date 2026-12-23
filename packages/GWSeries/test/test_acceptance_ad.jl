@@ -21,7 +21,7 @@ end
             sampling_interval = dt,
             channels = ntuple(i -> Symbol(:c, i), nc),
         )
-        fourier(x) = parent(to_frequencydomain(TimeSeries(x; meta...)))
+        fourier(x) = parent(rfft(TimeSeries(x; meta...)))
         dft = [dt * cis(-2π * k * j / n) for k in 0:(n ÷ 2), j in 0:(n - 1)]
         @test fourier(a) ≈ dft * a
         for row in (1, 2, n ÷ 2 + 1)
@@ -56,7 +56,7 @@ end
             channels = ntuple(i -> Symbol(:c, i), nc),
             time_samples = n,
         )
-        inverse(x) = parent(to_timedomain(FrequencySeries(spectrum(x); meta...)))
+        inverse(x) = parent(irfft(FrequencySeries(spectrum(x); meta...)))
         # Explicit inverse DFT of a Hermitian spectrum: interior bins count twice, and only the
         # real parts of DC and (for even n) Nyquist contribute.
         weight = [k == 0 || 2k == n ? 1 : 2 for k in 0:(m - 1)]

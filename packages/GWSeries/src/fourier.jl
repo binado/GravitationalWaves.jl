@@ -124,10 +124,10 @@ end
 # `Vararg` method would be ambiguous with it rather than more specific.
 const TWO_SIDED = "use parent(series) for complex or two-sided transforms"
 AbstractFFTs.rfft(s::FrequencySeries, dims = 1) = throw(ArgumentError(
-    "the series is already a spectrum; use irfft or to_timedomain",
+    "the series is already a spectrum; use irfft",
 ))
 AbstractFFTs.irfft(s::TimeSeries, n::Integer, dims = 1) = throw(ArgumentError(
-    "the series is in the time domain; use rfft or to_frequencydomain",
+    "the series is in the time domain; use rfft",
 ))
 for f in (:fft, :ifft, :plan_fft, :plan_ifft)
     @eval AbstractFFTs.$f(s::AbstractSeries, dims = 1; kwargs...) = throw(ArgumentError(
@@ -150,17 +150,6 @@ for f in (:fftshift, :ifftshift)
         "shifting bins changes series coordinates; use parent(series) or the physical FFT methods",
     ))
 end
-
-"""Transform a time series with physical normalization (real FFT for real samples)."""
-to_frequencydomain(s::TimeSeries{<:Real}) = AbstractFFTs.rfft(s)
-to_frequencydomain(s::TimeSeries) = throw(ArgumentError(
-    "wrapped forward transforms require real samples",
-))
-"""Invert a physical one-sided spectrum; `nsamples` is required unless the spectrum records its time length."""
-to_timedomain(
-    s::FrequencySeries;
-    nsamples::Union{Nothing, Integer} = nothing,
-) = AbstractFFTs.irfft(s, inverse_length(s, nsamples))
 
 struct Forward end
 struct Inverse end

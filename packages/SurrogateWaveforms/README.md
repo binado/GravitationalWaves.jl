@@ -43,7 +43,7 @@ Set `GWSURROGATES_DATA_DIR` to a directory containing `NRSur7dq4.h5` / `NRSur7dq
 | `PrecessingSurrogate`, `inertial_modes` | Full pipeline: dynamics, coorbital modes, Wigner-D rotation, resampling, `₋₂Y_ℓm` sum |
 | `CoorbitalSurrogate`, `coorbital_modes` | Coorbital-frame modes from node fits and EIM basis (v2 blends two subdomains) |
 | `DynamicsSurrogate`, `dynamics` | 11-variable precession ODE (RK4 + variable-step AB4, ~0.5 ms/trajectory) |
-| `NaturalCubicSpline`, `spline_eval` | Natural cubic spline for real or complex data |
+| `NaturalCubicSpline` | Natural cubic spline for real or complex data, called as `spline(x)` |
 | `wigner_D`, `wigner_D_element` | Closed-form Wigner-D for `l ≤ 5` from spinor entries |
 | `guarded_sqrt`, `rescale_to_norm` | Norm and rescaling with finite AD gradients at zero spin |
 | `t_ref_from_omega` | Reference time from orbital frequency (only C⁰; fix `t_ref` for gradients) |

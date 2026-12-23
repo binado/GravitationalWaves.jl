@@ -41,12 +41,12 @@ depend on it and the backend documents this.
 function spherical_modes end
 
 """
-    mode_angles(params, generator) -> (theta, phi)
+    mode_angles(params, generator) -> (θ, ϕ)
 
 Observer angles in the mode frame. Defaults to `(params.theta_jn, 0)`; the reference
 phase is included in the modes. Backends may override this convention, and must do so when their
-prepared parameters have no `theta_jn` property. Aligned-spin quadrupole assembly uses `theta`
-as the inclination and ignores `phi`.
+prepared parameters have no `theta_jn` property. Aligned-spin quadrupole assembly uses `θ`
+as the inclination and ignores `ϕ`.
 """
 mode_angles(
     params,
@@ -54,16 +54,16 @@ mode_angles(
 ) = (params.theta_jn, zero(params.theta_jn))
 
 """
-    mode_sum(modes, mode_indices, theta, phi)
+    mode_sum(modes, mode_indices, θ, ϕ)
 
-Assemble complex strain H = Σ ₋₂Yₗₘ(theta,phi) hₗₘ from `(sample, mode)` complex
+Assemble complex strain H = Σ ₋₂Yₗₘ(θ, ϕ) hₗₘ from `(sample, mode)` complex
 modes. Compute angles once and accumulate without weighted-array intermediates.
 Mode labels and matrix dimensions are assumed to satisfy the waveform mode contract.
-The azimuth `phi` is the actual mode-frame viewing angle.
+The azimuth `ϕ` is the actual mode-frame viewing angle.
 """
-function mode_sum(modes::AbstractMatrix, labels, theta, phi)
-    theta, phi = promote(float(theta), float(phi))
-    coefficients = mode_coefficients(labels, theta, phi)
+function mode_sum(modes::AbstractMatrix, labels, θ, ϕ)
+    θ, ϕ = promote(float(θ), float(ϕ))
+    coefficients = mode_coefficients(labels, θ, ϕ)
     return sum_modes(modes, coefficients)
 end
 

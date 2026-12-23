@@ -21,9 +21,7 @@ end
                 [0.0, 1.0, 2.5, 4.0],
                 [0.0, 1.0, 0.5, 2.0],
             )
-            JET.@test_opt target_modules = (
-                SurrogateWaveforms,
-            ) SurrogateWaveforms.spline_eval(s, 1.3)
+            JET.@test_opt target_modules = (SurrogateWaveforms,) s(1.3)
             JET.@test_opt target_modules = (
                 SurrogateWaveforms,
             ) SurrogateWaveforms.wigner_D_element(3, 1, -2, 0.6 + 0.1im, 0.3 - 0.2im)
@@ -36,7 +34,7 @@ end
 
 @testitem "type stability" setup = [Common, Setup_quality] begin
     s = SurrogateWaveforms.NaturalCubicSpline([0.0, 1.0, 2.5, 4.0], [0.0, 1.0, 0.5, 2.0])
-    @test (@inferred SurrogateWaveforms.spline_eval(s, 1.3)) isa Float64
+    @test (@inferred s(1.3)) isa Float64
     @test (
         @inferred SurrogateWaveforms.wigner_D_element(3, 1, -2, 0.6 + 0.1im, 0.3 - 0.2im)
     ) isa

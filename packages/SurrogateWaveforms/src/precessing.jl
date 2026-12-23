@@ -247,8 +247,8 @@ function inertial_modes(
     return (t = t_out, modes = spline_columns(t_out, t_coorb, h))
 end
 
-# ₋₂Y_ℓm(θ, φ) = sqrt((2ℓ+1)/4π) d^ℓ_{m,2}(θ) e^{imφ}, matching `gwtools.harmonics.sYlm`.
-sylm_m2(l::Integer, m::Integer, theta, phi) = AbstractWaveforms.sylm_m2(l, m, theta, phi)
+# ₋₂Y_ℓm(θ, ϕ) = sqrt((2ℓ+1)/4π) d^ℓ_{m,2}(θ) e^{imϕ}, matching `gwtools.harmonics.sYlm`.
+sylm_m2(l::Integer, m::Integer, θ, ϕ) = AbstractWaveforms.sylm_m2(l, m, θ, ϕ)
 
 """
     mode_sum(modes, ell_max, inclination, phi_ref) -> Vector

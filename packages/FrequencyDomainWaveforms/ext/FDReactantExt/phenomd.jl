@@ -1,6 +1,6 @@
 # Preparation indexes the host QNM tables at a traced position.
-function F.spline_eval(s::F.NaturalCubicSpline, x::TracedRNumber)
-    return @allowscalar invoke(F.spline_eval, Tuple{F.NaturalCubicSpline, Any}, s, x)
+function (s::F.NaturalCubicSpline)(x::TracedRNumber)
+    return @allowscalar invoke(s, Tuple{Any}, x)
 end
 
 function F._phenomd_phase(m, Mf::TracedRNumber, pm)

@@ -136,7 +136,7 @@ end
             sampling_interval = fft_dt,
             channels = channels(source),
         )
-        raw = parent(to_frequencydomain(pad(unshifted; after = 32768 - size(source, 1))))
+        raw = parent(rfft(pad(unshifted; after = 32768 - size(source, 1))))
         freqs = 0.0:0.25:4096.0
         phase = [
             f < minimum_frequency(g) ? 0.0im : cis(-2π * f * start_time(source))

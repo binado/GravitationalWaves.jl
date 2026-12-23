@@ -90,7 +90,7 @@ function eval_component!(
             (chiB[ni, 1], chiB[ni, 2], chiB[ni, 3]),
         )
         fit_powers!(powers, s.settings, x)
-        nodes[n] = eval_fit(c.fits, n, powers)
+        nodes[n] = c.fits(n, powers)
     end
     for i in rows
         out[i] = zero(eltype(out))

@@ -20,14 +20,7 @@ using GWSeries:
     reference_time,
     start_time,
     times
-using GWSeries:
-    PlanckWindow,
-    apply_window,
-    nsamples,
-    pad,
-    time_samples,
-    to_frequencydomain,
-    to_timedomain
+using GWSeries: PlanckWindow, apply_window, irfft, nsamples, pad, rfft, time_samples
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, spherical_modes

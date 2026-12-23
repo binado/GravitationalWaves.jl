@@ -65,12 +65,12 @@ function spline_second_derivatives!(m, dp, knots::SplineKnots, u)
 end
 
 """
-    spline_eval(spline, x)
+    (spline::NaturalCubicSpline)(x)
 
 Evaluate `spline` at `x`. Outside the knot range the cubic of the first or last segment is
 extended.
 """
-function spline_eval(s::NaturalCubicSpline, x)
+function (s::NaturalCubicSpline)(x)
     (; t, u, m) = s
     i = clamp(searchsortedlast(t, x), 1, length(t) - 1)
     h = t[i + 1] - t[i]
@@ -83,7 +83,7 @@ end
     spline_columns(t_out, t_in, Y) -> Matrix
 
 Natural cubic spline of every column of `Y` (knots `t_in`), evaluated at `t_out`. Each entry equals
-`spline_eval(NaturalCubicSpline(t_in, Y[:, j]), x)`, but the knot factorization and the interval and
+`NaturalCubicSpline(t_in, Y[:, j])(x)`, but the knot factorization and the interval and
 weights of each evaluation point are computed once and shared by all columns.
 """
 function spline_columns(t_out, t_in, Y::AbstractMatrix)

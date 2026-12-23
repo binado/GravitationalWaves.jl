@@ -29,7 +29,7 @@ export MaxOfTwoNormals,
     UniformCosine
 export AlignedSpinChiSimple, UniformAlignedSpin, BNS_SPIN_A_MAX
 export UniformTidal
-export Population, colnames, unit_transform
+export Population, colnames, extrinsic, unit_transform
 export JULIAN_YEAR_SEC, year_to_second, second_to_year
 
 include("utils.jl")
@@ -50,5 +50,6 @@ include("redshift/base.jl")
 include("redshift/time_delayed.jl")
 include("redshift/madau_dickinson.jl")
 include("population.jl")
+include("events.jl")
 
 end # module

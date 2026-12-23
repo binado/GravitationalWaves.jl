@@ -1,6 +1,6 @@
-# Mass conversions ported from bilby/gw/conversion.py. Operation order and exponent
-# literals mirror the Python source so results agree bit for bit where libm does.
-# Python's `**` always calls `pow`, whereas Julia lowers `x^3` to `x*x*x`, so powers above
+# Mass conversions ported from bilby/gw/conversion.py (MIT, see LICENSE.bilby). Operation
+# order and exponent literals mirror the Python source so results agree bit for bit where libm
+# does. Python's `**` always calls `pow`, whereas Julia lowers `x^3` to `x*x*x`, so powers above
 # 2 use float literals (`3.0`, `5.0`) where bilby writes `** 3`, `** 5`.
 
 """

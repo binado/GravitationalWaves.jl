@@ -113,6 +113,28 @@ end
     @test isempty(scores)
 end
 
+@testitem "Population zero draws from product laws" setup = [Common, Setup_population] begin
+    mixed(μ) = product_distribution([Normal(μ, one(μ)), Uniform(zero(μ), one(μ))])
+    single(μ) = product_distribution([Normal(μ, one(μ)), Normal(μ, one(μ))])
+
+    for law in (mixed, single), μ in (0.0, 0.0f0, ForwardDiff.Dual(0.0, 1.0))
+        pop = Population(; a = law(μ))
+        columns = (;
+            a_1 = typeof(ForwardDiff.value(μ))[],
+            a_2 = typeof(ForwardDiff.value(μ))[],
+        )
+        filled = map(_ -> [0.5f0], columns)
+        scores = logpdf(pop, columns)
+        @test scores isa Vector{typeof(μ)}
+        @test isempty(scores)
+        @test eltype(logpdf(pop, filled)) == typeof(μ)
+
+        with_univariate = merge(pop, Population(; b = Normal(μ, one(μ))))
+        @test logpdf(with_univariate, merge(columns, (; b = columns.a_1))) isa
+            Vector{typeof(μ)}
+    end
+end
+
 @testitem "Population log density" setup = [Common, Setup_population] begin
     pop = _population()
     events = rand(Xoshiro(5), pop, 32)

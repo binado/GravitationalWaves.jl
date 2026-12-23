@@ -142,10 +142,16 @@ _entry_logpdf(name::Symbol, law::UnivariateDistribution, columns::NamedTuple) = 
     Ref(law),
     columns[name],
 )
-_entry_logpdf(name::Symbol, law::MultivariateDistribution, columns::NamedTuple) = logpdf(
-    law,
-    stack(values(columns[_colnames(name, law)]); dims = 1),
-)
+function _entry_logpdf(name::Symbol, law::MultivariateDistribution, columns::NamedTuple)
+    points = stack(values(columns[_colnames(name, law)]); dims = 1)
+    scores = logpdf(law, points)
+    # Distributions returns a `Vector{Any}` for an empty batch of a product of mixed law
+    # types. Score one dummy point to get the element type of a non-empty batch.
+    isempty(scores) &&
+        !isconcretetype(eltype(scores)) &&
+        isconcretetype(eltype(points)) || return scores
+    return typeof(logpdf(law, zeros(eltype(points), length(law))))[]
+end
 
 """
     logpdf(pop::Population, events::StructVector{<:NamedTuple}) -> Vector

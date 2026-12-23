@@ -66,7 +66,8 @@ end
         )
         for (key, name) in pairs(symbols)
             θ = merge(Base.structdiff(source, (; chi_1 = 0)), NamedTuple{(key,)}((0.1,)))
-            @test_throws "`to_bilby` (`$name`)" source_parameters(θ)
+            @test_throws "use `$name`" source_parameters(θ)
+            @test source_parameters(Symbolic(), θ) isa CBCParameters
         end
         # A sample that also has the bilby name loses nothing.
         @test source_parameters(merge(joint, (; χ₁ = 0.2))) === CBCParameters(source)
@@ -95,7 +96,7 @@ end
     end
 end
 
-@testitem "to_bilby" setup = [Common] begin
+@testitem "Bilby and Symbolic names" setup = [Common] begin
     θ = (;
         ℳ = 28.0,
         q = 0.8f0,
@@ -122,10 +123,15 @@ end
         geocent_time = 1126259462,
         label = "a",
     )
-    @test expected === @inferred to_bilby(θ)
-    @test to_bilby(expected) === expected
-    @test to_bilby((;)) === (;)
-    @test source_parameters(to_bilby(θ)).spins === AlignedSpins(0.2, 0.0)
+    @test expected === @inferred convert_parameters(Bilby(), θ)
+    @test θ === @inferred convert_parameters(Symbolic(), expected)
+    @test convert_parameters(Bilby(), expected) === expected
+    @test convert_parameters(Symbolic(), θ) === θ
+    @test convert_parameters(Bilby(), merge(θ, (; psi_0 = 1))).psi_0 === 1
+    @test convert_parameters(Bilby(), (;)) === (;)
+    @test expected === @inferred convert_parameters(Bilby())(θ)
+    @test source_parameters(expected) === @inferred source_parameters(Symbolic(), θ)
+    @test source_parameters(Symbolic(), θ).spins === AlignedSpins(0.2, 0.0)
 
     # Every source parameter without a `_source` suffix has one symbol.
     names = GWSourceParameters.BILBY_NAMES
@@ -134,6 +140,7 @@ end
     @test issubset(plain, values(names))
     @test isdisjoint(keys(names), GWSourceParameters.CBC_KEYS)
 
-    @test_throws "same parameter" to_bilby((; χ₁ = 0.1, chi_1 = 0.1))
-    @test_throws "use `ϕ_c`" to_bilby((; φ_c = 0.1))
+    @test_throws "same parameter" convert_parameters(Bilby(), (; χ₁ = 0.1, chi_1 = 0.1))
+    @test_throws "same parameter" convert_parameters(Symbolic(), (; χ₁ = 0.1, chi_1 = 0.1))
+    @test_throws "use `ϕ_c`" convert_parameters(Bilby(), (; φ_c = 0.1))
 end

@@ -77,17 +77,19 @@ end
 
 ### Symbolic names
 
-`to_bilby` renames the keys of a sample written in the usual symbols. Other keys pass through:
+`convert_parameters(Bilby(), θ)` renames the keys of a sample written in the usual symbols, and `convert_parameters(Symbolic(), θ)` does the reverse. Other keys pass through:
 
 ```@example params
 θ_symbols = (; ℳ = 28.0, q = 0.8, χ₁ = 0.2, d_L = 400.0, θ_JN = 0.3, ϕ_c = 0.0,
     α = 1.2, δ = 0.4, ψ = 0.7, t_c = 1126259462.25)
-to_bilby(θ_symbols)
+convert_parameters(Bilby(), θ_symbols)
 ```
 
-`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring lists all symbols. Translate the whole sample before anything reads it, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself: `model ∘ to_bilby` takes symbolic samples, and `fisher(model ∘ to_bilby, θ_symbols, metric)` labels its result with the symbols.
+`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `source_parameters(Symbolic(), θ_symbols)` builds the source directly.
 
-A symbolic spin, tide or eccentricity key passed without translation throws, because those parameters default to zero and the key would otherwise be ignored.
+Models need the whole sample converted, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself. `convert_parameters(Bilby())` returns the conversion as a function, so `model ∘ convert_parameters(Bilby())` takes symbolic samples, and `fisher` of it labels its result with the symbols.
+
+A symbolic spin, tide or eccentricity key passed without conversion throws, because those parameters default to zero and the key would otherwise be ignored.
 
 ### Custom conventions
 

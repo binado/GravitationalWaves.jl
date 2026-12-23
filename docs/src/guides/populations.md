@@ -137,7 +137,7 @@ scrambled = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample(; R =
 
 ### Custom joint laws
 
-Univariate laws, multivariate normals and lognormals, products of univariate laws and both ordered mass pairs support quasi-Monte Carlo draws. A custom joint law needs a `GWDistributions.unit_transform` method, which maps points of the unit hypercube to samples. Its input has one row per dimension and one column per event, and its output must have the same size.
+Univariate laws that implement `quantile`, products of those laws, multivariate normals and lognormals, and both ordered mass pairs support quasi-Monte Carlo draws. A custom joint law needs a `GWDistributions.unit_transform` method, which maps points of the unit hypercube to samples. Its input has one row per dimension and one column per event, and its output must have the same size.
 
 This law is uniform on a disk:
 

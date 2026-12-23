@@ -5,7 +5,8 @@ using TestItems
     using Random
     using StructArrays
 
-    const _EV_REDSHIFT = madau_dickinson_redshift_distribution(;
+    const _EV_REDSHIFT = RedshiftDistribution(
+        MadauDickinson();
         params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
         maximum_redshift = 5.0,
         n_grid = 201,

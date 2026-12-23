@@ -13,11 +13,10 @@ using Distributions, GWDistributions
 import Hubble
 
 params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
-d = madau_dickinson_redshift_distribution(; params)
+d = RedshiftDistribution(MadauDickinson(); params)
 
-td = madau_dickinson_time_delayed_redshift_distribution(;
-    params, time_delay_distribution = PowerLawDelay(-1.0, 0.02, 13.0),
-)
+delayed = TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
+td = RedshiftDistribution(delayed; params)
 
 (;
     logpdf_z05 = logpdf(d, 0.5),
@@ -27,7 +26,13 @@ td = madau_dickinson_time_delayed_redshift_distribution(;
 )
 ```
 
-All distributions use fixed-order Gauss–Legendre quadrature so ForwardDiff duals propagate.
+`TimeDelayed` treats its first argument as a formation rate and integrates over
+the delay distribution using fixed-order Gauss–Legendre quadrature. It rescales
+the result so that `R₀` remains the merger rate density at redshift zero.
+
+To supply a custom model, subtype `AbstractSourceFrameDensity` and implement
+`GWDistributions.source_frame_density(model, z, params)` in Gpc⁻³ yr⁻¹.
+You can pass the model directly to `RedshiftDistribution` or wrap it in `TimeDelayed`.
 
 ## Population
 
@@ -176,7 +181,7 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 | Fields | Unit of a plain number |
 | --- | --- |
 | `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
-| `R₀` in `params` and of `MadauDickinsonSourceFrame` | Gpc⁻³ yr⁻¹ |
+| `R₀` in `params` | Gpc⁻³ yr⁻¹ |
 | `m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
 | `m2_low`, `δm2` of `DefaultBBHMassPair` | solar mass |
 | `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
@@ -190,10 +195,8 @@ using DynamicQuantities: @us_str
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
     z_peak = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
-tdu = madau_dickinson_time_delayed_redshift_distribution(;
-    params = params_u,
-    time_delay_distribution = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"),
-)
+delay_u = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr")
+tdu = RedshiftDistribution(TimeDelayed(MadauDickinson(), delay_u); params = params_u)
 
 (; plain = total_merger_rate(td), quantity = total_merger_rate(tdu))
 ```

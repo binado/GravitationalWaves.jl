@@ -14,7 +14,7 @@ end
     zs = [0.1, 0.5, 1.0, 2.5, 7.0]
     qs = [0.1, 0.5, 0.9]
 
-    md = madau_dickinson_redshift_distribution(; params)
+    md = RedshiftDistribution(MadauDickinson(); params)
     @test logpdf.(md, zs) ≈
         [
             -5.929663624193438,
@@ -29,9 +29,9 @@ end
         [1.042991124201453, 2.1384477336917347, 4.194063103626501] rtol = 1.0e-10
 
     # Hubble's lookback time is Gauss–Legendre rather than closed form.
-    td = madau_dickinson_time_delayed_redshift_distribution(;
+    td = RedshiftDistribution(
+        TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0));
         params,
-        time_delay_distribution = PowerLawDelay(-1.0, 0.02, 13.0),
     )
     @test logpdf.(td, zs) ≈
         [

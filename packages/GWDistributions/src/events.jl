@@ -18,7 +18,7 @@ Combine it with a population of intrinsic parameters with `merge`.
 # Examples
 
 ```julia
-z = madau_dickinson_redshift_distribution(;
+z = RedshiftDistribution(MadauDickinson();
     params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
 )
 intrinsic = Population(;

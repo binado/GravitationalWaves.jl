@@ -15,18 +15,23 @@ using TestItems
 
     const _TD_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
     const _TD_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
-    _td_ψ(z, p) = GWDistributions._madau_dickinson_source_frame(z, p)
+    _td_ψ(z, p) = source_frame_density(MadauDickinson(), z, p)
 
     const _TD_W0WA = merge(_TD_PARAMS, (w0 = -0.9, wa = 0.2))
     _td_quantity(p) = merge(p, (H₀ = p.H₀ * us"km/s/Constants.Mpc",))
 
     # Track zero-redshift evaluations separately from quadrature nodes.
-    struct RecordingRate
-        received::Vector{Any}
+    struct RecordingRate <: AbstractSourceFrameDensity
+        prepared::Vector{NamedTuple}
+        received::Vector{NamedTuple}
         redshifts::Vector{Float64}
     end
-    RecordingRate() = RecordingRate([], Float64[])
-    function (r::RecordingRate)(z, params)
+    RecordingRate() = RecordingRate(NamedTuple[], NamedTuple[], Float64[])
+    function GWDistributions._prepare_rate(r::RecordingRate, params)
+        push!(r.prepared, params)
+        return r
+    end
+    function GWDistributions.source_frame_density(r::RecordingRate, z, params)
         push!(r.received, params)
         push!(r.redshifts, z)
         return _td_ψ(z, params)
@@ -34,14 +39,13 @@ using TestItems
 
     _td_table(
         params;
-        formation_rate = _td_ψ,
+        formation_rate = MadauDickinson(),
         delay = _TD_DELAY,
         minimum_redshift = 0.0,
         n_grid = 13,
-    ) = TimeDelayedRedshiftDistribution(;
+    ) = RedshiftDistribution(
+        TimeDelayed(formation_rate, delay);
         params,
-        source_frame_distribution = formation_rate,
-        time_delay_distribution = delay,
         minimum_redshift,
         maximum_redshift = 3.0,
         n_grid,
@@ -55,9 +59,10 @@ using TestItems
     end
 end
 
-@testitem "time_delayed_merger_rate" setup = [Common, Setup_time_delayed] begin
-    kw = (; formation_rate = _td_ψ, delay = _TD_DELAY)
-    @test time_delayed_merger_rate(0.0, _TD_PARAMS; kw...) ≈ _td_ψ(0.0, _TD_PARAMS)
+@testitem "TimeDelayed density" setup = [Common, Setup_time_delayed] begin
+    model = TimeDelayed(MadauDickinson(), _TD_DELAY)
+    @test model isa AbstractSourceFrameDensity
+    @test source_frame_density(model, 0.0, _TD_PARAMS) ≈ _td_ψ(0.0, _TD_PARAMS)
 
     # Reference: adaptive quadrature of the convolution in τ.
     c = cosmology(_TD_PARAMS)
@@ -73,35 +78,28 @@ end
     end
     for z in (0.3, 1.0, 3.0)
         expected = convolution(z) / convolution(0.0) * _td_ψ(0.0, _TD_PARAMS)
-        @test time_delayed_merger_rate(z, _TD_PARAMS; kw...) ≈ expected rtol = 1.0e-8
+        @test source_frame_density(model, z, _TD_PARAMS) ≈ expected rtol = 1.0e-8
     end
 end
 
-@testitem "TimeDelayedRedshiftDistribution" setup = [Common, Setup_time_delayed] begin
-    d = madau_dickinson_time_delayed_redshift_distribution(;
+@testitem "RedshiftDistribution with TimeDelayed" setup = [Common, Setup_time_delayed] begin
+    model = TimeDelayed(MadauDickinson(), _TD_DELAY)
+    d = RedshiftDistribution(
+        model;
         params = _TD_PARAMS,
-        time_delay_distribution = _TD_DELAY,
         maximum_redshift = 3.0,
         n_grid = 61,
     )
-    @test d isa TimeDelayedRedshiftDistribution
-    @test d isa RedshiftDistribution
+    @test d isa RedshiftDistribution{<:TimeDelayed}
     @test merger_rate(d, 0.0) ≈ _TD_PARAMS.R₀
-    @test merger_rate(d, 1.0) ≈
-        time_delayed_merger_rate(1.0, _TD_PARAMS; formation_rate = _td_ψ, delay = _TD_DELAY)
-    # The accessor returns the formation rate, not the delayed rate.
-    @test source_frame_distribution(d, 1.0, _TD_PARAMS) == _td_ψ(1.0, _TD_PARAMS)
+    @test merger_rate(d, 1.0) ≈ source_frame_density(model, 1.0, _TD_PARAMS)
+    # The distribution accessor returns the formation rate.
+    @test source_frame_density(d, 1.0, _TD_PARAMS) == _td_ψ(1.0, _TD_PARAMS)
+    @test source_frame_density(d, 1.0, _TD_PARAMS) != merger_rate(d, 1.0)
     @test total_merger_rate(d) > 0
     @test cdf(d, quantile(d, 0.6)) ≈ 0.6 atol = 1.0e-12
     @test all(s -> insupport(d, s), rand(MersenneTwister(2), d, 20))
-    # A direct keyword constructor is equivalent.
-    d2 = TimeDelayedRedshiftDistribution(;
-        params = _TD_PARAMS,
-        source_frame_distribution = _td_ψ,
-        time_delay_distribution = _TD_DELAY,
-        maximum_redshift = 3.0,
-        n_grid = 61,
-    )
+    d2 = _td_table(_TD_PARAMS; formation_rate = RecordingRate(), n_grid = 61)
     @test normalizer(d2) == normalizer(d)
 end
 
@@ -111,12 +109,8 @@ end
 
         # One evaluation is `ψ(0)`, the normalizing integral and the integral at `z`.
         standalone = RecordingRate()
-        time_delayed_merger_rate(
-            1.0,
-            params;
-            formation_rate = standalone,
-            delay = _TD_DELAY,
-        )
+        source_frame_density(TimeDelayed(standalone, _TD_DELAY), 1.0, params)
+        @test only(standalone.prepared) === params
         @test count(iszero, standalone.redshifts) == 1
         @test length(standalone.received) == 1 + 2 * 48
 
@@ -127,11 +121,10 @@ end
             integrals = n_grid + !iszero(minimum_redshift)
             @test count(iszero, formation_rate.redshifts) == 1
             @test length(formation_rate.received) == 1 + integrals * 48
-            # The callback gets the original tuple, with the quantity `H₀`.
+            @test only(formation_rate.prepared) === params
             @test all(p -> p === params, formation_rate.received)
             @test d.params === params
-            @test d.merger_rate_fn isa TimeDelayedMergerRate
-            @test d.merger_rate_fn.formation_rate === formation_rate
+            @test d.source_frame.formation_rate === formation_rate
         end
     end
 end
@@ -145,11 +138,10 @@ end
             d = _td_table(params)
             @test d.dist.y ≈ _td_pointwise_table(d)
             @test merger_rate.(Ref(d), redshift_grid(d)) ==
-                time_delayed_merger_rate.(
+                source_frame_density.(
+                    TimeDelayed(MadauDickinson(), _TD_DELAY),
                     redshift_grid(d),
-                    Ref(params);
-                    formation_rate = _td_ψ,
-                    delay = _TD_DELAY,
+                    Ref(params),
                 )
         end
 
@@ -173,21 +165,19 @@ end
 
 @testitem "time-delayed AD" setup = [Common, Setup_time_delayed] begin
     # Derivative in the delay slope at α = -1 is finite.
-    f = α -> time_delayed_merger_rate(
+    f(α) = source_frame_density(
+        TimeDelayed(MadauDickinson(), PowerLawDelay(α, 0.02, 13.0)),
         1.0,
-        _TD_PARAMS;
-        formation_rate = _td_ψ,
-        delay = PowerLawDelay(α, 0.02, 13.0),
+        _TD_PARAMS,
     )
     g = ForwardDiff.derivative(f, -1.0)
     @test isfinite(g)
     @test g ≈ ForwardDiff.derivative(f, -1.0 + 1.0e-4) rtol = 1.0e-2
 
-    h = Ωₘ -> time_delayed_merger_rate(
+    h(Ωₘ) = source_frame_density(
+        TimeDelayed(MadauDickinson(), _TD_DELAY),
         1.0,
-        merge(_TD_PARAMS, (Ωₘ = Ωₘ,));
-        formation_rate = _td_ψ,
-        delay = _TD_DELAY,
+        merge(_TD_PARAMS, (; Ωₘ)),
     )
     @test isfinite(ForwardDiff.derivative(h, 0.31))
 end

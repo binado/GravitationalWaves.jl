@@ -112,9 +112,9 @@ function mismatch(
         ))
     scale = sqrt(norm_a * norm_b)
     if maximize === :none
-        overlap = real(dot(a, NoiseMetric(W, df), b)) / scale
+        overlap = real(dot(a, NoiseMetric(; W, df), b)) / scale
     elseif maximize === :phase
-        overlap = abs(dot(a, NoiseMetric(W, df), b)) / scale
+        overlap = abs(dot(a, NoiseMetric(; W, df), b)) / scale
     else
         overlap = maximum_shifted_overlap(a, b, W, f, scale, max_shift)
     end
@@ -128,7 +128,7 @@ end
 function maximum_shifted_overlap(a, b, W, grid, scale, max_shift)
     f = collect(float.(grid))
     df = step(grid)
-    at(τ) = abs(dot(a, NoiseMetric(W, df), b .* cis.((-2π * τ) .* f))) / scale
+    at(τ) = abs(dot(a, NoiseMetric(; W, df), b .* cis.((-2π * τ) .* f))) / scale
     step_τ = 1 / (8 * maximum(f))
     taus = (-max_shift):step_τ:max_shift
     values = map(at, taus)

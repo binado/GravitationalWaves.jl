@@ -8,7 +8,7 @@ using TestItems
 
     waveform(p) = [p.a^2 + im * p.b, p.scale * p.a + (1 + im) * p.b, p.b]
     θ = (; a = 1.5, b = -0.2, scale = 2.0)
-    metric = NoiseMetric([0.5, 1.5, 0.0], 0.125)
+    metric = NoiseMetric([4.0, 4.0 / 9.0, 0.0], 0.125)
     data = waveform(θ)
     ℓ = GaussianLikelihood(waveform, data, metric)
     p = merge(θ, (; a = 0.7))
@@ -88,8 +88,8 @@ end
 
     g = IMRPhenomD(; fmin = 20.0)
     model = DetectorSignal(g, network, grid)
-    W = [x >= 20 ? 1.0e23 : 0.0 for x in grid, _ in network]
-    metric = NoiseMetric(W, step(grid))
+    S = [x >= 20 ? 1.0e-46 : 0.0 for x in grid, _ in network]
+    metric = NoiseMetric(S, step(grid))
     Γ = fisher(model, θ, metric)
     @test DD.val(DD.dims(Γ, :row)) == collect(keys(θ))
     @test all(isfinite, Γ)

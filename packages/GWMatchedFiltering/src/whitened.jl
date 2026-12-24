@@ -7,12 +7,30 @@
 # Bins where `W` is zero are inactive. Kernels check no shapes or values.
 
 """
-    NoiseMetric(W, df)
+    NoiseMetric(S, df)
+    NoiseMetric(S::Tuple, df)
+    NoiseMetric(psd, f::AbstractRange)
+    NoiseMetric(psds::Tuple, f::AbstractRange)
+    NoiseMetric(; W, df)
 
-Bundle a whitening factor `W` and the finite positive frequency spacing `df`. The factor is stored by reference.
-`dot(a, metric, b)` computes the complex inner product `4df Σₖ (W aₖ)† (W bₖ)`,
-conjugating the first argument. `whiten(d, metric)` and `whiten!(out, d, metric)`
-apply only the whitening factor.
+Bundle a precomputed whitening factor `W = L⁻¹` (`L L† = S`) and finite positive frequency
+spacing `df` for noise-weighted inner products and whitening.
+
+Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` internally:
+- `S::AbstractVecOrMat{<:Real}` for one channel (`(nf,)`) or independent channels (`(nf, nc)`).
+- `S::AbstractArray{<:Number, 3}` for correlated channels (`(nc, nc, nf)` Hermitian per bin).
+- `S::Tuple{Vararg{AbstractVector{<:Real}}}` for per-channel PSD vectors stacked into `(nf, nc)`.
+- `psd` or `psds::Tuple` with a uniform frequency range `f::AbstractRange` for callable PSDs
+  (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`.
+
+Use the keyword constructor `NoiseMetric(; W, df)` to wrap an already-computed whitening
+factor `W` by reference without recomputation.
+
+Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (same as
+`inner(a, b, metric)`), `dot(a, metric, b)` for the complex inner product
+`4df Σₖ (W aₖ)† (W bₖ)` (conjugating the first argument), and `whiten(d, metric)` /
+`whiten!(out, d, metric)` to apply `W`. For diagonal multi-channel metrics, `metric[i]`
+and `metric[is]` select channel subsets.
 """
 struct NoiseMetric{WT, T <: Real}
     W::WT
@@ -23,7 +41,81 @@ struct NoiseMetric{WT, T <: Real}
         return new{WT, T}(W, df)
     end
 end
-NoiseMetric(W::WT, df::T) where {WT, T <: Real} = NoiseMetric{WT, T}(W, df)
+
+function NoiseMetric(; W, df::Real)
+    return NoiseMetric{typeof(W), typeof(df)}(W, df)
+end
+
+Base.:(==)(a::NoiseMetric, b::NoiseMetric) = a.df == b.df && a.W == b.W
+Base.hash(m::NoiseMetric, h::UInt) = hash(m.W, hash(m.df, hash(:NoiseMetric, h)))
+
+_inverse_sqrt_psd(s::Real) = iszero(s) ? zero(float(s)) : inv(sqrt(float(s)))
+
+function _check_diagonal_psd(S::AbstractVecOrMat{<:Real})
+    all(isfinite, S) && all(>=(0), S) ||
+        throw(ArgumentError("PSDs must be finite and nonnegative"))
+    return nothing
+end
+
+function _whitening_from_psd(S::AbstractVecOrMat{<:Real})
+    _check_diagonal_psd(S)
+    return _inverse_sqrt_psd.(S)
+end
+
+function _whitening_from_psd(S::AbstractArray{<:Number, 3})
+    Base.require_one_based_indexing(S)
+    nc, nc2, nf = size(S)
+    nc == nc2 ||
+        throw(DimensionMismatch(
+            "spectral matrices must have shape (channel, channel, frequency)",
+        ))
+    T = typeof(float(zero(real(eltype(S)))))
+    W = zeros(Complex{T}, nc, nc, nf)
+    for k in axes(S, 3)
+        block = Matrix{Complex{T}}(S[:, :, k])
+        all(isfinite, block) && ishermitian(block) ||
+            throw(ArgumentError("spectral matrix at bin $k must be finite and Hermitian"))
+        all(iszero, block) && continue
+        factor = try
+            cholesky(Hermitian(block))
+        catch err
+            err isa PosDefException || rethrow()
+            throw(ArgumentError("spectral matrix at bin $k is not positive definite"))
+        end
+        W[:, :, k] = inv(LowerTriangular(factor.L))
+    end
+    return eltype(S) <: Real ? real.(W) : W
+end
+
+function NoiseMetric(S::AbstractVecOrMat{<:Real}, df::Real)
+    return NoiseMetric(; W = _whitening_from_psd(S), df)
+end
+
+function NoiseMetric(S::AbstractArray{<:Number, 3}, df::Real)
+    return NoiseMetric(; W = _whitening_from_psd(S), df)
+end
+
+function NoiseMetric(S::Tuple{Vararg{AbstractVector{<:Real}}}, df::Real)
+    isempty(S) && throw(ArgumentError("need at least one PSD vector"))
+    nf = length(first(S))
+    for s in S
+        length(s) == nf ||
+            throw(DimensionMismatch("PSD vector lengths differ: $(length(s)) vs $nf"))
+    end
+    return NoiseMetric(reduce(hcat, S), df)
+end
+
+_eval_metric_psd(curve, f) = float.(curve.(f))
+
+function NoiseMetric(psd, f::AbstractRange{<:Real})
+    return NoiseMetric(_eval_metric_psd(psd, f), step(f))
+end
+
+function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real})
+    isempty(psds) && throw(ArgumentError("need at least one PSD"))
+    columns = map(Base.Fix2(_eval_metric_psd, f), psds)
+    return NoiseMetric(reduce(hcat, columns), step(f))
+end
 
 # How a whitening array `W` is read. Extend `filter_structure` to opt in a new storage form.
 abstract type FilterStructure end
@@ -35,6 +127,43 @@ struct BlockFilter <: FilterStructure end
 filter_structure(::AbstractVector{<:Real}) = DiagonalFilter()
 filter_structure(::AbstractMatrix{<:Real}) = DiagonalFilter()
 filter_structure(::AbstractArray{<:Number, 3}) = BlockFilter()
+
+function Base.getindex(metric::NoiseMetric, c::Integer)
+    return _slice_metric(filter_structure(metric.W), metric, c)
+end
+function Base.getindex(metric::NoiseMetric, cs::AbstractVector{<:Integer})
+    return _slice_metric(filter_structure(metric.W), metric, cs)
+end
+
+function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractMatrix}, c::Integer)
+    return NoiseMetric(; W = view(metric.W, :, c), df = metric.df)
+end
+function _slice_metric(
+    ::DiagonalFilter,
+    metric::NoiseMetric{<:AbstractMatrix},
+    cs::AbstractVector{<:Integer},
+)
+    return NoiseMetric(; W = view(metric.W, :, cs), df = metric.df)
+end
+function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractVector}, c::Integer)
+    c == 1 || throw(BoundsError(metric.W, (:, c)))
+    return metric
+end
+function _slice_metric(
+    ::DiagonalFilter,
+    metric::NoiseMetric{<:AbstractVector},
+    cs::AbstractVector{<:Integer},
+)
+    all(==(1), cs) || throw(BoundsError(metric.W, (:, cs)))
+    return NoiseMetric(; W = repeat(reshape(metric.W, :, 1), 1, length(cs)), df = metric.df)
+end
+function _slice_metric(::BlockFilter, ::NoiseMetric, ::Any)
+    throw(ArgumentError(
+        "cannot slice channels from a correlated NoiseMetric; marginalize the PSD matrix S before constructing NoiseMetric",
+    ))
+end
+
+(metric::NoiseMetric)(a, b) = inner(a, b, metric)
 
 # Σ (W aₖ)† (W bₖ): whiten both inputs, then reduce. `whiten` is the only operation that depends on the
 # structure of `W`. The reduction is a broadcast sum rather than `mapreduce` over several arrays or

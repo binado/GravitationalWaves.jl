@@ -18,9 +18,15 @@ for n in (16, 1024, 8192, 131072)
     println("\n", n, " bins")
     for (label, trial) in (
             "diagonal contraction" =>
-                @benchmark(dot($a, NoiseMetric($W_diagonal, $df), $b); seconds = 0.3),
+                @benchmark(
+                    dot($a, NoiseMetric(; W = $W_diagonal, df = $df), $b);
+                    seconds = 0.3,
+                ),
             "block contraction" =>
-                @benchmark(dot($a, NoiseMetric($W_blocks, $df), $b); seconds = 0.3),
+                @benchmark(
+                    dot($a, NoiseMetric(; W = $W_blocks, df = $df), $b);
+                    seconds = 0.3,
+                ),
             "block whitening" => @benchmark(whiten($a, $W_blocks); seconds = 0.3),
         )
         best = minimum(trial)

@@ -2,7 +2,7 @@
 module GWMatchedFiltering
 
 import LinearAlgebra
-using LinearAlgebra: dot
+using LinearAlgebra: Hermitian, LowerTriangular, PosDefException, cholesky, dot, ishermitian
 
 export NoiseMetric
 # `dot(a, metric, b)` is the complex inner product, re-exported from LinearAlgebra.

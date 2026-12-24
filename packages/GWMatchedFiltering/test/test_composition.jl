@@ -27,10 +27,13 @@ using TestItems
     curve = InterpolatedPSD(sensitivities.H1)
     S = [20.0 <= x < last(f) ? curve(x) : 0.0 for x in f]
     noise = GaussianNoise(S, step(f))
-    metric = NoiseMetric(whitening_factor(noise), step(f))
+    metric = NoiseMetric(noise)
+    @test metric.W == whitening_factor(noise)
+    @test metric.df == step(noise)
     n = rand(Xoshiro(42), noise)
     data = h + n
     @test check_template(h, metric) === nothing
+    @test metric(h, data) ≈ inner(h, data, metric)
     @test log_likelihood_ratio(h, data, metric) ≈
         real(dot(h, metric, data)) - optimal_snr²(h, metric) / 2
 

@@ -16,9 +16,9 @@ model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
     geocent_time = 1126259462.25,
 )
 
-# Flat ASD of 1e-23 above 20 Hz
-W = [f >= 20 ? 1.0e23 : 0.0 for f in grid, _ in 1:2]
-metric = NoiseMetric(W, step(grid))
+# Flat PSD of 1e-46 above 20 Hz
+S = [f >= 20 ? 1.0e-46 : 0.0 for f in grid, _ in 1:2]
+metric = NoiseMetric(S, step(grid))
 parameters = (:mass_1, :phase)
 Γ = fisher(model, θ, metric; parameters)
 

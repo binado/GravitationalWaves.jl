@@ -13,9 +13,9 @@ end
     h = ComplexF64[0, 1, 2im, -1, 0]
     d = 2 .* h
     W = whitening_diagonal(reshape(fill(2.0, 5), :, 1))
-    @test dot(h, NoiseMetric(W, df), d) ≈ 12
-    @test dot(h, NoiseMetric(vec(W), df), d) ≈ 12
-    @test dot(reshape(h, :, 1), NoiseMetric(W, df), reshape(d, :, 1)) ≈ 12
+    @test dot(h, NoiseMetric(; W, df), d) ≈ 12
+    @test dot(h, NoiseMetric(; W = vec(W), df), d) ≈ 12
+    @test dot(reshape(h, :, 1), NoiseMetric(; W, df), reshape(d, :, 1)) ≈ 12
     @test inner(h, d, W, df) ≈ 12
     @test optimal_snr²(h, W, df) ≈ 6
     @test optimal_snr(h, W, df) ≈ sqrt(6)
@@ -52,19 +52,22 @@ end
     @test optimal_snr²(differential, Wb, df) ≈ 4df * 5 * 2 / (1 - r)
     # One channel in (1, 1, nf) block storage matches the diagonal path.
     Wone = reshape(vec(W), 1, 1, :)
-    @test dot(h, NoiseMetric(Wone, df), d) ≈ 12
-    @test dot(reshape(h, :, 1), NoiseMetric(Wone, df), reshape(d, :, 1)) ≈ 12
+    @test dot(h, NoiseMetric(; W = Wone, df), d) ≈ 12
+    @test dot(reshape(h, :, 1), NoiseMetric(; W = Wone, df), reshape(d, :, 1)) ≈ 12
 end
 
 @testitem "NoiseMetric" setup = [Common, Setup_whitened] begin
     h = ComplexF64[0, 1, 2im, -1, 0]
     data = (2 + 3im) .* h
-    W = vec(whitening_diagonal(fill(2.0, length(h), 1)))
+    S = fill(2.0, length(h))
+    W = vec(whitening_diagonal(reshape(S, :, 1)))
     df = 0.5
-    metric = NoiseMetric(W, df)
-    @test metric.W === W
+    metric = NoiseMetric(S, df)
+    @test metric.W ≈ W
+    @test NoiseMetric(; W, df).W === W
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
+    @test metric(h, data) ≈ 12
     @test inner(h, data, metric) ≈ 12
     @test optimal_snr²(h, metric) ≈ 6
     @test optimal_snr(h, metric) ≈ sqrt(6)
@@ -81,13 +84,59 @@ end
     out = similar(h)
     @test whiten!(out, h, metric) === out && out == whiten(h, W)
     for bad_df in (0.0, -0.5, NaN, Inf, -Inf)
-        @test_throws ArgumentError NoiseMetric(W, bad_df)
+        @test_throws ArgumentError NoiseMetric(S, bad_df)
+        @test_throws ArgumentError NoiseMetric(; W, df = bad_df)
     end
-    @test_throws MethodError NoiseMetric(df, W)
+    @test_throws MethodError NoiseMetric(df, S)
     @test_throws MethodError NoiseMetric(0.5, 0.5)
     @test_throws MethodError NoiseMetric(zeros(2, 2, 2, 2), 0.5)
+    @test_throws ArgumentError NoiseMetric([1.0, -1.0], 0.5)
+    @test_throws ArgumentError NoiseMetric([1.0, NaN], 0.5)
     @test NoiseMetric{typeof(W), Float64}(W, df) == metric
     @test_throws ArgumentError NoiseMetric{typeof(W), Float64}(W, -1.0)
+
+    # Tuple of PSD vectors and callable PSDs on a frequency range.
+    S2 = [0.0, 4.0, 2.0, 8.0, 0.0]
+    m_pair = NoiseMetric((S, S2), df)
+    @test size(m_pair.W) == (length(h), 2)
+    @test m_pair[1].W == metric.W
+    @test m_pair[2].W ≈ [0.0, 0.5, inv(sqrt(2.0)), inv(sqrt(8.0)), 0.0]
+    @test m_pair[1:1].W == reshape(metric.W, :, 1)
+    @test metric[1] === metric
+    @test metric[1:1].W == reshape(metric.W, :, 1)
+    @test_throws BoundsError metric[2]
+    @test_throws BoundsError metric[1:2]
+    @test size(NoiseMetric((S,), df).W) == (length(h), 1)
+    @test_throws ArgumentError NoiseMetric((), df)
+    @test_throws DimensionMismatch NoiseMetric((S, S[1:3]), df)
+
+    f = 1.0:0.5:3.0
+    m_fn = NoiseMetric(x -> 2.0 * x, f)
+    @test m_fn.df == 0.5
+    @test m_fn.W ≈ inv.(sqrt.(2.0 .* collect(f)))
+    m_fns = NoiseMetric((x -> 2.0 * x, x -> 4.0 * x), f)
+    @test size(m_fns.W) == (length(f), 2)
+    @test m_fns[1].W ≈ m_fn.W
+    @test m_fns[2].W ≈ inv.(sqrt.(4.0 .* collect(f)))
+    @test size(NoiseMetric((x -> 2.0 * x,), f).W) == (length(f), 1)
+    @test_throws ArgumentError NoiseMetric((), f)
+
+    # Correlated 3D PSD array.
+    S0 = ComplexF64[2 0.3 + 0.4im; 0.3 - 0.4im 1]
+    S3 = zeros(ComplexF64, 2, 2, 4)
+    S3[:, :, 2] = S0
+    S3[:, :, 3] = 3S0
+    m3 = NoiseMetric(S3, df)
+    @test m3.W ≈ whitening_blocks(S3)
+    @test iszero(m3.W[:, :, 1]) && iszero(m3.W[:, :, 4])
+    @test_throws ArgumentError m3[1]
+    @test_throws ArgumentError m3[1:1]
+    bad3 = copy(S3)
+    bad3[:, :, 2] = ComplexF64[1 1; 1 1]
+    @test_throws ArgumentError NoiseMetric(bad3, df)
+    bad3[:, :, 2] = ComplexF64[1 1im; 1im 1]
+    @test_throws ArgumentError NoiseMetric(bad3, df)
+    @test_throws DimensionMismatch NoiseMetric(zeros(2, 3, 4), df)
 end
 
 @testitem "Whitened contraction" setup = [Common, Setup_whitened] begin
@@ -103,10 +152,10 @@ end
     # Oracle: explicit dense whitening per bin, then an ordinary dot.
     oracle = sum(dot(Wb[:, :, k] * h[k, :], Wb[:, :, k] * d[k, :]) for k in 1:nf)
     @test GWMatchedFiltering.whitened_contraction(h, d, Wb) ≈ oracle
-    @test dot(h, NoiseMetric(Wb, 0.5), d) ≈ 2oracle
+    @test dot(h, NoiseMetric(; W = Wb, df = 0.5), d) ≈ 2oracle
     # Views take the same kernels as arrays.
-    @test dot(view(h, :, :), NoiseMetric(Wb, 0.25), view(d, :, :)) ≈
-        dot(h, NoiseMetric(Wb, 0.25), d)
+    @test dot(view(h, :, :), NoiseMetric(; W = Wb, df = 0.25), view(d, :, :)) ≈
+        dot(h, NoiseMetric(; W = Wb, df = 0.25), d)
     @test optimal_snr²(h .* 1.0e-22, Wd, 0.25) ≈ 1.0e-44 * optimal_snr²(h, Wd, 0.25)
     @test GWMatchedFiltering.filter_structure(Wd) isa GWMatchedFiltering.DiagonalFilter
     @test GWMatchedFiltering.filter_structure(Wb) isa GWMatchedFiltering.BlockFilter
@@ -130,7 +179,7 @@ end
         out = similar(data)
         @test whiten!(out, data, W) === out && out ≈ whiten(data, W)
         @test whitening_allocations(out, data, W) == 0
-        metric = NoiseMetric(W, 0.5)
+        metric = NoiseMetric(; W, df = 0.5)
         @test whitening_allocations(out, data, metric) == 0
     end
     # Strided SubArray views hit the zero-allocation paths.
@@ -193,5 +242,6 @@ end
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wd)
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wb)
     # Whitened Euclidean sums reproduce the inner product.
-    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈ dot(d, NoiseMetric(Wb, 0.5), d)
+    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈
+        dot(d, NoiseMetric(; W = Wb, df = 0.5), d)
 end

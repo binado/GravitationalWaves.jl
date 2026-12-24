@@ -9,7 +9,7 @@ Results are unchanged.
 | Before | After |
 |---|---|
 | `complex_inner_product(a, b, metric)` | `dot(a, metric, b)` |
-| `complex_inner_product(a, b, W, df)` | `dot(a, NoiseMetric(W, df), b)` |
+| `complex_inner_product(a, b, W, df)` | `dot(a, NoiseMetric(; W, df), b)` |
 | `sampling_interval(x)` | `step(x)` or `samplingperiod(x)` |
 | `sampling_frequency(x)` | `samplingrate(x)` |
 | `frequency_spacing(h)` | `step(h)` |

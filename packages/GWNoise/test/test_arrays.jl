@@ -58,6 +58,7 @@ end
             noise = GaussianNoise(S_copy, df)
             W_expected = whitening_factor(S)
             @test size(noise) == size(S)
+            @test step(noise) == df
             @test length(noise) == length(S)
             @test eltype(noise) == ComplexF64
             @test eltype(typeof(noise)) == ComplexF64
@@ -139,6 +140,57 @@ end
         @test n_real[2, :] ≈ cholesky(Hermitian(S0_real)).L * z_real[:, 2] / (2sqrt(df))
         out_real = Array{eltype(noise_real)}(undef, size(noise_real))
         @test rand!(Xoshiro(13), noise_real, out_real) === out_real && out_real == n_real
+    end
+
+    @testset "GaussianNoise callable constructors and hcat" begin
+        f = 1.0:0.5:3.0
+        c1 = InterpolatedPSD([1.0, 3.0], [2.0, 6.0])
+        c2 = InterpolatedPSD([1.0, 3.0], [4.0, 8.0])
+        n1 = GaussianNoise(c1, f)
+        n2 = GaussianNoise(c2, f)
+        @test step(n1) == 0.5
+        @test n1.factors ≈ sqrt.(c1.(f))
+        n12 = GaussianNoise((c1, c2), f)
+        @test size(n12) == (length(f), 2)
+        @test step(n12) == 0.5
+        @test n12.factors ≈ hcat(n1.factors, n2.factors)
+        @test_throws ArgumentError GaussianNoise((), f)
+
+        # Single-argument hcat promotes vector noise to (nf, 1).
+        n1_mat = hcat(n1)
+        @test size(n1_mat) == (length(f), 1)
+        @test step(n1_mat) == 0.5
+        @test rand(Xoshiro(9), n1_mat)[:, 1] == rand(Xoshiro(9), n1)
+        @test hcat(n12) === n12
+
+        # Diagonal hcat combines without recomputing factors.
+        joined = hcat(n1, n2)
+        @test size(joined) == (length(f), 2)
+        @test step(joined) == 0.5
+        @test joined.factors == n12.factors
+        @test joined.scale == n12.scale
+        @test rand(Xoshiro(12), joined) == rand(Xoshiro(12), n12)
+
+        # Mixed diagonal + correlated hcat produces block-diagonal Cholesky factors.
+        S0 = ComplexF64[2 0.3 + 0.4im; 0.3 - 0.4im 1]
+        Sb = repeat(S0, 1, 1, length(f))
+        nb = GaussianNoise(Sb, step(f))
+        mixed = hcat(n1, nb, n2)
+        @test size(mixed) == (length(f), 4)
+        @test step(mixed) == step(f)
+        S_full = zeros(ComplexF64, 4, 4, length(f))
+        for k in eachindex(f)
+            S_full[1, 1, k] = c1(f[k])
+            S_full[2:3, 2:3, k] = S0
+            S_full[4, 4, k] = c2(f[k])
+        end
+        ref = GaussianNoise(S_full, step(f))
+        @test mixed.factors ≈ ref.factors
+        @test whitening_factor(mixed) ≈ whitening_factor(ref)
+        @test rand(Xoshiro(14), mixed) ≈ rand(Xoshiro(14), ref)
+
+        @test_throws DimensionMismatch hcat(n1, GaussianNoise(c2, 1.0:0.5:2.0))
+        @test_throws ArgumentError hcat(n1, GaussianNoise(c1.(f), 1.0))
     end
 
     @testset "Sampler covariance is S/(2df)" begin
@@ -224,9 +276,23 @@ end
     h = ones(ComplexF64, size(noise_b))
     norm = sqrt(optimal_snr²(h, Wb, df))
     buf_b = Array{eltype(noise_b)}(undef, size(noise_b))
-    rho = [dot(h, NoiseMetric(Wb, df), rand!(rng, noise_b, buf_b)) / norm for _ in 1:draws]
+    rho = [dot(h, NoiseMetric(noise_b), rand!(rng, noise_b, buf_b)) / norm for _ in 1:draws]
     @test sum(abs2, rho) / draws ≈ 2 rtol = 0.03
     @test abs(sum(rho) / draws) < 0.05
+
+    # Extension constructors: NoiseMetric(::GaussianNoise) and tuple of GaussianNoise.
+    @testset "NoiseMetric extension" begin
+        n1 = GaussianNoise(Sv, df)
+        n2 = GaussianNoise([0.0, 4.0, 1.0], df)
+        m1 = NoiseMetric(n1)
+        @test m1.W == Wv && m1.df == df
+        m_pair = NoiseMetric((n1, n2))
+        @test m_pair.W == hcat(Wv, whitening_factor(n2)) && m_pair.df == df
+        m_single = NoiseMetric((n1,))
+        @test size(m_single.W) == (length(Sv), 1)
+        @test m_single.W[:, 1] == Wv
+        @test_throws ArgumentError NoiseMetric(())
+    end
 
     # Single-channel 1D vector normalization contract.
     @testset "1D vector normalization" begin
@@ -250,7 +316,7 @@ end
         hv = ones(ComplexF64, size(noise_v))
         norm_v = sqrt(optimal_snr²(hv, Wv, df))
         rho_v = [
-            dot(hv, NoiseMetric(Wv, df), rand!(rng_v, noise_v, buf_v)) / norm_v
+            dot(hv, NoiseMetric(noise_v), rand!(rng_v, noise_v, buf_v)) / norm_v
             for _ in 1:draws
         ]
         @test sum(abs2, rho_v) / draws ≈ 2 rtol = 0.03

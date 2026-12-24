@@ -1,6 +1,6 @@
 name = "AbstractWaveforms"
 uuid = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
-version = "0.6.0"
+version = "0.7.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -19,10 +19,10 @@ FFTW = "1"
 FiniteDifferences = "0.12"
 ForwardDiff = "1"
 Mooncake = "0.5"
-AbstractWaveformsTests = "0.4"
+AbstractWaveformsTests = "0.5"
 Aqua = "0.8"
-GWMatchedFiltering = "0.3"
-GWSeries = "0.3.1"
+GWMatchedFiltering = "0.4"
+GWSeries = "0.4"
 JET = "0.12, 0.13"
 Test = "1"
 julia = "1.12"

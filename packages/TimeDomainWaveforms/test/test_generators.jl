@@ -29,13 +29,14 @@ using TestItems
         f = 0.0:0.25:1024.0
         grid = SpectralGrid(f; ntimes = 8192)
         band = (; fmin = 20.0, fref = 30.0)
-        taper = (0.1, 0.005)
+        # Not `taper`, which GWSeries exports.
+        widths = (0.1, 0.005)
         surrogate = SurrogateWaveforms.NRSur7dq4(; fref = 30.0, ℓmax = 2)
         lal = LALWaveformGenerator{FrequencyDomain}("IMRPhenomXAS"; band...)
         generators = (;
             frequency_domain = IMRPhenomXAS(; band...),
-            time_domain = FourierTransformed(IMRPhenomT(; band...); taper),
-            surrogate = FourierTransformed(surrogate; taper),
+            time_domain = FourierTransformed(IMRPhenomT(; band...); taper = widths),
+            surrogate = FourierTransformed(surrogate; taper = widths),
         )
         W = AbstractWaveformsTests.flat_whitening(
             f;

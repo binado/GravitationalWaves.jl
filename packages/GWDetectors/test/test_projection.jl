@@ -39,7 +39,7 @@ end
         hc = complex.(f / 300, 2 .- f / 100)
         p = (; plus = hp, cross = hc)
         a = antenna_pattern(sky, d)
-        dt = (sky.geocent_time - start_time) + time_delay_from_geocenter(sky, d)
+        dt = (sky.geocent_time - start_time) + time_delay(sky, d)
         expected = (a.plus .* hp .+ a.cross .* hc) .* exp.(-2π * im .* f .* dt)
         h = project_fd(p, sky, d; frequencies = f, start_time = start_time)
         @test h ≈ expected atol = 1.0e-13
@@ -183,7 +183,7 @@ end
     @test projection_allocations(out_alloc, mat_alloc, sky, d, f_alloc, start_time) == 0
     extra_sky = merge(sky, (; ignored = "extra", nested = (1, 2)))
     @test antenna_pattern(extra_sky, d) == antenna_pattern(sky, d)
-    @test time_delay_from_geocenter(extra_sky, d) == time_delay_from_geocenter(sky, d)
+    @test time_delay(extra_sky, d) == time_delay(sky, d)
     @test project_fd(p_alloc, extra_sky, d; frequencies = f_alloc, start_time) ==
         project_fd(p_alloc, sky, d; frequencies = f_alloc, start_time)
     domain = frequency_prototype(;

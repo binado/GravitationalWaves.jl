@@ -151,7 +151,7 @@ end
 @testitem "rejected parameters" setup = [Common, CartesianReference, Setup_parameters] begin
     t = range(-0.1; step = 1 / 2048, length = 16)
     native = SurrogateWaveforms.PrecessingGenerator(
-        SurrogateWaveforms.load_surrogate(:NRSur7dq4);
+        SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4);
         reference_frequency = 25.0,
     )
     entries(g) = (

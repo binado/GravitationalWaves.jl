@@ -18,7 +18,7 @@ p = waveform_parameters(g, θ)   # checked once, reusable with g on any grid
 h = hphc(range(-0.2; step = 1 / 4096, length = 800), p, g)
 ```
 
-- `path` selects another HDF5 file. Every call reads the whole file (17 MB, or 78 MB for `NRSur7dq4v2`). To build many generators from one copy of the model, use `SurrogateWaveforms.PrecessingGenerator(model; reference_frequency)` with `model = SurrogateWaveforms.load_surrogate(:NRSur7dq4)`.
+- `path` selects another HDF5 file. Every call reads the whole file (17 MB, or 78 MB for `NRSur7dq4v2`). To build many generators from one copy of the model, use `SurrogateWaveforms.PrecessingGenerator(model; reference_frequency)` with `model = SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4)`.
 - `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to the model's `q = mass_1 / mass_2`.
 - Spins are defined at `reference_frequency`. Precessing spins need `reference_frequency > 0`. Aligned spins (`chi_1`, `chi_2`, or tilts of 0 or π) also work with `reference_frequency = 0`, the start of the model.
 - Precessing modes depend on `theta_jn` and `phase`, because bilby defines the spin angles relative to the total angular momentum and the line of sight. One set of modes therefore serves many viewing angles only for aligned spins.
@@ -28,10 +28,10 @@ h = hphc(range(-0.2; step = 1 / 4096, length = 800), p, g)
 The dimensionless kernels keep the model's own conventions, with `q = mass_1 / mass_2 ≥ 1` and Cartesian spins in the LAL source frame:
 
 ```julia
-sur = SurrogateWaveforms.load_coorbital(:NRSur7dq4)
+sur = SurrogateWaveforms.CoorbitalSurrogate(:NRSur7dq4)
 h = SurrogateWaveforms.coorbital_modes(sur, q, chiA, chiB)
 
-dyn = SurrogateWaveforms.load_dynamics(:NRSur7dq4)
+dyn = SurrogateWaveforms.DynamicsSurrogate(:NRSur7dq4)
 out = SurrogateWaveforms.dynamics(dyn, q, chiA0, chiB0; t_ref = -100.0)
 ```
 

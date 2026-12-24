@@ -284,7 +284,7 @@ using TestItems
         @test span_ctd isa TimeSeries
         @test span_mtd isa TimeSeries
         @test channels(span_ctd) == (:plus, :cross)
-        @test sampling_interval(span_mtd) == 1 / 16
+        @test samplingperiod(span_mtd) == 1 / 16
 
         f = 0.0:10.0:100.0
         t = -0.5:0.25:0.5

@@ -15,7 +15,6 @@ using GWSeries:
     check_coordinate,
     check_same_frequency_grid,
     frequencies,
-    frequency_spacing,
     reference_time,
     start_time,
     time_samples
@@ -121,7 +120,7 @@ function GaussianLikelihood(
 )
     grid = model.grid
     check_same_frequency_grid(parent(grid), frequencies(data))
-    df = frequency_spacing(data)
+    df = step(data)
     check_coordinate(df, metric.df, df, "frequency spacings")
     # Subtract the references first: summing GPS-scale references with relative starts would round away the offset the phases keep.
     check_coordinate(

@@ -64,7 +64,7 @@ end
     @test_throws ArgumentError FrequencySeries([1.0 + 0im], 5.0:5.0, :H1)
     # The keyword form states the spacing explicitly.
     x = TimeSeries([1.0]; channel = :H1, start_time = 5.0, sampling_interval = 0.5)
-    @test sampling_interval(x) == 0.5 && nsamples(x) == 1
+    @test samplingperiod(x) == 0.5 && nsamples(x) == 1
 end
 
 @testitem "The removed epoch keyword names its replacement" setup = [Common] begin

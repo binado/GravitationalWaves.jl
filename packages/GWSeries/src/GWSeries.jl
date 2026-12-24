@@ -30,9 +30,6 @@ export epoch,
     nsamples,
     times,
     frequencies,
-    sampling_interval,
-    sampling_frequency,
-    frequency_spacing,
     time_samples
 # Re-exported from TimeseriesBase, which defines `duration` as `last(times) - first(times)`.
 export duration, samplingrate, samplingperiod

@@ -84,7 +84,7 @@ end
                     Base.unsafe_convert(Ptr{LW.REAL8TimeSeries}, hc),
                 )
                 @test start_time(copied) == -1.75
-                @test sampling_interval(copied) == 0.25
+                @test samplingperiod(copied) == 0.25
                 plus[1] = 100
                 @test parent(copied) == [1.0 3.0; 2.0 4.0]
             end
@@ -112,7 +112,7 @@ end
         h = hphc(p, g; dt)
         @test h isa TimeSeries{Float64}
         @test channels(h) == (:plus, :cross)
-        @test sampling_interval(h) == dt
+        @test samplingperiod(h) == dt
         @test start_time(h) < 0
         @test size(h, 2) == 2
         @test all(isfinite, parent(h))

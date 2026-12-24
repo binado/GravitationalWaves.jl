@@ -13,9 +13,9 @@ end
     h = ComplexF64[0, 1, 2im, -1, 0]
     d = 2 .* h
     W = whitening_diagonal(reshape(fill(2.0, 5), :, 1))
-    @test complex_inner_product(h, d, W, df) ≈ 12
-    @test complex_inner_product(h, d, vec(W), df) ≈ 12
-    @test complex_inner_product(reshape(h, :, 1), reshape(d, :, 1), W, df) ≈ 12
+    @test dot(h, NoiseMetric(W, df), d) ≈ 12
+    @test dot(h, NoiseMetric(vec(W), df), d) ≈ 12
+    @test dot(reshape(h, :, 1), NoiseMetric(W, df), reshape(d, :, 1)) ≈ 12
     @test noise_weighted_inner_product(h, d, W, df) ≈ 12
     @test optimal_snr_squared(h, W, df) ≈ 6
     @test optimal_snr(h, W, df) ≈ sqrt(6)
@@ -52,8 +52,8 @@ end
     @test optimal_snr_squared(differential, Wb, df) ≈ 4df * 5 * 2 / (1 - r)
     # One channel in (1, 1, nf) block storage matches the diagonal path.
     Wone = reshape(vec(W), 1, 1, :)
-    @test complex_inner_product(h, d, Wone, df) ≈ 12
-    @test complex_inner_product(reshape(h, :, 1), reshape(d, :, 1), Wone, df) ≈ 12
+    @test dot(h, NoiseMetric(Wone, df), d) ≈ 12
+    @test dot(reshape(h, :, 1), NoiseMetric(Wone, df), reshape(d, :, 1)) ≈ 12
 end
 
 @testitem "NoiseMetric" setup = [Common, Setup_whitened] begin
@@ -65,7 +65,6 @@ end
     @test metric.W === W
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
-    @test complex_inner_product(h, data, metric) ≈ dot(h, metric, data)
     @test noise_weighted_inner_product(h, data, metric) ≈ 12
     @test optimal_snr_squared(h, metric) ≈ 6
     @test optimal_snr(h, metric) ≈ sqrt(6)
@@ -106,8 +105,8 @@ end
     @test GWMatchedFiltering.whitened_contraction(h, d, Wb) ≈ oracle
     @test dot(h, NoiseMetric(Wb, 0.5), d) ≈ 2oracle
     # Views take the same kernels as arrays.
-    @test complex_inner_product(view(h, :, :), view(d, :, :), Wb, 0.25) ≈
-        complex_inner_product(h, d, Wb, 0.25)
+    @test dot(view(h, :, :), NoiseMetric(Wb, 0.25), view(d, :, :)) ≈
+        dot(h, NoiseMetric(Wb, 0.25), d)
     @test optimal_snr_squared(h .* 1.0e-22, Wd, 0.25) ≈
         1.0e-44 * optimal_snr_squared(h, Wd, 0.25)
     @test GWMatchedFiltering.filter_structure(Wd) isa GWMatchedFiltering.DiagonalFilter
@@ -196,5 +195,5 @@ end
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wb)
     # Whitened Euclidean sums reproduce the inner product.
     @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈
-        complex_inner_product(d, d, Wb, 0.5)
+        dot(d, NoiseMetric(Wb, 0.5), d)
 end

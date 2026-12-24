@@ -7,7 +7,7 @@ using TestItems
     using ForwardDiff
     using GWSourceParameters: PrecessingSpins
 
-    const SURROGATE = SurrogateWaveforms.load_surrogate(:NRSur7dq4)
+    const SURROGATE = SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4)
     const GENERATOR = SurrogateWaveforms.PrecessingGenerator(
         SURROGATE;
         reference_frequency = 25.0,
@@ -223,7 +223,7 @@ end
         @test (custom.ell_max, custom.extrapolate) == (2, true)
         @test (reference_frequency(custom), minimum_frequency(custom)) == (30.0, 28.0)
         shared = SurrogateWaveforms.PrecessingGenerator(
-            SurrogateWaveforms.load_surrogate(name);
+            SurrogateWaveforms.PrecessingSurrogate(name);
             reference_frequency = 25.0,
         )
         @test hphc(ALIGNED, g; dt = DT) == hphc(ALIGNED, shared; dt = DT)

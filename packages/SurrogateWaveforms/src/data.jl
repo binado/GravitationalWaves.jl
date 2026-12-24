@@ -71,13 +71,13 @@ function read_datapiece(group, settings::FitSettings)
 end
 
 """
-    load_coorbital(path, params; settings = NRSUR7DQ4_FIT_SETTINGS) -> CoorbitalSurrogate
+    CoorbitalSurrogate(path, params; settings = NRSUR7DQ4_FIT_SETTINGS) -> CoorbitalSurrogate
 
 Read the coorbital waveform surrogate of an NRSur7dq4 (`params = NRSur7dq4Params()`) or
 NRSur7dq4v2 (`NRSur7dq4v2Params()`) HDF5 file. The file layout (one or two time subdomains) is
 detected from the group names.
 """
-function load_coorbital(
+function CoorbitalSurrogate(
     path::AbstractString,
     params;
     settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
@@ -110,22 +110,22 @@ function load_coorbital(
 end
 
 """
-    load_coorbital(model::Symbol; download = true) -> CoorbitalSurrogate
+    CoorbitalSurrogate(model::Symbol; download = true) -> CoorbitalSurrogate
 
 Load the coorbital surrogate of `:NRSur7dq4` or `:NRSur7dq4v2` from [`data_path`](@ref).
 """
-function load_coorbital(model::Symbol; download::Bool = true)
-    return load_coorbital(data_path(model; download), MODEL_FILES[model].params)
+function CoorbitalSurrogate(model::Symbol; download::Bool = true)
+    return CoorbitalSurrogate(data_path(model; download), MODEL_FILES[model].params)
 end
 
 """
-    load_dynamics(path, params; settings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max = 0.201) -> DynamicsSurrogate
+    DynamicsSurrogate(path, params; settings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max = 0.201) -> DynamicsSurrogate
 
 Read the dynamics surrogate (the `t_ds` grid and the nine fits of every `ds_node_i` group) from an
 NRSur7dq4 or NRSur7dq4v2 HDF5 file. `omega_ref_max` is the largest orbital frequency accepted by
 [`t_ref_from_omega`](@ref).
 """
-function load_dynamics(
+function DynamicsSurrogate(
     path::AbstractString,
     params;
     settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
@@ -165,10 +165,10 @@ function load_dynamics(
 end
 
 """
-    load_dynamics(model::Symbol; download = true) -> DynamicsSurrogate
+    DynamicsSurrogate(model::Symbol; download = true) -> DynamicsSurrogate
 
 Load the dynamics surrogate of `:NRSur7dq4` or `:NRSur7dq4v2` from [`data_path`](@ref).
 """
-function load_dynamics(model::Symbol; download::Bool = true)
-    return load_dynamics(data_path(model; download), MODEL_FILES[model].params)
+function DynamicsSurrogate(model::Symbol; download::Bool = true)
+    return DynamicsSurrogate(data_path(model; download), MODEL_FILES[model].params)
 end

@@ -78,7 +78,7 @@ for ell_max in (4, 5), n in (1, 2000, 20000)
     println((; ell_max, n, previous = measure(old), shared = measure(shared)))
 end
 for model in (:NRSur7dq4, :NRSur7dq4v2)
-    surrogate = SurrogateWaveforms.load_surrogate(model; download = false)
+    surrogate = SurrogateWaveforms.PrecessingSurrogate(model; download = false)
     g = SurrogateWaveforms.PrecessingGenerator(surrogate; reference_frequency = 25.0)
     θ = (;
         total_mass = 60.0,

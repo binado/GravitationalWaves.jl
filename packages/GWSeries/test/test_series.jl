@@ -33,8 +33,8 @@ end
     raw, meta = flatten(x)
     @test raw === a
     @test grid_metadata(TimeSeries(raw; meta...)) == meta
-    @test step(x) == sampling_interval(x) == 0.125
-    @test sampling_frequency(x) == 8
+    @test step(x) == samplingperiod(x) == 0.125
+    @test samplingrate(x) == 8
     @test duration(x) == 7 / 8
     @test GWSeries.fft_period(x) == 1
     @test epoch(x) == reference_time(x) + start_time(x)
@@ -101,7 +101,7 @@ end
         channels = (:H1,),
     )
     @test epoch(b) isa BigFloat
-    @test sampling_interval(b) isa BigFloat
+    @test samplingperiod(b) isa BigFloat
     @test epoch(b) == big"1126259460.123456789"
     for n in (0, 1)
         s = TimeSeries(
@@ -185,7 +185,7 @@ end
             sampling_interval = m * 1.0e-4,
             channels = (:plus, :cross),
         )
-        return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * sampling_interval(x)
+        return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * samplingperiod(x)
     end
     @test ForwardDiff.derivative(objective, 60.0) ≈ -1.0e-3 + 1.0e-4 + 4 * 1.0e-4
 end
@@ -208,11 +208,11 @@ end
     @test channels(s) == (:V1, :H1)
     @test parent(s) == a[2:8, [3, 1]]
     @test epoch(s) == 100.25
-    @test sampling_interval(s) == 0.25
+    @test samplingperiod(s) == 0.25
     # Strided slices keep a uniform grid with a multiplied step.
     strided = x[2:2:8, :]
     @test strided isa TimeSeries
-    @test epoch(strided) == 100.25 && sampling_interval(strided) == 0.5
+    @test epoch(strided) == 100.25 && samplingperiod(strided) == 0.5
     window = x[𝑡 = 100.5 .. 101.0]
     @test window isa TimeSeries
     @test epoch(window) == 100.5 && nsamples(window) == 3
@@ -501,7 +501,7 @@ end
         start_time = 0,
         channels = (:H1,),
     )
-    @test frequency_spacing(e) == 0.5
+    @test step(e) == 0.5
     @test isempty(frequency_bins(e))
     @test_throws MethodError pad(e; after = 2)
 end

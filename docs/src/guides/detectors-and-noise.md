@@ -11,7 +11,7 @@ using GWDetectors, GWNoise
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 (;
     antenna = antenna_pattern(sky, detectors.H1),
-    delay_h1 = time_delay_from_geocenter(sky, detectors.H1),
+    delay_h1 = time_delay(sky, detectors.H1),
     delay_hl = time_delay(sky, detectors.H1, detectors.L1),
     max_delay = light_travel_time(detectors.H1, detectors.L1),
 )

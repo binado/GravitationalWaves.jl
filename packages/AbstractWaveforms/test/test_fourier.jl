@@ -97,7 +97,7 @@ using TestItems
     AbstractWaveforms.minimum_frequency(::Tabulated) = 0.0
     AbstractWaveforms.maximum_frequency(::Tabulated) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
-        dt ≈ sampling_interval(g.series) ||
+        dt ≈ samplingperiod(g.series) ||
             throw(ArgumentError("tabulated at a different sampling interval"))
         return g.series
     end

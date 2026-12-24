@@ -55,7 +55,7 @@ end
     n = length(t) + size(SNR_PADDING, 1)
     f = LinRange(0.0, (n ÷ 2) / (n * step(t)), n ÷ 2 + 1)
     for model in (:NRSur7dq4, :NRSur7dq4v2)
-        sur = SurrogateWaveforms.load_surrogate(model)
+        sur = SurrogateWaveforms.PrecessingSurrogate(model)
         # A zero frequency fixes the reference to the first dynamics node, avoiding a
         # parameter-dependent frequency-to-reference-time search.
         at_start = SurrogateWaveforms.PrecessingGenerator(sur; reference_frequency = 0.0)

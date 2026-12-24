@@ -17,7 +17,7 @@ using TestItems
     @test length(dims(u)) == 1
     @test refdims(u) isa Tuple{Var}
     @test epoch(u) == 10.5
-    @test sampling_interval(u) == 0.125
+    @test samplingperiod(u) == 0.125
     meta = grid_metadata(u)
     @test meta.channel === :H1
     @test !haskey(meta, :channels)

@@ -53,8 +53,8 @@ function _delay(ra, dec, gmst, vertex)
 end
 
 """
-    time_delay_from_geocenter(params::NamedTuple, detector)
-    time_delay_from_geocenter(ra::Number, dec::Number, gmst::Number, detector)
+    time_delay(params::NamedTuple, detector)
+    time_delay(ra::Number, dec::Number, gmst::Number, detector)
 
 Arrival time at the detector minus arrival time at Earth's center, in seconds:
 `-dot(vertex, direction_to_source)/c`. `ra` is right ascension in radians
@@ -64,13 +64,13 @@ Arrival time at the detector minus arrival time at Earth's center, in seconds:
 its epoch follows [`greenwich_mean_sidereal_time`](@ref). Inputs are assumed finite
 and real; argument values are not validated.
 """
-function time_delay_from_geocenter(ra::Number, dec::Number, gmst::Number, d::Detector)
+function time_delay(ra::Number, dec::Number, gmst::Number, d::Detector)
     return _delay(ra, dec, gmst, d.vertex)
 end
 
-function time_delay_from_geocenter(params::NamedTuple, d::Detector)
+function time_delay(params::NamedTuple, d::Detector)
     gmst = greenwich_mean_sidereal_time(params.geocent_time)
-    return time_delay_from_geocenter(params.ra, params.dec, gmst, d)
+    return time_delay(params.ra, params.dec, gmst, d)
 end
 
 """
@@ -263,7 +263,7 @@ end
 function projection_factors(start_time, reference_time, sky, d, gmst_time, source_epoch)
     gmst = greenwich_mean_sidereal_time(gmst_time)
     factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
-    delay = time_delay_from_geocenter(sky, d)
+    delay = time_delay(sky, d)
     # Subtract the large destination epochs before adding the small offsets.
     dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
     phase_scale = ((-2 * Float64(π)) * dt) * im

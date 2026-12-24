@@ -49,7 +49,7 @@ function fourier_metadata(s::TimeSeries)
         start_time = start_time(s),
         reference_time = reference_time(s),
         frequency_spacing = inv(fft_period(s)),
-        minimum_frequency = zero(sampling_interval(s)),
+        minimum_frequency = zero(step(s)),
         channel_metadata(s)...,
         time_samples = nsamples(s),
     )
@@ -73,7 +73,7 @@ function inverse_metadata(s::FrequencySeries, n)
     return (;
         start_time = start_time(s),
         reference_time = reference_time(s),
-        sampling_interval = inv(n * frequency_spacing(s)),
+        sampling_interval = inv(n * step(s)),
         channel_metadata(s)...,
     )
 end
@@ -101,7 +101,7 @@ interval, so spectra carry units of amplitude per Hz. The loaded AbstractFFTs ba
 function AbstractFFTs.rfft(s::TimeSeries{<:Real}, dims = 1)
     transform_dims(s, dims)
     check_fourier_domain(s)
-    a = physical_rfft(parent(s), sampling_interval(s))
+    a = physical_rfft(parent(s), step(s))
     return FrequencySeries(a, fourier_metadata(s), Validated())
 end
 AbstractFFTs.rfft(s::TimeSeries, dims = 1) = throw(ArgumentError(
@@ -116,7 +116,7 @@ AbstractFFTs.irfft(s::FrequencySeries) = AbstractFFTs.irfft(s, inverse_length(s,
 function AbstractFFTs.irfft(s::FrequencySeries, n::Integer, dims = 1)
     transform_dims(s, dims)
     check_fourier_domain(s; nsamples = n)
-    a = physical_irfft(complex.(parent(s)), n, n * frequency_spacing(s))
+    a = physical_irfft(complex.(parent(s)), n, n * step(s))
     return TimeSeries(a, inverse_metadata(s, n), Validated())
 end
 # DimensionalData's AbstractFFTs methods apply an absolute-epoch phase and drop the series
@@ -227,7 +227,7 @@ function AbstractFFTs.plan_rfft(s::TimeSeries{<:Real}, dims = 1; kwargs...)
         work,
         grid_metadata(s),
         fourier_metadata(s),
-        scale_like(input, sampling_interval(s)),
+        scale_like(input, step(s)),
     )
 end
 AbstractFFTs.plan_rfft(s::TimeSeries, dims = 1; kwargs...) = throw(ArgumentError(
@@ -258,7 +258,7 @@ function AbstractFFTs.plan_irfft(s::FrequencySeries, n::Integer, dims = 1; kwarg
         work,
         grid_metadata(s),
         inverse_metadata(s, n),
-        scale_like(work, n * frequency_spacing(s)),
+        scale_like(work, n * step(s)),
     )
 end
 AbstractFFTs.plan_irfft(s::FrequencySeries; kwargs...) = AbstractFFTs.plan_irfft(

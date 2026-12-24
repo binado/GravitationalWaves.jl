@@ -39,7 +39,7 @@ end
 ] setup = [Setup_acceptance_reference, CartesianReference] begin
     for (model, ell_max) in ((:NRSur7dq4, 4), (:NRSur7dq4v2, 5))
         @testset "$model" begin
-            surrogate = SurrogateWaveforms.load_surrogate(model)
+            surrogate = SurrogateWaveforms.PrecessingSurrogate(model)
             native = SurrogateWaveforms.PrecessingGenerator(
                 surrogate;
                 ell_max,

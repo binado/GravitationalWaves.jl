@@ -36,7 +36,7 @@ end
         end
         @testset "$model" begin
             ref = npzread(fixture)
-            sur = SurrogateWaveforms.load_surrogate(model)
+            sur = SurrogateWaveforms.PrecessingSurrogate(model)
             @test SurrogateWaveforms.ell_max(sur) == (model === :NRSur7dq4 ? 4 : 5)
 
             @testset "spin-weighted harmonics" begin

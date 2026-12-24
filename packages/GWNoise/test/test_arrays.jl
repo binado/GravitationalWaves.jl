@@ -193,7 +193,7 @@ end
     Common,
     Setup_arrays,
 ] begin
-    using GWMatchedFiltering: whiten, complex_inner_product, optimal_snr_squared
+    using GWMatchedFiltering: NoiseMetric, dot, whiten, optimal_snr_squared
     rng = Xoshiro(11)
     df = 0.25
     draws = 20_000
@@ -237,7 +237,7 @@ end
     norm = sqrt(optimal_snr_squared(h, Wb, df))
     buf_b = Array{eltype(noise_b)}(undef, size(noise_b))
     rho = [
-        complex_inner_product(h, rand!(rng, noise_b, buf_b), Wb, df) / norm
+        dot(h, NoiseMetric(Wb, df), rand!(rng, noise_b, buf_b)) / norm
         for _ in 1:draws
     ]
     @test sum(abs2, rho) / draws ≈ 2 rtol = 0.03
@@ -265,7 +265,7 @@ end
         hv = ones(ComplexF64, size(noise_v))
         norm_v = sqrt(optimal_snr_squared(hv, Wv, df))
         rho_v = [
-            complex_inner_product(hv, rand!(rng_v, noise_v, buf_v), Wv, df) / norm_v
+            dot(hv, NoiseMetric(Wv, df), rand!(rng_v, noise_v, buf_v)) / norm_v
             for _ in 1:draws
         ]
         @test sum(abs2, rho_v) / draws ≈ 2 rtol = 0.03

@@ -23,7 +23,7 @@ using TestItems
 
     h = rfft(x)
     @test h isa TB.MultivariateSpectrum
-    @test frequency_spacing(h) == inv(GWSeries.fft_period(x))
+    @test step(h) == inv(GWSeries.fft_period(x))
     band = view(h, 4:16, :)
     @test band isa TB.RegularSpectrum
     @test TB.freqs(band) === frequencies(band)

@@ -537,13 +537,13 @@ end
 grid_metadata(s::TimeSeries) = (;
     start_time = start_time(s),
     reference_time = reference_time(s),
-    sampling_interval = sampling_interval(s),
+    sampling_interval = step(s),
     channel_metadata(s)...,
 )
 grid_metadata(s::FrequencySeries) = (;
     start_time = start_time(s),
     reference_time = reference_time(s),
-    frequency_spacing = frequency_spacing(s),
+    frequency_spacing = step(s),
     minimum_frequency = minimum_frequency(s),
     channel_metadata(s)...,
     time_samples = time_samples(s),
@@ -575,19 +575,19 @@ channels(s::AbstractSeries) = Tuple(parent(lookup(channel_dim(s))))
 channel_metadata(s::AbstractSeries{<:Any, 2}) = (; channels = channels(s))
 channel_metadata(s::AbstractSeries{<:Any, 1}) = (; channel = only(channels(s)))
 nsamples(s::AbstractSeries) = size(s, 1)
-sampling_interval(s::TimeSeries) = step(times(s))
-Base.step(s::TimeSeries) = sampling_interval(s)
-sampling_frequency(s::TimeSeries) = inv(sampling_interval(s))
+"""Sample spacing in seconds; `samplingperiod` returns the same value."""
+Base.step(s::TimeSeries) = step(times(s))
 """
 FFT period `nsamples * sampling_interval`, the inverse of the frequency spacing of the
 transform. It exceeds `duration`, the span `last(times) - first(times)`, by one sample.
 """
-fft_period(s::TimeSeries) = nsamples(s) * sampling_interval(s)
+fft_period(s::TimeSeries) = nsamples(s) * step(s)
 """Frequency of the first stored bin in Hz."""
 minimum_frequency(s::FrequencySeries) = first(frequencies(s))
 """Frequency of the last stored bin in Hz."""
 maximum_frequency(s::FrequencySeries) = last(frequencies(s))
-frequency_spacing(s::FrequencySeries) = step(frequencies(s))
+"""Bin spacing in Hz."""
+Base.step(s::FrequencySeries) = step(frequencies(s))
 """Original time length of a spectrum produced by a real FFT, or `nothing` when unrecorded."""
 time_samples(s::FrequencySeries) = time_samples(grid(s))
 

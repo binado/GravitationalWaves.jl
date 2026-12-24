@@ -14,22 +14,22 @@ end
 ell_max(s::PrecessingSurrogate) = s.coorbital.ell_max
 
 """
-    load_surrogate(model::Symbol; download = true) -> PrecessingSurrogate
+    PrecessingSurrogate(model::Symbol; download = true) -> PrecessingSurrogate
 
 Load `:NRSur7dq4` or `:NRSur7dq4v2` (see [`data_path`](@ref) for where the data comes from).
 """
-function load_surrogate(model::Symbol; download::Bool = true)
-    return load_surrogate(data_path(model; download), MODEL_FILES[model].params)
+function PrecessingSurrogate(model::Symbol; download::Bool = true)
+    return PrecessingSurrogate(data_path(model; download), MODEL_FILES[model].params)
 end
 
 """
-    load_surrogate(path, params) -> PrecessingSurrogate
+    PrecessingSurrogate(path, params) -> PrecessingSurrogate
 
 Load the surrogate from the HDF5 file `path` with the fit-parameter convention `params`
 ([`NRSur7dq4Params`](@ref) or `NRSur7dq4v2Params`).
 """
-function load_surrogate(path::AbstractString, params)
-    return PrecessingSurrogate(load_dynamics(path, params), load_coorbital(path, params))
+function PrecessingSurrogate(path::AbstractString, params)
+    return PrecessingSurrogate(DynamicsSurrogate(path, params), CoorbitalSurrogate(path, params))
 end
 
 # Hamilton product of quaternions (w, x, y, z), `multiplyQuats` in gwsurrogate.
@@ -325,7 +325,7 @@ Waveform generator of the named model; the settings are those of [`PrecessingGen
 
 The default `path` is downloaded once and cached, see [`data_path`](@ref). Every call reads the
 whole file and holds its own copy of the model. To build many generators from one copy, pass the
-result of [`load_surrogate`](@ref) to `PrecessingGenerator`.
+result of [`PrecessingSurrogate`](@ref) to `PrecessingGenerator`.
 """
 function NRSur7dq4(;
     path::AbstractString = data_path(:NRSur7dq4),
@@ -352,7 +352,7 @@ end
 # other, so tell them apart by their largest `ell`.
 function read_model(model::Symbol, path)
     info = MODEL_FILES[model]
-    surrogate = load_surrogate(path, info.params)
+    surrogate = PrecessingSurrogate(path, info.params)
     ell_max(surrogate) == info.ell_max ||
         throw(ArgumentError("$path does not contain the data of $model"))
     return surrogate

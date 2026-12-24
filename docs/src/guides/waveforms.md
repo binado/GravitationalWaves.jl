@@ -190,7 +190,7 @@ h = hphc(θ, sur; dt = 1 / 4096)
 
 - The first call downloads and caches the model data; `path` selects another file. Every call reads
   the file again, so to build many generators, load the model once with
-  `SurrogateWaveforms.load_surrogate` and pass it to `SurrogateWaveforms.PrecessingGenerator`.
+  `SurrogateWaveforms.PrecessingSurrogate` and pass it to `SurrogateWaveforms.PrecessingGenerator`.
 - The generator takes the same parameters as the other backends, with
   `mass_ratio = mass_2 / mass_1 ≤ 1`, and converts them to the model's own conventions.
 - Spins are defined at `reference_frequency`. Precessing spins need `reference_frequency > 0`;

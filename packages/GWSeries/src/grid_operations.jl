@@ -157,8 +157,8 @@ function reference_time(x::AbstractSeries, t_ref::Real)
     start = start_time(x) + (reference_time(x) - ref)
     # Subtracting the references first keeps the result accurate; resolvability guards the rest.
     spacing = x isa TimeSeries ?
-        sampling_interval(x) :
-        inv(something(time_samples(x), 2 * nsamples(x)) * frequency_spacing(x))
+        step(x) :
+        inv(something(time_samples(x), 2 * nsamples(x)) * step(x))
     coordinate_tolerance(start, start, spacing, "shifted start time")
     check_coordinate(ref + start, epoch(x), spacing, "shifted epoch")
     return reconstruct(

@@ -19,8 +19,8 @@ end
     @test rotated_equatorial.cross ≈ 0.5
     @test abs(rotated_overhead.plus) < 1.0e-15
     @test rotated_overhead.cross ≈ 1
-    @test time_delay_from_geocenter(0, 0, 0, d) == -1
-    @test time_delay_from_geocenter(π, 0, 0, d) == 1
+    @test time_delay(0, 0, 0, d) == -1
+    @test time_delay(π, 0, 0, d) == 1
     # Shared Earth-fixed sky basis is orthonormal with unit source direction.
     for (ra, dec, gmst) in ((0.4, -0.8, 2.1), (2.5, 0.3, -1.2), (5.8, 1.4, 0.0))
         basis = GWDetectors._sky_basis(ra, dec, gmst)
@@ -51,8 +51,8 @@ end
         a, b = detectors.H1, detectors.L1
         @test time_delay(sky, a, b) ≈ -time_delay(sky, b, a)
         @test time_delay(sky, a, b) ≈
-            time_delay_from_geocenter(sky, a) -
-                time_delay_from_geocenter(sky, b) atol = 1.0e-17
+            time_delay(sky, a) -
+                time_delay(sky, b) atol = 1.0e-17
         @test abs(time_delay(sky, a, b)) <= light_travel_time(a, b)
         @test light_travel_time(a, b) == light_travel_time(b, a)
         @test light_travel_time(a, a) == 0

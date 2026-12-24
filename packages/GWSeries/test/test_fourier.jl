@@ -32,7 +32,7 @@ end
         h = rfft(x)
         @test h isa FrequencySeries
         @test parent(h) ≈ rfft(a, 1) .* 0.125
-        @test frequency_spacing(h) == inv(n * 0.125)
+        @test step(h) == inv(n * 0.125)
         @test epoch(h) == epoch(x)
         @test channels(h) == channels(x)
         @test parent(irfft(h, n)) ≈ a
@@ -112,7 +112,7 @@ end
     full[bins, :] = h[bins, :]
     reference = zeros(eltype(h), size(h))
     reference[bins, :] = parent(h)[bins, :]
-    @test parent(irfft(full, 16)) ≈ irfft(reference, 16, 1) .* (16 * frequency_spacing(h))
+    @test parent(irfft(full, 16)) ≈ irfft(reference, 16, 1) .* (16 * step(h))
 end
 
 @testitem "Recorded time length" setup = [Common, Setup_fourier] begin
@@ -127,7 +127,7 @@ end
     bare = FrequencySeries(
         copy(parent(h));
         start_time = 0,
-        frequency_spacing = frequency_spacing(h),
+        frequency_spacing = step(h),
         channels = (:H1,),
     )
     @test time_samples(bare) === nothing
@@ -305,8 +305,8 @@ end
         @test back isa TimeSeries
         @test parent(back) ≈ a
         @test grid_metadata(back) == grid_metadata(x)
-        @test q.scale ≈ n * frequency_spacing(h)
-        @test inv(q).scale ≈ sampling_interval(x)
+        @test q.scale ≈ n * step(h)
+        @test inv(q).scale ≈ samplingperiod(x)
         @test parent(inv(q) * x) ≈ parent(h)
         @test grid_metadata(inv(q)) == grid_metadata(p)
         # A spectrum without a recorded length gets one from the inverse's inverse.

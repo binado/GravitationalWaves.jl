@@ -11,7 +11,7 @@ detector = detectors.H1                                 # H1, L1, V1, K1, ET, CE
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
 factors = antenna_pattern(sky, detector)                # (; plus, cross)
-delay = time_delay_from_geocenter(sky, detector)        # detector minus geocenter (s)
+delay = time_delay(sky, detector)        # detector minus geocenter (s)
 baseline_delay = time_delay(sky, detector, detectors.L1)
 max_delay = light_travel_time(detector, detectors.L1)
 ```

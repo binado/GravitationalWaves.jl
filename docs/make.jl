@@ -44,6 +44,13 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Getting Started" => "getting-started.md",
+        "Examples" => [
+            "Frequency-domain waveforms" => "examples/fd-waveforms.md",
+            "Time-domain waveforms" => "examples/td-waveforms.md",
+            "Populations" => "examples/population.md",
+            "Detector PSDs and noise" => "examples/noise-and-psd.md",
+            "Fisher matrix" => "examples/fisher.md",
+        ],
         "Guides" => [
             "Waveforms" => "guides/waveforms.md",
             "Series and FFTs" => "guides/series.md",

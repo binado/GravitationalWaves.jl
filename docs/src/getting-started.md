@@ -44,6 +44,8 @@ Pkg.add([
 Loading is lazy: creating an `LALWaveformGenerator` loads the libraries and reports how to
 configure them if they are missing.
 
+For visual walkthroughs, see the executable examples for [frequency-domain waveforms](examples/fd-waveforms.md), [time-domain waveforms](examples/td-waveforms.md), [populations](examples/population.md), [detector PSDs and noise](examples/noise-and-psd.md), and [Fisher matrices](examples/fisher.md).
+
 ## Shared conventions
 
 - **Masses**: detector-frame solar masses, ordered `mass_1 ≥ mass_2`, with `mass_ratio = mass_2 / mass_1 ≤ 1`.

@@ -16,7 +16,7 @@ using GWSourceParameters:
     MSUN_SI,
     PC_SI,
     aligned_spins_to_lal_frame,
-    is_aligned,
+    isaligned,
     require,
     source_parameters
 using GWSourceParameters:
@@ -40,12 +40,12 @@ using AbstractWaveforms:
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,
+    fmax,
+    fmin,
+    fref,
     hphc,
-    is_differentiable,
-    maximum_frequency,
-    minimum_frequency,
+    isdifferentiable,
     polarizations,
-    reference_frequency,
     spin_support,
     supports_tides,
     waveform_parameters
@@ -56,8 +56,8 @@ using Preferences
 export domain, TimeDomain, FrequencyDomain
 export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
 export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed, waveform_parameters
-export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_tides, is_differentiable
+export approximant, fref, fmin, fmax
+export spin_support, supports_tides, isdifferentiable
 export CBCParameters,
     AbstractSpins,
     AlignedSpins,

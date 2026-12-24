@@ -16,7 +16,7 @@ Pure-Julia, differentiable frequency-domain compact-binary waveforms implementin
 ```julia
 using FrequencyDomainWaveforms
 
-generator = IMRPhenomD(; reference_frequency = 50.0, minimum_frequency = 20.0)
+generator = IMRPhenomD(; fref = 50.0, fmin = 20.0)
 f = range(0, 1024; step = 0.25)
 params = (
     chirp_mass = 28.0, mass_ratio = 0.8,   # or mass_1, mass_2 (detector-frame solar masses)
@@ -44,15 +44,15 @@ hphc!(h, p, generator)
 
 A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
 
-The intrinsic cutoff of every model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `maximum_frequency` does not exceed the starting frequency. A valid grid that lies above the cutoff or `maximum_frequency` gives zeros.
+The intrinsic cutoff of every model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
 
 ### Precessing binaries
 
-For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `reference_frequency` (`0` selects `minimum_frequency`). Only `hphc` / `hphc!` are defined (no single `amplitude_phase`).
+For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `fref` (`0` selects `fmin`). Only `hphc` / `hphc!` are defined (no single `amplitude_phase`).
 
 ```julia
 precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
-g = IMRPhenomXPHM(; reference_frequency = 50.0)
+g = IMRPhenomXPHM(; fref = 50.0)
 h = hphc(f, precessing, g)
 hphc!(h, CBCParameters(precessing), g)
 ```
@@ -108,7 +108,7 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 
 ## Scope and fidelity
 
-- **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `maximum_frequency` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
+- **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `fmax` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
 - **Aligned models**: `amplitude_phase` returns nonnegative amplitude and unwrapped phase with zero outside support (TaylorF2 absorbs its sign into a π phase shift). `IMRPhenomXAS_NRTidalv3` adds NRTidalv3 phase, NRTidalv2 amplitude, and spin-tidal terms following Ripple (including its grid-dependent alignment).
 - **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
 - **Fidelity**: `TaylorF2` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.

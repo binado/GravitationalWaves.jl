@@ -11,7 +11,7 @@ detector = detectors.H1                                 # H1, L1, V1, K1, ET, CE
 sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
 factors = antenna_pattern(sky, detector)                # (; plus, cross)
-delay = time_delay_from_geocenter(sky, detector)        # detector minus geocenter (s)
+delay = time_delay(sky, detector)        # detector minus geocenter (s)
 baseline_delay = time_delay(sky, detector, detectors.L1)
 max_delay = light_travel_time(detector, detectors.L1)
 ```
@@ -31,7 +31,7 @@ value = psd(100.0, curve)
 
 ## Waveform projection
 
-`project_fd` composes directly with `FrequencySeries` polarizations from any `AbstractWaveforms` backend:
+`project` composes directly with `FrequencySeries` polarizations from any `AbstractWaveforms` backend:
 
 ```julia
 using FrequencyDomainWaveforms, GWDetectors, GWSeries
@@ -41,17 +41,17 @@ f = 0.0:0.25:512.0
     ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
 polarizations = hphc(f, θ, IMRPhenomD())  # reads the source
-strain = project_fd(polarizations, θ, detectors.H1; start_time = 1126259460.0, channel = :H1)
+strain = project(polarizations, θ, detectors.H1; start_time = 1126259460.0, channel = :H1)
 ```
 
 One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
 
-For repeated evaluations, project plain polarization matrices in place with `project_fd!`:
+For repeated evaluations, project plain polarization matrices in place with `project!`:
 
 ```julia
 pol = parent(polarizations)
-h = project_fd(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
-project_fd!(h, pol, θ, detectors.L1; frequencies = f, start_time = 1126259460.0)
+h = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
+project!(h, pol, θ, detectors.L1; frequencies = f, start_time = 1126259460.0)
 ```
 
 The destination start is `reference_time + start_time` (`reference_time` defaults to `0.0`). Large destination epochs are subtracted before adding arrival delays and source offsets to retain sub-microsecond precision. Pass `gmst_time` to override the time used for antenna factors (defaults to `sky.geocent_time`).

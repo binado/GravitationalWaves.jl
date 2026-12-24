@@ -3,11 +3,11 @@
 
 Reverse the output domain of `generator`. Load an AbstractFFTs backend such as FFTW.
 
-For a time-domain model, `hphc(f, params, wrapper; time_samples)` samples its own
-span at `dt = 1/(time_samples * step(f))`, optionally applies a Planck taper
+For a time-domain model, `hphc(f, params, wrapper; ntimes)` samples its own
+span at `dt = 1/(ntimes * step(f))`, optionally applies a Planck taper
 `(start_width, end_width)` in seconds, pads and transforms with GWSeries. The model
 must fit in the transform. The returned band is referenced to merger and masked to
-the model's frequency bounds. `time_samples` is required, as a keyword or recorded in
+the model's frequency bounds. `ntimes` is required, as a keyword or recorded in
 a `SpectralGrid`: a band alone does not determine the sampling rate.
 
 For a frequency-domain model, `hphc(t, params, wrapper)` evaluates the dual spectrum
@@ -63,12 +63,12 @@ function checked_taper(taper, frequency_domain::Bool)
 end
 
 approximant(w::FourierTransformed) = approximant(w.generator)
-reference_frequency(w::FourierTransformed) = reference_frequency(w.generator)
-minimum_frequency(w::FourierTransformed) = minimum_frequency(w.generator)
-maximum_frequency(w::FourierTransformed) = maximum_frequency(w.generator)
+fref(w::FourierTransformed) = fref(w.generator)
+fmin(w::FourierTransformed) = fmin(w.generator)
+fmax(w::FourierTransformed) = fmax(w.generator)
 spin_support(w::FourierTransformed) = spin_support(w.generator)
 supports_tides(w::FourierTransformed) = supports_tides(w.generator)
-is_differentiable(w::FourierTransformed) = is_differentiable(w.generator)
+isdifferentiable(w::FourierTransformed) = isdifferentiable(w.generator)
 waveform_parameters(w::FourierTransformed, params) = waveform_parameters(
     w.generator,
     params,
@@ -105,7 +105,7 @@ end
 
 function hphc!(out::FrequencySeries, params, w::FourierTransformed{FrequencyDomain})
     check_spectral_destination(out)
-    hphc!(parent(out), frequencies(out), params, w; time_samples = time_samples(out))
+    hphc!(parent(out), frequencies(out), params, w; ntimes = ntimes(out))
     return out
 end
 
@@ -117,11 +117,11 @@ function shift_phase_in_support(h, fk, t, lo, hi)
 end
 
 apply_taper(::Nothing, ht::TimeSeries) = ht
-function apply_taper(taper::NTuple{2, Float64}, ht::TimeSeries)
+function apply_taper(widths::NTuple{2, Float64}, ht::TimeSeries)
     # Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
-    window = PlanckWindow(ht; start_width = taper[1], end_width = taper[2])
+    window = PlanckWindow(ht; start_width = widths[1], end_width = widths[2])
     # Rebuilding a series is inferred as `Union{DimArray, TimeSeries}`; same grid, so a series.
-    return apply_window(window, ht)::TimeSeries
+    return taper(window, ht)::TimeSeries
 end
 
 # TD → FD on the band `f` of an `n`-sample real FFT grid.
@@ -129,16 +129,16 @@ function frequency_waveform(
     f,
     params,
     w::FourierTransformed{FrequencyDomain};
-    time_samples = nothing,
+    ntimes = nothing,
 )
-    time_samples === nothing &&
+    ntimes === nothing &&
         throw(ArgumentError(
-            "transforming a time-domain model needs the FFT length: pass time_samples, or a SpectralGrid or FrequencySeries that records it",
+            "transforming a time-domain model needs the FFT length: pass ntimes, or a SpectralGrid or FrequencySeries that records it",
         ))
     check_frequency_grid(f; require_dc = false)
     df = step(f)
-    n = time_samples
-    grid = SpectralGrid(f; time_samples = n)
+    n = ntimes
+    grid = SpectralGrid(f; ntimes = n)
     dt = inv(n * df)
     ht = hphc(params, w.generator; dt)
     m = nsamples(ht)
@@ -172,7 +172,7 @@ function time_waveform(grid, params, w::FourierTransformed{TimeDomain})
         shifted;
         frequency_spacing = df,
         channels = (:plus, :cross),
-        time_samples = n,
+        ntimes = n,
     )
     return TimeSeries(parent(irfft(spectrum)), grid, (:plus, :cross))
 end

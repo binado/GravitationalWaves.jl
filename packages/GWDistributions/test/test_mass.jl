@@ -9,20 +9,20 @@ using TestItems
     function _default_bbh_pair(; kwargs...)
         params = merge(
             (
-                α1 = 1.5,
-                α2 = 4.0,
+                α₁ = 1.5,
+                α₂ = 4.0,
                 m_break = 35.0,
-                μ1 = 10.0,
-                σ1 = 2.0,
-                μ2 = 35.0,
-                σ2 = 6.0,
-                m1_low = 5.0,
-                δm1 = 4.0,
-                λ0 = 0.55,
-                λ1 = 0.25,
+                μ₁ = 10.0,
+                σ₁ = 2.0,
+                μ₂ = 35.0,
+                σ₂ = 6.0,
+                m₁_low = 5.0,
+                δm₁ = 4.0,
+                λ₀ = 0.55,
+                λ₁ = 0.25,
                 βq = 1.2,
-                m2_low = 4.0,
-                δm2 = 3.0,
+                m₂_low = 4.0,
+                δm₂ = 3.0,
                 m_high = 120.0,
             ),
             kwargs,
@@ -31,11 +31,11 @@ using TestItems
     end
 
     function _q_planck_reference(d::DefaultBBHMassPair, m1::Real)
-        q_low = d.m2_low / m1
+        q_low = d.m₂_low / m1
         q_low < 1 || return zero(promote_type(typeof(q_low), typeof(d.βq)))
-        d.δm2 == 0 && return GWDistributions._q_power_integral(d, q_low, one(q_low))
+        d.δm₂ == 0 && return GWDistributions._q_power_integral(d, q_low, one(q_low))
 
-        δq = d.δm2 / m1
+        δq = d.δm₂ / m1
         q_taper_high = min(q_low + δq, one(q_low))
         z = zero(promote_type(typeof(q_low), typeof(d.βq), typeof(δq)))
         if q_taper_high > q_low
@@ -57,17 +57,17 @@ using TestItems
     function _primary_params(; kwargs...)
         return merge(
             (
-                α1 = 1.5,
-                α2 = 4.0,
+                α₁ = 1.5,
+                α₂ = 4.0,
                 m_break = 35.0,
-                μ1 = 10.0,
-                σ1 = 2.0,
-                μ2 = 35.0,
-                σ2 = 6.0,
-                m1_low = 5.0,
-                δm1 = 4.0,
-                λ0 = 0.55,
-                λ1 = 0.25,
+                μ₁ = 10.0,
+                σ₁ = 2.0,
+                μ₂ = 35.0,
+                σ₂ = 6.0,
+                m₁_low = 5.0,
+                δm₁ = 4.0,
+                λ₀ = 0.55,
+                λ₁ = 0.25,
                 m_high = 120.0,
             ),
             kwargs,
@@ -101,17 +101,17 @@ end
 
 @testitem "DefaultBBHPrimaryMass normalization" setup = [Common, Setup_mass] begin
     d = DefaultBBHPrimaryMass(;
-        α1 = 1.0,
-        α2 = 1.0,
+        α₁ = 1.0,
+        α₂ = 1.0,
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 0.0,
-        λ0 = 1.0,
-        λ1 = 0.0,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 0.0,
+        λ₀ = 1.0,
+        λ₁ = 0.0,
         m_high = 120.0,
     )
 
@@ -120,17 +120,17 @@ end
     @test logpdf(d, d.m_high) == -Inf
 
     tapered = DefaultBBHPrimaryMass(;
-        α1 = 1.5,
-        α2 = 4.0,
+        α₁ = 1.5,
+        α₂ = 4.0,
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 4.0,
-        λ0 = 0.55,
-        λ1 = 0.25,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 4.0,
+        λ₀ = 0.55,
+        λ₁ = 0.25,
         m_high = 120.0,
     )
     z_tapered, _ = quadgk(m -> pdf(tapered, m), minimum(tapered), maximum(tapered))
@@ -142,17 +142,17 @@ end
     Setup_mass,
 ] begin
     d = DefaultBBHPrimaryMass(;
-        α1 = 1.5,
-        α2 = 4.0,
+        α₁ = 1.5,
+        α₂ = 4.0,
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 0.0,
-        λ0 = 0.55,
-        λ1 = 0.25,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 0.0,
+        λ₀ = 0.55,
+        λ₁ = 0.25,
         m_high = 120.0,
     )
 
@@ -171,24 +171,24 @@ end
     broken_pdf(m) = (m / m_break)^(m < m_break ? -1.5 : -4.0) / z
 
     for m in (6.0, 15.0, 35.0, 75.0, 119.0)
-        expected = d.λ0 * broken_pdf(m) + d.λ1 * pdf(g1, m) + d.λ2 * pdf(g2, m)
+        expected = d.λ₀ * broken_pdf(m) + d.λ₁ * pdf(g1, m) + d.λ₂ * pdf(g2, m)
         @test pdf(d, m) ≈ expected rtol = 1.0e-10
     end
 end
 
 @testitem "DefaultBBHPrimaryMass logpdf is type-stable" setup = [Common, Setup_mass] begin
     d = DefaultBBHPrimaryMass(;
-        α1 = 1.5,
-        α2 = 4.0,
+        α₁ = 1.5,
+        α₂ = 4.0,
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 0.0,
-        λ0 = 0.55,
-        λ1 = 0.25,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 0.0,
+        λ₀ = 0.55,
+        λ₁ = 0.25,
         m_high = 120.0,
     )
     # Concrete component fields keep the logpdf path inferrable; a heterogeneous
@@ -207,11 +207,11 @@ end
     @test logpdf(d, (35.0, 36.0)) == -Inf
     @test logpdf(d, (4.9, 4.5)) == -Inf
     @test logpdf(d, (121.0, 40.0)) == -Inf
-    @test_throws ArgumentError _default_bbh_pair(λ0 = 0.8, λ1 = 0.3)
+    @test_throws ArgumentError _default_bbh_pair(λ₀ = 0.8, λ₁ = 0.3)
 
     m1 = 35.0
     logp_m1 = logpdf(d.primary, m1)
-    z_conditional, _ = quadgk(m2 -> exp(logpdf(d, (m1, m2)) - logp_m1), d.m2_low, m1)
+    z_conditional, _ = quadgk(m2 -> exp(logpdf(d, (m1, m2)) - logp_m1), d.m₂_low, m1)
     @test z_conditional ≈ 1.0 rtol = 1.0e-7
 end
 
@@ -241,12 +241,12 @@ end
         getproperty.(draws, :source_frame_mass_1) .>=
             getproperty.(draws, :source_frame_mass_2),
     )
-    @test all(getproperty.(draws, :source_frame_mass_1) .>= d.primary.m1_low)
+    @test all(getproperty.(draws, :source_frame_mass_1) .>= d.primary.m₁_low)
     @test all(getproperty.(draws, :source_frame_mass_1) .< d.primary.m_high)
-    @test all(getproperty.(draws, :source_frame_mass_2) .>= d.m2_low)
+    @test all(getproperty.(draws, :source_frame_mass_2) .>= d.m₂_low)
     @test all(isfinite, [logpdf(d, draws[i]) for i in eachindex(draws)])
 
-    low_draws = rand(rng, _default_bbh_pair(δm1 = 8.0, δm2 = 8.0), 2_000)
+    low_draws = rand(rng, _default_bbh_pair(δm₁ = 8.0, δm₂ = 8.0), 2_000)
     @test any(getproperty.(low_draws, :source_frame_mass_1) .< 13.0)
     @test count(getproperty.(low_draws, :source_frame_mass_1) .< 7.0) <
         count(getproperty.(low_draws, :source_frame_mass_1) .< 13.0)
@@ -260,9 +260,9 @@ end
     grad = ForwardDiff.gradient(x -> logpdf(d, (35.0, x[1])), [25.0])
     @test all(isfinite, grad)
 
-    # A point inside the secondary taper band [m2_low, m2_low + δm2] exercises the
+    # A point inside the secondary taper band [m₂_low, m₂_low + δm₂] exercises the
     # Planck window itself, not just the flat region above it.
-    @test d.m2_low < 5.5 < d.m2_low + d.δm2
+    @test d.m₂_low < 5.5 < d.m₂_low + d.δm₂
     grad_band = ForwardDiff.gradient(x -> logpdf(d, (35.0, x[1])), [5.5])
     @test all(isfinite, grad_band)
 end
@@ -278,8 +278,8 @@ end
     end
 
     # Untapered limit reduces to the closed-form power integral.
-    d0 = _default_bbh_pair(δm2 = 0.0)
-    q_low = d0.m2_low / 35.0
+    d0 = _default_bbh_pair(δm₂ = 0.0)
+    q_low = d0.m₂_low / 35.0
     ref0, _ = quadgk(q -> q^d0.βq, q_low, 1.0; rtol = 1.0e-12)
     @test GWDistributions._q_normalizer(d0, 35.0) ≈ ref0 rtol = 1.0e-10
 end
@@ -289,10 +289,10 @@ end
     Setup_mass,
 ] begin
     m1 = 35.0
-    for βq in (2.5, 1.2, 0.0, -1.0, -2.0), δm2 in (5.0, 3.0, 0.1, 1.0e-3)
-        d = _default_bbh_pair(βq = βq, δm2 = δm2)
-        q_low = d.m2_low / m1
-        δq = d.δm2 / m1
+    for βq in (2.5, 1.2, 0.0, -1.0, -2.0), δm₂ in (5.0, 3.0, 0.1, 1.0e-3)
+        d = _default_bbh_pair(βq = βq, δm₂ = δm₂)
+        q_low = d.m₂_low / m1
+        δq = d.δm₂ / m1
         h = (min(q_low + δq, 1.0) - q_low) / δq
         z16 = GWDistributions._q_planck_taper_band_integral(q_low, δq, d.βq, h, Val(16))
         z32 = GWDistributions._q_planck_taper_band_integral(q_low, δq, d.βq, h, Val(32))
@@ -309,30 +309,30 @@ end
     # m_high.
     cases = (
         (;),
-        (δm1 = 0.5,),
-        (δm1 = 30.0,),
-        (δm1 = 60.0, m_break = 20.0, μ1 = 15.0, σ1 = 1.0),
-        (δm1 = 10.0, m_break = 8.0, μ1 = 8.0, σ1 = 0.5),
-        (δm1 = 12.0, μ1 = 9.0, σ1 = 0.4, μ2 = 14.0, σ2 = 0.7),
-        (δm1 = 200.0,),
-        (α1 = -0.5, α2 = 2.0, λ0 = 0.1, λ1 = 0.6),
+        (δm₁ = 0.5,),
+        (δm₁ = 30.0,),
+        (δm₁ = 60.0, m_break = 20.0, μ₁ = 15.0, σ₁ = 1.0),
+        (δm₁ = 10.0, m_break = 8.0, μ₁ = 8.0, σ₁ = 0.5),
+        (δm₁ = 12.0, μ₁ = 9.0, σ₁ = 0.4, μ₂ = 14.0, σ₂ = 0.7),
+        (δm₁ = 200.0,),
+        (α₁ = -0.5, α₂ = 2.0, λ₀ = 0.1, λ₁ = 0.6),
     )
     for extra in cases
         d = DefaultBBHPrimaryMass(; _primary_params(; extra...)...)
         f = m -> exp(GWDistributions._primary_log_unnormalized(d, m))
-        taper_high = min(d.m1_low + d.δm1, d.m_high)
+        taper_high = min(d.m₁_low + d.δm₁, d.m_high)
         points = sort(unique(filter(
-            x -> d.m1_low < x < d.m_high,
+            x -> d.m₁_low < x < d.m_high,
             [d.broken.lower.high, taper_high],
         )))
-        reference, _ = quadgk(f, d.m1_low, points..., d.m_high; rtol = 1.0e-13)
+        reference, _ = quadgk(f, d.m₁_low, points..., d.m_high; rtol = 1.0e-13)
         @test exp(d.log_taper_norm) ≈ reference rtol = 1.0e-10
-        @test first(quadgk(m -> pdf(d, m), d.m1_low, points..., d.m_high)) ≈
+        @test first(quadgk(m -> pdf(d, m), d.m₁_low, points..., d.m_high)) ≈
             1.0 rtol = 1.0e-8
     end
 
-    # δm1 = 0 is a hard step: the density is already normalized.
-    d0 = DefaultBBHPrimaryMass(; _primary_params(; δm1 = 0.0)...)
+    # δm₁ = 0 is a hard step: the density is already normalized.
+    d0 = DefaultBBHPrimaryMass(; _primary_params(; δm₁ = 0.0)...)
     @test d0.log_taper_norm == 0.0
 end
 
@@ -391,7 +391,7 @@ end
         DefaultBBHPrimaryMass(; _primary_params(; NamedTuple{(key,)}((v,))...)...),
         12.0,
     )
-    for key in (:α1, :α2)
+    for key in (:α₁, :α₂)
         f = Base.Fix1(slope_logpdf, key)
         h = 1.0e-4
         @test ForwardDiff.derivative(f, 1.0) ≈ (f(1 + h) - f(1 - h)) / (2h) rtol = 1.0e-6
@@ -423,9 +423,9 @@ end
 
 @testitem "primary mass density is differentiable" setup = [Common, Setup_mass] begin
     for (build, x0) in (
-            (v -> DefaultBBHPrimaryMass(; _primary_params(δm1 = v)...), 4.0),
-            (v -> DefaultBBHPrimaryMass(; _primary_params(μ1 = v)...), 10.0),
-            (v -> DefaultBBHPrimaryMass(; _primary_params(σ2 = v)...), 6.0),
+            (v -> DefaultBBHPrimaryMass(; _primary_params(δm₁ = v)...), 4.0),
+            (v -> DefaultBBHPrimaryMass(; _primary_params(μ₁ = v)...), 10.0),
+            (v -> DefaultBBHPrimaryMass(; _primary_params(σ₂ = v)...), 6.0),
             (v -> DefaultBBHPrimaryMass(; _primary_params(m_break = v)...), 35.0),
         )
         f = v -> logpdf(build(v), 12.0)

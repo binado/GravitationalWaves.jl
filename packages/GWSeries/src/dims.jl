@@ -33,7 +33,7 @@ function check_grid(a::SpectralGrid, b::SpectralGrid)
     return nothing
 end
 function check_spectral_epoch(a::SpectralGrid, b::SpectralGrid)
-    ta, tb = time_samples(a), time_samples(b)
+    ta, tb = ntimes(a), ntimes(b)
     ta === nothing ||
         tb === nothing ||
         ta == tb ||

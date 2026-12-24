@@ -1,7 +1,7 @@
 const XP_PARAMETERS_DOC = """
-Frequencies are in Hz. `reference_frequency = 0` selects `minimum_frequency`, and
-`maximum_frequency = nothing` uses the last grid point. The constructor requires finite
-frequencies with `0 < minimum_frequency < maximum_frequency` and `reference_frequency ≥ 0`.
+Frequencies are in Hz. `fref = 0` selects `fmin`, and
+`fmax = nothing` uses the last grid point. The constructor requires finite
+frequencies with `0 < fmin < fmax` and `fref ≥ 0`.
 
 Parameters are a `NamedTuple` or a quasi-circular, tide-free `CBCParameters`, with
 detector-frame masses in solar masses and angles in radians. Required: `mass_1` and `mass_2`
@@ -16,12 +16,12 @@ Every call checks its input and throws `ArgumentError` for an invalid source. Us
 grids.
 
 `AbstractWaveforms.polarizations(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
-complex matrix. The strain is zero outside `[minimum_frequency, min(maximum_frequency, cutoff)]`,
+complex matrix. The strain is zero outside `[fmin, min(fmax, cutoff)]`,
 where `cutoff = 0.3 / M_sec`, or `0.33 / M_sec` when the mass-weighted aligned spin component
 `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99, as in LALSimulation. A binary so heavy that the
-cutoff does not exceed `minimum_frequency` throws `ArgumentError` before any sample is written, as
-does a grid that ends at or below `minimum_frequency`. A valid grid that lies above the cutoff or
-`maximum_frequency` gives zeros.
+cutoff does not exceed `fmin` throws `ArgumentError` before any sample is written, as
+does a grid that ends at or below `fmin`. A valid grid that lies above the cutoff or
+`fmax` gives zeros.
 
 Only ForwardDiff differentiation is supported. Gradients at aligned spins, zero spins and equal
 masses are finite: where a derivative is singular (the spin tilt at 0 or π, the odd-`m` modes at
@@ -29,7 +29,7 @@ equal mass and equal spin) the branch taken has zero derivative.
 """
 
 """
-    IMRPhenomXP(; reference_frequency=50.0, minimum_frequency=20.0, maximum_frequency=nothing)
+    IMRPhenomXP(; fref=50.0, fmin=20.0, fmax=nothing)
 
 Precessing black-hole binary with the co-precessing quadrupole only, ported from
 LALSimulation's `IMRPhenomXP` (multiple-scale-analysis angles, `PrecVersion` 223).
@@ -37,13 +37,13 @@ LALSimulation's `IMRPhenomXP` (multiple-scale-analysis angles, `PrecVersion` 223
 $(XP_PARAMETERS_DOC)
 """
 struct IMRPhenomXP <: AbstractWaveformGenerator{FrequencyDomain}
-    reference_frequency::Float64
-    minimum_frequency::Float64
-    maximum_frequency::Union{Nothing, Float64}
+    fref::Float64
+    fmin::Float64
+    fmax::Union{Nothing, Float64}
 end
 
 """
-    IMRPhenomXPHM(; reference_frequency=50.0, minimum_frequency=20.0, maximum_frequency=nothing)
+    IMRPhenomXPHM(; fref=50.0, fmin=20.0, fmax=nothing)
 
 Precessing black-hole binary with the (2,1), (2,2), (3,2), (3,3) and (4,4)
 co-precessing modes, ported from LALSimulation's `IMRPhenomXPHM` without multibanding.
@@ -52,56 +52,46 @@ It takes the same parameters and grids as [`IMRPhenomXP`](@ref).
 $(XP_PARAMETERS_DOC)
 """
 struct IMRPhenomXPHM <: AbstractWaveformGenerator{FrequencyDomain}
-    reference_frequency::Float64
-    minimum_frequency::Float64
-    maximum_frequency::Union{Nothing, Float64}
+    fref::Float64
+    fmin::Float64
+    fmax::Union{Nothing, Float64}
 end
 
-function check_xp_frequencies(reference_frequency, minimum_frequency, maximum_frequency)
-    isfinite(reference_frequency) && reference_frequency >= 0 ||
-        throw(ArgumentError(
-            "reference_frequency must be finite and nonnegative, got $reference_frequency",
-        ))
-    isfinite(minimum_frequency) && minimum_frequency > 0 ||
-        throw(ArgumentError(
-            "minimum_frequency must be finite and positive, got $minimum_frequency",
-        ))
-    isnothing(maximum_frequency) ||
-        isfinite(maximum_frequency) && maximum_frequency > minimum_frequency ||
-        throw(ArgumentError(
-            "maximum_frequency must be finite and above minimum_frequency, got $maximum_frequency",
-        ))
+function check_xp_frequencies(fref, fmin, fmax)
+    isfinite(fref) && fref >= 0 ||
+        throw(ArgumentError("fref must be finite and nonnegative, got $fref"))
+    isfinite(fmin) && fmin > 0 ||
+        throw(ArgumentError("fmin must be finite and positive, got $fmin"))
+    isnothing(fmax) ||
+        isfinite(fmax) && fmax > fmin ||
+        throw(ArgumentError("fmax must be finite and above fmin, got $fmax"))
     return nothing
 end
 
 for G in (:IMRPhenomXP, :IMRPhenomXPHM)
     @eval function $G(;
-        reference_frequency::Real = 50.0,
-        minimum_frequency::Real = 20.0,
-        maximum_frequency::Union{Nothing, Real} = nothing,
+        fref::Real = 50.0,
+        fmin::Real = 20.0,
+        fmax::Union{Nothing, Real} = nothing,
     )
-        check_xp_frequencies(reference_frequency, minimum_frequency, maximum_frequency)
-        return $G(
-            Float64(reference_frequency),
-            Float64(minimum_frequency),
-            maximum_or_nothing(maximum_frequency),
-        )
+        check_xp_frequencies(fref, fmin, fmax)
+        return $G(Float64(fref), Float64(fmin), maximum_or_nothing(fmax))
     end
 end
 
 const XPGenerator = Union{IMRPhenomXP, IMRPhenomXPHM}
 approximant(g::XPGenerator) = string(nameof(typeof(g)))
-reference_frequency(g::XPGenerator) = g.reference_frequency
-minimum_frequency(g::XPGenerator) = g.minimum_frequency
-maximum_frequency(g::XPGenerator) = g.maximum_frequency
+fref(g::XPGenerator) = g.fref
+fmin(g::XPGenerator) = g.fmin
+fmax(g::XPGenerator) = g.fmax
 spin_support(::XPGenerator) = :precessing
 # ForwardDiff only. Mooncake, Enzyme and Reactant are not verified for the precessing models.
-is_differentiable(::XPGenerator) = true
+isdifferentiable(::XPGenerator) = true
 
-# The waveform starts at `minimum_frequency`: these models have no amplitude-order option.
+# The waveform starts at `fmin`: these models have no amplitude-order option.
 start_frequency(::XPGenerator, f_min) = f_min
 
-# Aligned and precessing spins are both kept. The reference frequency, or `minimum_frequency` when it
+# Aligned and precessing spins are both kept. The reference frequency, or `fmin` when it
 # is zero, fixes the spin frame and the precession angles, so the whole model is prepared here.
 function waveform_parameters(g::XPGenerator, source::CBCParameters)
     check_generator(g)
@@ -115,7 +105,7 @@ function waveform_parameters(g::XPGenerator, source::CBCParameters)
         source.mass_1 / source.mass_2 < nextfloat(1000.0),
         "$(approximant(g)) requires mass_1 / mass_2 <= 1000",
     )
-    f_ref = phenom_reference_frequency(g, g.minimum_frequency)
+    f_ref = phenom_reference_frequency(g, g.fmin)
     # The element type follows the source, not the constants of the frame conversion.
     T, _ = promote_parameters(NamedTuple(narrowed))
     _, p = promote_parameters((;

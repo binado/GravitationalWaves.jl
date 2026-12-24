@@ -37,24 +37,20 @@ end
     :python,
     :slow,
 ] setup = [Setup_acceptance_reference, CartesianReference] begin
-    for (model, ell_max) in ((:NRSur7dq4, 4), (:NRSur7dq4v2, 5))
+    for (model, ℓmax) in ((:NRSur7dq4, 4), (:NRSur7dq4v2, 5))
         @testset "$model" begin
-            surrogate = SurrogateWaveforms.load_surrogate(model)
-            native = SurrogateWaveforms.PrecessingGenerator(
-                surrogate;
-                ell_max,
-                reference_frequency = F_REF,
-            )
+            surrogate = SurrogateWaveforms.PrecessingSurrogate(model)
+            native = SurrogateWaveforms.PrecessingGenerator(surrogate; ℓmax, fref = F_REF)
             reference = SurrogatePyCallWaveforms.PyCallGenerator(
                 model;
                 path = SurrogateWaveforms.data_path(model),
-                ell_max,
-                reference_frequency = F_REF,
+                ℓmax,
+                fref = F_REF,
             )
 
             # Signed modes, on the model grid, a fixed time step and explicit times.
             cases = applicable_cases(native, reference; ids = IDS)
-            labels = Tuple((l, m) for l in 2:ell_max for m in (-l):l)
+            labels = Tuple((l, m) for l in 2:ℓmax for m in (-l):l)
             for (id, case) in cases
                 cartesian = AbstractWaveformsTests.surrogate_parameters(case)
                 source = CBCParameters(bilby_parameters(cartesian, F_REF))
@@ -92,7 +88,7 @@ end
             # Beyond the trained range the port must extrapolate as upstream does.
             @testset "extrapolation" begin
                 path = SurrogateWaveforms.data_path(model)
-                opts = (; ell_max, reference_frequency = F_REF, extrapolate = true)
+                opts = (; ℓmax, fref = F_REF, extrapolate = true)
                 wide = (
                     SurrogateWaveforms.PrecessingGenerator(surrogate; opts...),
                     SurrogatePyCallWaveforms.PyCallGenerator(model; path, opts...),
@@ -128,7 +124,7 @@ end
                     AbstractWaveformsTests.surrogate_parameters(case),
                     F_REF,
                 )),
-                prepare = h -> apply_window(WINDOW, h),
+                prepare = h -> taper(WINDOW, h),
                 max_mismatch = 1.0e-14,
                 rtol = 1.0e-9,
             )

@@ -54,7 +54,7 @@ end
         meta = (;
             frequency_spacing = df,
             channels = ntuple(i -> Symbol(:c, i), nc),
-            time_samples = n,
+            ntimes = n,
         )
         inverse(x) = parent(irfft(FrequencySeries(spectrum(x); meta...)))
         # Explicit inverse DFT of a Hermitian spectrum: interior bins count twice, and only the
@@ -101,11 +101,8 @@ end
         frequency_spacing = 1.0,
         channels = (:H1,),
     )
-    loss(x) = (
-        s = spectrum(x);
-        sum(abs2, parent(s)) + something(time_samples(s), 0) + epoch(s)
-    )
-    @test time_samples(spectrum([1.0, 2.0])) === nothing
+    loss(x) = (s = spectrum(x); sum(abs2, parent(s)) + something(ntimes(s), 0) + epoch(s))
+    @test ntimes(spectrum([1.0, 2.0])) === nothing
     @test gradient(loss, AutoMooncake(; config = nothing), [1.5, 2.0]) ≈
         gradient(loss, AutoForwardDiff(), [1.5, 2.0])
 end

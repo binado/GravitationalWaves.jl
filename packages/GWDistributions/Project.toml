@@ -1,6 +1,6 @@
 name = "GWDistributions"
 uuid = "04d2795f-0c6c-4919-9dae-19f280fe5e84"
-version = "0.5.0"
+version = "0.6.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]

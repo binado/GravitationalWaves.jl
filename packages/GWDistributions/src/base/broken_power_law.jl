@@ -5,15 +5,15 @@ struct BrokenPowerLaw{T <: Real, P1 <: TruncatedPowerLaw, P2 <: TruncatedPowerLa
     ContinuousUnivariateDistribution
     low_weight::T # z1 / (z1 + z2): P(a draw lands below the break)
     log_norm::T   # log(z1 + z2)
-    lower::P1     # density ∝ m^(-α1) on [low, m_break]
-    upper::P2     # density ∝ m^(-α2) on [m_break, high]
+    lower::P1     # density ∝ m^(-α₁) on [low, m_break]
+    upper::P2     # density ∝ m^(-α₂) on [m_break, high]
 end
 
-function BrokenPowerLaw(α1::Real, α2::Real, m_break::Real, low::Real, high::Real)
+function BrokenPowerLaw(α₁::Real, α₂::Real, m_break::Real, low::Real, high::Real)
     T = promote_type(
         Float64,
-        typeof(α1),
-        typeof(α2),
+        typeof(α₁),
+        typeof(α₂),
         typeof(m_break),
         typeof(low),
         typeof(high),
@@ -22,8 +22,8 @@ function BrokenPowerLaw(α1::Real, α2::Real, m_break::Real, low::Real, high::Re
         throw(ArgumentError(
             "broken power-law bounds must satisfy 0 < low < m_break < high",
         ))
-    lower = TruncatedPowerLaw(-T(α1), T(m_break), T(low), T(m_break))
-    upper = TruncatedPowerLaw(-T(α2), T(m_break), T(m_break), T(high))
+    lower = TruncatedPowerLaw(-T(α₁), T(m_break), T(low), T(m_break))
+    upper = TruncatedPowerLaw(-T(α₂), T(m_break), T(m_break), T(high))
     z1 = normalizer(lower)
     z2 = normalizer(upper)
     z = z1 + z2

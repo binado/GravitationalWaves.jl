@@ -26,12 +26,12 @@ function hphc(params, g::LALWaveformGenerator{TimeDomain}; dt::Real)
             fns.XLALSimInspiralfLow2fStart,
             Float64,
             (Float64, Int32, Int32),
-            g.minimum_frequency,
+            g.fmin,
             g.pn_amplitude_order,
             g.code,
         )
     else
-        g.minimum_frequency
+        g.fmin
     end
     fn = g.native_domain ? fns.XLALSimInspiralChooseTDWaveform : fns.XLALSimInspiralTD
     hp = Ref{Ptr{REAL8TimeSeries}}(C_NULL)
@@ -84,7 +84,7 @@ function hphc(params, g::LALWaveformGenerator{TimeDomain}; dt::Real)
             0.0,
             dt64,
             start_frequency,
-            g.reference_frequency,
+            g.fref,
             dict_ptr,
             g.code,
         )

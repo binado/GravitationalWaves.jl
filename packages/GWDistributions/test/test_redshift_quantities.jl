@@ -93,7 +93,7 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
-    modified = (; xi_0 = 0.8, xi_n = 1.5)
+    modified = (; Ξ₀ = 0.8, Ξₙ = 1.5)
     d = _rq_direct(merge(_rq_symbolic(_RQ_FLAT), modified))
     ratio = @inferred distance_ratio(d, 1.0)
     @test ratio isa Float64
@@ -451,18 +451,18 @@ end
         maximum_redshift = 3.0,
         n_grid = 31,
     )
-    primary = (α1 = 1.5, α2 = 4.0, λ0 = 0.55, λ1 = 0.25, βq = 1.2)
+    primary = (α₁ = 1.5, α₂ = 4.0, λ₀ = 0.55, λ₁ = 0.25, βq = 1.2)
     masses = (
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 4.0,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 4.0,
         m_high = 120.0,
-        m2_low = 4.0,
-        δm2 = 3.0,
+        m₂_low = 4.0,
+        δm₂ = 3.0,
     )
     plain_masses = DefaultBBHMassPair(; primary..., masses...)
     Msun = us"Constants.M_sun"

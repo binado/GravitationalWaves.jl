@@ -4,123 +4,109 @@
 # 2 use float literals (`3.0`, `5.0`) where bilby writes `** 3`, `** 5`.
 
 """
-    chirp_mass(mass_1, mass_2)
+    chirp_mass(m₁, m₂)
 
 Chirp mass `(m₁m₂)^(3/5) / (m₁+m₂)^(1/5)`.
 """
-chirp_mass(mass_1::Number, mass_2::Number) = (mass_1 * mass_2)^0.6 / (mass_1 + mass_2)^0.2
+chirp_mass(m₁::Number, m₂::Number) = (m₁ * m₂)^0.6 / (m₁ + m₂)^0.2
 
 """
-    total_mass(mass_1, mass_2)
+    total_mass(m₁, m₂)
 """
-total_mass(mass_1::Number, mass_2::Number) = mass_1 + mass_2
+total_mass(m₁::Number, m₂::Number) = m₁ + m₂
 
 """
-    mass_ratio(mass_1, mass_2)
+    mass_ratio(m₁, m₂)
 
-`mass_2 / mass_1`. Not reordered: it is ≤ 1 only when `mass_1 ≥ mass_2`.
+`m₂ / m₁`. Not reordered: it is ≤ 1 only when `m₁ ≥ m₂`.
 """
-mass_ratio(mass_1::Number, mass_2::Number) = mass_2 / mass_1
+mass_ratio(m₁::Number, m₂::Number) = m₂ / m₁
 
 """
-    symmetric_mass_ratio(mass_1, mass_2)
+    symmetric_mass_ratio(m₁, m₂)
 
 `m₁m₂ / (m₁+m₂)²`, clamped to its maximum 1/4 as bilby does to absorb rounding.
 """
-symmetric_mass_ratio(mass_1::Number, mass_2::Number) = min(
-    (mass_1 * mass_2) / (mass_1 + mass_2)^2,
-    1 / 4,
-)
+symmetric_mass_ratio(m₁::Number, m₂::Number) = min((m₁ * m₂) / (m₁ + m₂)^2, 1 / 4)
 
 """
-    reduced_mass(mass_1, mass_2)
+    reduced_mass(m₁, m₂)
 """
-reduced_mass(mass_1::Number, mass_2::Number) = mass_1 * mass_2 / (mass_1 + mass_2)
+reduced_mass(m₁::Number, m₂::Number) = m₁ * m₂ / (m₁ + m₂)
 
 """
-    total_mass_and_mass_ratio_to_component_masses(total_mass, mass_ratio) -> (mass_1, mass_2)
+    masses_from_total(M, q) -> (m₁, m₂)
 
 Note the argument order is the reverse of bilby's signature, which is keyword-called.
 """
-function total_mass_and_mass_ratio_to_component_masses(
-    total_mass::Number,
-    mass_ratio::Number,
-)
-    mass_1 = total_mass / (1 + mass_ratio)
-    mass_2 = mass_1 * mass_ratio
-    return mass_1, mass_2
+function masses_from_total(M::Number, q::Number)
+    m₁ = M / (1 + q)
+    m₂ = m₁ * q
+    return m₁, m₂
 end
 
 """
-    chirp_mass_and_mass_ratio_to_total_mass(chirp_mass, mass_ratio)
+    total_from_chirp(ℳ, q)
 """
-function chirp_mass_and_mass_ratio_to_total_mass(chirp_mass::Number, mass_ratio::Number)
-    return chirp_mass * (1 + mass_ratio)^1.2 / mass_ratio^0.6
+function total_from_chirp(ℳ::Number, q::Number)
+    return ℳ * (1 + q)^1.2 / q^0.6
 end
 
 """
-    chirp_mass_and_mass_ratio_to_component_masses(chirp_mass, mass_ratio) -> (mass_1, mass_2)
+    masses_from_chirp(ℳ, q) -> (m₁, m₂)
 """
-function chirp_mass_and_mass_ratio_to_component_masses(
-    chirp_mass::Number,
-    mass_ratio::Number,
-)
-    total = chirp_mass_and_mass_ratio_to_total_mass(chirp_mass, mass_ratio)
-    return total_mass_and_mass_ratio_to_component_masses(total, mass_ratio)
+function masses_from_chirp(ℳ::Number, q::Number)
+    total = total_from_chirp(ℳ, q)
+    return masses_from_total(total, q)
 end
 
 """
-    chirp_mass_and_total_mass_to_symmetric_mass_ratio(chirp_mass, total_mass)
+    symmetric_from_chirp(ℳ, M)
 """
-function chirp_mass_and_total_mass_to_symmetric_mass_ratio(
-    chirp_mass::Number,
-    total_mass::Number,
-)
-    return (chirp_mass / total_mass)^(5 / 3)
+function symmetric_from_chirp(ℳ::Number, M::Number)
+    return (ℳ / M)^(5 / 3)
 end
 
 """
-    symmetric_mass_ratio_to_mass_ratio(symmetric_mass_ratio)
+    ratio_from_symmetric(η)
 
-Root with `mass_ratio ≤ 1`. NaN for `symmetric_mass_ratio > 1/4`, as in bilby.
+Root with `q ≤ 1`. NaN for `η > 1/4`, as in bilby.
 """
-function symmetric_mass_ratio_to_mass_ratio(symmetric_mass_ratio::Number)
-    temp = 1 / symmetric_mass_ratio / 2 - 1
+function ratio_from_symmetric(η::Number)
+    temp = 1 / η / 2 - 1
     return temp - (temp^2 - 1)^0.5
 end
 
 """
-    mass_1_and_chirp_mass_to_mass_ratio(mass_1, chirp_mass)
+    ratio_from_m1(m₁, ℳ)
 
-Solve `chirp_mass = mass_1 q^(3/5) / (1+q)^(1/5)` for `q` (closed-form cubic root).
+Solve `ℳ = m₁ q^(3/5) / (1+q)^(1/5)` for `q` (closed-form cubic root).
 """
-function mass_1_and_chirp_mass_to_mass_ratio(mass_1::Number, chirp_mass::Number)
-    temp = (chirp_mass / mass_1)^5.0
+function ratio_from_m1(m₁::Number, ℳ::Number)
+    temp = (ℳ / m₁)^5.0
     root = 3^0.5 * (27 * temp^2 - 4 * temp^3.0)^0.5 + 9 * temp
     return (2 / 3 / root)^(1 / 3) * temp + (root / (2 * 3^2))^(1 / 3)
 end
 
 """
-    mass_2_and_chirp_mass_to_mass_ratio(mass_2, chirp_mass)
+    ratio_from_m2(m₂, ℳ)
 
-Same solve with `mass_2`, which yields `1/q` because the chirp mass is symmetric.
+Same solve with `m₂`, which yields `1/q` because the chirp mass is symmetric.
 """
-function mass_2_and_chirp_mass_to_mass_ratio(mass_2::Number, chirp_mass::Number)
-    return 1 / mass_1_and_chirp_mass_to_mass_ratio(mass_2, chirp_mass)
+function ratio_from_m2(m₂::Number, ℳ::Number)
+    return 1 / ratio_from_m1(m₂, ℳ)
 end
 
 """
-    source_to_detector_mass(mass_source, redshift)
+    detector_mass(m_source, z)
 
-`mass_source * (1 + redshift)`.
+`m_source * (1 + z)`.
 """
-source_to_detector_mass(mass_source::Number, redshift::Number) = mass_source *
-    (1 + redshift)
+detector_mass(m_source::Number, z::Number) = m_source * (1 + z)
 
 """
-    detector_to_source_mass(mass_detector, redshift)
+    source_mass(m_detector, z)
 
-`mass_detector / (1 + redshift)`.
+`m_detector / (1 + z)`.
 """
-detector_to_source_mass(mass_detector::Number, redshift::Number) = mass_detector /
-    (1 + redshift)
+source_mass(m_detector::Number, z::Number) = m_detector / (1 + z)

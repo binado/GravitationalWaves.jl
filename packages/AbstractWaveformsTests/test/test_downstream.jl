@@ -9,13 +9,13 @@ using TestItems
     import ..Prepared, ..prepare
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain}
-        reference_frequency::Float64
+        fref::Float64
     end
     ModesFD() = ModesFD(50.0)
     AbstractWaveforms.approximant(::ModesFD) = "ModesFD"
-    AbstractWaveforms.reference_frequency(g::ModesFD) = g.reference_frequency
-    AbstractWaveforms.minimum_frequency(::ModesFD) = 20.0
-    AbstractWaveforms.maximum_frequency(::ModesFD) = 80.0
+    AbstractWaveforms.fref(g::ModesFD) = g.fref
+    AbstractWaveforms.fmin(::ModesFD) = 20.0
+    AbstractWaveforms.fmax(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
     AbstractWaveforms.waveform_parameters(g::ModesFD, params) = prepare(
         g,
@@ -38,13 +38,13 @@ using TestItems
     AbstractWaveforms.mode_angles(p::Prepared, ::ModesFD) = (p.values.theta_jn, 0.0)
 
     struct DirectQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}
-        reference_frequency::Float64
+        fref::Float64
     end
     DirectQuadTD() = DirectQuadTD(0.0)
     AbstractWaveforms.approximant(::DirectQuadTD) = "DirectQuadTD"
-    AbstractWaveforms.reference_frequency(g::DirectQuadTD) = g.reference_frequency
-    AbstractWaveforms.minimum_frequency(::DirectQuadTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::DirectQuadTD) = nothing
+    AbstractWaveforms.fref(g::DirectQuadTD) = g.fref
+    AbstractWaveforms.fmin(::DirectQuadTD) = 0.0
+    AbstractWaveforms.fmax(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
     AbstractWaveforms.waveform_parameters(g::DirectQuadTD, params) = prepare(
         g,
@@ -111,7 +111,7 @@ using TestItems
         source = Source((; a = 1.2)),
         other = FourierTransformed(DownstreamContracts.DirectQuadTD(1.0)),
         grid = 0.0:1.0:500.0,
-        time_samples = 2048,
+        ntimes = 2048,
     )
 end
 
@@ -129,9 +129,9 @@ end
         calls::Vector{Any}
     end
     AbstractWaveforms.approximant(g::Generator) = g.reference ? "reference" : "target"
-    AbstractWaveforms.reference_frequency(::Generator) = 0.0
-    AbstractWaveforms.minimum_frequency(::Generator) = 0.0
-    AbstractWaveforms.maximum_frequency(::Generator) = nothing
+    AbstractWaveforms.fref(::Generator) = 0.0
+    AbstractWaveforms.fmin(::Generator) = 0.0
+    AbstractWaveforms.fmax(::Generator) = nothing
     AbstractWaveforms.spin_support(::Generator) = :aligned
     AbstractWaveforms.waveform_parameters(::Generator, params::NamedTuple) = params
     function values(t, p, g)

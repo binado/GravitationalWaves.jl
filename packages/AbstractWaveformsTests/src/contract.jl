@@ -68,12 +68,12 @@ function test_prepared_grids(
 end
 
 # Whether the bilby parameters describe spins along the orbital angular momentum.
-is_aligned(g, params) = spin_support(g) !== :precessing ||
+isaligned(g, params) = spin_support(g) !== :precessing ||
     (
-        is_aligned_spin(get(params, :a_1, 0), get(params, :tilt_1, 0)) &&
-            is_aligned_spin(get(params, :a_2, 0), get(params, :tilt_2, 0))
+        isaligned_spin(get(params, :a_1, 0), get(params, :tilt_1, 0)) &&
+            isaligned_spin(get(params, :a_2, 0), get(params, :tilt_2, 0))
     )
-is_aligned_spin(a, tilt) = iszero(a) || iszero(tilt) || tilt ≈ π
+isaligned_spin(a, tilt) = iszero(a) || iszero(tilt) || tilt ≈ π
 
 """
     test_generator_contract(g; params, source, other, f)
@@ -94,13 +94,13 @@ function test_generator_contract(g; params, source, other, f)
     return @testset "contract: $(sprint(show, g))" begin
         @testset "accessors" begin
             @test approximant(g) isa String
-            @test reference_frequency(g) isa Real
-            @test minimum_frequency(g) isa Real
-            @test maximum_frequency(g) isa Union{Nothing, Real}
+            @test fref(g) isa Real
+            @test fmin(g) isa Real
+            @test fmax(g) isa Union{Nothing, Real}
             @test spin_support(g) in (:none, :aligned, :precessing)
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) isa Bool
-            @test is_differentiable(g) isa Bool
+            @test isdifferentiable(g) isa Bool
             @test occursin(approximant(g), sprint(show, g))
         end
 
@@ -308,7 +308,7 @@ function test_modes_td_contract(
         @test r.modes isa AbstractMatrix{<:Complex}
         @test size(r.modes) == (length(r.t), length(r.mode_indices))
         @test all(isfinite, r.t) && all(isfinite, r.modes)
-        is_aligned(g, params) && @test r == modes(viewing_params)
+        isaligned(g, params) && @test r == modes(viewing_params)
         theta, phi = AbstractWaveforms.mode_angles(inputs.prepared, g)
         h = AbstractWaveforms.mode_sum(r.modes, r.mode_indices, theta, phi)
         call_kwargs = Base.structdiff(NamedTuple(kwargs), (; dt = nothing, times = nothing))
@@ -425,7 +425,7 @@ function test_modes_fd_contract(
             @test all(isfinite, branch)
             @test all(iszero, branch[outside, :])
         end
-        is_aligned(g, params) && @test r == spherical_modes(f, viewing_params, g)
+        isaligned(g, params) && @test r == spherical_modes(f, viewing_params, g)
         test_frequency_output(g, params, source, other, f)
     end
 end
@@ -436,7 +436,7 @@ end
 Check the output of a `FourierTransformed` wrapper on uniform coordinates and both destination
 forms. `params` and `source` are those of [`test_generator_contract`](@ref). `other` is a wrapper
 around the inner generator with one setting changed: prepared values belong to the inner
-generator, so changing only the taper is not enough. Extra keywords, such as `time_samples`, go to
+generator, so changing only the taper is not enough. Extra keywords, such as `ntimes`, go to
 `hphc`.
 """
 function test_fourier_transformed_contract(w; params, source, other, grid, kwargs...)
@@ -444,7 +444,7 @@ function test_fourier_transformed_contract(w; params, source, other, grid, kwarg
         @test approximant(w) isa String
         @test occursin(approximant(w), sprint(show, w))
         @test domain(w) != domain(w.generator)
-        @test is_differentiable(w) isa Bool
+        @test isdifferentiable(w) isa Bool
         inputs = test_preparation(w, params, source, other)
         # The wrapper prepares for the generator it wraps.
         @test waveform_parameters(w.generator, inputs.prepared) === inputs.prepared

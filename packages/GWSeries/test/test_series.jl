@@ -33,8 +33,8 @@ end
     raw, meta = flatten(x)
     @test raw === a
     @test grid_metadata(TimeSeries(raw; meta...)) == meta
-    @test step(x) == sampling_interval(x) == 0.125
-    @test sampling_frequency(x) == 8
+    @test step(x) == samplingperiod(x) == 0.125
+    @test samplingrate(x) == 8
     @test duration(x) == 7 / 8
     @test GWSeries.fft_period(x) == 1
     @test epoch(x) == reference_time(x) + start_time(x)
@@ -101,7 +101,7 @@ end
         channels = (:H1,),
     )
     @test epoch(b) isa BigFloat
-    @test sampling_interval(b) isa BigFloat
+    @test samplingperiod(b) isa BigFloat
     @test epoch(b) == big"1126259460.123456789"
     for n in (0, 1)
         s = TimeSeries(
@@ -139,11 +139,11 @@ end
         frequencies = f,
         start_time = 100,
         channels = channels(x),
-        minimum_frequency = 0,
+        fmin = 0,
     )
     @test_throws ArgumentError FrequencySeries(a; frequencies = f, grid_metadata(band)...)
-    @test_throws ArgumentError SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 0.1)
-    @test_throws DimensionMismatch SpectralGrid(0.25, 3, 0, 64; minimum_frequency = 8)
+    @test_throws ArgumentError SpectralGrid(0.25, 3, 0, 64; fmin = 0.1)
+    @test_throws DimensionMismatch SpectralGrid(0.25, 3, 0, 64; fmin = 8)
 end
 
 @testitem "Grid ranges" setup = [Common, Setup_series] begin
@@ -185,7 +185,7 @@ end
             sampling_interval = m * 1.0e-4,
             channels = (:plus, :cross),
         )
-        return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * sampling_interval(x)
+        return epoch(x[2:3, :]) + sum(x[Var = At(:plus)]) * samplingperiod(x)
     end
     @test ForwardDiff.derivative(objective, 60.0) ≈ -1.0e-3 + 1.0e-4 + 4 * 1.0e-4
 end
@@ -208,11 +208,11 @@ end
     @test channels(s) == (:V1, :H1)
     @test parent(s) == a[2:8, [3, 1]]
     @test epoch(s) == 100.25
-    @test sampling_interval(s) == 0.25
+    @test samplingperiod(s) == 0.25
     # Strided slices keep a uniform grid with a multiplied step.
     strided = x[2:2:8, :]
     @test strided isa TimeSeries
-    @test epoch(strided) == 100.25 && sampling_interval(strided) == 0.5
+    @test epoch(strided) == 100.25 && samplingperiod(strided) == 0.5
     window = x[𝑡 = 100.5 .. 101.0]
     @test window isa TimeSeries
     @test epoch(window) == 100.5 && nsamples(window) == 3
@@ -233,14 +233,14 @@ end
         start_time = 100,
         frequency_spacing = 0.5,
         channels = channels(x),
-        time_samples = 14,
+        ntimes = 14,
     )
     @test h[3:2:7, :] isa DimArray
     for band in (h[2:4, :], h[𝑓 = 1 .. 2], view(h, 2:4, :))
         @test band isa FrequencySeries
-        @test time_samples(band) == 14 && epoch(band) == 100
-        @test minimum_frequency(band) == first(frequencies(band))
-        @test maximum_frequency(band) == last(frequencies(band))
+        @test ntimes(band) == 14 && epoch(band) == 100
+        @test fmin(band) == first(frequencies(band))
+        @test fmax(band) == last(frequencies(band))
         @test check_same_grid(
             band,
             FrequencySeries(parent(band); grid_metadata(band)...),
@@ -251,7 +251,7 @@ end
     @test lookup(h[𝑓 = 1 .. 2], 𝑓) == 1.0:0.5:2.0
     full = h[Var = At([:L1])]
     @test full isa FrequencySeries
-    @test time_samples(full) == 14 && epoch(full) == 100
+    @test ntimes(full) == 14 && epoch(full) == 100
     @test channels(view(h; Var = At([:L1, :H1]))) == (:L1, :H1)
     @test frequencies(h) == 0:0.5:3.5
     @test frequency_bins(h; fmin = 0.6, fmax = 1.6) == 3:4
@@ -501,7 +501,7 @@ end
         start_time = 0,
         channels = (:H1,),
     )
-    @test frequency_spacing(e) == 0.5
+    @test step(e) == 0.5
     @test isempty(frequency_bins(e))
     @test_throws MethodError pad(e; after = 2)
 end
@@ -627,7 +627,7 @@ end
     # Empty indices must reach the terminal validation without dispatch ambiguity.
     out[Int[], :] = DimArray(zeros(0, 2), dims(x[1:0, :]))
     h = rfft(x)
-    odd = FrequencySeries(fill(0.0im, size(h)); grid_metadata(h)..., time_samples = 9)
+    odd = FrequencySeries(fill(0.0im, size(h)); grid_metadata(h)..., ntimes = 9)
     for source in (odd, DimArray(parent(odd), dims(odd)))
         @test_throws "original time lengths differ" map(+, h, source)
         @test_throws "original time lengths differ" map(+, source, h)

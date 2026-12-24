@@ -11,12 +11,12 @@ struct Conversion{N, M, F}
     f::F
 end
 
-function _checked_mass_ratio(eta)
+function _checked_mass_ratio(η)
     require(
-        _at_most_one(4 * eta),
+        _at_most_one(4 * η),
         "chirp_mass and total_mass imply symmetric_mass_ratio > 1/4",
     )
-    return symmetric_mass_ratio_to_mass_ratio(eta)
+    return ratio_from_symmetric(η)
 end
 
 # Order matters: when several routes could fill a key, the earliest registered entry wins, and
@@ -26,36 +26,20 @@ const MASS_CONVERSIONS = (
     Conversion((:mass_1, :mass_2), (:total_mass,), total_mass),
     Conversion((:mass_1, :mass_2), (:mass_ratio,), mass_ratio),
     Conversion((:mass_1, :mass_2), (:symmetric_mass_ratio,), symmetric_mass_ratio),
-    Conversion(
-        (:chirp_mass, :mass_ratio),
-        (:mass_1, :mass_2),
-        chirp_mass_and_mass_ratio_to_component_masses,
-    ),
-    Conversion(
-        (:total_mass, :mass_ratio),
-        (:mass_1, :mass_2),
-        total_mass_and_mass_ratio_to_component_masses,
-    ),
+    Conversion((:chirp_mass, :mass_ratio), (:mass_1, :mass_2), masses_from_chirp),
+    Conversion((:total_mass, :mass_ratio), (:mass_1, :mass_2), masses_from_total),
     Conversion((:symmetric_mass_ratio,), (:mass_ratio,), _checked_mass_ratio),
-    Conversion(
-        (:chirp_mass, :total_mass),
-        (:symmetric_mass_ratio,),
-        chirp_mass_and_total_mass_to_symmetric_mass_ratio,
-    ),
-    Conversion(
-        (:chirp_mass, :mass_ratio),
-        (:total_mass,),
-        chirp_mass_and_mass_ratio_to_total_mass,
-    ),
-    Conversion((:mass_1, :chirp_mass), (:mass_ratio,), mass_1_and_chirp_mass_to_mass_ratio),
-    Conversion((:mass_2, :chirp_mass), (:mass_ratio,), mass_2_and_chirp_mass_to_mass_ratio),
+    Conversion((:chirp_mass, :total_mass), (:symmetric_mass_ratio,), symmetric_from_chirp),
+    Conversion((:chirp_mass, :mass_ratio), (:total_mass,), total_from_chirp),
+    Conversion((:mass_1, :chirp_mass), (:mass_ratio,), ratio_from_m1),
+    Conversion((:mass_2, :chirp_mass), (:mass_ratio,), ratio_from_m2),
     # Source <-> detector frame (the redshift is an input; deriving it needs a cosmology).
     (
-        Conversion((name, :redshift), (Symbol(name, :_source),), detector_to_source_mass)
+        Conversion((name, :redshift), (Symbol(name, :_source),), source_mass)
         for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
     )...,
     (
-        Conversion((Symbol(name, :_source), :redshift), (name,), source_to_detector_mass)
+        Conversion((Symbol(name, :_source), :redshift), (name,), detector_mass)
         for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
     )...
 )

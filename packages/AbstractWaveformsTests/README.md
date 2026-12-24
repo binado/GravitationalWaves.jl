@@ -23,7 +23,7 @@ test_generator_contract(
     IMRPhenomD();
     params,
     source = CBCParameters(params),
-    other = IMRPhenomD(; reference_frequency = 40.0),
+    other = IMRPhenomD(; fref = 40.0),
     f = 0.0:0.25:512.0,
 )
 ```

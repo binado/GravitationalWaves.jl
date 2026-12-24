@@ -79,13 +79,14 @@ end
         maximum_redshift = 2.0,
         n_grid = 11,
     )
-    # Without xi_0 the GW distance is the EM distance.
+    # Without Ξ₀ the GW distance is the EM distance.
     @test distance_ratio(build(_RS_PARAMS), 1.0) == 1.0
 
-    dm = build(merge(_RS_PARAMS, (xi_0 = 0.8, xi_n = 1.5)))
+    dm = build(merge(_RS_PARAMS, (Ξ₀ = 0.8, Ξₙ = 1.5)))
     @test distance_ratio(dm, 1.0) ≈ 0.8 + (1 - 0.8) * (1 + 1.0)^(-1.5)
-    # xi_0 = 1 is GR propagation.
-    dgr = build(merge(_RS_PARAMS, (xi_0 = 1.0, xi_n = 2.0)))
+    @test_throws "use `Ξ₀` and `Ξₙ`" build(merge(_RS_PARAMS, (xi_0 = 0.8, xi_n = 1.5)))
+    # Ξ₀ = 1 is GR propagation.
+    dgr = build(merge(_RS_PARAMS, (Ξ₀ = 1.0, Ξₙ = 2.0)))
     @test distance_ratio(dgr, 1.7) ≈ 1.0
 end
 

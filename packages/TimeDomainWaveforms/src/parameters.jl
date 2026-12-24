@@ -55,10 +55,8 @@ function model(source, spins, g)
     qnm = remnant(m1, m2, chi1, chi2)
     ph = phase_model(args, chi1, chi2, qnm)
     amp = amplitude_model(args, chi1, chi2, qnm, ph)
-    start = time_at_frequency(2pi * seconds * g.minimum_frequency, ph)
-    ref = g.reference_frequency == g.minimum_frequency ?
-        start :
-        time_at_frequency(2pi * seconds * g.reference_frequency, ph)
+    start = time_at_frequency(2pi * seconds * g.fmin, ph)
+    ref = g.fref == g.fmin ? start : time_at_frequency(2pi * seconds * g.fref, ph)
     return (;
         args,
         chi1,

@@ -71,9 +71,9 @@ end
     epochs = (; start_time = start_time(grid), reference_time = reference_time(grid))
     # The same sample works for every generator, whatever it needs from the source.
     for g in (
-            TaylorF2(; minimum_frequency = 20.0),
-            IMRPhenomD(; minimum_frequency = 20.0),
-            IMRPhenomXP(; minimum_frequency = 20.0),
+            TaylorF2(; fmin = 20.0),
+            IMRPhenomD(; fmin = 20.0),
+            IMRPhenomXP(; fmin = 20.0),
         )
         strain = DetectorSignal(g, network, grid)(θ)
         @test all(isfinite, strain) && !iszero(strain)
@@ -81,12 +81,12 @@ end
         for params in (source, CBCParameters(source), waveform_parameters(g, θ))
             pol = parent(hphc(f, params, g))
             for (i, d) in pairs(network)
-                @test strain[:, i] == project_fd(pol, sky, d; frequencies = f, epochs...)
+                @test strain[:, i] == project(pol, sky, d; frequencies = f, epochs...)
             end
         end
     end
 
-    g = IMRPhenomD(; minimum_frequency = 20.0)
+    g = IMRPhenomD(; fmin = 20.0)
     model = DetectorSignal(g, network, grid)
     W = [x >= 20 ? 1.0e23 : 0.0 for x in grid, _ in network]
     metric = NoiseMetric(W, step(grid))
@@ -99,8 +99,8 @@ end
     h = model(θ)
     entry(name) = Γ[row = DD.At(name), column = DD.At(name)]
     @test entry(:luminosity_distance) ≈
-        optimal_snr_squared(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
-    @test entry(:geocent_time) ≈ optimal_snr_squared(2π .* f .* h, metric) rtol = 1.0e-5
+        optimal_snr²(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
+    @test entry(:geocent_time) ≈ optimal_snr²(2π .* f .* h, metric) rtol = 1.0e-5
 end
 
 @testitem "DetectorSignal validation and display" begin
@@ -124,7 +124,7 @@ end
     metric = NoiseMetric(ones(4), 1.0)
     @test GaussianLikelihood(model, series, metric).data === parent(series)
     @test_throws ArgumentError GaussianLikelihood(model, series, NoiseMetric(ones(4), 0.5))
-    shifted = FrequencySeries(ones(4); grid_metadata(series)..., minimum_frequency = 2.0)
+    shifted = FrequencySeries(ones(4); grid_metadata(series)..., fmin = 2.0)
     @test_throws ArgumentError GaussianLikelihood(model, shifted, metric)
     @test_throws ArgumentError GaussianLikelihood(
         model,
@@ -176,7 +176,7 @@ end
     g = nothing
     network = (detectors.H1, detectors.L1)
     gps = 1126259460.0
-    grid = SpectralGrid(20.0:0.25:256.0; start = 0.5, reference = gps, time_samples = 2048)
+    grid = SpectralGrid(20.0:0.25:256.0; start = 0.5, reference = gps, ntimes = 2048)
     @test DetectorSignal(g, network, grid).grid === grid
     # A range records no time length; its epoch comes from the keywords.
     ranged = DetectorSignal(
@@ -188,7 +188,7 @@ end
     ).grid
     @test ranged isa SpectralGrid
     @test parent(ranged) === parent(grid)
-    @test (start_time(ranged), reference_time(ranged), time_samples(ranged)) ==
+    @test (start_time(ranged), reference_time(ranged), ntimes(ranged)) ==
         (0.5, gps, nothing)
     @test reference_time(DetectorSignal(g, network, parent(grid); start_time = 0.5).grid) ==
         0.0
@@ -197,6 +197,6 @@ end
     @test DetectorSignal(g, network, series).grid == grid
     band = DetectorSignal(g, network, series[21:101, :]).grid
     @test band == grid[21:101]
-    @test time_samples(band) == 2048
+    @test ntimes(band) == 2048
     @test (start_time(band), reference_time(band)) == (0.5, gps)
 end

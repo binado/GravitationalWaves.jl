@@ -6,7 +6,7 @@
 ## Redshift and time-delay distributions
 
 A single `params` NamedTuple supplies both Hubble keys (`H₀`, `Ωₘ`, optional `w0`, `wa`)
-and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`, `xi_0`, `xi_n`):
+and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`, `Ξ₀`, `Ξₙ`):
 
 ```@example populations
 using Distributions, GWDistributions
@@ -163,8 +163,8 @@ Distributions._logpdf(d::UniformDisk, x::AbstractVector) =
 
 function GWDistributions.unit_transform(d::UniformDisk, U::AbstractMatrix{<:Real})
     r = d.radius .* sqrt.(U[1, :])
-    φ = 2π .* U[2, :]
-    return stack((r .* cos.(φ), r .* sin.(φ)); dims = 1)
+    ϕ = 2π .* U[2, :]
+    return stack((r .* cos.(ϕ), r .* sin.(ϕ)); dims = 1)
 end
 
 # `rand` needs its own method. This one reuses the transform.
@@ -189,8 +189,8 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 | --- | --- |
 | `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
 | `R₀` in `params` | Gpc⁻³ yr⁻¹ |
-| `m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
-| `m2_low`, `δm2` of `DefaultBBHMassPair` | solar mass |
+| `m_break`, `μ₁`, `σ₁`, `μ₂`, `σ₂`, `m₁_low`, `δm₁`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
+| `m₂_low`, `δm₂` of `DefaultBBHMassPair` | solar mass |
 | `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
 | `low`, `high` of `OrderedUniformSourceMassPair` | solar mass |
 | `low`, `high` of `PowerLawDelay` | Gyr |

@@ -21,8 +21,8 @@ using TestItems
         g = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
-            reference_frequency = 25.0,
+            ℓmax = 4,
+            fref = 25.0,
         )
     end
 end
@@ -34,9 +34,9 @@ end
 ] begin
     if READY
         @test AbstractWaveforms.approximant(g) == "NRSur7dq4"
-        @test AbstractWaveforms.reference_frequency(g) == 25.0
+        @test AbstractWaveforms.fref(g) == 25.0
         @test AbstractWaveforms.spin_support(g) === :precessing
-        @test !AbstractWaveforms.is_differentiable(g)
+        @test !AbstractWaveforms.isdifferentiable(g)
         @test AbstractWaveforms.domain(g) == AbstractWaveforms.TimeDomain
         @test !AbstractWaveforms.supports_tides(g)
     else
@@ -53,8 +53,8 @@ end
         other = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
-            reference_frequency = 30.0,
+            ℓmax = 4,
+            fref = 30.0,
         )
         aligned = bilby_parameters(
             merge(cartesian, (; spin_1 = (0.0, 0.0, 0.4), spin_2 = (0.0, 0.0, -0.3))),
@@ -79,8 +79,8 @@ end
         g_half = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
-            reference_frequency = 12.5,
+            ℓmax = 4,
+            fref = 12.5,
         )
         scaled = spherical_modes(2 .* times, heavier, g_half)
         @test scaled.t ≈ 2 .* base.t
@@ -107,19 +107,19 @@ end
         @test_throws ArgumentError PyCallGenerator(
             "nonsense";
             path = data_path(:NRSur7dq4),
-            reference_frequency = 25.0,
+            fref = 25.0,
         )
         @test_throws ArgumentError PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 9,
-            reference_frequency = 25.0,
+            ℓmax = 9,
+            fref = 25.0,
         )
         @test_throws ArgumentError PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            reference_frequency = 10.0,
-            minimum_frequency = 20.0,
+            fref = 10.0,
+            fmin = 20.0,
         )
     else
         @test_skip READY

@@ -2,7 +2,7 @@
     DynamicsSurrogate(params, settings, t, fits, omega_ref_max)
 
 Dynamics surrogate of the precessing models: it evolves the 11-variable state
-`y = (q0, qx, qy, qz, φ, χA…, χB…)` (coprecessing-frame quaternion, orbital phase and the two
+`y = (q0, qx, qy, qz, ϕ, χA…, χB…)` (coprecessing-frame quaternion, orbital phase and the two
 spin vectors in the coprecessing frame) on the fixed node grid `t` with RK4 start-up steps and a
 variable-step Adams–Bashforth 4 scheme, exactly as `gwsurrogate` does. `fits` holds nine
 parametric fits per node, in the order `Ω⁰`, `Ω¹` (the coorbital-frame orbital angular velocity

@@ -32,7 +32,7 @@ hphc!(H, p, g)
 
 A prepared value is rejected by any other generator configuration.
 
-Every generator provides `approximant`, `reference_frequency`, `minimum_frequency`, and `maximum_frequency`, plus capability queries `domain`, `supports_tides`, `spin_support` (`:none`, `:aligned`, or `:precessing`), and `is_differentiable`.
+Every generator provides `approximant`, `fref`, `fmin`, and `fmax`, plus capability queries `domain`, `supports_tides`, `spin_support` (`:none`, `:aligned`, or `:precessing`), and `isdifferentiable`.
 
 ## Transforming between domains
 
@@ -42,12 +42,12 @@ Every generator provides `approximant`, `reference_frequency`, `minimum_frequenc
 using FFTW
 
 w = FourierTransformed(model; taper = (0.2, 0.0))
-H = hphc(20.0:0.25:512.0, params, w; time_samples = 8192)
+H = hphc(20.0:0.25:512.0, params, w; ntimes = 8192)
 long = range(-3.5; step = 1 / 4096, length = 16384)
 h = hphc(long, params, FourierTransformed(g))
 ```
 
-Time-to-frequency transforms require an explicit FFT length `time_samples = N` (or one recorded in a `SpectralGrid`) because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
+Time-to-frequency transforms require an explicit FFT length `ntimes = N` (or one recorded in a `SpectralGrid`) because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
 
 ## Implementing a backend
 

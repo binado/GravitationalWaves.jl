@@ -50,7 +50,7 @@ function waveform_parameters(g::LALWaveformGenerator, source::CBCParameters)
     require_representable(:mass_2, mass_2)
     require_representable(:luminosity_distance, luminosity_distance)
     check_spin_support(g, p)
-    spins = bilby_to_lalsimulation_spins(p, g.reference_frequency)
+    spins = bilby_to_lalsimulation_spins(p, g.fref)
     return PreparedParameters(
         g,
         mass_1,
@@ -95,7 +95,7 @@ function check_spin_support(g::LALWaveformGenerator, p::NamedTuple)
         )
     elseif support === :aligned
         require(
-            is_aligned(p.a_1, p.tilt_1) & is_aligned(p.a_2, p.tilt_2),
+            isaligned(p.a_1, p.tilt_1) & isaligned(p.a_2, p.tilt_2),
             "$(approximant(g)) supports aligned spins only: tilt_1 and tilt_2 must be 0 or π, " *
                 "or the magnitude zero",
         )

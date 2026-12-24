@@ -6,7 +6,7 @@ import DimensionalData as DD
 using DifferentiationInterface: AutoForwardDiff, jacobian
 # fatou-ignore unused-import: loads ForwardDiff so DifferentiationInterface's AutoForwardDiff backend is available
 import ForwardDiff
-using GWDetectors: project_fd
+using GWDetectors: project
 using GWMatchedFiltering: NoiseMetric, check_shape, whiten
 import GWMatchedFiltering: log_likelihood_ratio
 using GWSeries:
@@ -15,10 +15,9 @@ using GWSeries:
     check_coordinate,
     check_same_frequency_grid,
     frequencies,
-    frequency_spacing,
+    ntimes,
     reference_time,
-    start_time,
-    time_samples
+    start_time
 using LinearAlgebra: Symmetric
 
 export DetectorSignal, GaussianLikelihood, log_likelihood_ratio, fisher
@@ -59,11 +58,11 @@ DetectorSignal(
     f::AbstractRange;
     start_time,
     reference_time = 0.0,
-    time_samples = nothing,
+    ntimes = nothing,
 ) = DetectorSignal(
     g,
     network,
-    SpectralGrid(f; start = start_time, reference = reference_time, time_samples),
+    SpectralGrid(f; start = start_time, reference = reference_time, ntimes),
 )
 DetectorSignal(g, network::Tuple, s::FrequencySeries) = DetectorSignal(
     g,
@@ -72,7 +71,7 @@ DetectorSignal(g, network::Tuple, s::FrequencySeries) = DetectorSignal(
         frequencies(s);
         start = start_time(s),
         reference = reference_time(s),
-        time_samples = time_samples(s),
+        ntimes = ntimes(s),
     ),
 )
 
@@ -82,8 +81,8 @@ function (model::DetectorSignal)(θ)
         throw(ArgumentError(
             "DetectorSignal needs frequency output. Wrap a time-domain generator in FourierTransformed.",
         ))
-    pol = parent(hphc(parent(grid), θ, model.generator; time_samples = time_samples(grid)))
-    strains = project_fd.(
+    pol = parent(hphc(parent(grid), θ, model.generator; ntimes = ntimes(grid)))
+    strains = project.(
         Ref(pol),
         Ref(θ),
         model.network;
@@ -121,7 +120,7 @@ function GaussianLikelihood(
 )
     grid = model.grid
     check_same_frequency_grid(parent(grid), frequencies(data))
-    df = frequency_spacing(data)
+    df = step(data)
     check_coordinate(df, metric.df, df, "frequency spacings")
     # Subtract the references first: summing GPS-scale references with relative starts would round away the offset the phases keep.
     check_coordinate(

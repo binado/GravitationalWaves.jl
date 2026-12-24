@@ -35,13 +35,13 @@ using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering, GWSeri
 using Random, LinearAlgebra
 
 f = 0.0:0.25:512.0
-g = IMRPhenomD(; minimum_frequency = 20.0)
+g = IMRPhenomD(; fmin = 20.0)
 # One joint sample: the waveform reads the source, the projection the sky position and time.
 θ = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
     ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
 pol = parent(hphc(f, θ, g))
-h = project_fd(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
+h = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
 S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
 noise = GaussianNoise(S, step(f))

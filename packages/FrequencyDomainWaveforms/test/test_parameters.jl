@@ -25,10 +25,10 @@ using TestItems
         lambda_2 = 300.0,
     )
     generators() = (
-        TaylorF2(; minimum_frequency = 20.0),
-        IMRPhenomD(; minimum_frequency = 20.0),
-        IMRPhenomXAS(; minimum_frequency = 20.0),
-        IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0),
+        TaylorF2(; fmin = 20.0),
+        IMRPhenomD(; fmin = 20.0),
+        IMRPhenomXAS(; fmin = 20.0),
+        IMRPhenomXAS_NRTidalv3(; fmin = 20.0),
     )
 end
 
@@ -40,7 +40,7 @@ end
     # A joint sample keeps its detector keys.
     joint = merge(BBH, (; ra = 1.2, dec = 0.4))
     cases = Any[(g, joint, (source, aligned)) for g in generators()]
-    tidal = IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0)
+    tidal = IMRPhenomXAS_NRTidalv3(; fmin = 20.0)
     push!(cases, (tidal, BNS, (CBCParameters(BNS),)))
     for (g, named, sources) in cases
         prepared = @inferred waveform_parameters(g, named)
@@ -130,7 +130,7 @@ end
             IMRPhenomXP,
             IMRPhenomXPHM,
         )
-        g = model(; minimum_frequency = 20.0, maximum_frequency = 512.0)
+        g = model(; fmin = 20.0, fmax = 512.0)
         rejects(0.0:1.0:10.0, BBH, g)
         rejects(0.0:1.0:20.0, BBH, g)
     end
@@ -194,7 +194,7 @@ end
 end
 
 @testitem "CBCParameters ForwardDiff" setup = [Common, Setup_parameters] begin
-    g = IMRPhenomD(; minimum_frequency = 20.0)
+    g = IMRPhenomD(; fmin = 20.0)
     function typed_power(x)
         p = CBCParameters(;
             chirp_mass = x[1],

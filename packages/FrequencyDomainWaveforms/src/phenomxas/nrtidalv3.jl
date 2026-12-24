@@ -86,7 +86,7 @@ end
 # and the merger frequency.
 function prepare_model(p, g::IMRPhenomXAS_NRTidalv3)
     remnant = checked_xas_remnant(p)
-    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.fmin))
     bbh_amplitude = xas_amplitude_coefficients(remnant, p.chi_1, p.chi_2)
     bbh_phase = xas_phase_coefficients(remnant, p.chi_1, p.chi_2)
     M_sec = (p.mass_1 + p.mass_2) * MTSUN_SI

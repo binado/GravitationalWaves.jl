@@ -23,7 +23,7 @@ export MaxOfTwoNormals,
 export AlignedSpinChiSimple, UniformAlignedSpin, BNS_SPIN_A_MAX
 export UniformTidal
 export Named, Population, colnames, extrinsic, unit_transform
-export JULIAN_YEAR_SEC, year_to_second, second_to_year
+export JULIAN_YEAR_SEC
 
 include("utils.jl")
 include("units.jl")

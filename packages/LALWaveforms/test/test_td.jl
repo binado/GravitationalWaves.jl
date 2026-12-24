@@ -84,7 +84,7 @@ end
                     Base.unsafe_convert(Ptr{LW.REAL8TimeSeries}, hc),
                 )
                 @test start_time(copied) == -1.75
-                @test sampling_interval(copied) == 0.25
+                @test samplingperiod(copied) == 0.25
                 plus[1] = 100
                 @test parent(copied) == [1.0 3.0; 2.0 4.0]
             end
@@ -112,7 +112,7 @@ end
         h = hphc(p, g; dt)
         @test h isa TimeSeries{Float64}
         @test channels(h) == (:plus, :cross)
-        @test sampling_interval(h) == dt
+        @test samplingperiod(h) == dt
         @test start_time(h) < 0
         @test size(h, 2) == 2
         @test all(isfinite, parent(h))
@@ -125,7 +125,7 @@ end
         end
         transformed = FourierTransformed(g)
         @test domain(transformed) == FrequencyDomain
-        spectrum = hphc(0.0:0.25:4096.0, p, transformed; time_samples = 32768)
+        spectrum = hphc(0.0:0.25:4096.0, p, transformed; ntimes = 32768)
         @test size(spectrum) == (16385, 2)
         @test all(isfinite, parent(spectrum))
         @test any(!iszero, parent(spectrum))
@@ -138,10 +138,7 @@ end
         )
         raw = parent(rfft(pad(unshifted; after = 32768 - size(source, 1))))
         freqs = 0.0:0.25:4096.0
-        phase = [
-            f < minimum_frequency(g) ? 0.0im : cis(-2π * f * start_time(source))
-            for f in freqs
-        ]
+        phase = [f < fmin(g) ? 0.0im : cis(-2π * f * start_time(source)) for f in freqs]
         @test parent(spectrum) ≈ raw .* phase
     end
     g1 = LALWaveformGenerator{TimeDomain}("TaylorT4"; pn_amplitude_order = 2)
@@ -214,7 +211,7 @@ end
                 fns.XLALSimInspiralfLow2fStart,
                 Float64,
                 (Float64, Int32, Int32),
-                g.minimum_frequency,
+                g.fmin,
                 2,
                 g.code,
             )

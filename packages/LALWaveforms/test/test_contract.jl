@@ -15,7 +15,7 @@ end
 
 @testitem "generator contract" setup = [Common, Setup_contract] begin
     f = range(0, 512; step = 0.25)
-    settings = (minimum_frequency = 30.0, maximum_frequency = 400.0)
+    settings = (fmin = 30.0, fmax = 400.0)
     precessing = (a_1 = 0.4, a_2 = 0.2, tilt_1 = 0.7, tilt_2 = 1.9, phi_jl = 0.3)
     # IMRPhenomD is native FD, IMRPhenomXPHM is precessing with a mode array, TaylorT4 goes
     # through the time-domain path.
@@ -29,11 +29,7 @@ end
             LALWaveformGenerator{FrequencyDomain}(name; settings...);
             params,
             source = CBCParameters(params),
-            other = LALWaveformGenerator{FrequencyDomain}(
-                name;
-                settings...,
-                reference_frequency = 30.0,
-            ),
+            other = LALWaveformGenerator{FrequencyDomain}(name; settings..., fref = 30.0),
             f,
         )
     end
@@ -46,9 +42,9 @@ end
         source = CBCParameters(PARAMS),
         other = FourierTransformed(LALWaveformGenerator{TimeDomain}(
             "IMRPhenomT";
-            reference_frequency = 30.0,
+            fref = 30.0,
         )),
         grid = 0.0:0.25:2048.0,
-        time_samples = 16384,
+        ntimes = 16384,
     )
 end

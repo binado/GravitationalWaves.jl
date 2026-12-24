@@ -16,7 +16,7 @@ end
         channels = (:H1,),
     )
     @test check_data(fd, pol.plus) === nothing
-    h = project_fd(
+    h = project(
         pol,
         sky,
         detectors.H1;
@@ -29,7 +29,7 @@ end
         start_time = epoch(fd),
         channels = (:L1,),
     )
-    @test project_fd(
+    @test project(
         pol,
         sky,
         detectors.H1;
@@ -40,15 +40,15 @@ end
     series = FrequencySeries(
         hcat(pol.plus, pol.cross);
         frequencies = f,
-        time_samples = 64,
+        ntimes = 64,
         start_time = 0,
         channels = (:plus, :cross),
     )
-    actual = project_fd(series, sky, detectors.H1; start_time = epoch(fd), channel = :H1)
+    actual = project(series, sky, detectors.H1; start_time = epoch(fd), channel = :H1)
     @test actual isa FrequencySeries
     @test channels(actual) == (:H1,)
     @test parent(actual)[:, 1] == h
-    band = project_fd(
+    band = project(
         series[5:20, :],
         sky,
         detectors.H1;
@@ -56,7 +56,7 @@ end
         channel = :H1,
     )
     @test grid_metadata(band) == grid_metadata(actual[5:20, :])
-    @test time_samples(band) == 64
+    @test ntimes(band) == 64
     @test parent(band) ≈ parent(actual)[5:20, :]
     # A source transform with a negative start must retain its phase reference.
     shifted = FrequencySeries(
@@ -65,9 +65,9 @@ end
         start_time = -0.125,
     )
     out = similar(h)
-    @test project_fd!(out, shifted, sky, detectors.H1; start_time = epoch(fd)) === out
+    @test project!(out, shifted, sky, detectors.H1; start_time = epoch(fd)) === out
     @test out ≈ h
-    @test parent(project_fd(shifted, sky, detectors.H1; start_time = epoch(fd))) ≈
+    @test parent(project(shifted, sky, detectors.H1; start_time = epoch(fd))) ≈
         parent(actual)
 end
 
@@ -79,10 +79,10 @@ end
     series = FrequencySeries(
         hcat(pol.plus, pol.cross);
         frequencies = f,
-        time_samples = 64,
+        ntimes = 64,
         channels = (:plus, :cross),
     )
-    split = project_fd(
+    split = project(
         series,
         sky,
         detectors.H1;
@@ -90,10 +90,10 @@ end
         reference_time = r,
         channel = :H1,
     )
-    absolute = project_fd(series, sky, detectors.H1; start_time = r + s, channel = :H1)
+    absolute = project(series, sky, detectors.H1; start_time = r + s, channel = :H1)
     @test parent(split) ≈ parent(absolute) atol = 1.0e-9
     @test reference_time(split) == r && start_time(split) == s && epoch(split) == r + s
-    @test project_fd(
+    @test project(
         pol,
         sky,
         detectors.H1;
@@ -101,14 +101,8 @@ end
         start_time = s,
         reference_time = r,
     ) ≈
-        project_fd(
-            pol,
-            sky,
-            detectors.H1;
-            frequencies = f,
-            start_time = r + s,
-        ) atol = 1.0e-9
-    @test_throws UndefKeywordError project_fd(
+        project(pol, sky, detectors.H1; frequencies = f, start_time = r + s) atol = 1.0e-9
+    @test_throws UndefKeywordError project(
         pol,
         sky,
         detectors.H1;

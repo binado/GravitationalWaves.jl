@@ -49,7 +49,7 @@ function fill_powers!(p::SpinorPowers, ra, rb)
 end
 
 """
-    wigner_D_element(l, mp, m, ra, rb)
+    wignerD_element(l, mp, m, ra, rb)
 
 Element `D^l_{m′ m}` of the Wigner matrix of the rotor `R = w + x i + y j + z k`, written in the
 spinor entries `ra = w + i z` and `rb = y + i x`. The closed-form sum has a fixed integer
@@ -57,15 +57,15 @@ bound set by `(l, m′, m)`: there is no square root, no case split on `|ra|` ve
 branch on the rotor, so it is smooth at the identity and at `β = π`. Matches
 `SphericalFunctions.D(R, l)[l][m′, m]`.
 """
-function wigner_D_element(l::Integer, mp::Integer, m::Integer, ra::Complex, rb::Complex)
+function wignerD_element(l::Integer, mp::Integer, m::Integer, ra::Complex, rb::Complex)
     0 <= l <= 5 || throw(ArgumentError("l must be in 0:5"))
     (abs(mp) <= l && abs(m) <= l) || throw(ArgumentError("need |m′|, |m| <= l"))
     p = fill_powers!(SpinorPowers(typeof(ra), 2l), ra, rb)
-    return wigner_D_element(l, mp, m, p)
+    return wignerD_element(l, mp, m, p)
 end
 
 # Same element from precomputed `SpinorPowers` of degree at least `2l`; `l`, `m′`, `m` are not validated.
-function wigner_D_element(l::Integer, mp::Integer, m::Integer, p::SpinorPowers)
+function wignerD_element(l::Integer, mp::Integer, m::Integer, p::SpinorPowers)
     acc = zero(eltype(p.ra))
     for s in max(0, m - mp):min(l + m, l - mp)
         den = FACTORIAL[l + m - s + 1] *
@@ -88,12 +88,12 @@ function wigner_D_element(l::Integer, mp::Integer, m::Integer, p::SpinorPowers)
 end
 
 """
-    wigner_D(l, w, x, y, z)
+    wignerD(l, w, x, y, z)
 
 The `(2l+1) × (2l+1)` Wigner matrix `D^l`, indexed `[m′ + l + 1, m + l + 1]`, of the unit
 quaternion `(w, x, y, z)` (the caller is responsible for normalisation).
 """
-function wigner_D(l::Integer, w, x, y, z)
+function wignerD(l::Integer, w, x, y, z)
     0 <= l <= 5 || throw(ArgumentError("l must be in 0:5"))
     ra = complex(w, z)
     rb = complex(y, x)
@@ -101,7 +101,7 @@ function wigner_D(l::Integer, w, x, y, z)
     p = fill_powers!(SpinorPowers(T, 2l), ra, rb)
     D = Matrix{T}(undef, 2l + 1, 2l + 1)
     for m in (-l):l, mp in (-l):l
-        D[mp + l + 1, m + l + 1] = wigner_D_element(l, mp, m, p)
+        D[mp + l + 1, m + l + 1] = wignerD_element(l, mp, m, p)
     end
     return D
 end

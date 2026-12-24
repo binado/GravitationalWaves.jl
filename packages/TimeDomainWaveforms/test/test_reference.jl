@@ -15,10 +15,7 @@ end
 
 @testitem "comparison with LAL" tags = [:reference] setup = [Common, Setup_reference] begin
     if lal_configured()
-        for g in (
-                IMRPhenomT(reference_frequency = 30.0),
-                IMRPhenomTHM(reference_frequency = 30.0),
-            )
+        for g in (IMRPhenomT(fref = 30.0), IMRPhenomTHM(fref = 30.0))
             twin = lal_twin(g)
             @testset "$(approximant(g))" begin
                 higher = g isa IMRPhenomTHM

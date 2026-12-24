@@ -174,7 +174,7 @@ end
     v = collect(1.0:8.0)
     u = TimeSeries(v, t, :H1)
     @test ndims(u) == 1 && channels(u) == (:H1,)
-    @test times(u) == t && start_time(u) == 10 && sampling_interval(u) == 0.25
+    @test times(u) == t && start_time(u) == 10 && samplingperiod(u) == 0.25
     @test u == TimeSeries(v; channel = :H1, start_time = 10.0, sampling_interval = 0.25)
     # A tuple or vector of names stores a one-column matrix, as for the `channels` keyword.
     m1 = TimeSeries(v, t, (:H1,))
@@ -212,10 +212,10 @@ end
         (:H1, :L1);
         reference_time = 5.0,
         start_time = 1.0,
-        time_samples = 6,
+        ntimes = 6,
     )
     @test frequencies(h) == f &&
-        time_samples(h) == 6 &&
+        ntimes(h) == 6 &&
         reference_time(h) == 5 &&
         start_time(h) == 1
     hu = FrequencySeries(ones(4), f, :H1)
@@ -223,7 +223,7 @@ end
     @test_throws DimensionMismatch FrequencySeries(ones(4), f[1:2], :H1)
     sg = SpectralGrid(0.5, 4, 1.0, 6; reference = 5.0)
     @test reference_time(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 5
-    @test time_samples(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
+    @test ntimes(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
 end
 
 @testitem "Plans keep the reference time" setup = [Common] begin
@@ -277,7 +277,7 @@ end
         @test GWSeries.fft_period(x) == n * 0.125
         @test duration(x) == (n - 1) * 0.125
         @test GWSeries.fft_period(x) - duration(x) == 0.125
-        @test frequency_spacing(rfft(x)) == inv(GWSeries.fft_period(x))
+        @test step(rfft(x)) == inv(GWSeries.fft_period(x))
     end
     u = TimeSeries(randn(MersenneTwister(1), 9); channel = :H1, sampling_interval = 0.5)
     @test GWSeries.fft_period(u) == 4.5 && duration(u) == 4.0

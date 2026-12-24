@@ -64,7 +64,7 @@ end
     @test_throws ArgumentError FrequencySeries([1.0 + 0im], 5.0:5.0, :H1)
     # The keyword form states the spacing explicitly.
     x = TimeSeries([1.0]; channel = :H1, start_time = 5.0, sampling_interval = 0.5)
-    @test sampling_interval(x) == 0.5 && nsamples(x) == 1
+    @test samplingperiod(x) == 0.5 && nsamples(x) == 1
 end
 
 @testitem "The removed epoch keyword names its replacement" setup = [Common] begin
@@ -125,9 +125,9 @@ end
         start_time = 4.0,
         channel = :H1,
     )
-    @test time_samples(h) == 16 && time_samples(plain) === nothing
+    @test ntimes(h) == 16 && ntimes(plain) === nothing
     @test h .* plain isa FrequencySeries
-    @test time_samples(h .* plain) == 16
+    @test ntimes(h .* plain) == 16
     @test_throws "epochs differ" h .*
         FrequencySeries(
             ones(ComplexF64, length(h));
@@ -184,20 +184,20 @@ end
     @test_throws ArgumentError SpectralGrid(-1.0:0.25:1.0)
     @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; start = NaN)
     @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; reference = Inf)
-    @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; time_samples = 1)
+    @test_throws ArgumentError SpectralGrid(0.0:0.25:1.0; ntimes = 1)
     # Band limits against the recorded length: 8 samples give bins 0:4.
-    @test time_samples(SpectralGrid(0.0:0.25:1.0; time_samples = 8)) == 8
-    @test time_samples(SpectralGrid(0.5:0.25:1.0; time_samples = 8)) == 8
-    @test_throws DimensionMismatch SpectralGrid(0.0:0.25:1.25; time_samples = 8)
-    @test_throws DimensionMismatch SpectralGrid(0.5:0.25:1.25; time_samples = 8)
-    @test_throws ArgumentError SpectralGrid(0.1:0.25:1.1; time_samples = 8)
+    @test ntimes(SpectralGrid(0.0:0.25:1.0; ntimes = 8)) == 8
+    @test ntimes(SpectralGrid(0.5:0.25:1.0; ntimes = 8)) == 8
+    @test_throws DimensionMismatch SpectralGrid(0.0:0.25:1.25; ntimes = 8)
+    @test_throws DimensionMismatch SpectralGrid(0.5:0.25:1.25; ntimes = 8)
+    @test_throws ArgumentError SpectralGrid(0.1:0.25:1.1; ntimes = 8)
 end
 
 @testitem "SpectralGrid revalidates a grid with new records" setup = [Common] begin
-    g = SpectralGrid(0.0:0.25:1.0; time_samples = 8)
+    g = SpectralGrid(0.0:0.25:1.0; ntimes = 8)
     # Bins 0:4 need at least 8 samples.
-    @test_throws DimensionMismatch SpectralGrid(g; time_samples = 6)
-    @test_throws ArgumentError SpectralGrid(g; time_samples = 1)
+    @test_throws DimensionMismatch SpectralGrid(g; ntimes = 6)
+    @test_throws ArgumentError SpectralGrid(g; ntimes = 1)
     @test_throws ArgumentError SpectralGrid(g; start = NaN)
     @test_throws ArgumentError SpectralGrid(g; reference = Inf)
 end

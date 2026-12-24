@@ -21,7 +21,7 @@ Positional constructors mirror TimeseriesBase's `(data, range, channel(s))` form
 t = range(0.0; step = 1 / 4096, length = 8192)
 TimeSeries(randn(8192), t, :H1)                         # univariate vector series
 TimeSeries(randn(8192, 2), t, (:H1, :L1); reference_time = 1126259460)
-FrequencySeries(zeros(ComplexF64, 5), 0.0:0.5:2.0, :H1; time_samples = 8)
+FrequencySeries(zeros(ComplexF64, 5), 0.0:0.5:2.0, :H1; ntimes = 8)
 ```
 
 A `Symbol` channel creates a univariate vector series (`grid_metadata` reports `channel`); a tuple or vector of names creates matrix storage (`channels`). Qualified grid checks are `GWSeries.check_same_grid`, `check_same_frequency_grid`, `check_data`, `check_compatible`, and `check_fourier_domain`. For changes since 0.2, see [CHANGELOG.md](CHANGELOG.md).
@@ -41,7 +41,7 @@ x[Var = At(:H1)]               # univariate TimeSeries
 x[Var = At([:L1, :H1])]        # reordered channels
 x[𝑡 = t0 .. t0 + 1]            # closed interval relative to reference_time(x)
 x[1:2:end, :]                  # doubled sampling interval
-h[𝑓 = 20 .. 1024]              # FrequencySeries keeping epoch and time_samples
+h[𝑓 = 20 .. 1024]              # FrequencySeries keeping epoch and ntimes
 ```
 
 `At`, `Near`, and `..` are re-exported. `crop(x; start, stop)` and `pad(x; before, after)` trim or zero-pad time segments; `frequency_bins(h; fmin, fmax)` returns indices of existing bins inside inclusive bounds.
@@ -74,7 +74,7 @@ inverse = inv(forward)           # scale n * df
 mul!(h, forward, x)              # preallocated output
 ```
 
-Prepared plans hold private scratch and are not reentrant. Inverse transforms require a complete spectrum from DC with a recorded or explicit `time_samples`. For a band starting above DC, restore missing bins first with `pad`:
+Prepared plans hold private scratch and are not reentrant. Inverse transforms require a complete spectrum from DC with a recorded or explicit `ntimes`. For a band starting above DC, restore missing bins first with `pad`:
 
 ```julia
 band = rfft(x)[𝑓 = 20 .. 1024]
@@ -85,7 +85,7 @@ t_bandlimited = irfft(pad(band))
 
 ```julia
 w = PlanckWindow(x; start_width = 0.2, end_width = 0.2)
-tapered = apply_window(w, x)     # or apply_window!(out, w, x)
+tapered = taper(w, x)     # or taper!(out, w, x)
 ```
 
 Prepare windows outside differentiation.
@@ -94,7 +94,7 @@ Prepare windows outside differentiation.
 
 - **TimeseriesTools** (optional, with `DSP` for filtering): `TT.samplingrate(x)`, `TT.nyquist(x)`, `TT.bandpass(x, [20.0, 500.0])`, `TT.powerspectrum(x)`, and `TT.freqs(h)` work directly on series. Use `TT.Timeseries(x)` to share storage as a plain relative-time array.
 - **Makie** (optional): `lines(x)` plots all channels; complex spectra require `representation = :magnitude | :phase | :real | :imaginary`. Qualify `GWSeries.TimeSeries` when Makie is loaded.
-- **GWpy**: `t0`/`dt`/`sample_rate` map to `start_time` (+ `reference_time`)/`sampling_interval`/`sampling_frequency`, and `f0`/`df`/`frequencies` to `minimum_frequency`/`frequency_spacing`/`frequencies`. Multiply GWpy 4.0.2 `TimeSeries.fft()` DC by `1/df` and positive bins by `1/(2df)` to match GWSeries normalization.
+- **GWpy**: `t0`/`dt`/`sample_rate` map to `start_time` (+ `reference_time`)/`sampling_interval`/`sampling_frequency`, and `f0`/`df`/`frequencies` to `fmin`/`frequency_spacing`/`frequencies`. Multiply GWpy 4.0.2 `TimeSeries.fft()` DC by `1/df` and positive bins by `1/(2df)` to match GWSeries normalization.
 
 ## Differentiation and tests
 

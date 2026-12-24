@@ -4,7 +4,7 @@ function check_fourier_domain(s::TimeSeries)
 end
 function check_fourier_domain(s::FrequencySeries; nsamples::Integer)
     inverse_length(s, nsamples)
-    iszero(minimum_frequency(s)) ||
+    iszero(fmin(s)) ||
         throw(ArgumentError("inverse real FFT needs DC; use pad to restore missing bins"))
     nsamples >= 2 && size(s, 1) == nsamples ÷ 2 + 1 ||
         throw(ArgumentError(
@@ -49,15 +49,15 @@ function fourier_metadata(s::TimeSeries)
         start_time = start_time(s),
         reference_time = reference_time(s),
         frequency_spacing = inv(fft_period(s)),
-        minimum_frequency = zero(sampling_interval(s)),
+        fmin = zero(step(s)),
         channel_metadata(s)...,
-        time_samples = nsamples(s),
+        ntimes = nsamples(s),
     )
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).
 function inverse_length(s::FrequencySeries, n)
-    known = time_samples(s)
+    known = ntimes(s)
     n === nothing &&
         known === nothing &&
         throw(ArgumentError("the original time length is not recorded; pass it explicitly"))
@@ -73,7 +73,7 @@ function inverse_metadata(s::FrequencySeries, n)
     return (;
         start_time = start_time(s),
         reference_time = reference_time(s),
-        sampling_interval = inv(n * frequency_spacing(s)),
+        sampling_interval = inv(n * step(s)),
         channel_metadata(s)...,
     )
 end
@@ -101,7 +101,7 @@ interval, so spectra carry units of amplitude per Hz. The loaded AbstractFFTs ba
 function AbstractFFTs.rfft(s::TimeSeries{<:Real}, dims = 1)
     transform_dims(s, dims)
     check_fourier_domain(s)
-    a = physical_rfft(parent(s), sampling_interval(s))
+    a = physical_rfft(parent(s), step(s))
     return FrequencySeries(a, fourier_metadata(s), Validated())
 end
 AbstractFFTs.rfft(s::TimeSeries, dims = 1) = throw(ArgumentError(
@@ -116,7 +116,7 @@ AbstractFFTs.irfft(s::FrequencySeries) = AbstractFFTs.irfft(s, inverse_length(s,
 function AbstractFFTs.irfft(s::FrequencySeries, n::Integer, dims = 1)
     transform_dims(s, dims)
     check_fourier_domain(s; nsamples = n)
-    a = physical_irfft(complex.(parent(s)), n, n * frequency_spacing(s))
+    a = physical_irfft(complex.(parent(s)), n, n * step(s))
     return TimeSeries(a, inverse_metadata(s, n), Validated())
 end
 # DimensionalData's AbstractFFTs methods apply an absolute-epoch phase and drop the series
@@ -227,7 +227,7 @@ function AbstractFFTs.plan_rfft(s::TimeSeries{<:Real}, dims = 1; kwargs...)
         work,
         grid_metadata(s),
         fourier_metadata(s),
-        scale_like(input, sampling_interval(s)),
+        scale_like(input, step(s)),
     )
 end
 AbstractFFTs.plan_rfft(s::TimeSeries, dims = 1; kwargs...) = throw(ArgumentError(
@@ -258,7 +258,7 @@ function AbstractFFTs.plan_irfft(s::FrequencySeries, n::Integer, dims = 1; kwarg
         work,
         grid_metadata(s),
         inverse_metadata(s, n),
-        scale_like(work, n * frequency_spacing(s)),
+        scale_like(work, n * step(s)),
     )
 end
 AbstractFFTs.plan_irfft(s::FrequencySeries; kwargs...) = AbstractFFTs.plan_irfft(
@@ -289,7 +289,7 @@ function Base.inv(p::SeriesFFTPlan{Forward})
 end
 function Base.inv(p::SeriesFFTPlan{Inverse})
     output = p.output_metadata
-    recorded = merge(p.input_metadata, (; time_samples = size(p.work, 1)))
+    recorded = merge(p.input_metadata, (; ntimes = size(p.work, 1)))
     return SeriesFFTPlan{Forward}(
         inv(p.fft),
         similar(p.work),

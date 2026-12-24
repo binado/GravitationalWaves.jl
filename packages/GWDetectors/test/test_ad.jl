@@ -30,6 +30,5 @@ end
         @test actual ≈ expected rtol = 2.0e-6 atol = 5.0e-7
         @test actual[6:11] ≈ expected[6:11] rtol = 1.0e-6 atol = 5.0e-7
     end
-    @test ForwardDiff.derivative(greenwich_mean_sidereal_time, 1126259462.25) ≈
-        2π / 86164.0905 rtol = 1.0e-8
+    @test ForwardDiff.derivative(gmst, 1126259462.25) ≈ 2π / 86164.0905 rtol = 1.0e-8
 end

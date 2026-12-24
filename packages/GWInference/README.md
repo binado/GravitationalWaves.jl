@@ -8,7 +8,7 @@ Build a multi-detector signal model once and reuse it for Bayesian inference (in
 using GWInference, GWMatchedFiltering, GWDetectors, GWSeries, FrequencyDomainWaveforms
 
 grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
-g = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
+g = TaylorF2(; fmin = 20.0, fmax = 128.0)
 model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
 θ = (;
     mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
@@ -32,7 +32,7 @@ fisher(ℓ, θ; parameters)
 
 The same sample `θ` supplies the source to the waveform and the sky position and time to the projection, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
 
-`DetectorSignal` projects into every detector in tuple order; supply data and whitening columns in the same order. For a `FourierTransformed` time-domain model, pass `time_samples` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
+`DetectorSignal` projects into every detector in tuple order; supply data and whitening columns in the same order. For a `FourierTransformed` time-domain model, pass `ntimes` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
 

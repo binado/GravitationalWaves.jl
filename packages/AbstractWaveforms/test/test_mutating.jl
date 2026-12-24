@@ -27,8 +27,8 @@ end
     fd = FrequencySeries(
         fill(complex(NaN, NaN), 9, 2);
         frequency_spacing = 0.5,
-        minimum_frequency = 1.0,
-        time_samples = 64,
+        fmin = 1.0,
+        ntimes = 64,
         channels = (:plus, :cross),
     )
     g = Counting(FrequencyDomain)
@@ -36,8 +36,8 @@ end
     @test hphc!(fd, p, g) === fd
     @test g.calls[] == 1
     @test parent(fd) === storage
-    @test fd == hphc(frequencies(fd), p, g; time_samples = 64)
-    @test epoch(fd) == 0.0 && time_samples(fd) == 64
+    @test fd == hphc(frequencies(fd), p, g; ntimes = 64)
+    @test epoch(fd) == 0.0 && ntimes(fd) == 64
 
     td = TimeSeries(
         fill(NaN, 9, 2);

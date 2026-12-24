@@ -23,7 +23,7 @@ tuple or vector of names gives matrix storage (`channels`):
 ```@example series
 t = range(0.0; step = 1 / 4096, length = 8192)
 u = TimeSeries(randn(8192), t, :H1)
-h0 = FrequencySeries(zeros(ComplexF64, 5), 0.0:0.5:2.0, :H1; time_samples = 8)
+h0 = FrequencySeries(zeros(ComplexF64, 5), 0.0:0.5:2.0, :H1; ntimes = 8)
 (; univariate = size(u), spectrum = size(h0), fft_period = GWSeries.fft_period(u))
 ```
 
@@ -64,12 +64,12 @@ band = h[𝑓 = 20 .. 1024]
 t_band = irfft(pad(band))
 
 w = PlanckWindow(x; start_width = 0.2, end_width = 0.2)
-tapered = apply_window(w, x)
+tapered = taper(w, x)
 (; band_bins = size(band, 1), recovered = size(t_band), tapered_size = size(tapered))
 ```
 
 Prepared `SeriesFFTPlan`s hold private scratch and are not reentrant. Inverse transforms
-require a complete spectrum from DC with a recorded or explicit `time_samples`; use `pad`
+require a complete spectrum from DC with a recorded or explicit `ntimes`; use `pad`
 to restore missing bins on a frequency band.
 
 ## Interoperability
@@ -81,7 +81,7 @@ to restore missing bins on a frequency band.
 | GWpy | GWSeries |
 |---|---|
 | `t0`, `dt`, `sample_rate` | `start_time` (+ `reference_time`), `sampling_interval`, `sampling_frequency` |
-| `f0`, `df`, `frequencies` | `minimum_frequency`, `frequency_spacing`, `frequencies` |
+| `f0`, `df`, `frequencies` | `fmin`, `frequency_spacing`, `frequencies` |
 | One `channel` per series | Ordered `channels` on a shared grid |
 
 Multiply GWpy 4.0.2 `TimeSeries.fft()` DC by `1/df` (`GWSeries.fft_period`) and positive

@@ -45,7 +45,7 @@ const LEAP_SECONDS = let
 end
 
 """
-    greenwich_mean_sidereal_time(gps_time)
+    gmst(gps_time)
 
 Unwrapped Greenwich mean sidereal angle in radians relative to J2000. GPS
 input is in seconds, including fractions. Supports GPS epochs from 0 through
@@ -57,7 +57,7 @@ Whole and fractional seconds are kept separate. Derivatives are meaningful away
 from integer-second rounding boundaries and leap transitions. Input is assumed
 finite and real, in the supported epoch range; argument values are not validated.
 """
-function greenwich_mean_sidereal_time(gps_time)
+function gmst(gps_time)
     # Promote narrower storage types to double precision while preserving dual
     # and traced scalar types.
     gps = gps_time + 0.0

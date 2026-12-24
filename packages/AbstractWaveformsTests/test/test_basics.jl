@@ -74,8 +74,8 @@ end
 end
 
 @testitem "mismatch" setup = [Common] begin
-    W = flat_whitening(F; minimum_frequency = 20.0)
-    h(τ, φ) = hcat([shifted(f, τ, φ) for f in F], [0.5 * shifted(f, τ, φ) for f in F])
+    W = flat_whitening(F; fmin = 20.0)
+    h(τ, ϕ) = hcat([shifted(f, τ, ϕ) for f in F], [0.5 * shifted(f, τ, ϕ) for f in F])
     a = h(0.0, 0.0)
     @test mismatch(a, a, W, F; maximize = :none) < 1.0e-12
     @test mismatch(a, 3 .* a, W, F; maximize = :none) < 1.0e-12
@@ -111,9 +111,9 @@ end
 @testitem "detector whitening" setup = [Common] begin
     using GWNoise
 
-    h(τ, φ) = hcat([shifted(f, τ, φ) for f in F], [0.5 * shifted(f, τ, φ) for f in F])
+    h(τ, ϕ) = hcat([shifted(f, τ, ϕ) for f in F], [0.5 * shifted(f, τ, ϕ) for f in F])
     a = h(0.0, 0.0)
-    Wflat = flat_whitening(F; minimum_frequency = 20.0)
+    Wflat = flat_whitening(F; fmin = 20.0)
     for (detector, curve_name) in ((:L1, :AplusDesign), (:S1, :ET_COBA_15km))
         W = detector_whitening(F, detector)
         curve = TabulatedPSD(curve_name; interpolation = :loglog)
@@ -126,12 +126,7 @@ end
         end
         @test detector_whitening(F, curve) == W
         @test size(detector_whitening(F, detector; nchannels = 1)) == (length(F), 1)
-        Wband = detector_whitening(
-            F,
-            detector;
-            minimum_frequency = 50.0,
-            maximum_frequency = 200.0,
-        )
+        Wband = detector_whitening(F, detector; fmin = 50.0, fmax = 200.0)
         i20 = argmin(abs.(collect(F) .- 20.0))
         i100 = argmin(abs.(collect(F) .- 100.0))
         @test all(iszero, Wband[i20, :]) && all(!iszero, Wband[i100, :])
@@ -144,18 +139,8 @@ end
             mismatch(a, b, Wflat, F; maximize = :none) / 2
     end
     @test_throws ArgumentError detector_whitening(F, :H1)
-    @test_throws ArgumentError detector_whitening(
-        F,
-        :L1;
-        minimum_frequency = 200.0,
-        maximum_frequency = 100.0,
-    )
-    @test_throws ArgumentError detector_whitening(
-        F,
-        :L1;
-        minimum_frequency = 1.0e5,
-        maximum_frequency = 2.0e5,
-    )
+    @test_throws ArgumentError detector_whitening(F, :L1; fmin = 200.0, fmax = 100.0)
+    @test_throws ArgumentError detector_whitening(F, :L1; fmin = 1.0e5, fmax = 2.0e5)
     test_reference(
         Shifted(0.001, 0.0),
         Shifted(0.0, 0.0),
@@ -201,11 +186,7 @@ end
         case;
         grid = F,
         parameters = identity,
-        whitening = f -> flat_whitening(
-            f;
-            minimum_frequency = 50.0,
-            maximum_frequency = 200.0,
-        ),
+        whitening = f -> flat_whitening(f; fmin = 50.0, fmax = 200.0),
         max_mismatch = 1.0e-9,
     )
     # Time domain: the same pulse shifted by whole samples agrees after the physical rfft.
@@ -246,7 +227,7 @@ end
         :,
         1,
     )
-    W = flat_whitening(fgrid; nchannels = 1, minimum_frequency = 20.0)
+    W = flat_whitening(fgrid; nchannels = 1, fmin = 20.0)
     y = [2.0, 0.1, 1.0, 0.4, 0.3]
     test_snr_gradients(strain, W, step(fgrid), y; backends, rtol = 1.0e-8)
     test_phase_gradients(strain, y; backends, rtol = 1.0e-8)
@@ -255,16 +236,16 @@ end
 @testitem "waveform Jacobian" setup = [Common] begin
     struct Parametrized <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::Parametrized) = "Parametrized"
-    AbstractWaveforms.reference_frequency(::Parametrized) = 50.0
-    AbstractWaveforms.minimum_frequency(::Parametrized) = 20.0
-    AbstractWaveforms.maximum_frequency(::Parametrized) = nothing
+    AbstractWaveforms.fref(::Parametrized) = 50.0
+    AbstractWaveforms.fmin(::Parametrized) = 20.0
+    AbstractWaveforms.fmax(::Parametrized) = nothing
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         p::NamedTuple,
         g::Parametrized,
     )
         v = p.amplitude .* cis.(p.slope .* f)
-        h = ifelse.(f .>= minimum_frequency(g), v, zero(eltype(v)))
+        h = ifelse.(f .>= fmin(g), v, zero(eltype(v)))
         return hcat(h, 0.5 .* h)
     end
     AbstractWaveforms.waveform_parameters(::Parametrized, p::NamedTuple) = p

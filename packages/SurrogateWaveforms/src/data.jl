@@ -11,13 +11,13 @@ const MODEL_FILES = (
         file = "NRSur7dq4.h5",
         sha256 = "3fc2f58f6ed7a4fff58856b6c01a7dc9155954d2b9fa5d58126a7807826d45d5",
         params = NRSur7dq4Params(),
-        ell_max = 4,
+        ℓmax = 4,
     ),
     NRSur7dq4v2 = (
         file = "NRSur7dq4v2.h5",
         sha256 = "62f3afb2baeb837ea19692ff6ca8737808e336cfbd9881c474147ae133efc9de",
         params = NRSur7dq4v2Params(),
-        ell_max = 5,
+        ℓmax = 5,
     ),
 )
 
@@ -71,13 +71,13 @@ function read_datapiece(group, settings::FitSettings)
 end
 
 """
-    load_coorbital(path, params; settings = NRSUR7DQ4_FIT_SETTINGS) -> CoorbitalSurrogate
+    CoorbitalSurrogate(path, params; settings = NRSUR7DQ4_FIT_SETTINGS) -> CoorbitalSurrogate
 
 Read the coorbital waveform surrogate of an NRSur7dq4 (`params = NRSur7dq4Params()`) or
 NRSur7dq4v2 (`NRSur7dq4v2Params()`) HDF5 file. The file layout (one or two time subdomains) is
 detected from the group names.
 """
-function load_coorbital(
+function CoorbitalSurrogate(
     path::AbstractString,
     params;
     settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
@@ -86,17 +86,17 @@ function load_coorbital(
         multidomain = haskey(f, "hCoorb_2_2_Re+_subdomain_0")
         nsub = multidomain ? 2 : 1
         suffix(sub) = multidomain ? "_subdomain_$(sub - 1)" : ""
-        ell_max = 2
-        while haskey(f, "hCoorb_$(ell_max + 1)_$(ell_max + 1)_Re+" * suffix(1))
-            ell_max += 1
+        ℓmax = 2
+        while haskey(f, "hCoorb_$(ℓmax + 1)_$(ℓmax + 1)_Re+" * suffix(1))
+            ℓmax += 1
         end
         t = Vector{Float64}(HDF5.read_dataset(f, "t_coorb"))
         masks = multidomain ?
             Matrix{Float64}(HDF5.read_dataset(f, "masks")) :
             ones(length(t), 1)
         components = CoorbitalComponent[]
-        starts = zeros(Int, ell_max - 1, ell_max + 1)
-        for ell in 2:ell_max, m in 0:ell
+        starts = zeros(Int, ℓmax - 1, ℓmax + 1)
+        for ell in 2:ℓmax, m in 0:ell
             starts[ell - 1, m + 1] = length(components) + 1
             names = m == 0 ? ("real", "imag") : ("Re+", "Re-", "Im+", "Im-")
             for name in names, sub in 1:nsub
@@ -105,27 +105,27 @@ function load_coorbital(
                 close(group)
             end
         end
-        return CoorbitalSurrogate(params, settings, t, masks, ell_max, components, starts)
+        return CoorbitalSurrogate(params, settings, t, masks, ℓmax, components, starts)
     end
 end
 
 """
-    load_coorbital(model::Symbol; download = true) -> CoorbitalSurrogate
+    CoorbitalSurrogate(model::Symbol; download = true) -> CoorbitalSurrogate
 
 Load the coorbital surrogate of `:NRSur7dq4` or `:NRSur7dq4v2` from [`data_path`](@ref).
 """
-function load_coorbital(model::Symbol; download::Bool = true)
-    return load_coorbital(data_path(model; download), MODEL_FILES[model].params)
+function CoorbitalSurrogate(model::Symbol; download::Bool = true)
+    return CoorbitalSurrogate(data_path(model; download), MODEL_FILES[model].params)
 end
 
 """
-    load_dynamics(path, params; settings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max = 0.201) -> DynamicsSurrogate
+    DynamicsSurrogate(path, params; settings = NRSUR7DQ4_FIT_SETTINGS, omega_ref_max = 0.201) -> DynamicsSurrogate
 
 Read the dynamics surrogate (the `t_ds` grid and the nine fits of every `ds_node_i` group) from an
 NRSur7dq4 or NRSur7dq4v2 HDF5 file. `omega_ref_max` is the largest orbital frequency accepted by
 [`t_ref_from_omega`](@ref).
 """
-function load_dynamics(
+function DynamicsSurrogate(
     path::AbstractString,
     params;
     settings::FitSettings = NRSUR7DQ4_FIT_SETTINGS,
@@ -165,10 +165,10 @@ function load_dynamics(
 end
 
 """
-    load_dynamics(model::Symbol; download = true) -> DynamicsSurrogate
+    DynamicsSurrogate(model::Symbol; download = true) -> DynamicsSurrogate
 
 Load the dynamics surrogate of `:NRSur7dq4` or `:NRSur7dq4v2` from [`data_path`](@ref).
 """
-function load_dynamics(model::Symbol; download::Bool = true)
-    return load_dynamics(data_path(model; download), MODEL_FILES[model].params)
+function DynamicsSurrogate(model::Symbol; download::Bool = true)
+    return DynamicsSurrogate(data_path(model; download), MODEL_FILES[model].params)
 end

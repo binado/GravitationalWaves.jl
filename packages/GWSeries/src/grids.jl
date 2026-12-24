@@ -47,10 +47,10 @@ reference_time(g::TimeGrid) = g.reference
 epoch(g::TimeGrid) = g.reference + first(g)
 
 """
-    SpectralGrid(spacing, length, start, time_samples; minimum_frequency = 0, reference = 0)
+    SpectralGrid(spacing, length, start, ntimes; fmin = 0, reference = 0)
 
 Frequencies of a uniform one-sided spectrum or band, used as the `𝑓` lookup of a
-[`FrequencySeries`](@ref). It wraps the Base range `range(minimum_frequency; step = spacing, length)`,
+[`FrequencySeries`](@ref). It wraps the Base range `range(fmin; step = spacing, length)`,
 returned by `parent`, and also records the time that phases are referenced to and the
 original time length (`nothing` when unknown). That time is `start`, relative to `reference`
 exactly as for a [`TimeGrid`](@ref); the absolute phase reference is `reference + start`.
@@ -77,19 +77,11 @@ struct SpectralGrid{T <: Real, E <: Real, F <: Real, R <: AbstractRange{T}} <:
         recorded_samples,
     )
 end
-function check_spectral_metadata(
-    minimum_frequency,
-    spacing,
-    start,
-    time_samples,
-    reference = 0.0,
-)
+function check_spectral_metadata(fmin, spacing, start, ntimes, reference = 0.0)
     isfinite(start) || throw(ArgumentError("start time must be finite"))
     isfinite(reference) || throw(ArgumentError("reference time must be finite"))
-    time_samples === nothing ||
-        time_samples >= 2 ||
-        throw(ArgumentError("time_samples must be at least two"))
-    isfinite(minimum_frequency) && minimum_frequency >= 0 ||
+    ntimes === nothing || ntimes >= 2 || throw(ArgumentError("ntimes must be at least two"))
+    isfinite(fmin) && fmin >= 0 ||
         throw(ArgumentError("minimum frequency must be finite and nonnegative"))
     isfinite(spacing) && spacing > 0 ||
         throw(ArgumentError("frequency spacing must be finite and positive"))
@@ -100,26 +92,20 @@ function SpectralGrid(
     spacing::Real,
     len::Integer,
     start::Real,
-    time_samples::Union{Nothing, Integer};
-    minimum_frequency::Real = zero(spacing),
+    ntimes::Union{Nothing, Integer};
+    fmin::Real = zero(spacing),
     reference::Real = 0.0,
 )
-    check_spectral_metadata(minimum_frequency, spacing, start, time_samples, reference)
-    bins = range(minimum_frequency; step = spacing, length = Int(len))
+    check_spectral_metadata(fmin, spacing, start, ntimes, reference)
+    bins = range(fmin; step = spacing, length = Int(len))
     isempty(bins) ||
         isfinite(last(bins)) ||
         throw(ArgumentError("frequency coordinates must be finite"))
-    time_samples === nothing || check_band(bins, time_samples)
-    return SpectralGrid(
-        bins,
-        start,
-        reference,
-        Int(something(time_samples, 0)),
-        Validated(),
-    )
+    ntimes === nothing || check_band(bins, ntimes)
+    return SpectralGrid(bins, start, reference, Int(something(ntimes, 0)), Validated())
 end
 """
-    SpectralGrid(f::AbstractRange{<:Real}; start = 0.0, reference = 0.0, time_samples = nothing)
+    SpectralGrid(f::AbstractRange{<:Real}; start = 0.0, reference = 0.0, ntimes = nothing)
 
 Wrap the uniform frequency range `f` itself (`parent(grid) === f`), recording the phase
 reference time `start` relative to `reference` and the original time length.
@@ -128,17 +114,17 @@ function SpectralGrid(
     f::AbstractRange{<:Real};
     start::Real = 0.0,
     reference::Real = 0.0,
-    time_samples::Union{Nothing, Integer} = nothing,
+    ntimes::Union{Nothing, Integer} = nothing,
 )
-    check_spectral_metadata(first(f), step(f), start, time_samples, reference)
+    check_spectral_metadata(first(f), step(f), start, ntimes, reference)
     isempty(f) ||
         isfinite(last(f)) ||
         throw(ArgumentError("frequency coordinates must be finite"))
-    time_samples === nothing || check_band(f, time_samples)
-    return SpectralGrid(f, start, reference, Int(something(time_samples, 0)), Validated())
+    ntimes === nothing || check_band(f, ntimes)
+    return SpectralGrid(f, start, reference, Int(something(ntimes, 0)), Validated())
 end
 """
-    SpectralGrid(g::SpectralGrid; start = start_time(g), reference = reference_time(g), time_samples = time_samples(g))
+    SpectralGrid(g::SpectralGrid; start = start_time(g), reference = reference_time(g), ntimes = ntimes(g))
 
 Rebuild `g` over the same range `parent(g)` instead of nesting grids, so `SpectralGrid(g) == g`.
 Each keyword replaces only its own record, and the result is validated again.
@@ -147,8 +133,8 @@ SpectralGrid(
     g::SpectralGrid;
     start::Real = start_time(g),
     reference::Real = reference_time(g),
-    time_samples::Union{Nothing, Integer} = GWSeries.time_samples(g),
-) = SpectralGrid(parent(g); start, reference, time_samples)
+    ntimes::Union{Nothing, Integer} = GWSeries.ntimes(g),
+) = SpectralGrid(parent(g); start, reference, ntimes)
 # Return the number of missing bins before a band on a real FFT grid.
 function check_band(bins, n)
     df = step(bins)
@@ -159,7 +145,7 @@ function check_band(bins, n)
     return offset
 end
 Base.parent(g::SpectralGrid) = g.bins
-time_samples(g::SpectralGrid) = iszero(g.recorded_samples) ? nothing : g.recorded_samples
+ntimes(g::SpectralGrid) = iszero(g.recorded_samples) ? nothing : g.recorded_samples
 reference_time(g::SpectralGrid) = g.reference
 """Start time (relative to the reference) that the phases of a spectrum are referenced to."""
 start_time(g::SpectralGrid) = g.start

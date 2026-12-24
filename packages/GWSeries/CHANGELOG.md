@@ -4,6 +4,20 @@ All notable changes to GWSeries are documented here. The format follows
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the package
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `minimum_frequency`, `maximum_frequency` and `time_samples` are now `fmin`,
+  `fmax` and `ntimes`, as accessors and as keywords.
+- **Breaking:** `apply_window` and `apply_window!` are now `taper` and `taper!`.
+- `step` accepts a `FrequencySeries` and returns the bin spacing.
+
+### Removed
+
+- **Breaking:** the accessors `sampling_interval`, `sampling_frequency` and `frequency_spacing`.
+  Use `step`, `samplingperiod` and `samplingrate`. The constructor keywords are unchanged.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added

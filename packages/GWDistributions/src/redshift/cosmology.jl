@@ -1,9 +1,9 @@
 """
-    _log_gw_em_ratio(z, xi_0, xi_n)
+    _log_gw_em_ratio(z, Ξ₀, Ξₙ)
 
 Log of the modified-propagation GW-to-EM luminosity-distance ratio
-`xi_0 + (1 - xi_0) (1 + z)^(-xi_n)`; identically 0 for `xi_0 = 1`.
+`Ξ₀ + (1 - Ξ₀) (1 + z)^(-Ξₙ)`; identically 0 for `Ξ₀ = 1`.
 """
-function _log_gw_em_ratio(z::Real, xi_0::Real, xi_n::Real)
-    return log(xi_0 + (1 - xi_0) * exp(-(xi_n * log1p(z))))
+function _log_gw_em_ratio(z::Real, Ξ₀::Real, Ξₙ::Real)
+    return log(Ξ₀ + (1 - Ξ₀) * exp(-(Ξₙ * log1p(z))))
 end

@@ -20,7 +20,7 @@ end
 ] begin
     f = SNR_GRID
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
-        generator = G(; minimum_frequency = 20.0, maximum_frequency = 1024.0)
+        generator = G(; fmin = 20.0, fmax = 1024.0)
         for (id, p) in applicable_cases(generator; ids = SNR_IDS)
             @testset "$G / $id" begin
                 x, scales = scaled_coordinates(p)
@@ -51,7 +51,7 @@ end
     Setup_acceptance_snr,
 ] begin
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
-        generator = G(; minimum_frequency = 20.0, maximum_frequency = 1024.0)
+        generator = G(; fmin = 20.0, fmax = 1024.0)
         @testset "$G" begin
             p = default_cases()["bbh_aligned"]
             x, scales = scaled_coordinates(p)

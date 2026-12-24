@@ -41,7 +41,7 @@ end
 
 @testset "Traced named tuple and nonzero grid start" begin
     f = 17.5:1.0:1024.5
-    g = IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = 500.0)
+    g = IMRPhenomD(; fmin = 25.0, fmax = 500.0)
     p = (;
         chirp_mass = 28.0,
         mass_ratio = 0.8,

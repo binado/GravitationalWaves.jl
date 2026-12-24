@@ -35,7 +35,7 @@ logpdf(d, 0.5)           # detector-frame log density at z = 0.5
 rand(d, 10)              # 10 redshift samples
 total_merger_rate(d)     # mergers per second
 
-# Modified GW propagation (reads xi_0, xi_n from params)
+# Modified GW propagation (reads Ξ₀, Ξₙ from params)
 Hubble.luminosity_distance(Hubble.cosmology(params), 0.5) * distance_ratio(d, 0.5)
 
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
@@ -152,8 +152,8 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 | --- | --- |
 | `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
 | `R₀` in `params` for `MadauDickinson` | Gpc⁻³ yr⁻¹ |
-| `m_break`, `μ1`, `σ1`, `μ2`, `σ2`, `m1_low`, `δm1`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
-| `m2_low`, `δm2` of `DefaultBBHMassPair` | solar mass |
+| `m_break`, `μ₁`, `σ₁`, `μ₂`, `σ₂`, `m₁_low`, `δm₁`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
+| `m₂_low`, `δm₂` of `DefaultBBHMassPair` | solar mass |
 | `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
 | `low`, `high` of `OrderedUniformSourceMassPair` | solar mass |
 | `low`, `high` of `PowerLawDelay` | Gyr |

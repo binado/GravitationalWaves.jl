@@ -6,7 +6,7 @@ using TestItems
     test_modes_td_contract(g; settings..., times = GRID)
     test_modes_td_contract(g; settings..., dt = 1 / 4096)
     @test domain(g) == TimeDomain
-    @test is_differentiable(g)
+    @test isdifferentiable(g)
     grid32 = range(Float32(first(GRID)); step = Float32(step(GRID)), length = length(GRID))
     @test hphc(grid32, SOURCE, g) == hphc(grid32, PARAMS, g)
     h = @inferred hphc(GRID, PARAMS, g)
@@ -69,8 +69,7 @@ end
     # Only a generator of the same model reuses a prepared value.
     prepared = waveform_parameters(GENERATOR, PARAMS)
     @test_throws ArgumentError hphc(GRID, prepared, HIGHER)
-    @test hphc(GRID, prepared, IMRPhenomT(reference_frequency = 30.0)) ==
-        hphc(GRID, PARAMS, GENERATOR)
+    @test hphc(GRID, prepared, IMRPhenomT(fref = 30.0)) == hphc(GRID, PARAMS, GENERATOR)
 end
 
 @testitem "IMRPhenomTHM modes" setup = [Common, Setup_contract] begin
@@ -136,9 +135,9 @@ end
             source = SOURCE,
             other = FourierTransformed(other; taper),
             grid = SPECTRAL,
-            time_samples = 8192,
+            ntimes = 8192,
         )
-        h = hphc(SPECTRAL, PARAMS, w; time_samples = 8192)
+        h = hphc(SPECTRAL, PARAMS, w; ntimes = 8192)
         @test h ≈ explicit_band(w, SPECTRAL, PARAMS)
         @test domain(w) == FrequencyDomain
         @test_throws ArgumentError hphc(PARAMS, w; dt = 1 / 4096)
@@ -148,6 +147,6 @@ end
         16.0:2.0:1024.0,
         PARAMS,
         FourierTransformed(GENERATOR);
-        time_samples = 1024,
+        ntimes = 1024,
     )
 end

@@ -18,11 +18,11 @@ end
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
             @test G <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
-            g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
+            g = G(; fmin = 20.1, fmax = 400.3)
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
             source = CBCParameters(params)
-            other = G(; minimum_frequency = 20.2, maximum_frequency = 400.3)
+            other = G(; fmin = 20.2, fmax = 400.3)
             test_amplitude_phase_contract(g; params, source, other, f)
             a = @inferred amplitude_phase(f, params, g)
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
@@ -86,11 +86,7 @@ end
             amplitude_phase!(amplitude, phase, above, params, g)
             @test all(iszero, amplitude) && all(iszero, phase)
             @test all(iszero, hphc!(h, above, params, g))
-            @test_throws ArgumentError amplitude_phase(
-                f,
-                params,
-                G(; maximum_frequency = 0.0),
-            )
+            @test_throws ArgumentError amplitude_phase(f, params, G(; fmax = 0.0))
         end
     end
 end
@@ -109,7 +105,7 @@ end
         a_2 = 0.3,
     )
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
-        g = G(; minimum_frequency = 20.1, maximum_frequency = 400.3)
+        g = G(; fmin = 20.1, fmax = 400.3)
         full = 0.0:0.125:512.0
         cropped = full[164:end]
         a = amplitude_phase(full, params, g)

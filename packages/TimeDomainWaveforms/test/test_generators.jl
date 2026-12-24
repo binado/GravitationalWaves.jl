@@ -6,7 +6,7 @@ using TestItems
     Setup_reference,
 ] begin
     using FrequencyDomainWaveforms: IMRPhenomXAS
-    using GWMatchedFiltering: optimal_snr_squared
+    using GWMatchedFiltering: optimal_snr²
     using GWSourceParameters: CBCParameters, source_parameters
     using SurrogateWaveforms: SurrogateWaveforms
 
@@ -27,30 +27,31 @@ using TestItems
             geocent_time = 1126259462.25,
         )
         f = 0.0:0.25:1024.0
-        grid = SpectralGrid(f; time_samples = 8192)
-        band = (; minimum_frequency = 20.0, reference_frequency = 30.0)
-        taper = (0.1, 0.005)
-        surrogate = SurrogateWaveforms.NRSur7dq4(; reference_frequency = 30.0, ell_max = 2)
+        grid = SpectralGrid(f; ntimes = 8192)
+        band = (; fmin = 20.0, fref = 30.0)
+        # Not `taper`, which GWSeries exports.
+        widths = (0.1, 0.005)
+        surrogate = SurrogateWaveforms.NRSur7dq4(; fref = 30.0, ℓmax = 2)
         lal = LALWaveformGenerator{FrequencyDomain}("IMRPhenomXAS"; band...)
         generators = (;
             frequency_domain = IMRPhenomXAS(; band...),
-            time_domain = FourierTransformed(IMRPhenomT(; band...); taper),
-            surrogate = FourierTransformed(surrogate; taper),
+            time_domain = FourierTransformed(IMRPhenomT(; band...); taper = widths),
+            surrogate = FourierTransformed(surrogate; taper = widths),
         )
         W = AbstractWaveformsTests.flat_whitening(
             f;
             nchannels = 2,
-            minimum_frequency = 35.0,
-            maximum_frequency = 200.0,
+            fmin = 35.0,
+            fmax = 200.0,
         )
         reference = parent(hphc(grid, θ, lal))
-        norm = optimal_snr_squared(reference, W, step(f))
+        norm = optimal_snr²(reference, W, step(f))
         @testset "$name" for (name, g) in pairs(generators)
             h = parent(hphc(grid, θ, g))
             # The models agree to about 5e-5. Swapped spins give 0.26, and a ratio of 0.9 instead
             # of 0.5 gives 6e-3.
             @test mismatch(h, reference, W, f) < 2.0e-4
-            @test optimal_snr_squared(h, W, step(f)) ≈ norm rtol = 0.02
+            @test optimal_snr²(h, W, step(f)) ≈ norm rtol = 0.02
         end
         # The physical binary and the prepared value replace the sample in every generator.
         source = source_parameters(θ)

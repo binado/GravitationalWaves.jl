@@ -3,11 +3,11 @@ using SurrogateWaveforms
 using AbstractWaveforms: hphc, mode_sum, spherical_modes, waveform_parameters
 using GWSourceParameters: CBCParameters, spins_to_lal_frame
 
-function previous_sum(modes, ell_max, theta, phi_ref)
-    phi = π / 2 - phi_ref
+function previous_sum(modes, ℓmax, theta, ϕref)
+    phi = π / 2 - ϕref
     h = zeros(ComplexF64, size(modes, 1))
-    for l in 2:ell_max, m in (-l):l
-        d = real(SurrogateWaveforms.wigner_D_element(
+    for l in 2:ℓmax, m in (-l):l
+        d = real(SurrogateWaveforms.wignerD_element(
             l,
             m,
             2,
@@ -32,7 +32,7 @@ end
 # frequency.
 function cartesian_parameters(g, θ)
     source = CBCParameters(θ)
-    frame = spins_to_lal_frame(NamedTuple(source), g.reference_frequency)
+    frame = spins_to_lal_frame(NamedTuple(source), g.fref)
     return (;
         total_mass = source.mass_1 + source.mass_2,
         source.luminosity_distance,
@@ -40,7 +40,7 @@ function cartesian_parameters(g, θ)
         spin_1 = (frame.s1x, frame.s1y, frame.s1z),
         spin_2 = (frame.s2x, frame.s2y, frame.s2z),
         inclination = frame.iota,
-        phi_ref = source.phase,
+        ϕref = source.phase,
     )
 end
 
@@ -55,12 +55,12 @@ function previous_strain(g, params; dt)
         params.mass_ratio,
         params.spin_1,
         params.spin_2;
-        ell_max = g.ell_max,
-        f_ref = g.reference_frequency * t_scale,
-        f_low = g.minimum_frequency * t_scale,
+        ℓmax = g.ℓmax,
+        f_ref = g.fref * t_scale,
+        f_low = g.fmin * t_scale,
         dt = dt / t_scale,
     )
-    h = previous_sum(r.modes, g.ell_max, params.inclination, params.phi_ref)
+    h = previous_sum(r.modes, g.ℓmax, params.inclination, params.ϕref)
     return (;
         t = r.t .* t_scale,
         hplus = real.(h) .* amp_scale,
@@ -69,17 +69,17 @@ function previous_strain(g, params; dt)
 end
 
 println("Julia ", VERSION, "; CPU ", Sys.CPU_NAME)
-for ell_max in (4, 5), n in (1, 2000, 20000)
-    labels = Tuple((l, m) for l in 2:ell_max for m in (-l):l)
+for ℓmax in (4, 5), n in (1, 2000, 20000)
+    labels = Tuple((l, m) for l in 2:ℓmax for m in (-l):l)
     modes = [complex(sin(k + j), cos(k - j)) for k in 1:n, j in eachindex(labels)]
-    old = () -> previous_sum(modes, ell_max, 0.9, 0.4)
+    old = () -> previous_sum(modes, ℓmax, 0.9, 0.4)
     shared = () -> mode_sum(modes, labels, 0.9, π / 2 - 0.4)
     @assert old() ≈ shared()
-    println((; ell_max, n, previous = measure(old), shared = measure(shared)))
+    println((; ℓmax, n, previous = measure(old), shared = measure(shared)))
 end
 for model in (:NRSur7dq4, :NRSur7dq4v2)
-    surrogate = SurrogateWaveforms.load_surrogate(model; download = false)
-    g = SurrogateWaveforms.PrecessingGenerator(surrogate; reference_frequency = 25.0)
+    surrogate = SurrogateWaveforms.PrecessingSurrogate(model; download = false)
+    g = SurrogateWaveforms.PrecessingGenerator(surrogate; fref = 25.0)
     θ = (;
         total_mass = 60.0,
         mass_ratio = 1 / 2.2,

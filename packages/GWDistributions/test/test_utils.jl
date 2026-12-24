@@ -7,12 +7,6 @@ using TestItems
     using FastGaussQuadrature: gausslegendre
 end
 
-@testitem "time conversions" setup = [Common, Setup_utils] begin
-    @test year_to_second(1.0) ≈ 365.25 * 24 * 3600
-    @test second_to_year(year_to_second(2.5)) ≈ 2.5
-    @test year_to_second(1.0) == JULIAN_YEAR_SEC
-end
-
 @testitem "private trapezoid helpers" setup = [Common, Setup_utils] begin
     # Piecewise-linear y on a unit grid: the trapezoid rule is exact, and every cell
     # integral is exact in Float64, so equality is bitwise.

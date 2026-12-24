@@ -9,7 +9,7 @@ Uses the MIT GWSeries types, so generic code can depend on it alone.
 """
 module AbstractWaveforms
 
-import GWSeries: maximum_frequency, minimum_frequency
+import GWSeries: fmax, fmin
 using GWSeries:
     FrequencySeries,
     SpectralGrid,
@@ -20,7 +20,7 @@ using GWSeries:
     reference_time,
     start_time,
     times
-using GWSeries: PlanckWindow, apply_window, irfft, nsamples, pad, rfft, time_samples
+using GWSeries: PlanckWindow, irfft, nsamples, ntimes, pad, rfft, taper
 
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, spherical_modes
@@ -31,8 +31,8 @@ export hphc,
     amplitude_phase,
     amplitude_phase!,
     waveform_parameters
-export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_tides, is_differentiable
+export approximant, fref, fmin, fmax
+export spin_support, supports_tides, isdifferentiable
 
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
@@ -61,8 +61,8 @@ Every generator subtypes `AbstractWaveformGenerator{D}` (or one of its subfamili
 which fixes [`domain`](@ref) to `D`, and defines
 
 - [`waveform_parameters`](@ref), which checks and converts the parameters. There is no fallback;
-- [`approximant`](@ref), [`reference_frequency`](@ref), [`minimum_frequency`](@ref),
-  [`maximum_frequency`](@ref) and [`spin_support`](@ref);
+- [`approximant`](@ref), [`fref`](@ref), [`fmin`](@ref),
+  [`fmax`](@ref) and [`spin_support`](@ref);
 - the polarization matrix in its domain, by one of these routes:
 
 | Route | Subtype | Implement | Inherited |
@@ -96,7 +96,7 @@ Optional methods:
 - `hphc(params, generator; dt)` returns a `TimeSeries` over the model's own span. Time-domain
   generators without one accept explicit times only, and cannot be wrapped in
   [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
-- [`supports_tides`](@ref) and [`is_differentiable`](@ref).
+- [`supports_tides`](@ref) and [`isdifferentiable`](@ref).
 
 Unsupported parameter types should be a `MethodError`, so restrict the parameter argument of
 `waveform_parameters`.
@@ -247,26 +247,26 @@ Name of the waveform model, as LAL spells it.
 function approximant end
 
 """
-    reference_frequency(generator)
+    fref(generator)
 
 Frequency (Hz) at which the orbital phase and spin angles are defined.
 """
-function reference_frequency end
+function fref end
 
 """
-    minimum_frequency(generator)
+    fmin(generator)
 
 Lower edge (Hz) of the support of the returned waveform.
 """
-minimum_frequency
+fmin
 
 """
-    maximum_frequency(generator)
+    fmax(generator)
 
 Upper edge (Hz) of the support of the returned waveform, or `nothing` for the last point of
 the frequency grid.
 """
-maximum_frequency
+fmax
 
 """
     spin_support(generator) -> Symbol
@@ -292,14 +292,14 @@ Whether the generator accepts tidal deformabilities. Falls back to `false`.
 supports_tides(::AbstractWaveformGenerator) = false
 
 """
-    is_differentiable(generator) -> Bool
+    isdifferentiable(generator) -> Bool
 
 Whether the generator supports automatic differentiation of its allocating waveform
 evaluation with respect to waveform parameters. Check the backend for supported AD
 engines and parameter coordinates. Grids and generator configuration are held fixed.
 Falls back to `false`.
 """
-is_differentiable(::AbstractWaveformGenerator) = false
+isdifferentiable(::AbstractWaveformGenerator) = false
 
 """
     check_frequency_grid(f; require_dc = true)
@@ -326,7 +326,7 @@ end
 Support `[f_min, f_max]` of the waveform on the grid `f`.
 """
 function frequency_bounds(g::AbstractWaveformGenerator, f::AbstractRange{<:Real})
-    return (minimum_frequency(g), something(maximum_frequency(g), float(last(f))))
+    return (fmin(g), something(fmax(g), float(last(f))))
 end
 
 function Base.show(io::IO, g::AbstractWaveformGenerator)
@@ -335,12 +335,12 @@ function Base.show(io::IO, g::AbstractWaveformGenerator)
         nameof(typeof(g)),
         "(",
         repr(approximant(g)),
-        "; reference_frequency=",
-        reference_frequency(g),
-        ", minimum_frequency=",
-        minimum_frequency(g),
-        ", maximum_frequency=",
-        maximum_frequency(g),
+        "; fref=",
+        fref(g),
+        ", fmin=",
+        fmin(g),
+        ", fmax=",
+        fmax(g),
         ")",
     )
 end
@@ -377,10 +377,10 @@ channels `(:plus, :cross)`. Use `parent(result)` for the sample matrix.
 
 A `TimeGrid` or `SpectralGrid` also states its domain, which must be the generator's,
 or `ArgumentError` is thrown. A time result keeps a `TimeGrid`'s reference time. A
-`SpectralGrid` supplies `time_samples` (the keyword overrides it) and must have zero
+`SpectralGrid` supplies `ntimes` (the keyword overrides it) and must have zero
 start and reference times, since frequency output is referenced to merger.
 
-For frequency output, `time_samples` optionally records the real FFT length.
+For frequency output, `ntimes` optionally records the real FFT length.
 For native time output, extra keywords go to the backend. Omit coordinates and
 supply `dt` to sample the model's own time span.
 
@@ -403,7 +403,7 @@ function `AbstractWaveforms.polarizations(x, params, generator; kwargs...)`, whi
 `(length(x), 2)` plus/cross matrix. This is the method backends implement; see
 [`AbstractWaveformGenerator`](@ref). Time-domain backends may accept irregular times here.
 Frequency-domain output is zero outside
-`minimum_frequency(generator) ≤ f ≤ maximum_frequency(generator)`, where a `nothing` maximum
+`fmin(generator) ≤ f ≤ fmax(generator)`, where a `nothing` maximum
 means the last grid point ([`frequency_bounds`](@ref)). Grid requirements depend on the backend;
 [`check_frequency_grid`](@ref) checks the zero-start convention.
 """
@@ -445,13 +445,13 @@ function check_grid(grid::SpectralGrid, ::AbstractWaveformGenerator{FrequencyDom
 end
 
 grid_keywords(::AbstractVector) = (;)
-grid_keywords(grid::SpectralGrid) = (; time_samples = time_samples(grid))
+grid_keywords(grid::SpectralGrid) = (; ntimes = ntimes(grid))
 
 time_grid(t::AbstractVector) = TimeGrid(coordinates(t))
 time_grid(grid::TimeGrid) = grid
 
-function frequency_waveform(f, params, g; time_samples = nothing)
-    grid = SpectralGrid(f; time_samples)
+function frequency_waveform(f, params, g; ntimes = nothing)
+    grid = SpectralGrid(f; ntimes)
     return FrequencySeries(polarizations(f, params, g), grid, (:plus, :cross))
 end
 
@@ -515,8 +515,8 @@ hphc_matrix!(
 ) = polarizations!(out, parent(time_grid(x)), params, g; kwargs...)
 
 # The checks `hphc` gets from building its result grid.
-function check_frequencies(f; time_samples = nothing)
-    SpectralGrid(f; time_samples)
+function check_frequencies(f; ntimes = nothing)
+    SpectralGrid(f; ntimes)
     return nothing
 end
 

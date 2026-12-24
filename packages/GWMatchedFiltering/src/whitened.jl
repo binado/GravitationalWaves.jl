@@ -51,9 +51,10 @@ filter_structure(::AbstractArray{<:Number, 3}) = BlockFilter()
 # Enzyme and Reactant integration is deferred; if revisited, this file has the known Enzyme pitfalls.
 whitened_contraction(a, b, W) = sum(conj.(whiten(a, W)) .* whiten(b, W))
 
+_dot(a, b, W, df) = (4 * df) * whitened_contraction(a, b, W)
+
 """
-    complex_inner_product(a, b, W, df)
-    complex_inner_product(a, b, metric::NoiseMetric)
+    dot(a, metric::NoiseMetric, b)
 
 Compute `4df Σₖ (W aₖ)† (W bₖ)` for data in `(frequency, channel)` layout (a vector
 is one channel) and a whitening factor `W`: `(frequency, channel)` real for
@@ -61,32 +62,20 @@ independent channels, `(channel, channel, frequency)` for correlated ones. The
 first argument is conjugated. Bins where `W` is zero drop out. Arrays are
 prevalidated; no shape or value checks run.
 """
-complex_inner_product(a, b, W, df) = (4 * df) * whitened_contraction(a, b, W)
-complex_inner_product(a, b, metric::NoiseMetric) = complex_inner_product(
-    a,
-    b,
-    metric.W,
-    metric.df,
-)
-LinearAlgebra.dot(a, metric::NoiseMetric, b) = complex_inner_product(a, b, metric)
+LinearAlgebra.dot(a, metric::NoiseMetric, b) = _dot(a, b, metric.W, metric.df)
 
-"""Real noise-weighted inner product, the real part of [`complex_inner_product`](@ref)."""
-noise_weighted_inner_product(a, b, W, df) = real(complex_inner_product(a, b, W, df))
-noise_weighted_inner_product(a, b, metric::NoiseMetric) = noise_weighted_inner_product(
-    a,
-    b,
-    metric.W,
-    metric.df,
-)
+"""Real noise-weighted inner product, the real part of [`dot`](@ref)."""
+inner(a, b, W, df) = real(_dot(a, b, W, df))
+inner(a, b, metric::NoiseMetric) = inner(a, b, metric.W, metric.df)
 """Squared optimal SNR `⟨h, h⟩`."""
-optimal_snr_squared(h, W, df) = noise_weighted_inner_product(h, h, W, df)
-optimal_snr_squared(h, metric::NoiseMetric) = optimal_snr_squared(h, metric.W, metric.df)
+optimal_snr²(h, W, df) = inner(h, h, W, df)
+optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(h, metric.W, metric.df)
 """Optimal SNR `√⟨h, h⟩`."""
-optimal_snr(h, W, df) = sqrt(optimal_snr_squared(h, W, df))
+optimal_snr(h, W, df) = sqrt(optimal_snr²(h, W, df))
 optimal_snr(h, metric::NoiseMetric) = optimal_snr(h, metric.W, metric.df)
 """Complex scalar matched-filter SNR. Requires a nonzero template; run `check_template` on the host."""
-matched_filter_snr(template, data, W, df) = complex_inner_product(template, data, W, df) /
-    sqrt(optimal_snr_squared(template, W, df))
+matched_filter_snr(template, data, W, df) = _dot(template, data, W, df) /
+    sqrt(optimal_snr²(template, W, df))
 matched_filter_snr(template, data, metric::NoiseMetric) = matched_filter_snr(
     template,
     data,
@@ -94,7 +83,7 @@ matched_filter_snr(template, data, metric::NoiseMetric) = matched_filter_snr(
     metric.df,
 )
 """Squared residual norm `⟨d - h, d - h⟩`."""
-residual_squared(data, template, W, df) = optimal_snr_squared(data .- template, W, df)
+residual_squared(data, template, W, df) = optimal_snr²(data .- template, W, df)
 residual_squared(data, template, metric::NoiseMetric) = residual_squared(
     data,
     template,
@@ -103,8 +92,8 @@ residual_squared(data, template, metric::NoiseMetric) = residual_squared(
 )
 """Reusable fixed-PSD contractions `⟨h, d⟩` and `⟨h, h⟩`."""
 likelihood_statistics(template, data, W, df) = (;
-    h_inner_d = complex_inner_product(template, data, W, df),
-    h_inner_h = optimal_snr_squared(template, W, df),
+    h_inner_d = _dot(template, data, W, df),
+    h_inner_h = optimal_snr²(template, W, df),
 )
 likelihood_statistics(template, data, metric::NoiseMetric) = likelihood_statistics(
     template,
@@ -148,7 +137,7 @@ check_shape(array, metric::NoiseMetric) = check_shape(array, metric.W)
 """Host-only check of template shape against `W` and of a finite nonzero template norm."""
 function check_template(template, W, df)
     check_shape(template, W)
-    norm_squared = optimal_snr_squared(template, W, df)
+    norm_squared = optimal_snr²(template, W, df)
     isfinite(norm_squared) && norm_squared > 0 ||
         throw(DomainError(
             norm_squared,

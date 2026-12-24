@@ -92,7 +92,7 @@ the whitening factor `W` with frequency spacing `df`. The last three coordinates
 so the distance derivative of `rho` is exactly `-rho` and prepared gradients are reused at a nearby distance.
 """
 function test_snr_gradients(strain, W, df, x::AbstractVector; kwargs...)
-    loss = FixedObjective(z -> sqrt(optimal_snr_squared(strain(z), W, df)))
+    loss = FixedObjective(z -> sqrt(optimal_snr²(strain(z), W, df)))
     g = test_gradients(loss, x; reuse_index = length(x) - 2, kwargs...)
     @test g[end - 2] / loss(x) ≈ -1 rtol = get(kwargs, :rtol, 1.0e-6)
     return g

@@ -19,7 +19,7 @@ params = (
     chi_1 = 0.5, chi_2 = -0.3,
 )
 
-g = IMRPhenomD(; minimum_frequency = 20.0, reference_frequency = 50.0)
+g = IMRPhenomD(; fmin = 20.0, fref = 50.0)
 f = 0.0:0.25:1024.0
 H = hphc(f, params, g)
 hphc!(H, params, g)
@@ -70,22 +70,22 @@ Wrap any generator in `FourierTransformed` (with an `AbstractFFTs` backend such 
 to switch between frequency and time domains:
 
 ```@example waveforms
-model = IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = 30.0)
+model = IMRPhenomT(; fmin = 20.0, fref = 30.0)
 t = -0.5:1/4096:0.05
 ht = hphc(t, params, model)
 
 w = FourierTransformed(model; taper = (0.2, 0.0))
-Hf = hphc(20.0:0.25:1024.0, params, w; time_samples = 8192)
+Hf = hphc(20.0:0.25:1024.0, params, w; ntimes = 8192)
 size(ht), size(Hf)
 ```
 
-Time-to-frequency transforms require an explicit FFT length `time_samples = N` (or one
+Time-to-frequency transforms require an explicit FFT length `ntimes = N` (or one
 recorded in a `SpectralGrid`) because a band alone does not determine `dt`. The model span
 must fit in `N` samples at `dt = 1 / (N * step(f))`.
 
-Every generator provides `approximant`, `reference_frequency`, `minimum_frequency`, and
-`maximum_frequency`, plus capability queries `domain`, `supports_tides`, `spin_support`,
-and `is_differentiable`.
+Every generator provides `approximant`, `fref`, `fmin`, and
+`fmax`, plus capability queries `domain`, `supports_tides`, `spin_support`,
+and `isdifferentiable`.
 
 ## FrequencyDomainWaveforms
 
@@ -102,9 +102,9 @@ names, units, and conventions.
 | `IMRPhenomXAS_NRTidalv3()` | PhenomXAS with NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
 
 Before writing any sample, evaluation throws `ArgumentError` when the end of the grid, the
-configured `maximum_frequency` or the model cutoff does not exceed the starting frequency. The
+configured `fmax` or the model cutoff does not exceed the starting frequency. The
 cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff
-or `maximum_frequency` gives zeros.
+or `fmax` gives zeros.
 
 All six models support ForwardDiff. Call `waveform_parameters` inside the differentiated function
 if you use it, because a value prepared outside is a constant:
@@ -164,7 +164,7 @@ Direct `ccall` bindings to LALSimulation sharing the same interface. See
 ```julia
 using LALWaveforms
 
-generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
+generator = LALWaveformGenerator("IMRPhenomD"; fmin = 20.0)
 h = hphc(0.0:0.25:1024.0, params, generator)
 ```
 
@@ -182,7 +182,7 @@ files to skip automatic downloading into Scratch.
 ```julia
 using SurrogateWaveforms
 
-sur = NRSur7dq4(; reference_frequency = 25.0)
+sur = NRSur7dq4(; fref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
     phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
 h = hphc(θ, sur; dt = 1 / 4096)
@@ -190,11 +190,11 @@ h = hphc(θ, sur; dt = 1 / 4096)
 
 - The first call downloads and caches the model data; `path` selects another file. Every call reads
   the file again, so to build many generators, load the model once with
-  `SurrogateWaveforms.load_surrogate` and pass it to `SurrogateWaveforms.PrecessingGenerator`.
+  `SurrogateWaveforms.PrecessingSurrogate` and pass it to `SurrogateWaveforms.PrecessingGenerator`.
 - The generator takes the same parameters as the other backends, with
   `mass_ratio = mass_2 / mass_1 ≤ 1`, and converts them to the model's own conventions.
-- Spins are defined at `reference_frequency`. Precessing spins need `reference_frequency > 0`;
-  aligned spins also accept `reference_frequency = 0`, the start of the model.
+- Spins are defined at `fref`. Precessing spins need `fref > 0`;
+  aligned spins also accept `fref = 0`, the start of the model.
 - Modes of precessing binaries depend on `theta_jn` and `phase`, because bilby's spin angles refer
   to the total angular momentum and the line of sight. Only for aligned spins does one set of
   modes serve every viewing angle.
@@ -239,12 +239,12 @@ binaries outside their trained range unless the generator has `extrapolate = tru
 
 ### Surrogate constructors
 
-The surrogate generators take `reference_frequency` and `minimum_frequency`, like the other packages,
+The surrogate generators take `fref` and `fmin`, like the other packages,
 instead of `f_ref` and `f_low`. The dimensionless kernels keep the short names, whose unit is cycles
 per total mass.
 
 `SurrogatePyCallWaveforms.load_generator(path; model = :NRSur7dq4, f_ref)` is now
-`PyCallGenerator("NRSur7dq4"; path, reference_frequency)`. Its `ell_max` defaults to the largest of
+`PyCallGenerator("NRSur7dq4"; path, fref)`. Its `ℓmax` defaults to the largest of
 the model, which is 5 instead of 4 for `NRSur7dq4v2`.
 
 ### From Cartesian surrogate tuples

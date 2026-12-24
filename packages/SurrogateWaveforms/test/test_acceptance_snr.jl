@@ -55,15 +55,12 @@ end
     n = length(t) + size(SNR_PADDING, 1)
     f = LinRange(0.0, (n ÷ 2) / (n * step(t)), n ÷ 2 + 1)
     for model in (:NRSur7dq4, :NRSur7dq4v2)
-        sur = SurrogateWaveforms.load_surrogate(model)
+        sur = SurrogateWaveforms.PrecessingSurrogate(model)
         # A zero frequency fixes the reference to the first dynamics node, avoiding a
         # parameter-dependent frequency-to-reference-time search.
-        at_start = SurrogateWaveforms.PrecessingGenerator(sur; reference_frequency = 0.0)
+        at_start = SurrogateWaveforms.PrecessingGenerator(sur; fref = 0.0)
         # Bilby's precessing angles are only defined at a positive reference frequency.
-        at_frequency = SurrogateWaveforms.PrecessingGenerator(
-            sur;
-            reference_frequency = 25.0,
-        )
+        at_frequency = SurrogateWaveforms.PrecessingGenerator(sur; fref = 25.0)
         for (id, p) in applicable_cases(at_start; ids = SNR_IDS)
             @testset "$model / $id" begin
                 precessing = id == "bbh_precessing"
@@ -76,7 +73,7 @@ end
                     fd_adapter(p, scales)
                 function strain(z)
                     h = parent(hphc(SNR_TIMES, adapter(z), generator))
-                    samples = vcat(apply_window(SNR_WINDOW, h), SNR_PADDING)
+                    samples = vcat(taper(SNR_WINDOW, h), SNR_PADDING)
                     spectrum = rfft(TimeSeries(samples; SNR_META...))
                     return project_strain(parent(spectrum))
                 end

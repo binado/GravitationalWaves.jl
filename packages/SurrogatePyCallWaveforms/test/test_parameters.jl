@@ -54,7 +54,7 @@ end
         @test p.spin_1 === (0.0, 0.0, 0.4)
         @test p.spin_2 === (0.0, 0.0, -0.3)
         @test p.inclination == ALIGNED.theta_jn
-        @test p.phi_ref == ALIGNED.phase
+        @test p.ϕref == ALIGNED.phase
         # Magnitudes and tilts of 0 or π describe the same spins.
         spins = PrecessingSpins(0.4, 0.3, 0.0, π, 0.7, 1.1)
         source = CBCParameters(CBCParameters(ALIGNED); spins)
@@ -151,8 +151,8 @@ end
 @testitem "rejected parameters" setup = [Common, CartesianReference, Setup_parameters] begin
     t = range(-0.1; step = 1 / 2048, length = 16)
     native = SurrogateWaveforms.PrecessingGenerator(
-        SurrogateWaveforms.load_surrogate(:NRSur7dq4);
-        reference_frequency = 25.0,
+        SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4);
+        fref = 25.0,
     )
     entries(g) = (
         p -> waveform_parameters(g, p),
@@ -184,7 +184,7 @@ end
     @testset "precession without a reference frequency" begin
         for p in (PRECESSING, CBCParameters(PRECESSING))
             @test_throws ArgumentError waveform_parameters(AT_START, p)
-            @test_throws "reference_frequency" spherical_modes(p, AT_START)
+            @test_throws "fref" spherical_modes(p, AT_START)
         end
     end
 

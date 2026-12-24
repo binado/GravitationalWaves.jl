@@ -50,7 +50,7 @@ end
         check_gradients(
             q -> begin
                 n = sqrt(sum(abs2, q))
-                D = G.wigner_D(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
+                D = G.wignerD(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
                 sum(real, D) + sum(imag, D .* (1:7))
             end,
             [0.3, -0.2, 0.7, 0.4],
@@ -80,7 +80,7 @@ end
 ] begin
     for model in (:NRSur7dq4, :NRSur7dq4v2)
         @testset "$model" begin
-            sur = G.load_surrogate(model)
+            sur = G.PrecessingSurrogate(model)
             a2 = (0.3, 0.2, 0.4)
             b2 = (-0.1, 0.5, -0.3)
 
@@ -95,7 +95,7 @@ end
                             p[1],
                             p[2] .* base,
                             p[3] .* base;
-                            ell_max = 3,
+                            ℓmax = 3,
                         )
                         sum(abs2, h) + sum(real, h[:, 5])
                     end,
@@ -129,7 +129,7 @@ end
                         p[1],
                         (p[2], p[3], p[4]),
                         (p[5], p[6], p[7]);
-                        ell_max = 3,
+                        ℓmax = 3,
                         t_ref = -100.0,
                         times = range(-1000.0, 90.0; length = 40),
                     )
@@ -154,8 +154,8 @@ end
                 end
             end
 
-            @testset "SI strain with reference_frequency and dt" begin
-                gen = G.PrecessingGenerator(sur; ell_max = 3, reference_frequency = 25.0)
+            @testset "SI strain with fref and dt" begin
+                gen = G.PrecessingGenerator(sur; ℓmax = 3, fref = 25.0)
                 check_gradients(
                     p -> begin
                         params = (

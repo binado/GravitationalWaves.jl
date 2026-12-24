@@ -36,8 +36,8 @@ end
 # means, and the recursion ends early once `a` and `b` agree to 1e-15.
 function xp_amplitude(u, a, b, n)
     (n == 0 || abs(a - b) < 1.0e-15) && return a * u
-    φ = xp_amplitude(2u, (a + b) / 2, sqrt(a * b), n - 1)
-    return (φ + asin(clamp((a - b) / (a + b) * sin(φ), -1, 1))) / 2
+    ϕ = xp_amplitude(2u, (a + b) / 2, sqrt(a * b), n - 1)
+    return (ϕ + asin(clamp((a - b) / (a + b) * sin(ϕ), -1, 1))) / 2
 end
 
 # Reproduces LAL's conversion of the masses to SI and back, so that the floating-point rounding
@@ -67,7 +67,7 @@ function xp_initialize_msa_system(
     chi2x,
     chi2y,
     chi2z,
-    reference_frequency,
+    fref,
 )
     (mass_1_SI, mass_2_SI, eta, x1, x2, Mtot_SI_wf, _) = lal_mass_conventions(
         mass_1,
@@ -105,7 +105,7 @@ function xp_initialize_msa_system(
         ((Float64(π) * (mass_1_SI + mass_2_SI)) * (6.6743e-11 / 299792458.0)) /
             (299792458.0 * 299792458.0)
     )
-    v_0 = cbrt((piGM * reference_frequency))
+    v_0 = cbrt((piGM * fref))
     v_0_2 = (v_0 * v_0)
     L_0 = xp_vector_scalar(Lhat, (eta / v_0))
     dotS1L = xp_vector_dot_product(S1v, Lhat)

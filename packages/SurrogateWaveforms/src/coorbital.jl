@@ -12,7 +12,7 @@ struct CoorbitalComponent
 end
 
 """
-    CoorbitalSurrogate(params, settings, t, masks, ell_max, components, starts)
+    CoorbitalSurrogate(params, settings, t, masks, ℓmax, components, starts)
 
 Coorbital-frame waveform surrogate. `components` lists the datapieces in the order set by
 `starts[ell - 1, m + 1]`, the index of the first datapiece of mode `(ell, m)` with `m >= 0`.
@@ -30,23 +30,14 @@ struct CoorbitalSurrogate{P}
     t::Vector{Float64}
     masks::Matrix{Float64}
     support::Vector{UnitRange{Int}}
-    ell_max::Int
+    ℓmax::Int
     components::Vector{CoorbitalComponent}
     starts::Matrix{Int}
 end
 
-function CoorbitalSurrogate(params, settings, t, masks, ell_max, components, starts)
+function CoorbitalSurrogate(params, settings, t, masks, ℓmax, components, starts)
     support = [mask_support(view(masks, :, j)) for j in axes(masks, 2)]
-    return CoorbitalSurrogate(
-        params,
-        settings,
-        t,
-        masks,
-        support,
-        ell_max,
-        components,
-        starts,
-    )
+    return CoorbitalSurrogate(params, settings, t, masks, support, ℓmax, components, starts)
 end
 
 # First to last nonzero entry of `mask` (empty if it is all zero). Outside this range the subdomain
@@ -67,8 +58,8 @@ component_index(s::CoorbitalSurrogate, ell, m, part, sub) = s.starts[ell - 1, m 
 "Column of the mode `(ell, m)` in the output of [`coorbital_modes`](@ref)."
 mode_column(ell, m) = ell * (ell + 1) - 3 + m
 
-"Number of modes `(ell, m)` with `2 <= ell <= ell_max`."
-n_modes(ell_max) = ell_max * ell_max + 2 * ell_max - 3
+"Number of modes `(ell, m)` with `2 <= ell <= ℓmax`."
+n_modes(ℓmax) = ℓmax * ℓmax + 2 * ℓmax - 3
 
 # Fills `out[rows]` only; the other entries are left untouched.
 function eval_component!(
@@ -105,7 +96,7 @@ function eval_component!(
 end
 
 """
-    coorbital_modes(surrogate, q, chiA, chiB; ell_max = surrogate.ell_max)
+    coorbital_modes(surrogate, q, chiA, chiB; ℓmax = surrogate.ℓmax)
 
 Coorbital-frame modes `h_{ell m}(t)` on `surrogate.t` for mass ratio `q` and the time-dependent
 coorbital-frame spins `chiA`, `chiB` (matrices of size `(n_times, 3)`). Returns a complex
@@ -117,19 +108,19 @@ function coorbital_modes(
     q,
     chiA::AbstractMatrix,
     chiB::AbstractMatrix;
-    ell_max::Integer = s.ell_max,
+    ℓmax::Integer = s.ℓmax,
 )
-    2 <= ell_max <= s.ell_max || throw(ArgumentError("ell_max must be in 2:$(s.ell_max)"))
+    2 <= ℓmax <= s.ℓmax || throw(ArgumentError("ℓmax must be in 2:$(s.ℓmax)"))
     size(chiA) == (length(s.t), 3) == size(chiB) ||
         throw(DimensionMismatch("spins must have size (length(t), 3)"))
     T = promote_type(typeof(q), eltype(chiA), eltype(chiB), Float64)
     nt = length(s.t)
     nsub = n_subdomains(s)
-    modes = zeros(Complex{T}, nt, n_modes(ell_max))
+    modes = zeros(Complex{T}, nt, n_modes(ℓmax))
     powers = Vector{T}(undef, n_fit_powers(s.settings))
     nodes = Vector{T}(undef, maximum(c -> length(c.node_indices), s.components))
     parts = [Vector{T}(undef, nt) for _ in 1:4]
-    for ell in 2:ell_max
+    for ell in 2:ℓmax
         for m in 0:ell
             nparts = m == 0 ? 2 : 4
             for sub in 1:nsub

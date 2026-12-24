@@ -23,12 +23,12 @@ using TestItems
 
     h = rfft(x)
     @test h isa TB.MultivariateSpectrum
-    @test frequency_spacing(h) == inv(GWSeries.fft_period(x))
+    @test step(h) == inv(GWSeries.fft_period(x))
     band = view(h, 4:16, :)
     @test band isa TB.RegularSpectrum
     @test TB.freqs(band) === frequencies(band)
     @test first(TB.freqs(band)) == frequencies(h)[4]
-    @test time_samples(band) == 257
+    @test ntimes(band) == 257
     @test_throws ArgumentError irfft(band)
 end
 

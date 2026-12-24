@@ -54,6 +54,7 @@ data = h + rand(Xoshiro(42), noise)
 ## Where to go next
 
 - [Getting Started](getting-started.md) covers subdirectory installation, LAL setup, and shared conventions.
+- Examples plot [Frequency-domain waveforms](examples/fd-waveforms.md), [Time-domain waveforms](examples/td-waveforms.md), [Populations](examples/population.md), [Detector PSDs and noise](examples/noise-and-psd.md), and a GW150914-like [Fisher matrix](examples/fisher.md).
 - Guides walk through [Waveforms](guides/waveforms.md), [Series and FFTs](guides/series.md), [Parameters and Coordinates](guides/parameters.md), [Detectors and Noise](guides/detectors-and-noise.md), [Matched Filtering and Inference](guides/inference.md), and [Populations](guides/populations.md).
 - The [API Reference](api/abstract-waveforms.md) collects public docstrings per package.
 - The [Developer Guide](developer.md) documents workspace commands, test tags, reference fixtures, and General registration order.

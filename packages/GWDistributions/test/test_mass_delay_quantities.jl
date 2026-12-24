@@ -139,7 +139,11 @@ end
             end
             draws = [rand(rng, d) for rng in map(MersenneTwister, 1:10)]
             reference = [rand(rng, plain) for rng in map(MersenneTwister, 1:10)]
-            @test all(isapprox.(draws, reference; rtol = 1.0e-10))
+            @test all(
+                isapprox(a, b; rtol = 1.0e-10)
+                for (x, y) in zip(draws, reference)
+                for (a, b) in zip(x, y)
+            )
         end
         # A quantity already in the internal unit is exact.
         same_unit = group.build(map(x -> x * group.unit, group.fields))

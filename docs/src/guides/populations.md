@@ -36,26 +36,31 @@ You can pass the model directly to `RedshiftDistribution` or wrap it in `TimeDel
 
 ## Population
 
-A `Population` combines independent laws under names. Any univariate or multivariate distribution works as an entry:
+Pass joint laws as positional arguments and independent univariate laws as keywords.
+Joint columns come first, followed by the keyword columns in declaration order.
+This order also determines which random draws and quasi-Monte Carlo coordinates each law receives.
+Use `Named{(:x, :y)}(law)` to assign column names to a multivariate distribution.
 
 ```@example populations
 using Random
 
 rng = Xoshiro(42)
-pop = Population(;
-    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+pop = Population(OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
     inclination = UniformCosine(),
 )
 
-(; entries = keys(pop), columns = colnames(pop), coordinates = length(pop))
+(; columns = keys(pop), coordinates = length(pop))
 ```
 
-A univariate entry gives one column with its own name. A joint entry `k` of dimension `d` gives the columns `k_1` through `k_d`, here the larger and the smaller mass.
+The mass pair draws a named tuple with the larger mass first. Both `keys(pop)` and
+`colnames(pop)` list all scalar columns. Looking up `pop[:source_frame_mass_1]` or
+`pop[:source_frame_mass_2]` returns the same joint law. To score a marginal density,
+use the corresponding marginal distribution.
 
-Index with a name to get a law, or with a tuple of names to get a smaller population. `merge` joins populations that share no entry:
+Select a subpopulation with a tuple of column names. Include all coordinates of each selected joint law. Use `merge` to combine populations with disjoint columns.
 
 ```@example populations
-masses = pop[(:source_frame_mass,)]
+masses = pop[(:source_frame_mass_1, :source_frame_mass_2)]
 angles = pop[(:inclination,)]
 
 (; law = pop[:inclination], merged = colnames(merge(masses, angles)))
@@ -144,7 +149,7 @@ scrambled = QuasiMonteCarlo.sample(1024, full, QuasiMonteCarlo.SobolSample(; R =
 
 Univariate laws that implement `quantile`, products of those laws, multivariate normals and lognormals, and both ordered mass pairs support quasi-Monte Carlo draws. A custom joint law needs a `GWDistributions.unit_transform` method, which maps points of the unit hypercube to samples. Its input has one row per dimension and one column per event, and its output must have the same size.
 
-This law is uniform on a disk:
+This law is uniform on a disk. The `Named` wrapper assigns its two coordinates to `spin_x` and `spin_y` and delegates the transform to the underlying law.
 
 ```@example populations
 struct UniformDisk <: ContinuousMultivariateDistribution
@@ -166,13 +171,15 @@ end
 Distributions._rand!(rng::AbstractRNG, d::UniformDisk, x::AbstractVector{<:Real}) =
     copyto!(x, unit_transform(d, rand(rng, 2, 1)))
 
-disk = Population(; spin = UniformDisk(0.9))
+disk = Population(Named{(:spin_x, :spin_y)}(UniformDisk(0.9)))
 disk_net = QuasiMonteCarlo.sample(256, disk, QuasiMonteCarlo.SobolSample())
 
 (; columns = colnames(disk), iid = rand(rng, disk), finite = all(isfinite, logpdf(disk, disk_net)))
 ```
 
 A joint law without a `unit_transform` method still works with `rand` and `logpdf`. Quasi-Monte Carlo draws from it throw a `MethodError`.
+
+A law can also name its own columns, as the mass pairs do. Subtype `Distribution{Distributions.NamedTupleVariate{(:x, :y)}, Continuous}` and define `length(law)`, `rand(rng, law)`, which returns a `NamedTuple` with those fields, and `logpdf(law, x::NamedTuple)`. `Population` then takes the law without `Named`.
 
 ## Units
 

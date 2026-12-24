@@ -43,12 +43,18 @@ function QuasiMonteCarlo.sample(
     alg::QuasiMonteCarlo.SamplingAlgorithm,
 )
     _check_count(alg, n)
-    laws = values(GWDistributions._laws(pop))
+    laws = GWDistributions._laws(pop)
     U = QuasiMonteCarlo.sample(Int(n), length(pop), alg)
     dims = length.(laws)
     stops = cumsum(dims)
     rows = range.(stops .- dims .+ 1, stops)
-    return GWDistributions._batch(pop, _transform_block.(laws, view.(Ref(U), rows, :)))
+    blocks = _transform_block.(laws, view.(Ref(U), rows, :))
+    return GWDistributions._batch(pop, map(_columns, laws, blocks))
 end
 
+_columns(d::Distribution, x) = GWDistributions._matrix_columns(
+    GWDistributions.colnames(d),
+    x,
+)
+_columns(::UnivariateDistribution, x) = (vec(x),)
 end # module

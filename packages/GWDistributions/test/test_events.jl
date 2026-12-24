@@ -58,14 +58,15 @@ end
     Common,
     Setup_events,
 ] begin
-    intrinsic = Population(;
-        source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+    intrinsic = Population(
+        OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
         inclination = UniformCosine(),
     )
     outer = extrinsic(_EV_REDSHIFT)
     pop = merge(intrinsic, outer)
     @test colnames(pop) == (colnames(intrinsic)..., _EV_COLUMNS...)
-    @test colnames(merge(outer, intrinsic)) == (_EV_COLUMNS..., colnames(intrinsic)...)
+    @test colnames(merge(outer, intrinsic)) ==
+        (:source_frame_mass_1, :source_frame_mass_2, _EV_COLUMNS..., :inclination)
 
     events = rand(Xoshiro(12), pop, 128)
     @test propertynames(events) == colnames(pop)

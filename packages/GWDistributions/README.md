@@ -7,7 +7,7 @@ Population-distribution building blocks for gravitational-wave source modeling, 
 - **Redshift**: `RedshiftDistribution`, `MadauDickinson`, `TimeDelayed`, and `PowerLawDelay`.
 - **Mass**: `DefaultBBHPrimaryMass`, `DefaultBBHMassPair` (with `planck_taper`), `OrderedUniformSourceMassPair`, and `OrderedGaussianMassPair`.
 - **Spin, tidal & orientation**: `UniformAlignedSpin`, `AlignedSpinChiSimple`, `UniformTidal`, `UniformCosine`, `MaxOfTwoNormals`, `MaxOfTwoUniforms`, and `InterpolatedDistribution`.
-- **Populations**: `Population`, `colnames`, `extrinsic`, and `unit_transform`.
+- **Populations**: `Population`, `Named`, `colnames`, `extrinsic`, and `unit_transform`.
 
 ## Installation
 
@@ -81,21 +81,23 @@ custom_delayed = RedshiftDistribution(TimeDelayed(PowerLawRate(), PowerLawDelay(
 
 ## Populations
 
-A `Population` combines independent named laws, some of which can be joint, and draws and scores events:
+Pass joint laws as positional arguments and independent univariate laws as keywords.
+Joint columns come first, followed by the keyword columns in declaration order.
+This order also determines which random draws and quasi-Monte Carlo coordinates each law receives.
+Use `Named{(:x, :y)}(law)` to assign column names to a multivariate distribution.
 
 ```julia
 using GWDistributions, Distributions, Random, StructArrays
 
 rng = Xoshiro(42)
-pop = Population(;
-    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+pop = Population(OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
     inclination = UniformCosine(),
 )
-keys(pop)                         # (:source_frame_mass, :inclination)
+keys(pop)                         # (:source_frame_mass_1, :source_frame_mass_2, :inclination)
 colnames(pop)                     # (:source_frame_mass_1, :source_frame_mass_2, :inclination)
 length(pop)                       # 3 scalar coordinates
-pop[:inclination]                 # the law
-masses = pop[(:source_frame_mass,)]
+pop[:source_frame_mass_1]         # the full joint law for either mass column
+masses = pop[(:source_frame_mass_1, :source_frame_mass_2)]
 merge(masses, pop[(:inclination,)])
 
 row = rand(rng, pop)              # flat NamedTuple

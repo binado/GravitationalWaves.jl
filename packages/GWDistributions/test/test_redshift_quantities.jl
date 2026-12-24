@@ -506,7 +506,8 @@ end
                 @test logpdf(pair, m) ≈ logpdf(plain_masses, m)
             end
             draws = map(rng -> rand(rng, pair), map(MersenneTwister, 1:10))
-            @test draws ≈ map(rng -> rand(rng, plain_masses), map(MersenneTwister, 1:10))
+            reference = map(rng -> rand(rng, plain_masses), map(MersenneTwister, 1:10))
+            @test stack(values.(draws)) ≈ stack(values.(reference))
         end
     end
 end

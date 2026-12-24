@@ -215,21 +215,41 @@ end
     @test z_conditional ≈ 1.0 rtol = 1.0e-7
 end
 
+@testitem "DefaultBBHMassPair scores have one type" setup = [Common, Setup_mass] begin
+    # Inside the support, then outside it.
+    columns = (; source_frame_mass_1 = [35.0, 4.9], source_frame_mass_2 = [25.0, 4.5])
+    pop(βq) = Population(_default_bbh_pair(; βq))
+    dual = ForwardDiff.Dual(1.2, 1.0)
+    @test (@inferred logpdf(pop(1.2), columns)) isa Vector{Float64}
+    scores = @inferred logpdf(pop(dual), columns)
+    @test scores isa Vector{typeof(dual)}
+    @test ForwardDiff.value.(scores) == logpdf(pop(1.2), columns)
+    @test last(logpdf(pop(1.2), columns)) == -Inf
+    h = 1.0e-5
+    finite = (first(logpdf(pop(1.2 + h), columns)) - first(logpdf(pop(1.2 - h), columns))) /
+        2h
+    @test ForwardDiff.partials(first(scores), 1) ≈ finite rtol = 1.0e-6
+end
+
 @testitem "DefaultBBHMassPair rand support and shape" setup = [Common, Setup_mass] begin
     rng = MersenneTwister(1234)
     d = _default_bbh_pair()
     draws = rand(rng, d, 256)
 
-    @test size(draws) == (2, 256)
-    @test all(draws[1, :] .>= draws[2, :])
-    @test all(draws[1, :] .>= d.primary.m1_low)
-    @test all(draws[1, :] .< d.primary.m_high)
-    @test all(draws[2, :] .>= d.m2_low)
-    @test all(isfinite, [logpdf(d, (draws[1, i], draws[2, i])) for i in axes(draws, 2)])
+    @test length(draws) == 256
+    @test all(
+        getproperty.(draws, :source_frame_mass_1) .>=
+            getproperty.(draws, :source_frame_mass_2),
+    )
+    @test all(getproperty.(draws, :source_frame_mass_1) .>= d.primary.m1_low)
+    @test all(getproperty.(draws, :source_frame_mass_1) .< d.primary.m_high)
+    @test all(getproperty.(draws, :source_frame_mass_2) .>= d.m2_low)
+    @test all(isfinite, [logpdf(d, draws[i]) for i in eachindex(draws)])
 
     low_draws = rand(rng, _default_bbh_pair(δm1 = 8.0, δm2 = 8.0), 2_000)
-    @test any(low_draws[1, :] .< 13.0)
-    @test count(low_draws[1, :] .< 7.0) < count(low_draws[1, :] .< 13.0)
+    @test any(getproperty.(low_draws, :source_frame_mass_1) .< 13.0)
+    @test count(getproperty.(low_draws, :source_frame_mass_1) .< 7.0) <
+        count(getproperty.(low_draws, :source_frame_mass_1) .< 13.0)
 end
 
 @testitem "DefaultBBHMassPair interior logpdf is differentiable in m2" setup = [
@@ -457,14 +477,14 @@ end
     width = d.high - d.low
     on_support = log(2) - 2 * log(width)
     @test logpdf(d, (1.8, 1.4)) ≈ on_support
-    @test logpdf(d, [1.8, 1.4]) ≈ on_support
+    @test logpdf(d, (1.8f0, 1.4)) ≈ on_support
     # The corner is on the closed triangle, so the density stays the constant.
     @test logpdf(d, (d.low, d.low)) ≈ on_support
     @test logpdf(d, (d.high, d.low)) ≈ on_support
     @test logpdf(d, (1.2, 1.8)) == -Inf
     @test logpdf(d, (1.0, 1.0)) == -Inf
     @test logpdf(d, (2.6, 1.4)) == -Inf
-    @test !insupport(d, [1.8]) && insupport(d, (2.0, 1.5))
+    @test insupport(d, (2.0, 1.5))
     # Interior composition with the primary marginal and a uniform secondary.
     m1, m2 = 2.0, 1.4
     @test logpdf(d, (m1, m2)) ≈
@@ -473,9 +493,12 @@ end
     @test exp(on_support) * width^2 / 2 ≈ 1.0
 
     draws = rand(MersenneTwister(11), d, 200)
-    @test size(draws) == (2, 200)
-    @test all(draws[1, :] .>= draws[2, :])
-    @test all(i -> insupport(d, (draws[1, i], draws[2, i])), axes(draws, 2))
+    @test length(draws) == 200
+    @test all(
+        getproperty.(draws, :source_frame_mass_1) .>=
+            getproperty.(draws, :source_frame_mass_2),
+    )
+    @test all(i -> insupport(d, draws[i]), eachindex(draws))
 
     grad = ForwardDiff.gradient(
         v -> logpdf(OrderedUniformSourceMassPair(; low = v[1], high = v[2]), (1.8, 1.4)),
@@ -495,7 +518,7 @@ end
         composed = logpdf(MaxOfTwoNormals(μ, σ), m1) +
             logpdf(truncated(component, -Inf, m1), m2)
         @test logpdf(d, (m1, m2)) ≈ composed
-        @test logpdf(d, [m1, m2]) ≈ composed
+        @test logpdf(d, (; source_frame_mass_1 = m1, source_frame_mass_2 = m2)) ≈ composed
     end
     # No lower truncation: a secondary far below the mean is still on support.
     @test isfinite(logpdf(d, (1.4, -10.0)))
@@ -511,8 +534,11 @@ end
     @test marginal ≈ exp(logpdf(MaxOfTwoNormals(μ, σ), m1)) rtol = 1.0e-8
 
     draws = rand(MersenneTwister(12), d, 100)
-    @test all(draws[1, :] .>= draws[2, :])
-    @test all(i -> isfinite(logpdf(d, (draws[1, i], draws[2, i]))), axes(draws, 2))
+    @test all(
+        getproperty.(draws, :source_frame_mass_1) .>=
+            getproperty.(draws, :source_frame_mass_2),
+    )
+    @test all(i -> isfinite(logpdf(d, draws[i])), eachindex(draws))
 
     grad = ForwardDiff.gradient(
         v -> logpdf(OrderedGaussianMassPair(; μ = v[1], σ = v[2]), (1.5, 1.2)),

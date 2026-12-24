@@ -2,7 +2,11 @@ using Distributions
 using FastGaussQuadrature: gausslegendre
 using Random
 
-abstract type SourceMassPairDistribution <: ContinuousMultivariateDistribution end
+abstract type SourceMassPairDistribution <:
+    Distribution{
+        Distributions.NamedTupleVariate{(:source_frame_mass_1, :source_frame_mass_2)},
+        Continuous,
+    } end
 
 const DEFAULT_BBH_M_HIGH = 300.0
 const _PLANCK_Q_GAUSS_16 = gausslegendre(16)
@@ -387,11 +391,6 @@ function Distributions.insupport(d::DefaultBBHMassPair, value::Tuple{<:Real, <:R
     return insupport(d.primary, m1) && d.m2_low <= m2 <= m1
 end
 
-function Distributions.insupport(d::DefaultBBHMassPair, value::AbstractVector{<:Real})
-    length(value) == 2 || return false
-    return insupport(d, (value[1], value[2]))
-end
-
 function _q_power_integral(d::DefaultBBHMassPair, q_low::Real, q_high::Real)
     return _power_integral(q_low, q_high, d.βq)
 end
@@ -440,18 +439,16 @@ function _q_normalizer(d::DefaultBBHMassPair, m1::Real)
 end
 
 function Distributions.logpdf(d::DefaultBBHMassPair, value::Tuple{<:Real, <:Real})
-    insupport(d, value) || return -Inf
     m1, m2 = value
+    T = promote_type(typeof(m1), typeof(m2), eltype(d), Float64)
+    insupport(d, value) || return T(-Inf)
     q = m2 / m1
     log_s2 = _log_planck_taper(m2, d.m2_low, d.δm2)
-    log_s2 == -Inf && return -Inf
+    log_s2 == -Inf && return T(-Inf)
     zq = _q_normalizer(d, m1)
-    zq > 0 || return -Inf
-    return logpdf(d.primary, m1) + d.βq * log(q) + log_s2 - log(zq) - log(m1)
-end
-
-function Distributions._logpdf(d::DefaultBBHMassPair, x::AbstractVector{<:Real})
-    return logpdf(d, (x[1], x[2]))
+    zq > 0 || return T(-Inf)
+    # The primary law returns a `Float64` where its density is zero.
+    return T(logpdf(d.primary, m1) + d.βq * log(q) + log_s2 - log(zq) - log(m1))
 end
 
 function _rand_primary_proposal(rng::AbstractRNG, d::DefaultBBHPrimaryMass)
@@ -485,17 +482,5 @@ end
 function Random.rand(rng::AbstractRNG, d::DefaultBBHMassPair)
     m1 = rand(rng, d.primary)
     q = _rand_q(rng, d, m1)
-    return [m1, q * m1]
-end
-
-function Distributions._rand!(
-    rng::AbstractRNG,
-    d::DefaultBBHMassPair,
-    x::AbstractVector{<:Real},
-)
-    length(x) == 2 || throw(ArgumentError("DEFAULT BBH mass pair expects length-2 output"))
-    sample = rand(rng, d)
-    x[1] = sample[1]
-    x[2] = sample[2]
-    return x
+    return (; source_frame_mass_1 = m1, source_frame_mass_2 = q * m1)
 end

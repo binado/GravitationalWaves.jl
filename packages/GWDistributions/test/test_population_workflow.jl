@@ -10,15 +10,15 @@ end
 
 @testitem "Documented population example" setup = [Common, Setup_population_workflow] begin
     rng = Xoshiro(42)
-    pop = Population(;
-        source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+    pop = Population(
+        OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
         inclination = UniformCosine(),
     )
-    @test keys(pop) == (:source_frame_mass, :inclination)
+    @test keys(pop) == (:source_frame_mass_1, :source_frame_mass_2, :inclination)
     @test colnames(pop) == (:source_frame_mass_1, :source_frame_mass_2, :inclination)
     @test length(pop) == 3
     @test pop[:inclination] == UniformCosine()
-    masses = pop[(:source_frame_mass,)]
+    masses = pop[(:source_frame_mass_1, :source_frame_mass_2)]
     @test colnames(merge(masses, pop[(:inclination,)])) == colnames(pop)
 
     row = rand(rng, pop)
@@ -43,8 +43,8 @@ end
     Setup_population_workflow,
 ] begin
     params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0)
-    intrinsic = Population(;
-        source_frame_mass = OrderedGaussianMassPair(; μ = 1.33, σ = 0.09),
+    intrinsic = Population(
+        OrderedGaussianMassPair(; μ = 1.33, σ = 0.09);
         spin = UniformAlignedSpin(),
         inclination = UniformCosine(),
     )

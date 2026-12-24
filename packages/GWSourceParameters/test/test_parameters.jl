@@ -116,10 +116,7 @@ end
             return p.mass_1 + p.mass_2 + p.spins.chi_1
         end
         x = [28.0, 0.8, 0.1]
-        expected = ForwardDiff.gradient(
-            y -> sum(chirp_mass_and_mass_ratio_to_component_masses(y[1], y[2])) + y[3],
-            x,
-        )
+        expected = ForwardDiff.gradient(y -> sum(masses_from_chirp(y[1], y[2])) + y[3], x)
         @test ForwardDiff.gradient(component_sum, x) ≈ expected
     end
 end

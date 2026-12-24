@@ -9,16 +9,8 @@ end
 
 @testitem "mass coordinates" setup = [Common, Setup_mass_coordinates] begin
     transforms = (
-        (
-            chirp_mass_and_mass_ratio_to_component_masses,
-            component_masses_to_chirp_mass_and_mass_ratio,
-            :chirp_mass,
-        ),
-        (
-            total_mass_and_mass_ratio_to_component_masses,
-            component_masses_to_total_mass_and_mass_ratio,
-            :total_mass,
-        ),
+        (masses_from_chirp, chirp_and_ratio, :chirp_mass),
+        (masses_from_total, total_and_ratio, :total_mass),
     )
     components = [(36.0, 29.0), (30.0, 30.0), (100.0, 0.1), (0.01, 0.002)]
     close(a, b) = keys(a) == keys(b) && all(isapprox.(values(a), values(b); rtol = 1.0e-12))
@@ -133,15 +125,14 @@ end
     end
 
     @testset "composition" begin
-        f = chirp_mass_and_mass_ratio_to_component_masses
-        g = component_masses_to_total_mass_and_mass_ratio
+        f = masses_from_chirp
+        g = total_and_ratio
         x = (; chirp_mass = 28.0, mass_ratio = 0.8)
         y, j1 = with_logabsdet_jacobian(f, x)
         z, j2 = with_logabsdet_jacobian(g, y)
         combined, ladj = @inferred with_logabsdet_jacobian(g ∘ f, x)
         @test combined == z
-        @test z.total_mass ≈
-            chirp_mass_and_mass_ratio_to_total_mass(x.chirp_mass, x.mass_ratio)
+        @test z.total_mass ≈ total_from_chirp(x.chirp_mass, x.mass_ratio)
         @test ladj ≈ j1 + j2
         @test ladj ≈ logabsdet(jacobian(g ∘ f, x))[1]
         @test close(inverse(g ∘ f)(combined), x)
@@ -169,7 +160,7 @@ end
             $imports
             @assert (Base.get_extension(GWSourceParameters, :GWSourceParametersChangesOfVariablesExt) !== nothing) == $cov
             @assert (Base.get_extension(GWSourceParameters, :GWSourceParametersInverseFunctionsExt) !== nothing) == $inv
-            f = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses
+            f = GWSourceParameters.masses_from_chirp
             p = (; chirp_mass = 28.0, mass_ratio = 0.8)
             @assert keys(f(p)) == (:mass_1, :mass_2)
             """
@@ -177,7 +168,7 @@ end
                 script *= "\n@assert ChangesOfVariables.with_logabsdet_jacobian(f, p)[1] == f(p)"
             end
             if inv
-                script *= "\n@assert InverseFunctions.inverse(f) === GWSourceParameters.component_masses_to_chirp_mass_and_mass_ratio"
+                script *= "\n@assert InverseFunctions.inverse(f) === GWSourceParameters.chirp_and_ratio"
             end
             if fd
                 script *= "\n@assert isfinite(ForwardDiff.derivative(q -> f((; chirp_mass = 28.0, mass_ratio = q)).mass_1, 1.0))"

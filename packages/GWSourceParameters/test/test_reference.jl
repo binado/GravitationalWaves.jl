@@ -28,47 +28,39 @@ end
                 @test isapprox(symmetric_mass_ratio(m1, m2), eta; rtol)
                 @test all(
                     isapprox.(
-                        total_mass_and_mass_ratio_to_component_masses(mt, q),
+                        masses_from_total(mt, q),
                         c["from_total_mass_mass_ratio"];
                         rtol,
                     ),
                 )
                 @test all(
                     isapprox.(
-                        chirp_mass_and_mass_ratio_to_component_masses(mc, q),
+                        masses_from_chirp(mc, q),
                         c["from_chirp_mass_mass_ratio"];
                         rtol,
                     ),
                 )
                 @test isapprox(
-                    chirp_mass_and_mass_ratio_to_total_mass(mc, q),
+                    total_from_chirp(mc, q),
                     c["total_mass_from_chirp_mass_mass_ratio"];
                     rtol,
                 )
                 @test isapprox(
-                    chirp_mass_and_total_mass_to_symmetric_mass_ratio(mc, mt),
+                    symmetric_from_chirp(mc, mt),
                     c["eta_from_chirp_mass_total_mass"];
                     rtol,
                 )
+                @test isapprox(ratio_from_symmetric(eta), c["mass_ratio_from_eta"]; rtol)
                 @test isapprox(
-                    symmetric_mass_ratio_to_mass_ratio(eta),
-                    c["mass_ratio_from_eta"];
-                    rtol,
-                )
-                @test isapprox(
-                    mass_1_and_chirp_mass_to_mass_ratio(m1, mc),
+                    ratio_from_m1(m1, mc),
                     c["mass_ratio_from_mass_1_chirp_mass"];
                     rtol,
                 )
                 expected = c["mass_ratio_from_mass_2_chirp_mass"]
                 if expected === nothing
-                    @test_throws DomainError mass_2_and_chirp_mass_to_mass_ratio(m2, mc)
+                    @test_throws DomainError ratio_from_m2(m2, mc)
                 else
-                    @test isapprox(
-                        mass_2_and_chirp_mass_to_mass_ratio(m2, mc),
-                        expected;
-                        rtol,
-                    )
+                    @test isapprox(ratio_from_m2(m2, mc), expected; rtol)
                 end
             end
         end

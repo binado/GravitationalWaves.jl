@@ -12,7 +12,7 @@ convert_parameters((chirp_mass = 28.1, mass_ratio = 0.8, theta_jn = 0.4), (:mass
 
 mc = chirp_mass(36.0, 29.0)
 q = mass_ratio(36.0, 29.0)
-m1, m2 = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses(mc, q)
+m1, m2 = GWSourceParameters.masses_from_chirp(mc, q)
 ```
 
 `convert_parameters(nt, targets)` covers all mass parameters (plus `_source` variants given `redshift`), `spin_1z`, `spin_2z`, `chi_eff`, and `chi_p`, and throws `InconsistentParametersError` when redundant inputs disagree. Pass `check_consistency = false` to skip redundant checks when inputs are guaranteed consistent.
@@ -25,12 +25,12 @@ The specialized mass-coordinate conversions are public (qualified or explicitly 
 
 ```julia
 x = (; chirp_mass = 28.0, mass_ratio = 0.8)
-f = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses
+f = GWSourceParameters.masses_from_chirp
 masses = f(x)                                                        # (; mass_1, mass_2)
-GWSourceParameters.component_masses_to_chirp_mass_and_mass_ratio(masses)
+GWSourceParameters.chirp_and_ratio(masses)
 
-total = GWSourceParameters.component_masses_to_total_mass_and_mass_ratio(masses)
-GWSourceParameters.total_mass_and_mass_ratio_to_component_masses(total)
+total = GWSourceParameters.total_and_ratio(masses)
+GWSourceParameters.masses_from_total(total)
 ```
 
 Load `ChangesOfVariables` and/or `InverseFunctions` to enable analytic log-determinant Jacobians and inverses (both are optional):

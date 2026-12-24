@@ -23,24 +23,20 @@ end
                 total_mass(m1, m2),
                 mass_ratio(m1, m2),
                 symmetric_mass_ratio(m1, m2)
-            @test all(total_mass_and_mass_ratio_to_component_masses(mt, q) .≈ (m1, m2))
-            @test all(chirp_mass_and_mass_ratio_to_component_masses(mc, q) .≈ (m1, m2))
-            @test chirp_mass_and_mass_ratio_to_total_mass(mc, q) ≈ mt
-            @test chirp_mass_and_total_mass_to_symmetric_mass_ratio(mc, mt) ≈ eta
-            @test symmetric_mass_ratio_to_mass_ratio(eta) ≈ q
-            @test mass_1_and_chirp_mass_to_mass_ratio(m1, mc) ≈ q
+            @test all(masses_from_total(mt, q) .≈ (m1, m2))
+            @test all(masses_from_chirp(mc, q) .≈ (m1, m2))
+            @test total_from_chirp(mc, q) ≈ mt
+            @test symmetric_from_chirp(mc, mt) ≈ eta
+            @test ratio_from_symmetric(eta) ≈ q
+            @test ratio_from_m1(m1, mc) ≈ q
             @test 0 < q <= 1 && 0 < eta <= 0.25
         end
     end
 
     @testset "mass_2 solve" begin
-        @test mass_2_and_chirp_mass_to_mass_ratio(29.0, chirp_mass(36.0, 29.0)) ≈
-            mass_ratio(36.0, 29.0)
+        @test ratio_from_m2(29.0, chirp_mass(36.0, 29.0)) ≈ mass_ratio(36.0, 29.0)
         # No real root in bilby's closed form once (chirp_mass / mass_2)^5 > 27/4.
-        @test_throws DomainError mass_2_and_chirp_mass_to_mass_ratio(
-            1.4,
-            chirp_mass(10.5, 1.4),
-        )
+        @test_throws DomainError ratio_from_m2(1.4, chirp_mass(10.5, 1.4))
     end
 
     @testset "redshift" begin
@@ -59,13 +55,13 @@ end
                 m -> mass_ratio(m, 29.0),
                 m -> symmetric_mass_ratio(m, 29.0),
                 m -> reduced_mass(m, 29.0),
-                m -> total_mass_and_mass_ratio_to_component_masses(m, 0.8)[2],
-                m -> chirp_mass_and_mass_ratio_to_component_masses(m, 0.8)[1],
-                m -> chirp_mass_and_mass_ratio_to_total_mass(m, 0.8),
-                m -> chirp_mass_and_total_mass_to_symmetric_mass_ratio(20.0, m + 30),
-                m -> symmetric_mass_ratio_to_mass_ratio(m / 100),
-                m -> mass_1_and_chirp_mass_to_mass_ratio(36.0, m),
-                m -> mass_2_and_chirp_mass_to_mass_ratio(m + 29, 28.0),
+                m -> masses_from_total(m, 0.8)[2],
+                m -> masses_from_chirp(m, 0.8)[1],
+                m -> total_from_chirp(m, 0.8),
+                m -> symmetric_from_chirp(20.0, m + 30),
+                m -> ratio_from_symmetric(m / 100),
+                m -> ratio_from_m1(36.0, m),
+                m -> ratio_from_m2(m + 29, 28.0),
                 m -> detector_mass(m, 0.5),
                 m -> source_mass(m, 0.5),
             )

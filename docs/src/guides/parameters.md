@@ -31,7 +31,7 @@ using ChangesOfVariables: with_logabsdet_jacobian
 using InverseFunctions: inverse
 
 x = (; chirp_mass = 28.0, mass_ratio = 0.8)
-f = GWSourceParameters.chirp_mass_and_mass_ratio_to_component_masses
+f = GWSourceParameters.masses_from_chirp
 y, ladj = with_logabsdet_jacobian(f, x)
 x_back = inverse(f)(y)
 (; y, ladj, x_back)

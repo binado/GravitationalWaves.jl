@@ -2,7 +2,16 @@
 
 These names changed in one breaking release of every package. The old names were removed
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
-Results are unchanged.
+Results are unchanged, except for the `NoiseMetric` constructor below.
+
+## Noise metric constructor
+
+| Before | After |
+|---|---|
+| `NoiseMetric(W, df)` | `NoiseMetric(; W, df)`, or `NoiseMetric(S, df)` from the PSD |
+
+The positional argument is now the one-sided PSD `S`. A real whitening factor passed
+positionally does not throw: it is read as a PSD and gives wrong results.
 
 ## Removed in favour of an existing function
 

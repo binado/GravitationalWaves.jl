@@ -138,6 +138,18 @@ end
         @test mismatch(a, b, W, F; maximize = :none) <
             mismatch(a, b, Wflat, F; maximize = :none) / 2
     end
+    # A flat curve covering DC isolates the band mask and the zeroed end bins.
+    flat = InterpolatedPSD([0, 64], [4, 4])
+    grid = 0.0:1.0:64.0
+    @test detector_whitening(grid, flat; nchannels = 1) ==
+        reshape([0 < x < 64 ? 0.5 : 0.0 for x in grid], :, 1)
+    @test detector_whitening(grid, flat; nchannels = 1, fmin = 10.0, fmax = 30.0) ==
+        reshape([10 <= x <= 30 ? 0.5 : 0.0 for x in grid], :, 1)
+    # Bins past the table are inactive rather than an error.
+    @test detector_whitening(0.0:1.0:80.0, flat; nchannels = 1) ==
+        reshape([0 < x <= 64 ? 0.5 : 0.0 for x in 0.0:1.0:80.0], :, 1)
+    @test_throws ArgumentError detector_whitening(1.0:1.0:1.0, flat)
+    @test_throws ArgumentError detector_whitening(-1.0:1.0:64.0, flat)
     @test_throws ArgumentError detector_whitening(F, :H1)
     @test_throws ArgumentError detector_whitening(F, :L1; fmin = 200.0, fmax = 100.0)
     @test_throws ArgumentError detector_whitening(F, :L1; fmin = 1.0e5, fmax = 2.0e5)

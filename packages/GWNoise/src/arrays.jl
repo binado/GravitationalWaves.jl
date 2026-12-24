@@ -56,11 +56,16 @@ Prepare a stationary, one-sided frequency-domain Gaussian noise model with covar
 in Hz (accessible via `step(noise)`). `S` is a real `(nf,)` vector for one channel, a real
 `(nf, nc)` matrix for independent channels, or a Hermitian `(nc, nc, nf)` array for
 correlated channels. Alternatively pass a callable PSD (such as an [`InterpolatedPSD`](@ref))
-or a non-empty tuple of callable PSDs together with a uniform frequency range `f`.
-Zeros mark inactive bins (including DC and Nyquist on full `rfft` grids).
+or a non-empty tuple of callable PSDs together with a uniform frequency range `f`. Callables
+are evaluated at every point of `f`, so an `InterpolatedPSD` must cover the whole range.
+`S` may cover only the analysis band. Zeros mark inactive bins; on a full even-length `rfft`
+grid, set DC and Nyquist to zero before synthesizing real time-domain noise.
 
-Combine independent noise models with matching bin counts and frequency spacing using
-`hcat(noise1, noise2, ...)` (without recomputing square roots or Cholesky factors).
+Combine independent noise models defined on the same frequency bins using
+`hcat(noise1, noise2, ...)` (without recomputing square roots or Cholesky factors). Only the
+bin count and spacing are checked: a model does not store its frequencies, so the caller must
+ensure that the bands agree. Inactive bins may differ between models. If any model is
+correlated, the result is a correlated model with block-diagonal factors.
 `hcat(noise)` promotes a single-channel vector noise model to an `(nf, 1)` matrix model.
 
 Preparation validates `S` and caches the scales or Cholesky factors needed for repeated
@@ -106,6 +111,15 @@ _eval_noise_psd(curve, f) = float.(curve.(f))
 
 function GaussianNoise(curve, f::AbstractRange{<:Real})
     return GaussianNoise(_eval_noise_psd(curve, f), step(f))
+end
+
+function GaussianNoise(
+    ::Union{AbstractArray, Tuple{AbstractArray, Vararg{AbstractArray}}},
+    ::AbstractRange{<:Real},
+)
+    throw(ArgumentError(
+        "sampled PSD arrays take the bin spacing: pass `step(f)` instead of `f`",
+    ))
 end
 
 function GaussianNoise(curves::Tuple, f::AbstractRange{<:Real})
@@ -159,12 +173,10 @@ function Base.hcat(
     for noise in noises
         nc = _noise_nchannels(noise)
         if noise.factors isa AbstractVector
-            for k in 1:nf
-                L[offset + 1, offset + 1, k] = noise.factors[k]
-            end
+            L[offset + 1, offset + 1, :] .= noise.factors
         elseif noise.factors isa AbstractMatrix
-            for c in 1:nc, k in 1:nf
-                L[offset + c, offset + c, k] = noise.factors[k, c]
+            for c in axes(noise.factors, 2)
+                L[offset + c, offset + c, :] .= view(noise.factors, :, c)
             end
         else
             L[(offset + 1):(offset + nc), (offset + 1):(offset + nc), :] .= noise.factors
@@ -202,9 +214,11 @@ whitening_factor(
 function inverse_cholesky_factors(L)
     W = zero(L)
     for k in axes(L, 3)
-        block = view(L, :, :, k)
-        iszero(block) && continue
-        W[:, :, k] = inv(LowerTriangular(block))
+        # A zero diagonal marks a channel that is inactive in this bin: its row and column are
+        # zero. `hcat` of models with different inactive bins gives partially active blocks.
+        active = [c for c in axes(L, 1) if !iszero(L[c, c, k])]
+        isempty(active) && continue
+        W[active, active, k] = inv(LowerTriangular(L[active, active, k]))
     end
     return W
 end

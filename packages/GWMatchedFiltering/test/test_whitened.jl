@@ -120,6 +120,34 @@ end
     @test m_fns[2].W ≈ inv.(sqrt.(4.0 .* collect(f)))
     @test size(NoiseMetric((x -> 2.0 * x,), f).W) == (length(f), 1)
     @test_throws ArgumentError NoiseMetric((), f)
+    # Sampled PSDs take a spacing, not a range.
+    @test_throws "step(f)" NoiseMetric(S, f)
+    @test_throws "step(f)" NoiseMetric((S, S2), f)
+    @test_throws "step(f)" NoiseMetric(S, f; channels = :H1)
+    @test_throws "step(f)" NoiseMetric((; H1 = S, L1 = S2), f)
+
+    # Channel slices keep `df` and split the inner product.
+    x = hcat(h, (1 - 2im) .* h)
+    y = hcat(data, reverse(data))
+    @test m_pair[1].df == m_pair[1:2].df == df
+    @test m_pair[1](x[:, 1], y[:, 1]) + m_pair[2](x[:, 2], y[:, 2]) ≈ m_pair(x, y)
+    @test m_pair[[2, 1]](x[:, [2, 1]], y[:, [2, 1]]) ≈ m_pair(x, y)
+    @test_throws BoundsError m_pair[3]
+    @test_throws BoundsError m_pair[1:3]
+
+    # Equality and hashing compare values, not storage.
+    @test m_pair[1] == metric && hash(m_pair[1]) == hash(metric)
+    @test isequal(NoiseMetric(copy(S), df), metric)
+    @test metric != NoiseMetric(S, 2df)
+    @test metric != NoiseMetric(S2, df)
+
+    # The callable rejects data whose channels or bins differ from the metric.
+    @test m_pair(x, y) ≈ real(dot(x, m_pair, y))
+    @test_throws DimensionMismatch m_pair(h, h)
+    @test_throws DimensionMismatch m_pair(x, h)
+    @test_throws DimensionMismatch metric(x, x)
+    @test_throws DimensionMismatch metric[1:1](x, x)
+    @test_throws DimensionMismatch metric(h[1:3], h[1:3])
 
     # Correlated 3D PSD array.
     S0 = ComplexF64[2 0.3 + 0.4im; 0.3 - 0.4im 1]
@@ -131,6 +159,7 @@ end
     @test iszero(m3.W[:, :, 1]) && iszero(m3.W[:, :, 4])
     @test_throws ArgumentError m3[1]
     @test_throws ArgumentError m3[1:1]
+    @test_throws DimensionMismatch m3(ones(ComplexF64, 4), ones(ComplexF64, 4))
     bad3 = copy(S3)
     bad3[:, :, 2] = ComplexF64[1 1; 1 1]
     @test_throws ArgumentError NoiseMetric(bad3, df)

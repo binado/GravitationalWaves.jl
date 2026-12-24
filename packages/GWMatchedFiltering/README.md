@@ -23,17 +23,17 @@ log_likelihood_ratio(h, data, metric)
 
 - `NoiseMetric(S, df; channels = nothing)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
 - `NoiseMetric((S_h1, S_l1), df)`, `NoiseMetric((; H1 = psd_h1, L1 = psd_l1), f)`, or `NoiseMetric(S::FrequencySeries)` for multi-detector networks (`NamedTuple` and `FrequencySeries` constructors record channel names);
-- `NoiseMetric(noise)` / `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to reuse prepared `GaussianNoise` factors;
-- `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference.
+- `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
+- `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
-For diagonal metrics, `metric[i]`, `metric[is]`, `metric[:H1]`, and `metric[(:H1, :L1)]` select channel subsets. When `GWSeries` is loaded, passing `FrequencySeries` arguments validates frequency grids, spacing, epochs, and channel names at the boundary before forwarding `parent(...)` to the plain-array kernels.
+For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced. When `GWSeries` is loaded, passing `FrequencySeries` arguments validates frequency grids, spacing, epochs, and channel names at the boundary before forwarding `parent(...)` to the plain-array kernels.
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API
 
 All statistics accept either a `NoiseMetric` or raw `(W, df)`:
 
-- `dot(a, metric, b)` (complex), `metric(a, b)` and `inner(a, b, metric)` (real part)
+- `dot(a, metric, b)` (complex), `inner(a, b, metric)` (real part), and `metric(a, b)` (real part, with shape checks)
 - `optimal_snr²(h, metric)` and `optimal_snr(h, metric)`
 - `matched_filter_snr(template, data, metric)` — call `check_template(template, metric)` on the host first
 - `residual_squared(data, template, metric)`, `likelihood_statistics`, and `log_likelihood_ratio`

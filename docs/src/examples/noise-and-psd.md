@@ -6,9 +6,9 @@ variance against the target PSD, and transforms a realization to the time domain
 
 ## Comparing curves and sampling noise
 
-An `InterpolatedPSD` is callable (`curve(f)` or `curve.(f)`). On a full `rfft` grid starting
-at DC, zero DC, Nyquist, and any bins outside the analysis band before passing `S` to
-`GaussianNoise`, which draws complex coefficients satisfying
+An `InterpolatedPSD` is callable (`curve(f)` or `curve.(f)`). The bundled curves do not cover
+DC, so on a full `rfft` grid evaluate only the bins inside the analysis band and set the
+rest, including DC and Nyquist, to zero. `GaussianNoise` then draws complex coefficients satisfying
 $\mathbb{E}[|\tilde{n}(f)|^2] = S_n(f) / (2\Delta f)$ in the physical `dt * rfft` convention.
 
 ```@example noise_psd

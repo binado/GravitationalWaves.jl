@@ -15,26 +15,34 @@
     NoiseMetric(psds::NamedTuple, f::AbstractRange)
     NoiseMetric(; W, df, channels = nothing)
 
-Bundle a precomputed whitening factor `W = L⁻¹` (`L L† = S`), finite positive frequency
-spacing `df`, and optional channel names `channels::Union{Nothing, Tuple{Vararg{Symbol}}}`
-for noise-weighted inner products and whitening.
+Noise-weighted inner product defined by a whitening factor `W = L⁻¹` (`L L† = S`, zero on
+inactive bins), a finite positive frequency spacing `df`, and optional channel names
+`channels::Union{Nothing, Tuple{Vararg{Symbol}}}`.
 
 Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` internally:
 - `S::AbstractVecOrMat{<:Real}` for one channel (`(nf,)`) or independent channels (`(nf, nc)`).
 - `S::AbstractArray{<:Number, 3}` for correlated channels (`(nc, nc, nf)` Hermitian per bin).
 - `S::Tuple` or `NamedTuple` of per-channel PSD vectors stacked into `(nf, nc)`.
 - `psd`, `psds::Tuple`, or `psds::NamedTuple` with a uniform frequency range `f::AbstractRange`
-  for callable PSDs (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`.
-  `NamedTuple` constructors record `channels = keys(...)`.
+  for callable PSDs (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`. They are
+  evaluated at every point of `f`, so an interpolated PSD must cover the whole range.
+- `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = noise1, L1 = noise2))`
+  for `GWNoise.GaussianNoise` models, available when `GWNoise` is loaded, using `df = step(noise)`.
+
+`NamedTuple` constructors record `channels = keys(...)`.
 
 Use the keyword constructor `NoiseMetric(; W, df, channels = nothing)` to wrap an
-already-computed whitening factor `W` by reference without recomputation.
+already-computed whitening factor `W` by reference without recomputation. Do not pass `W`
+positionally: a real `W` would be read as a PSD without an error.
 
-Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (same as
-`inner(a, b, metric)`), `dot(a, metric, b)` for the complex inner product
+Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (`inner(a, b, metric)`
+after checking both shapes with `check_shape`), `dot(a, metric, b)` for the complex inner product
 `4df Σₖ (W aₖ)† (W bₖ)` (conjugating the first argument), and `whiten(d, metric)` /
-`whiten!(out, d, metric)` to apply `W`. For diagonal metrics, `metric[i]`, `metric[is]`,
-`metric[:H1]`, and `metric[(:H1, :L1)]` select channel subsets.
+`whiten!(out, d, metric)` to apply `W`.
+
+For independent channels, `metric[i]` or `metric[:H1]` returns a single-channel metric for `(nf,)`
+data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data; selections from an
+`(nf, nc)` metric are views of its `W`. Correlated metrics throw an `ArgumentError`.
 """
 struct NoiseMetric{WT, T <: Real, C <: Union{Nothing, Tuple{Vararg{Symbol}}}}
     W::WT
@@ -153,6 +161,16 @@ function NoiseMetric(psd, f::AbstractRange{<:Real}; channels = nothing)
     return NoiseMetric(_eval_metric_psd(psd, f), step(f); channels)
 end
 
+function NoiseMetric(
+    ::Union{AbstractArray, Tuple{AbstractArray, Vararg{AbstractArray}}},
+    ::AbstractRange{<:Real};
+    channels = nothing,
+)
+    throw(ArgumentError(
+        "sampled PSD arrays take the bin spacing: pass `step(f)` instead of `f`",
+    ))
+end
+
 function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real}; channels = nothing)
     isempty(psds) && throw(ArgumentError("need at least one PSD"))
     columns = map(Base.Fix2(_eval_metric_psd, f), psds)
@@ -248,7 +266,11 @@ function _slice_metric(::BlockFilter, ::NoiseMetric, ::Any)
     ))
 end
 
-(metric::NoiseMetric)(a, b) = inner(a, b, metric)
+function (metric::NoiseMetric)(a, b)
+    check_shape(a, metric)
+    check_shape(b, metric)
+    return inner(a, b, metric)
+end
 
 # Σ (W aₖ)† (W bₖ): whiten both inputs, then reduce. `whiten` is the only operation that depends on the
 # structure of `W`. The reduction is a broadcast sum rather than `mapreduce` over several arrays or

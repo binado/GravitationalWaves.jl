@@ -11,13 +11,13 @@ const MODEL_FILES = (
         file = "NRSur7dq4.h5",
         sha256 = "3fc2f58f6ed7a4fff58856b6c01a7dc9155954d2b9fa5d58126a7807826d45d5",
         params = NRSur7dq4Params(),
-        ell_max = 4,
+        ℓmax = 4,
     ),
     NRSur7dq4v2 = (
         file = "NRSur7dq4v2.h5",
         sha256 = "62f3afb2baeb837ea19692ff6ca8737808e336cfbd9881c474147ae133efc9de",
         params = NRSur7dq4v2Params(),
-        ell_max = 5,
+        ℓmax = 5,
     ),
 )
 
@@ -86,17 +86,17 @@ function CoorbitalSurrogate(
         multidomain = haskey(f, "hCoorb_2_2_Re+_subdomain_0")
         nsub = multidomain ? 2 : 1
         suffix(sub) = multidomain ? "_subdomain_$(sub - 1)" : ""
-        ell_max = 2
-        while haskey(f, "hCoorb_$(ell_max + 1)_$(ell_max + 1)_Re+" * suffix(1))
-            ell_max += 1
+        ℓmax = 2
+        while haskey(f, "hCoorb_$(ℓmax + 1)_$(ℓmax + 1)_Re+" * suffix(1))
+            ℓmax += 1
         end
         t = Vector{Float64}(HDF5.read_dataset(f, "t_coorb"))
         masks = multidomain ?
             Matrix{Float64}(HDF5.read_dataset(f, "masks")) :
             ones(length(t), 1)
         components = CoorbitalComponent[]
-        starts = zeros(Int, ell_max - 1, ell_max + 1)
-        for ell in 2:ell_max, m in 0:ell
+        starts = zeros(Int, ℓmax - 1, ℓmax + 1)
+        for ell in 2:ℓmax, m in 0:ell
             starts[ell - 1, m + 1] = length(components) + 1
             names = m == 0 ? ("real", "imag") : ("Re+", "Re-", "Im+", "Im-")
             for name in names, sub in 1:nsub
@@ -105,7 +105,7 @@ function CoorbitalSurrogate(
                 close(group)
             end
         end
-        return CoorbitalSurrogate(params, settings, t, masks, ell_max, components, starts)
+        return CoorbitalSurrogate(params, settings, t, masks, ℓmax, components, starts)
     end
 end
 

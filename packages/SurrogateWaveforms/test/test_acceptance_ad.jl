@@ -95,7 +95,7 @@ end
                             p[1],
                             p[2] .* base,
                             p[3] .* base;
-                            ell_max = 3,
+                            ℓmax = 3,
                         )
                         sum(abs2, h) + sum(real, h[:, 5])
                     end,
@@ -129,7 +129,7 @@ end
                         p[1],
                         (p[2], p[3], p[4]),
                         (p[5], p[6], p[7]);
-                        ell_max = 3,
+                        ℓmax = 3,
                         t_ref = -100.0,
                         times = range(-1000.0, 90.0; length = 40),
                     )
@@ -155,7 +155,7 @@ end
             end
 
             @testset "SI strain with fref and dt" begin
-                gen = G.PrecessingGenerator(sur; ell_max = 3, fref = 25.0)
+                gen = G.PrecessingGenerator(sur; ℓmax = 3, fref = 25.0)
                 check_gradients(
                     p -> begin
                         params = (

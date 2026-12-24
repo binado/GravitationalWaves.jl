@@ -54,7 +54,7 @@ end
         @test p.spin_1 === (0.0, 0.0, 0.4)
         @test p.spin_2 === (0.0, 0.0, -0.3)
         @test p.inclination == ALIGNED.theta_jn
-        @test p.phi_ref == ALIGNED.phase
+        @test p.ϕref == ALIGNED.phase
         # Magnitudes and tilts of 0 or π describe the same spins.
         spins = PrecessingSpins(0.4, 0.3, 0.0, π, 0.7, 1.1)
         source = CBCParameters(CBCParameters(ALIGNED); spins)

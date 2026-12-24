@@ -244,7 +244,7 @@ instead of `f_ref` and `f_low`. The dimensionless kernels keep the short names, 
 per total mass.
 
 `SurrogatePyCallWaveforms.load_generator(path; model = :NRSur7dq4, f_ref)` is now
-`PyCallGenerator("NRSur7dq4"; path, fref)`. Its `ell_max` defaults to the largest of
+`PyCallGenerator("NRSur7dq4"; path, fref)`. Its `ℓmax` defaults to the largest of
 the model, which is 5 instead of 4 for `NRSur7dq4v2`.
 
 ### From Cartesian surrogate tuples

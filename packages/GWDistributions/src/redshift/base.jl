@@ -71,7 +71,7 @@ the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
 `params` is a `NamedTuple` holding the cosmology keys of Hubble (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus the rate model parameters. The
-modified-propagation keys `xi_0` and `xi_n` are used by [`distance_ratio`](@ref) when
+modified-propagation keys `Ξ₀` and `Ξₙ` are used by [`distance_ratio`](@ref) when
 present. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
 inverse-time dimensions; every result is a plain number either way.
 
@@ -101,6 +101,9 @@ function RedshiftDistribution(
     maximum_redshift::Real = 10.0,
     n_grid::Integer = 1000,
 )
+    # Ignoring the former keys would silently give the propagation of general relativity.
+    (haskey(params, :xi_0) || haskey(params, :xi_n)) &&
+        throw(ArgumentError("`xi_0` and `xi_n` were renamed; use `Ξ₀` and `Ξₙ`"))
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
@@ -158,7 +161,7 @@ total_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEA
 """
     distance_ratio(d, z)
 
-GW-to-EM luminosity-distance ratio `Ξ(z)`: from `xi_0` and `xi_n` when `params` has them,
+GW-to-EM luminosity-distance ratio `Ξ(z)`: from `Ξ₀` and `Ξₙ` when `params` has them,
 else 1. The GW luminosity distance is this times Hubble's electromagnetic one,
 
     Hubble.luminosity_distance(Hubble.cosmology(d.params), z) * distance_ratio(d, z)
@@ -166,8 +169,8 @@ else 1. The GW luminosity distance is this times Hubble's electromagnetic one,
 which is in Mpc, and carries units when `H₀` does.
 """
 function distance_ratio(d::RedshiftDistribution, z::Real)
-    if haskey(d.params, :xi_0)
-        return exp(_log_gw_em_ratio(z, d.params.xi_0, d.params.xi_n))
+    if haskey(d.params, :Ξ₀)
+        return exp(_log_gw_em_ratio(z, d.params.Ξ₀, d.params.Ξₙ))
     end
     return one(float(z))
 end

@@ -21,16 +21,16 @@ using TestItems
     # Dimensional fields and the remaining keywords of each mass law.
     const _MDQ_PRIMARY = (
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 4.0,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 4.0,
         m_high = 120.0,
     )
-    const _MDQ_PRIMARY_SHAPE = (α1 = 1.5, α2 = 4.0, λ0 = 0.55, λ1 = 0.25)
-    const _MDQ_PAIR = merge(_MDQ_PRIMARY, (m2_low = 4.0, δm2 = 3.0))
+    const _MDQ_PRIMARY_SHAPE = (α₁ = 1.5, α₂ = 4.0, λ₀ = 0.55, λ₁ = 0.25)
+    const _MDQ_PAIR = merge(_MDQ_PRIMARY, (m₂_low = 4.0, δm₂ = 3.0))
     const _MDQ_PAIR_SHAPE = merge(_MDQ_PRIMARY_SHAPE, (; βq = 1.2))
 
     _mdq_primary(fields) = DefaultBBHPrimaryMass(; _MDQ_PRIMARY_SHAPE..., fields...)
@@ -178,19 +178,19 @@ end
     Common,
     Setup_mass_delay_quantities,
 ] begin
-    for (m1_low, m2_low) in (
+    for (m₁_low, m₂_low) in (
             (3us"Constants.M_sun", 3.0),
             (3.0, 3us"Constants.M_sun"),
             (RealQuantity(3us"Constants.M_sun"), 3.0),
             (3.0, RealQuantity(3us"Constants.M_sun")),
         )
-        d = _mdq_pair(merge(_MDQ_PAIR, (; m1_low, m2_low)))
-        @test d.primary.m1_low === 3.0
-        @test d.m2_low === 3.0
+        d = _mdq_pair(merge(_MDQ_PAIR, (; m₁_low, m₂_low)))
+        @test d.primary.m₁_low === 3.0
+        @test d.m₂_low === 3.0
     end
     @test_throws ArgumentError _mdq_pair(merge(
         _MDQ_PAIR,
-        (m1_low = 3us"Constants.M_sun", m2_low = 3.1),
+        (m₁_low = 3us"Constants.M_sun", m₂_low = 3.1),
     ))
 end
 

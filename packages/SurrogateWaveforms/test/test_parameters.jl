@@ -44,7 +44,7 @@ end
         @test p.spin_1 === (0.0, 0.0, 0.4)
         @test p.spin_2 === (0.0, 0.0, -0.3)
         @test p.inclination == ALIGNED.theta_jn
-        @test p.phi_ref == ALIGNED.phase
+        @test p.ϕref == ALIGNED.phase
         # Magnitudes and tilts of 0 or π describe the same spins.
         spins = PrecessingSpins(0.4, 0.3, 0.0, π, 0.7, 1.1)
         source = CBCParameters(CBCParameters(ALIGNED); spins)
@@ -196,20 +196,14 @@ end
 @testitem "named constructors" setup = [Common, CartesianReference, Setup_parameters] begin
     using AbstractWaveforms: approximant, fmin, fref
     models = ((:NRSur7dq4, NRSur7dq4, 4), (:NRSur7dq4v2, NRSur7dq4v2, 5))
-    @testset "$name" for (name, constructor, ell_max) in models
+    @testset "$name" for (name, constructor, ℓmax) in models
         g = constructor(; fref = 25.0)
         @test g isa constructor
         @test approximant(g) == String(name)
-        @test (g.ell_max, g.fref, g.fmin, g.extrapolate) == (ell_max, 25.0, 0.0, false)
+        @test (g.ℓmax, g.fref, g.fmin, g.extrapolate) == (ℓmax, 25.0, 0.0, false)
         path = SurrogateWaveforms.data_path(name)
-        custom = constructor(;
-            path,
-            fref = 30.0,
-            fmin = 28.0,
-            ell_max = 2,
-            extrapolate = true,
-        )
-        @test (custom.ell_max, custom.extrapolate) == (2, true)
+        custom = constructor(; path, fref = 30.0, fmin = 28.0, ℓmax = 2, extrapolate = true)
+        @test (custom.ℓmax, custom.extrapolate) == (2, true)
         @test (fref(custom), fmin(custom)) == (30.0, 28.0)
         shared = SurrogateWaveforms.PrecessingGenerator(
             SurrogateWaveforms.PrecessingSurrogate(name);

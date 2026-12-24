@@ -5,7 +5,7 @@ using Random
     PowerLawDelay(α, low, high)
 
 Delay-time distribution `p(τ) ∝ τ^α` on `[low, high]` (`low > 0`). `α` is the exponent itself,
-unlike the mass slopes `α1` and `α2` of [`DefaultBBHPrimaryMass`](@ref), which enter as
+unlike the mass slopes `α₁` and `α₂` of [`DefaultBBHPrimaryMass`](@ref), which enter as
 `m^(-α)`. `logpdf`, `cdf`, `quantile` and their derivatives in `α` stay finite and smooth
 through the canonical `α = -1`.
 

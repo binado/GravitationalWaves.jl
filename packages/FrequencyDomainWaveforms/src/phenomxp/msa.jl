@@ -36,8 +36,8 @@ end
 # means, and the recursion ends early once `a` and `b` agree to 1e-15.
 function xp_amplitude(u, a, b, n)
     (n == 0 || abs(a - b) < 1.0e-15) && return a * u
-    φ = xp_amplitude(2u, (a + b) / 2, sqrt(a * b), n - 1)
-    return (φ + asin(clamp((a - b) / (a + b) * sin(φ), -1, 1))) / 2
+    ϕ = xp_amplitude(2u, (a + b) / 2, sqrt(a * b), n - 1)
+    return (ϕ + asin(clamp((a - b) / (a + b) * sin(ϕ), -1, 1))) / 2
 end
 
 # Reproduces LAL's conversion of the masses to SI and back, so that the floating-point rounding

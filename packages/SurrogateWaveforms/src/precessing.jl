@@ -11,7 +11,7 @@ struct PrecessingSurrogate{P}
 end
 
 "Largest `ell` of the model."
-ell_max(s::PrecessingSurrogate) = s.coorbital.ell_max
+ℓmax(s::PrecessingSurrogate) = s.coorbital.ℓmax
 
 """
     PrecessingSurrogate(model::Symbol; download = true) -> PrecessingSurrogate
@@ -47,20 +47,20 @@ end
 
 # Rotate the coorbital-frame modes `h` (n_times × n_modes) into the inertial frame:
 # h_inertial[ell, m′] = Σ_m D^ell_{m′ m}(R) h[ell, m] with the rotor R of each time.
-function rotate_modes(h::AbstractMatrix, quat, ell_max::Integer)
+function rotate_modes(h::AbstractMatrix, quat, ℓmax::Integer)
     out = zeros(promote_type(eltype(h), eltype(quat)), size(h))
-    return rotate_into!(out, h, quat, ell_max)
+    return rotate_into!(out, h, quat, ℓmax)
 end
 
 # Same, but reuses `h` for the result when its element type can hold it (otherwise it allocates), so
 # `h` must not be used afterwards. Use the returned array.
-function rotate_modes!(h::AbstractMatrix, quat, ell_max::Integer)
+function rotate_modes!(h::AbstractMatrix, quat, ℓmax::Integer)
     promote_type(eltype(h), eltype(quat)) === eltype(h) || return rotate_modes(
         h,
         quat,
-        ell_max,
+        ℓmax,
     )
-    return rotate_into!(h, h, quat, ell_max)
+    return rotate_into!(h, h, quat, ℓmax)
 end
 
 # Couple spin (n-1)/2 to spin 1/2, whose matrix is [a conj(b); -b conj(a)].
@@ -90,9 +90,9 @@ function advance_wigner!(D, prev, n, a, b)
     return nothing
 end
 
-function rotate_into!(out, h, quat, ell_max::Integer)
-    2 <= ell_max <= 5 || throw(ArgumentError("ell_max must be in 2:5"))
-    width = 2ell_max + 1
+function rotate_into!(out, h, quat, ℓmax::Integer)
+    2 <= ℓmax <= 5 || throw(ArgumentError("ℓmax must be in 2:5"))
+    width = 2ℓmax + 1
     D = Matrix{complex(eltype(quat))}(undef, width, width)
     half = similar(D)
     block = Vector{eltype(out)}(undef, width)
@@ -100,7 +100,7 @@ function rotate_into!(out, h, quat, ell_max::Integer)
         a = complex(quat[k, 1], quat[k, 4])
         b = complex(quat[k, 3], quat[k, 2])
         D[1, 1] = one(a)
-        for l in 1:ell_max
+        for l in 1:ℓmax
             advance_wigner!(half, D, 2l - 1, a, b)
             advance_wigner!(D, half, 2l, a, b)
             l == 1 && continue
@@ -128,7 +128,7 @@ Inertial-frame waveform modes `h_{ℓm}(t)` of the precessing surrogate in dimen
 (`G = c = M = 1`, `M` the total mass). `chiA0`, `chiB0` are the spin 3-vectors of the heavier and
 lighter black hole at the reference epoch in the LAL source frame (`z` along the orbital angular
 momentum, `x` from the lighter to the heavier hole). `modes` is complex `(n_times, n_modes)` with
-columns `(2, -2), …, (2, 2), (3, -3), …` up to `ell_max`.
+columns `(2, -2), …, (2, 2), (3, -3), …` up to `ℓmax`.
 
 The reference epoch is set either by `t_ref` (preferred when differentiating) or by the
 reference orbital frequency `f_ref` (in cycles/M, the orbital frequency `ω = π f_ref`), see
@@ -144,7 +144,7 @@ function inertial_modes(
     q,
     chiA0,
     chiB0;
-    ell_max::Integer = SurrogateWaveforms.ell_max(s),
+    ℓmax::Integer = SurrogateWaveforms.ℓmax(s),
     f_ref = nothing,
     f_low = nothing,
     t_ref = nothing,
@@ -153,8 +153,8 @@ function inertial_modes(
     init_orbphase = 0.0,
     init_quat = (1.0, 0.0, 0.0, 0.0),
 )
-    2 <= ell_max <= SurrogateWaveforms.ell_max(s) ||
-        throw(ArgumentError("ell_max must be in 2:$(SurrogateWaveforms.ell_max(s))"))
+    2 <= ℓmax <= SurrogateWaveforms.ℓmax(s) ||
+        throw(ArgumentError("ℓmax must be in 2:$(SurrogateWaveforms.ℓmax(s))"))
     (dt === nothing || times === nothing) ||
         throw(ArgumentError("specify at most one of dt and times"))
     use_f_ref = f_ref !== nothing && f_ref != 0
@@ -226,8 +226,8 @@ function inertial_modes(
         qfull[k, 1], qfull[k, 2], qfull[k, 3], qfull[k, 4] = qq
     end
 
-    h_coorb = coorbital_modes(coorb, q, chiA_coorb, chiB_coorb; ell_max)
-    h = rotate_modes!(h_coorb, qfull, ell_max)
+    h_coorb = coorbital_modes(coorb, q, chiA_coorb, chiB_coorb; ℓmax)
+    h = rotate_modes!(h_coorb, qfull, ℓmax)
 
     if dt === nothing && times === nothing
         keep = t_low === nothing ? (1:n) : findall(>=(t_low), t_coorb)
@@ -254,15 +254,15 @@ end
 sylm_m2(l::Integer, m::Integer, θ, ϕ) = AbstractWaveforms.sylm_m2(l, m, θ, ϕ)
 
 """
-    mode_sum(modes, ell_max, inclination, phi_ref) -> Vector
+    mode_sum(modes, ℓmax, inclination, ϕref) -> Vector
 
 Complex strain `h = h₊ - i h×` from the mode matrix of [`inertial_modes`](@ref), evaluated on the
-sky of the reference frame at polar angle `inclination` and azimuth `π/2 - phi_ref` (the LAL
+sky of the reference frame at polar angle `inclination` and azimuth `π/2 - ϕref` (the LAL
 convention).
 """
-function mode_sum(modes::AbstractMatrix, ell_max::Integer, inclination, phi_ref)
-    labels = Tuple((l, m) for l in 2:ell_max for m in (-l):l)
-    phi = oftype(float(phi_ref), π) / 2 - phi_ref
+function mode_sum(modes::AbstractMatrix, ℓmax::Integer, inclination, ϕref)
+    labels = Tuple((l, m) for l in 2:ℓmax for m in (-l):l)
+    phi = oftype(float(ϕref), π) / 2 - ϕref
     return AbstractWaveforms.mode_sum(modes, labels, inclination, phi)
 end
 
@@ -272,7 +272,7 @@ const SPEED_OF_LIGHT = 299792458.0
 const PARSEC = 3.085677581491367e+16
 
 """
-    PrecessingGenerator(surrogate; fref, fmin = 0, ell_max,
+    PrecessingGenerator(surrogate; fref, fmin = 0, ℓmax,
                         extrapolate = false)
 
 Time-domain waveform generator around a [`PrecessingSurrogate`](@ref): the settings that are
@@ -289,7 +289,7 @@ magnitude up to 1, where the model is less accurate.
 struct PrecessingGenerator{S <: PrecessingSurrogate} <:
     HigherModesWaveformGenerator{TimeDomain}
     surrogate::S
-    ell_max::Int
+    ℓmax::Int
     fref::Float64
     fmin::Float64
     extrapolate::Bool
@@ -297,17 +297,17 @@ end
 
 function PrecessingGenerator(
     surrogate::PrecessingSurrogate;
-    ell_max::Integer = SurrogateWaveforms.ell_max(surrogate),
+    ℓmax::Integer = SurrogateWaveforms.ℓmax(surrogate),
     fref::Real,
     fmin::Real = 0.0,
     extrapolate::Bool = false,
 )
-    2 <= ell_max <= SurrogateWaveforms.ell_max(surrogate) ||
-        throw(ArgumentError("ell_max out of range"))
+    2 <= ℓmax <= SurrogateWaveforms.ℓmax(surrogate) ||
+        throw(ArgumentError("ℓmax out of range"))
     fref >= fmin >= 0 || throw(ArgumentError("need fref >= fmin >= 0"))
     return PrecessingGenerator(
         surrogate,
-        Int(ell_max),
+        Int(ℓmax),
         Float64(fref),
         Float64(fmin),
         extrapolate,
@@ -319,9 +319,9 @@ const NRSur7dq4v2 = PrecessingGenerator{PrecessingSurrogate{NRSur7dq4v2Params}}
 
 """
     NRSur7dq4(; path = data_path(:NRSur7dq4), fref, fmin = 0,
-              ell_max = 4, extrapolate = false)
+              ℓmax = 4, extrapolate = false)
     NRSur7dq4v2(; path = data_path(:NRSur7dq4v2), fref, fmin = 0,
-                ell_max = 5, extrapolate = false)
+                ℓmax = 5, extrapolate = false)
 
 Waveform generator of the named model; the settings are those of [`PrecessingGenerator`](@ref).
 
@@ -347,7 +347,7 @@ end
 function read_model(model::Symbol, path)
     info = MODEL_FILES[model]
     surrogate = PrecessingSurrogate(path, info.params)
-    ell_max(surrogate) == info.ell_max ||
+    ℓmax(surrogate) == info.ℓmax ||
         throw(ArgumentError("$path does not contain the data of $model"))
     return surrogate
 end
@@ -399,13 +399,13 @@ function physical_modes(values, g; dt = nothing, times = nothing)
         values.mass_ratio,
         values.spin_1,
         values.spin_2;
-        ell_max = g.ell_max,
+        ℓmax = g.ℓmax,
         f_ref = g.fref * t_scale,
         f_low = g.fmin * t_scale,
         dt = dt === nothing ? nothing : dt / t_scale,
         times = times === nothing ? nothing : times ./ t_scale,
     )
-    mode_indices = Tuple((l, m) for l in 2:g.ell_max for m in (-l):l)
+    mode_indices = Tuple((l, m) for l in 2:g.ℓmax for m in (-l):l)
     # inertial_modes returns a fresh owned matrix; scale it without another mode-sized buffer.
     r.modes .*= amp_scale
     return (; t = r.t .* t_scale, mode_indices, modes = r.modes)

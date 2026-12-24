@@ -185,7 +185,7 @@ function xhm_sample(k, f, mode, Y)
         z = complex(zero(f))
         return z, z
     end
-    φ = xhm_phase(f, phase, wf, p) + m / 2 * k.model.phiref
-    h = xhm_amp(f, amp) * cis(φ)
+    ϕ = xhm_phase(f, phase, wf, p) + m / 2 * k.model.phiref
+    h = xhm_amp(f, amp) * cis(ϕ)
     return xp_twist(Y, m, xp_angles(k.prec, f, m), h)
 end

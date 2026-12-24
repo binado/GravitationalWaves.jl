@@ -37,7 +37,7 @@ end
         @testset "$model" begin
             ref = npzread(fixture)
             sur = SurrogateWaveforms.PrecessingSurrogate(model)
-            @test SurrogateWaveforms.ell_max(sur) == (model === :NRSur7dq4 ? 4 : 5)
+            @test SurrogateWaveforms.ℓmax(sur) == (model === :NRSur7dq4 ? 4 : 5)
 
             @testset "spin-weighted harmonics" begin
                 for (i, (th, ph)) in enumerate(zip(ref["sylm_thetas"], ref["sylm_phis"]))
@@ -58,7 +58,7 @@ end
                     ref["case$(i)_q"],
                     ref["case$(i)_chiA0"],
                     ref["case$(i)_chiB0"];
-                    ell_max = ref["case$(i)_ell_max"],
+                    ℓmax = ref["case$(i)_ell_max"],
                     f_ref = ref["case$(i)_f_ref"],
                     f_low = ref["case$(i)_f_low"],
                     dt = isnan(dt) ? nothing : dt,
@@ -162,7 +162,7 @@ end
                     ),
                 )
                 @test modes_si.mode_indices ==
-                    Tuple((l, m) for l in 2:gen.ell_max for m in (-l):l)
+                    Tuple((l, m) for l in 2:gen.ℓmax for m in (-l):l)
                 test_modes_td_contract(
                     gen;
                     params,
@@ -199,7 +199,7 @@ end
                     2.0,
                     a,
                     b;
-                    ell_max = 2,
+                    ℓmax = 2,
                     t_ref = -100.0,
                     dt = 7.0,
                 )
@@ -213,7 +213,7 @@ end
                     2.0,
                     a,
                     b;
-                    ell_max = 2,
+                    ℓmax = 2,
                     t_ref = -100.0,
                     times = by_dt.t,
                 )
@@ -227,7 +227,7 @@ end
                     2.0,
                     a,
                     a;
-                    ell_max = 1,
+                    ℓmax = 1,
                 )
                 @test_throws ArgumentError SurrogateWaveforms.inertial_modes(
                     sur,
@@ -268,7 +268,7 @@ end
 
             @testset "ForwardDiff strain gradients" begin
                 fdm = central_fdm(5, 1)
-                gen = SurrogateWaveforms.PrecessingGenerator(sur; ell_max = 3, fref = 25.0)
+                gen = SurrogateWaveforms.PrecessingGenerator(sur; ℓmax = 3, fref = 25.0)
                 function objective(p)
                     params = (
                         total_mass = p[1],

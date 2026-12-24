@@ -75,7 +75,7 @@ end
 
 @testitem "mismatch" setup = [Common] begin
     W = flat_whitening(F; fmin = 20.0)
-    h(τ, φ) = hcat([shifted(f, τ, φ) for f in F], [0.5 * shifted(f, τ, φ) for f in F])
+    h(τ, ϕ) = hcat([shifted(f, τ, ϕ) for f in F], [0.5 * shifted(f, τ, ϕ) for f in F])
     a = h(0.0, 0.0)
     @test mismatch(a, a, W, F; maximize = :none) < 1.0e-12
     @test mismatch(a, 3 .* a, W, F; maximize = :none) < 1.0e-12
@@ -111,7 +111,7 @@ end
 @testitem "detector whitening" setup = [Common] begin
     using GWNoise
 
-    h(τ, φ) = hcat([shifted(f, τ, φ) for f in F], [0.5 * shifted(f, τ, φ) for f in F])
+    h(τ, ϕ) = hcat([shifted(f, τ, ϕ) for f in F], [0.5 * shifted(f, τ, ϕ) for f in F])
     a = h(0.0, 0.0)
     Wflat = flat_whitening(F; fmin = 20.0)
     for (detector, curve_name) in ((:L1, :AplusDesign), (:S1, :ET_COBA_15km))

@@ -67,7 +67,7 @@ function waveform_parameters(g::PyCallGenerator, source::CBCParameters)
         total_mass = source.mass_1 + source.mass_2,
         mass_ratio,
         source.luminosity_distance,
-        phi_ref = source.phase,
+        ϕref = source.phase,
         reference_frame(source.spins, source, g.fref)...,
     )
     return PreparedParameters(g, values)
@@ -96,6 +96,6 @@ function reference_frame(spins::PrecessingSpins, source, f_ref)
 end
 
 function mode_angles(params, g::PyCallGenerator)
-    (; inclination, phi_ref) = waveform_parameters(g, params).values
-    return (inclination, oftype(float(phi_ref), π) / 2 - phi_ref)
+    (; inclination, ϕref) = waveform_parameters(g, params).values
+    return (inclination, oftype(float(ϕref), π) / 2 - ϕref)
 end

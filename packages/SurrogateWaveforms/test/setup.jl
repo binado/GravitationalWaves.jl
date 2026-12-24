@@ -70,7 +70,7 @@ end
             c.mass_ratio,
             c.spin_1,
             c.spin_2;
-            ell_max = g.ell_max,
+            ℓmax = g.ℓmax,
             f_ref = g.fref * seconds,
             f_low = g.fmin * seconds,
             dt = dt / seconds,

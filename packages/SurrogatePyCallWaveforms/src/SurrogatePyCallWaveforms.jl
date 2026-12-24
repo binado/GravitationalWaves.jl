@@ -32,19 +32,19 @@ const PARSEC = 3.085677581491367e16
 struct PyCallGenerator{P} <: HigherModesWaveformGenerator{TimeDomain}
     model::P
     name::String
-    ell_max::Int
+    ℓmax::Int
     fref::Float64
     fmin::Float64
     extrapolate::Bool
 end
 
 """
-    PyCallGenerator(approximant; path, fref, fmin = 0, ell_max,
+    PyCallGenerator(approximant; path, fref, fmin = 0, ℓmax,
                     extrapolate = false)
 
 Load the upstream `gwsurrogate` model `approximant` ("NRSur7dq4" or "NRSur7dq4v2", or a `Symbol`)
 from the existing HDF5 file `path`. `SurrogateWaveforms.data_path` gives the file that the Julia
-package has cached. `ell_max` defaults to the largest of the model.
+package has cached. `ℓmax` defaults to the largest of the model.
 
 Binaries beyond the trained range (`mass_1 / mass_2 ≤ 4`, spin magnitudes up to 0.8) throw an
 `ArgumentError`, unless `extrapolate = true` allows `mass_1 / mass_2 ≤ 6` and any spin magnitude up
@@ -53,7 +53,7 @@ to 1. Upstream still warns when it extrapolates.
 function PyCallGenerator(
     approximant::Union{Symbol, AbstractString};
     path::AbstractString,
-    ell_max::Union{Nothing, Integer} = nothing,
+    ℓmax::Union{Nothing, Integer} = nothing,
     fref::Real,
     fmin::Real = 0.0,
     extrapolate::Bool = false,
@@ -62,8 +62,8 @@ function PyCallGenerator(
     name in ("NRSur7dq4", "NRSur7dq4v2") ||
         throw(ArgumentError("unsupported approximant $name"))
     largest = name == "NRSur7dq4" ? 4 : 5
-    ell = something(ell_max, largest)
-    2 <= ell <= largest || throw(ArgumentError("ell_max out of range"))
+    ell = something(ℓmax, largest)
+    2 <= ell <= largest || throw(ArgumentError("ℓmax out of range"))
     fref >= fmin >= 0 || throw(ArgumentError("need fref >= fmin >= 0"))
     top = pyimport("gwsurrogate.surrogate")
     return PyCallGenerator(
@@ -109,7 +109,7 @@ function upstream_modes(values, g; dt = nothing, times = nothing)
     kw = Dict{Symbol, Any}(
         :f_low => g.fmin * tscale,
         :f_ref => g.fref * tscale,
-        :ellMax => g.ell_max,
+        :ellMax => g.ℓmax,
         :precessing_opts => opts,
     )
     dt === nothing || (kw[:dt] = dt / tscale)
@@ -118,7 +118,7 @@ function upstream_modes(values, g; dt = nothing, times = nothing)
     result = pycall(g.model, PyAny, values.mass_ratio, spin_1, spin_2; kw...)
     t = Vector{Float64}(result[1]) .* tscale
     hdict = result[2]
-    labels = Tuple((l, m) for l in 2:g.ell_max for m in -l:l)
+    labels = Tuple((l, m) for l in 2:g.ℓmax for m in -l:l)
     modes = Matrix{ComplexF64}(undef, length(t), length(labels))
     for (j, label) in enumerate(labels)
         modes[:, j] .= Vector{ComplexF64}(hdict[label]) .* ascale

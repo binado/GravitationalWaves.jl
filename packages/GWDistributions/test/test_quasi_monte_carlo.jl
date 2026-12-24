@@ -199,20 +199,20 @@ end
 
     # Laws without a transform or a quantile fail by dispatch.
     bbh = DefaultBBHMassPair(;
-        α1 = 1.5,
-        α2 = 4.0,
+        α₁ = 1.5,
+        α₂ = 4.0,
         m_break = 35.0,
-        μ1 = 10.0,
-        σ1 = 2.0,
-        μ2 = 35.0,
-        σ2 = 6.0,
-        m1_low = 5.0,
-        δm1 = 4.0,
-        λ0 = 0.55,
-        λ1 = 0.25,
+        μ₁ = 10.0,
+        σ₁ = 2.0,
+        μ₂ = 35.0,
+        σ₂ = 6.0,
+        m₁_low = 5.0,
+        δm₁ = 4.0,
+        λ₀ = 0.55,
+        λ₁ = 0.25,
         βq = 1.2,
-        m2_low = 4.0,
-        δm2 = 3.0,
+        m₂_low = 4.0,
+        δm₂ = 3.0,
     )
     @test_throws MethodError unit_transform(bbh, U)
     @test_throws MethodError unit_transform(AlignedSpinChiSimple(), U[1:1, :])

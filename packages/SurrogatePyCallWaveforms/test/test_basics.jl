@@ -21,7 +21,7 @@ using TestItems
         g = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
+            ℓmax = 4,
             fref = 25.0,
         )
     end
@@ -53,7 +53,7 @@ end
         other = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
+            ℓmax = 4,
             fref = 30.0,
         )
         aligned = bilby_parameters(
@@ -79,7 +79,7 @@ end
         g_half = PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 4,
+            ℓmax = 4,
             fref = 12.5,
         )
         scaled = spherical_modes(2 .* times, heavier, g_half)
@@ -112,7 +112,7 @@ end
         @test_throws ArgumentError PyCallGenerator(
             "NRSur7dq4";
             path = data_path(:NRSur7dq4),
-            ell_max = 9,
+            ℓmax = 9,
             fref = 25.0,
         )
         @test_throws ArgumentError PyCallGenerator(

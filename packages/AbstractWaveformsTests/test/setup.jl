@@ -42,7 +42,7 @@ using TestItems
 
     # Smooth band-limited spectrum and its exact time/phase-shifted copies.
     spectrum(f) = exp(-((f - 100.0) / 30.0)^2 / 2) * cis(0.01 * f)
-    shifted(f, τ, φ) = spectrum(f) * cis(-2π * f * τ + φ)
+    shifted(f, τ, ϕ) = spectrum(f) * cis(-2π * f * τ + ϕ)
 
     struct Shifted <: AbstractWaveformGenerator{FrequencyDomain}
         time::Float64

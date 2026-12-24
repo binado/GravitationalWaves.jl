@@ -35,8 +35,8 @@ logpdf(d, 0.5)           # detector-frame log density at z = 0.5
 rand(d, 10)              # 10 redshift samples
 total_merger_rate(d)     # mergers per second
 
-# Modified GW propagation (reads Ξ₀, Ξₙ from params)
-Hubble.luminosity_distance(Hubble.cosmology(params), 0.5) * distance_ratio(d, 0.5)
+# Luminosity distance in Mpc
+Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
 
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
 delayed = TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))

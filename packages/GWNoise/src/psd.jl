@@ -9,8 +9,9 @@ A callable one-sided strain PSD interpolator, with frequencies in Hz and densiti
 in strain²/Hz. Call `curve(f; outside = :error)` to evaluate the PSD at frequency `f`
 or broadcast `curve.(frequencies; outside = :error)` over a grid; the curve broadcasts
 as a scalar. Frequencies outside the table throw `DomainError` by default; pass
-`outside = :zero` to mark inactive bins for whitening, or `outside = :inf` for zero
-inverse-variance weight.
+`outside = :zero` to mark inactive bins for [`whitening_factor`](@ref) and
+[`GaussianNoise`](@ref), which reject non-finite values, or `outside = :inf` for zero
+weight when computing `1 ./ S` directly.
 
 Use `kind = :asd` for strain/√Hz input; it is squared before interpolation.
 `:linear` interpolates PSD against frequency; `:loglog` interpolates log PSD

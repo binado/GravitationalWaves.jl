@@ -57,7 +57,8 @@ in Hz (accessible via `step(noise)`). `S` is a real `(nf,)` vector for one chann
 `(nf, nc)` matrix for independent channels, or a Hermitian `(nc, nc, nf)` array for
 correlated channels. Alternatively pass a callable PSD (such as an [`InterpolatedPSD`](@ref))
 or a non-empty tuple of callable PSDs together with a uniform frequency range `f`.
-Zeros mark inactive bins (including DC and Nyquist on full `rfft` grids).
+`S` may cover only the analysis band. Zeros mark inactive bins; on a full even-length `rfft`
+grid, set DC and Nyquist to zero before synthesizing real time-domain noise.
 
 Combine independent noise models with matching bin counts and frequency spacing using
 `hcat(noise1, noise2, ...)` (without recomputing square roots or Cholesky factors).

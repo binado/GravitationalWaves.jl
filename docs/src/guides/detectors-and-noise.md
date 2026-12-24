@@ -45,22 +45,21 @@ detector_tensor(custom)
 
 ## Noise curves and Gaussian sampling
 
-`GWNoise` loads one-sided PSD/ASD tables on plain arrays and draws stationary Gaussian noise
-satisfying `E[n n†] = S / (2Δf)`:
+`GWNoise` loads one-sided PSD/ASD tables as callable `InterpolatedPSD` objects on plain
+arrays and draws stationary Gaussian noise satisfying `E[n n†] = S / (2Δf)`:
 
 ```@example detectors
 using Random
 
-curve = TabulatedPSD(sensitivities.H1)
-f = range(0.0; step = 0.25, length = 2049)
-S = band_psd(curve, f; fmin = 20.0, fmax = 512.0)
+curve = InterpolatedPSD(sensitivities.H1)
+f = 20.0:0.25:512.0
+S = curve.(f)
 noise = GaussianNoise(S, step(f))
 W = whitening_factor(noise)
 n = rand(Xoshiro(42), noise)
 (; available = length(available_psds()), noise_len = length(n), W_len = length(W))
 ```
 
-Inactive bins are marked with zeros on full-length grids. `band_psd` zeroes DC and the last
-bin (assuming an even-length transform). `whitening_factor` computes `W = L⁻¹` with
-`L L† = S` on active bins and throws `ArgumentError` for non-finite, non-Hermitian, or
-non-positive-definite blocks.
+Control the frequency band directly with `f` (or zero inactive, DC, and Nyquist bins on a
+full `rfft` grid). `whitening_factor` computes `W = L⁻¹` with `L L† = S` on active bins and
+throws `ArgumentError` for non-finite, non-Hermitian, or non-positive-definite blocks.

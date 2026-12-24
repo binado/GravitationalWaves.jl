@@ -116,12 +116,12 @@ end
     Wflat = flat_whitening(F; fmin = 20.0)
     for (detector, curve_name) in ((:L1, :AplusDesign), (:S1, :ET_COBA_15km))
         W = detector_whitening(F, detector)
-        curve = TabulatedPSD(curve_name; interpolation = :loglog)
+        curve = InterpolatedPSD(curve_name; interpolation = :loglog)
         @test size(W) == (length(F), 2)
         @test all(iszero, W[firstindex(W, 1), :]) && all(iszero, W[lastindex(W, 1), :])
         for f in (20.0, 100.0, 300.0)
             i = argmin(abs.(collect(F) .- f))
-            @test W[i, 1] ≈ inv(sqrt(psd(F[i], curve)))
+            @test W[i, 1] ≈ inv(sqrt(curve(F[i])))
             @test W[i, 1] == W[i, 2]
         end
         @test detector_whitening(F, curve) == W

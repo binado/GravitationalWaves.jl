@@ -6,8 +6,9 @@ variance against the target PSD, and transforms a realization to the time domain
 
 ## Comparing curves and sampling noise
 
-`band_psd` evaluates a `TabulatedPSD` on a uniform grid, zeroing DC, the Nyquist bin, and any
-bins outside `[fmin, fmax]`. `GaussianNoise` draws complex coefficients satisfying
+An `InterpolatedPSD` is callable (`curve(f)` or `curve.(f)`). On a full `rfft` grid starting
+at DC, zero DC, Nyquist, and any bins outside the analysis band before passing `S` to
+`GaussianNoise`, which draws complex coefficients satisfying
 $\mathbb{E}[|\tilde{n}(f)|^2] = S_n(f) / (2\Delta f)$ in the physical `dt * rfft` convention.
 
 ```@example noise_psd
@@ -27,8 +28,8 @@ ntimes = 4096
 df = 0.25
 f = range(0.0; step = df, length = ntimes ÷ 2 + 1)
 
-h1_curve = TabulatedPSD(sensitivities.H1)
-S = band_psd(h1_curve, f; fmin = 20.0, fmax = 512.0)
+h1_curve = InterpolatedPSD(sensitivities.H1)
+S = [20.0 <= x < last(f) ? h1_curve(x) : 0.0 for x in f]
 noise = GaussianNoise(S, df)
 
 n1 = rand(rng, noise)
@@ -77,7 +78,7 @@ ax_asd = Axis(
     title = "Bundled detector amplitude spectral densities",
 )
 for (label, name) in detector_curves
-    curve = TabulatedPSD(name)
+    curve = InterpolatedPSD(name)
     values = asd.(f_plot, curve; outside = :zero)
     mask = values .> 0
     lines!(ax_asd, f_plot[mask], values[mask]; linewidth = 2, label)

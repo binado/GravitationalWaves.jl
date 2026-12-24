@@ -12,8 +12,11 @@ project_strain(h) = 0.7 .* h[:, 1] .+ 0.3 .* h[:, 2]
 #
 # Returns the `(nf, 1)` whitening factor; the caller passes `step(f)` alongside it.
 function snr_whitening(f, name)
-    curve = TabulatedPSD(psd_path(name), ' '; interpolation = :loglog)
+    curve = InterpolatedPSD(psd_path(name), ' '; interpolation = :loglog)
     low = max(20.0, first(curve.frequencies))
     high = min(512.0, last(curve.frequencies), last(f))
-    return whitening_factor(reshape(band_psd(curve, f; fmin = low, fmax = high), :, 1))
+    S = [low <= x <= high ? Float64(curve(x)) : 0.0 for x in f]
+    S[1] = 0.0
+    S[end] = 0.0
+    return whitening_factor(reshape(S, :, 1))
 end

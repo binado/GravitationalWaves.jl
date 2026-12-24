@@ -24,7 +24,8 @@ using TestItems
     pol = parent(hphc(f, θ, g))
     h = project(pol, θ, detectors.H1; frequencies = f, start_time = t0)
 
-    S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
+    curve = InterpolatedPSD(sensitivities.H1)
+    S = [20.0 <= x < last(f) ? curve(x) : 0.0 for x in f]
     noise = GaussianNoise(S, step(f))
     metric = NoiseMetric(whitening_factor(noise), step(f))
     n = rand(Xoshiro(42), noise)

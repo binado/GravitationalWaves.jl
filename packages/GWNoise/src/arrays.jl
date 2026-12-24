@@ -1,42 +1,16 @@
-# Plain-array noise covariance: preparation, whitening factors and sampling.
+# Plain-array noise covariance: whitening factors and sampling.
 #
 # Conventions (shared with GWMatchedFiltering):
-# - Data are frequency-domain `(nf,)` or `(nf, nc)` complex arrays, one-sided from DC, in
-#   `rfft(x) * dt` units. For even original length the last bin is Nyquist.
+# - Data are frequency-domain `(nf,)` or `(nf, nc)` complex arrays in
+#   `rfft(x) * dt` units. On full even-length FFT grids, DC and Nyquist are real
+#   bins and should be zeroed by the caller when synthesizing real time-domain noise.
 # - `S` is the one-sided PSD in strain²/Hz: `(nf,)` real for a single channel,
 #   `(nf, nc)` real for independent channels, or `(nc, nc, nf)` Hermitian per bin.
-#   `S == 0` marks an inactive bin; all arrays have the full length `nf`.
-#   DC and Nyquist must be zero.
+#   `S == 0` marks an inactive bin.
 # - Coefficients satisfy `E[n n†] = S / (2Δf)`.
 # - `W` is the whitening factor `L⁻¹` with `L L† = S` per bin, zero wherever `S` is zero:
 #   real `1/√S` for independent channels, or `(nc, nc, nf)` lower triangular.
 # The inner product `⟨a, b⟩ = 4Δf Σₖ (W aₖ)† (W bₖ)` lives in GWMatchedFiltering.
-
-"""
-    band_psd(curve, f::AbstractRange; fmin = first(curve.frequencies), fmax = last(curve.frequencies))
-
-One-sided PSD of `curve` on the grid `f`, as a `Vector{Float64}` of the same length.
-The result is zero outside `[fmin, fmax]`, at DC and at the last bin, which is
-taken to be the Nyquist bin of an even-length transform. The band must lie within the
-coverage of `curve`.
-"""
-function band_psd(
-    curve::TabulatedPSD,
-    f::AbstractRange;
-    fmin::Real = first(curve.frequencies),
-    fmax::Real = last(curve.frequencies),
-)
-    first(curve.frequencies) <= fmin <= fmax <= last(curve.frequencies) ||
-        throw(ArgumentError(
-            "band [$fmin, $fmax] must lie within PSD coverage ($(first(curve.frequencies)), $(last(curve.frequencies)))",
-        ))
-    length(f) >= 2 && first(f) >= 0 ||
-        throw(ArgumentError("need at least two nonnegative frequencies"))
-    S = [fmin <= x <= fmax ? Float64(psd(x, curve)) : 0.0 for x in f]
-    S[1] = 0.0
-    S[end] = 0.0
-    return S
-end
 
 check_df(df::Real) = (isfinite(df) && df > 0) ||
     throw(ArgumentError("df must be finite and positive"))

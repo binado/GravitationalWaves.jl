@@ -25,8 +25,8 @@ Angles are radians, distances metres, and times GPS seconds. Arrival delay is `-
 ```julia
 using GWDetectors, GWNoise
 
-curve = TabulatedPSD(psd_path(sensitivities.H1), ' ')
-value = psd(100.0, curve)
+curve = InterpolatedPSD(sensitivities.H1)
+value = curve(100.0)
 ```
 
 ## Waveform projection

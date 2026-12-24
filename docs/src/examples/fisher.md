@@ -39,13 +39,13 @@ CairoMakie.activate!(type = "png") # hide
 )
 
 params = (:chirp_mass, :mass_ratio, :chi_1, :luminosity_distance, :geocent_time)
-f = 0.0:0.25:512.0
+f = 20.0:0.25:512.0
 start_time = 1126259460.0
 g = IMRPhenomXAS(; fmin = 20.0, fmax = 512.0)
 
 network = (detectors.H1, detectors.L1)
-S_h1 = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0, fmax = 512.0)
-S_l1 = band_psd(TabulatedPSD(sensitivities.L1), f; fmin = 20.0, fmax = 512.0)
+S_h1 = InterpolatedPSD(sensitivities.H1).(f)
+S_l1 = InterpolatedPSD(sensitivities.L1).(f)
 W = hcat(whitening_factor(S_h1), whitening_factor(S_l1))
 
 model = DetectorSignal(g, network, f; start_time)

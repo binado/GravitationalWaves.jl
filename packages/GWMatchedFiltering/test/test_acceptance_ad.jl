@@ -121,9 +121,9 @@ end
 @testitem "GWNoise effective PSD composition" tags = [:integration, :ad, :slow] setup = [
     Setup_acceptance_ad,
 ] begin
-    curve = TabulatedPSD([0.0, 128.0], [2.0, 2.0])
+    curve = InterpolatedPSD([0.0, 128.0], [2.0, 2.0])
     f = range(0.0; step = 1.0, length = 129)
-    S = reshape(band_psd(curve, f; fmin = 20.0), :, 1)
+    S = reshape([20.0 <= x < 128.0 ? curve(x) : 0.0 for x in f], :, 1)
     noise = GaussianNoise(S, step(f))
     W = whitening_factor(noise)
     @test isfinite(optimal_snr(rand(Xoshiro(1), noise), W, step(f)))

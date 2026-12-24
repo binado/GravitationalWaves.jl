@@ -1,12 +1,18 @@
 """
-    TabulatedPSD(frequencies, values; kind=:psd, interpolation=:linear)
-    TabulatedPSD(table::AbstractMatrix; kind=:psd, interpolation=:linear)
-    TabulatedPSD(path_or_io, delim::AbstractChar; kind=:psd, interpolation=:linear)
-    TabulatedPSD(name::Symbol; kind=:psd, interpolation=:linear)
-    TabulatedPSD(name::AbstractString; kind=:psd, interpolation=:linear)
+    InterpolatedPSD(frequencies, values; kind=:psd, interpolation=:linear)
+    InterpolatedPSD(table::AbstractMatrix; kind=:psd, interpolation=:linear)
+    InterpolatedPSD(path_or_io, delim::AbstractChar; kind=:psd, interpolation=:linear)
+    InterpolatedPSD(name::Symbol; kind=:psd, interpolation=:linear)
+    InterpolatedPSD(name::AbstractString; kind=:psd, interpolation=:linear)
 
-A one-sided strain PSD table, with frequencies in Hz and densities in strain²/Hz.
-Use `kind=:asd` for strain/√Hz input; it is squared before interpolation.
+A callable one-sided strain PSD interpolator, with frequencies in Hz and densities
+in strain²/Hz. Call `curve(f; outside = :error)` to evaluate the PSD at frequency `f`
+or broadcast `curve.(frequencies; outside = :error)` over a grid; the curve broadcasts
+as a scalar. Frequencies outside the table throw `DomainError` by default; pass
+`outside = :zero` to mark inactive bins for whitening, or `outside = :inf` for zero
+inverse-variance weight.
+
+Use `kind = :asd` for strain/√Hz input; it is squared before interpolation.
 `:linear` interpolates PSD against frequency; `:loglog` interpolates log PSD
 against log frequency and requires positive table entries. Inputs are copied
 to `Float64` vectors. The frequency table may be nonuniform.
@@ -16,12 +22,12 @@ File delimiters are passed directly to `DelimitedFiles.readdlm`; blank lines
 and `#` comments are supported. No delimiter, header or unit conversion is inferred.
 For a bundled curve name from `available_psds()`, the delimiter is supplied automatically.
 """
-struct TabulatedPSD
+struct InterpolatedPSD
     frequencies::Vector{Float64}
     values::Vector{Float64}
     interpolation::Symbol
 
-    function TabulatedPSD(frequencies, values; kind = :psd, interpolation = :linear)
+    function InterpolatedPSD(frequencies, values; kind = :psd, interpolation = :linear)
         length(frequencies) == length(values) >= 2 ||
             throw(ArgumentError("need at least two matching frequencies and densities"))
         kind in (:psd, :asd) || throw(ArgumentError("kind must be :psd or :asd"))
@@ -45,33 +51,25 @@ struct TabulatedPSD
     end
 end
 
-Base.broadcastable(curve::TabulatedPSD) = Ref(curve)
+Base.broadcastable(curve::InterpolatedPSD) = Ref(curve)
 
-function TabulatedPSD(table::AbstractMatrix; kind = :psd, interpolation = :linear)
+function InterpolatedPSD(table::AbstractMatrix; kind = :psd, interpolation = :linear)
     size(table, 2) == 2 ||
         throw(ArgumentError("expected two columns: frequency and density"))
-    return TabulatedPSD(table[:, 1], table[:, 2]; kind, interpolation)
+    return InterpolatedPSD(table[:, 1], table[:, 2]; kind, interpolation)
 end
 
-function TabulatedPSD(
+function InterpolatedPSD(
     source::Union{AbstractString, IO},
     delim::AbstractChar;
     kind = :psd,
     interpolation = :linear,
 )
     table = readdlm(source, delim, Float64; comments = true)::Matrix{Float64}
-    return TabulatedPSD(table; kind, interpolation)
+    return InterpolatedPSD(table; kind, interpolation)
 end
 
-"""
-    psd(f, curve::TabulatedPSD; outside=:error)
-
-Evaluate a one-sided PSD at a frequency (Hz). Use `psd.(frequencies, curve)`
-for a collection of frequencies; the curve broadcasts as a scalar.
-Frequencies outside the table throw by default. Use `outside=:zero` to mark
-inactive bins for whitening, or `outside=:inf` for zero inverse-variance weight.
-"""
-function psd(f::Real, curve::TabulatedPSD; outside = :error)
+function (curve::InterpolatedPSD)(f::Real; outside = :error)
     outside in (:error, :zero, :inf) ||
         throw(ArgumentError("outside must be :error, :zero or :inf"))
     x, y = curve.frequencies, curve.values
@@ -89,5 +87,5 @@ function psd(f::Real, curve::TabulatedPSD; outside = :error)
     return (1 - w) * y[i] + w * y[i + 1]
 end
 
-"""`asd(f, curve; outside=:error)` evaluates the square root of [`psd`](@ref)."""
-asd(f::Real, curve::TabulatedPSD; outside = :error) = sqrt(psd(f, curve; outside))
+"""`asd(f, curve::InterpolatedPSD; outside = :error)` evaluates the square root of `curve(f; outside)`."""
+asd(f::Real, curve::InterpolatedPSD; outside = :error) = sqrt(curve(f; outside))

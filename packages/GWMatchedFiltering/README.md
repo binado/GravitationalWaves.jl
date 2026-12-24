@@ -7,8 +7,8 @@ Whitened frequency-domain inner products, SNRs, and fixed-PSD Gaussian log-likel
 ```julia
 using GWMatchedFiltering, GWNoise, LinearAlgebra
 
-f = 0:0.25:1024
-S = band_psd(TabulatedPSD(:AplusDesign), f; fmin = 20, fmax = 512)
+f = 20.0:0.25:512.0
+S = InterpolatedPSD(:AplusDesign).(f)
 W = whitening_factor(S)
 h = ones(ComplexF64, length(f))
 data = copy(h)

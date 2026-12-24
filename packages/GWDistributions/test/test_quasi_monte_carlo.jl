@@ -14,11 +14,7 @@ using TestItems
     _qmc_population(masses = OrderedUniformSourceMassPair(;
         low = 1.0,
         high = 2.5,
-    )) = Population(;
-        source_frame_mass = masses,
-        spin = UniformAlignedSpin(),
-        inclination = UniformCosine(),
-    )
+    )) = Population(masses; spin = UniformAlignedSpin(), inclination = UniformCosine())
 
     # Every corner of the unit square, one per column.
     const _CORNERS = [0.0 0.0 1.0 1.0; 0.0 1.0 0.0 1.0]
@@ -30,8 +26,7 @@ end
     core = """
     using GWDistributions, Distributions, Random
     extension() = Base.get_extension(GWDistributions, :GWDistributionsQuasiMonteCarloExt)
-    pop = Population(;
-        source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+    pop = Population(OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
         inclination = UniformCosine(),
     )
     """
@@ -93,10 +88,10 @@ end
 end
 
 @testitem "QuasiMonteCarlo sample types" setup = [Common, Setup_quasi_monte_carlo] begin
-    pop = Population(;
+    pop = Population(
+        OrderedUniformSourceMassPair(; low = 1.0f0, high = 2.0f0);
         flag = Bernoulli(0.2),
         x = Normal(0.0f0, 1.0f0),
-        masses = OrderedUniformSourceMassPair(; low = 1.0f0, high = 2.0f0),
     )
     iid = rand(Xoshiro(1), pop, 8)
     for alg in (SobolSample(), QuasiMonteCarlo.HaltonSample())
@@ -110,7 +105,10 @@ end
 @testitem "QuasiMonteCarlo prefix selection" setup = [Common, Setup_quasi_monte_carlo] begin
     pop = _qmc_population()
     full = QuasiMonteCarlo.sample(16, pop, SobolSample())
-    for names in ((:source_frame_mass,), (:spin, :source_frame_mass))
+    for names in (
+            (:source_frame_mass_1, :source_frame_mass_2),
+            (:spin, :source_frame_mass_1, :source_frame_mass_2),
+        )
         prefix = QuasiMonteCarlo.sample(16, pop[names], SobolSample())
         columns = StructArrays.components(prefix)
         @test keys(columns) == _QMC_COLUMNS[1:length(columns)]
@@ -167,10 +165,18 @@ end
     tuple_product = product_distribution(components...)
     @test tuple_product isa Distributions.ProductDistribution{1, 0}
     expected = [quantile.(components[1], U[1:1, :]); quantile.(components[2], U[2:2, :])]
+    named_normal = Population(Named{(:x, :y)}(normal))
+    net = QuasiMonteCarlo.sample(8, named_normal, SobolSample())
+    @test hcat(net.x, net.y) ==
+        transpose(unit_transform(normal, QuasiMonteCarlo.sample(8, 2, SobolSample())))
     for law in (product, tuple_product)
         @test unit_transform(law, U) ≈ expected
         @test all(isfinite, unit_transform(law, _CORNERS))
-        events = QuasiMonteCarlo.sample(8, Population(; xy = law), SobolSample())
+        events = QuasiMonteCarlo.sample(
+            8,
+            Population(Named{(:xy_1, :xy_2)}(law)),
+            SobolSample(),
+        )
         @test propertynames(events) == (:xy_1, :xy_2)
     end
 
@@ -227,16 +233,16 @@ end
 
     sample(law) = QuasiMonteCarlo.sample(
         8,
-        Population(; z = Uniform(), xy = law),
+        Population(Named{(:xy_1, :xy_2)}(law); z = Uniform()),
         SobolSample(),
     )
 
     U = QuasiMonteCarlo.sample(8, 3, SobolSample())
     events = sample(SumPair())
-    @test propertynames(events) == (:z, :xy_1, :xy_2)
-    @test events.z == U[1, :]
-    @test events.xy_1 == U[2, :]
-    @test events.xy_2 == U[2, :] .+ U[3, :]
+    @test propertynames(events) == (:xy_1, :xy_2, :z)
+    @test events.z == U[3, :]
+    @test events.xy_1 == U[1, :]
+    @test events.xy_2 == U[1, :] .+ U[2, :]
 
     @test_throws MethodError sample(MissingPair())
     @test_throws DimensionMismatch sample(WrongSizePair())

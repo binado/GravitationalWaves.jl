@@ -2,7 +2,11 @@ using Distributions
 using FastGaussQuadrature: gausslegendre
 using Random
 
-abstract type SourceMassPairDistribution <: ContinuousMultivariateDistribution end
+abstract type SourceMassPairDistribution <:
+    Distribution{
+        Distributions.NamedTupleVariate{(:source_frame_mass_1, :source_frame_mass_2)},
+        Continuous,
+    } end
 
 const DEFAULT_BBH_M_HIGH = 300.0
 const _PLANCK_Q_GAUSS_16 = gausslegendre(16)
@@ -387,11 +391,6 @@ function Distributions.insupport(d::DefaultBBHMassPair, value::Tuple{<:Real, <:R
     return insupport(d.primary, m1) && d.m2_low <= m2 <= m1
 end
 
-function Distributions.insupport(d::DefaultBBHMassPair, value::AbstractVector{<:Real})
-    length(value) == 2 || return false
-    return insupport(d, (value[1], value[2]))
-end
-
 function _q_power_integral(d::DefaultBBHMassPair, q_low::Real, q_high::Real)
     return _power_integral(q_low, q_high, d.βq)
 end
@@ -450,10 +449,6 @@ function Distributions.logpdf(d::DefaultBBHMassPair, value::Tuple{<:Real, <:Real
     return logpdf(d.primary, m1) + d.βq * log(q) + log_s2 - log(zq) - log(m1)
 end
 
-function Distributions._logpdf(d::DefaultBBHMassPair, x::AbstractVector{<:Real})
-    return logpdf(d, (x[1], x[2]))
-end
-
 function _rand_primary_proposal(rng::AbstractRNG, d::DefaultBBHPrimaryMass)
     u = rand(rng) * (d.λ0 + d.λ1 + d.λ2)
     u < d.λ0 && return rand(rng, d.broken)
@@ -485,17 +480,5 @@ end
 function Random.rand(rng::AbstractRNG, d::DefaultBBHMassPair)
     m1 = rand(rng, d.primary)
     q = _rand_q(rng, d, m1)
-    return [m1, q * m1]
-end
-
-function Distributions._rand!(
-    rng::AbstractRNG,
-    d::DefaultBBHMassPair,
-    x::AbstractVector{<:Real},
-)
-    length(x) == 2 || throw(ArgumentError("DEFAULT BBH mass pair expects length-2 output"))
-    sample = rand(rng, d)
-    x[1] = sample[1]
-    x[2] = sample[2]
-    return x
+    return (; source_frame_mass_1 = m1, source_frame_mass_2 = q * m1)
 end

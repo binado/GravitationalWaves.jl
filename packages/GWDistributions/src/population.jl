@@ -1,187 +1,165 @@
-using Distributions
-using Random
+using Distributions: NamedTupleVariate
 using StructArrays: StructArray, StructArrays, StructVector
 
-_colnames(name::Symbol, ::UnivariateDistribution) = (name,)
-_colnames(name::Symbol, law::MultivariateDistribution) = Tuple(
-    Symbol.(name, :_, 1:length(law)),
-)
-_colnames(name::Symbol, law) = throw(ArgumentError(
-    "entry $name must be a univariate or multivariate distribution, got $(typeof(law))",
-))
+const JointLaw{K, S} = Distribution{NamedTupleVariate{K}, S}
+_is_product(d) = d isa Distributions.ProductNamedTupleDistribution
+colnames(::JointLaw{K}) where {K} = K
 
-function _colnames(laws::NamedTuple)
-    names = Tuple(Iterators.flatten(map(_colnames, keys(laws), values(laws))))
-    isempty(names) && throw(ArgumentError("a population needs at least one column"))
-    return names
+_mass_tuple(x) = (x.source_frame_mass_1, x.source_frame_mass_2)
+Distributions.logpdf(d::SourceMassPairDistribution, x::NamedTuple) = logpdf(
+    d,
+    _mass_tuple(x),
+)
+Distributions.insupport(d::SourceMassPairDistribution, x::NamedTuple) = insupport(
+    d,
+    _mass_tuple(x),
+)
+Random.rand(rng::AbstractRNG, d::SourceMassPairDistribution, n::Int) = [
+    rand(rng, d)
+    for _ in 1:n
+]
+
+"""
+    Named{names}(law)
+
+Assign one column name per coordinate of a multivariate distribution.
+For example, `Named{(:x, :y)}(MvNormal(Σ))` draws named pairs.
+"""
+struct Named{K, S, D <: MultivariateDistribution{S}} <: JointLaw{K, S}
+    law::D
+    function Named{K}(law::MultivariateDistribution{S}) where {K, S}
+        length(K) == length(law) && allunique(K) ||
+            throw(ArgumentError("expected one unique name per coordinate"))
+        new{K, S, typeof(law)}(law)
+    end
 end
-
-_colnames(dist::Distributions.ProductNamedTupleDistribution) = _colnames(dist.dists)
-
-"""
-    Population(; name = law, ...)
-    Population(entries::NamedTuple)
-    Population(dist::Distributions.ProductNamedTupleDistribution)
-
-A population of independent univariate or multivariate laws, one per named entry. It wraps
-a `Distributions.ProductNamedTupleDistribution` in the field `dist`.
-
-Samples have flat fields, listed by [`colnames`](@ref). A univariate entry `k` gives the
-field `k`, and a `d`-dimensional entry `k` gives `k_1` through `k_d`. Fields follow the
-entry order.
-
-- `rand([rng], pop)` draws one event as a `NamedTuple`.
-- `rand([rng], pop, n)` draws `n` events as a `StructVector` of `NamedTuple`s.
-- `logpdf(pop, x)` scores events.
-- `pop[name]` is the law of one entry. `pop[names]`, with a tuple of names, is the
-  population of those entries in their original order.
-- `merge(a, b)` is the population with the entries of `a`, then those of `b`.
-- `keys(pop)` lists the entries, and `length(pop)` counts the scalar coordinates.
-
-An `ArgumentError` is thrown for duplicate fields, an empty population, entries that are
-neither univariate nor multivariate, empty or unknown selections, and merges of populations
-that share an entry.
-
-# Examples
-
-```julia
-pop = Population(;
-    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
-    inclination = UniformCosine(),
+Base.length(d::Named) = length(d.law)
+Base.eltype(d::Named) = eltype(d.law)
+Random.rand(rng::AbstractRNG, d::Named{K}) where {K} = NamedTuple{K}(Tuple(rand(
+    rng,
+    d.law,
+)))
+Distributions.logpdf(d::Named{K}, x::NamedTuple) where {K} = logpdf(
+    d.law,
+    collect(values(NamedTuple{K}(x))),
 )
-events = rand(pop, 1024)
-events.source_frame_mass_1                     # one column
-logpdf(pop[(:source_frame_mass,)], events)     # joint mass log densities
-```
+Distributions.insupport(d::Named{K}, x::NamedTuple) where {K} = insupport(
+    d.law,
+    collect(values(NamedTuple{K}(x))),
+)
+
 """
-struct Population{D <: Distributions.ProductNamedTupleDistribution}
-    dist::D
-    function Population(dist::D) where {D <: Distributions.ProductNamedTupleDistribution}
-        names = _colnames(dist)
+    Population(joint...; name=law, ...)
+
+Combine independent joint laws with named univariate laws. Joint columns come first.
+`pop[name]` returns the law generating that column, including the entire joint law
+for any of its coordinates. Use a tuple of columns to select a subpopulation in
+original order. Each joint law must be selected in full or omitted.
+`merge(a,b)` combines populations with disjoint columns, preserving order within
+each group of laws.
+"""
+struct Population{J <: Tuple, U <: NamedTuple}
+    joint::J
+    scalar::U
+    function Population(joint...; kwargs...)
+        scalar = NamedTuple(kwargs)
+        any(_is_product, joint) &&
+            throw(ArgumentError("pass individual laws to Population"))
+        joint isa Tuple{Vararg{JointLaw}} &&
+            values(scalar) isa Tuple{Vararg{UnivariateDistribution}} ||
+            throw(ArgumentError("expected positional joint laws and univariate keywords"))
+        pop = new{typeof(joint), typeof(scalar)}(joint, scalar)
+        names = colnames(pop)
+        isempty(names) && throw(ArgumentError("a population needs at least one column"))
         allunique(names) || throw(ArgumentError("duplicate sample columns in $names"))
-        return new{D}(dist)
+        pop
     end
 end
 
-function Population(entries::NamedTuple)
-    # `product_distribution` has no method for empty or unsupported entries.
-    _colnames(entries)
-    return Population(product_distribution(entries))
+"""Return the ordered sample columns, also available as `keys(pop)`."""
+colnames(pop::Population) = (_flatten(map(colnames, pop.joint))..., keys(pop.scalar)...)
+Base.keys(pop::Population) = colnames(pop)
+Base.length(pop::Population) = length(keys(pop))
+_laws(pop::Population) = (pop.joint..., values(pop.scalar)...)
+function Base.getindex(pop::Population, name::Symbol)
+    for law in pop.joint
+        name in colnames(law) && return law
+    end
+    haskey(pop.scalar, name) || throw(KeyError(name))
+    pop.scalar[name]
 end
-
-Population(; entries...) = Population(NamedTuple(entries))
-
-_laws(pop::Population) = pop.dist.dists
-
-"""
-    colnames(pop::Population) -> Tuple{Vararg{Symbol}}
-
-Field names of a sample of `pop`, in order: `k` for a univariate entry `k`, and `k_1` through
-`k_d` for a `d`-dimensional one.
-"""
-colnames(pop::Population) = _colnames(pop.dist)
-
-Base.keys(pop::Population) = keys(_laws(pop))
-Base.length(pop::Population) = length(colnames(pop))
-Base.getindex(pop::Population, name::Symbol) = _laws(pop)[name]
-
 function Base.getindex(pop::Population, names::Tuple{Vararg{Symbol}})
-    isempty(names) && throw(ArgumentError("select at least one entry"))
-    unknown = setdiff(names, keys(pop))
-    isempty(unknown) || throw(ArgumentError("unknown entries: $(join(unknown, ", "))"))
-    return Population(NamedTuple{filter(in(names), keys(pop))}(_laws(pop)))
+    issubset(names, keys(pop)) || throw(ArgumentError("unknown columns in $names"))
+    joint = filter(Base.Fix1(_selected, names), pop.joint)
+    scalar = NamedTuple{filter(in(names), keys(pop.scalar))}(pop.scalar)
+    Population(joint...; scalar...)
 end
-
+function _selected(names, law)
+    cols = colnames(law)
+    isdisjoint(cols, names) && return false
+    issubset(cols, names) || throw(ArgumentError("select all columns of $cols"))
+    true
+end
 function Base.merge(a::Population, b::Population)
-    shared = intersect(keys(a), keys(b))
-    isempty(shared) ||
-        throw(ArgumentError("populations share entries: $(join(shared, ", "))"))
-    return Population(merge(_laws(a), _laws(b)))
+    isdisjoint(keys(a), keys(b)) || throw(ArgumentError("populations share columns"))
+    Population(a.joint..., b.joint...; a.scalar..., b.scalar...)
 end
 
-_block_columns(block::AbstractVector) = (block,)
-_block_columns(block::AbstractMatrix) = Tuple(collect.(eachrow(block)))
+_row(x, i) = x[i, :]
+_matrix_columns(names, x) = ntuple(Base.Fix1(_row, x), Val(length(names)))
+_draw(rng, n, d::Named) = _matrix_columns(colnames(d), rand(rng, d.law, n))
+_draw(rng, n, d::JointLaw) = values(StructArrays.components(StructArray([
+    rand(rng, d)
+    for _ in 1:n
+])))
+_draw(rng, n, d::UnivariateDistribution) = (rand(rng, d, n),)
+_flatten(::Tuple{}) = ()
+_flatten(blocks) = (first(blocks)..., _flatten(Base.tail(blocks))...)
+_batch(pop, blocks) = StructArray(NamedTuple{keys(pop)}(_flatten(blocks)))
 
-# Batch of events from one block per entry, in entry order. A block is a vector of `n` draws
-# or a `length(law) × n` matrix.
-function _batch(pop::Population, blocks)
-    columns = Tuple(Iterators.flatten(map(_block_columns, blocks)))
-    return StructArray(NamedTuple{colnames(pop)}(columns))
-end
-
-"""
-    rand([rng], pop::Population, n::Integer) -> StructVector
-
-Draw `n` independent events from `pop` as a `StructVector` of `NamedTuple`s with the fields
-[`colnames(pop)`](@ref colnames). Entries are drawn in declaration order. A negative `n`
-throws an `ArgumentError`.
-"""
+"""Draw a batch as a StructVector of named events, in column order."""
 function Random.rand(rng::AbstractRNG, pop::Population, n::Integer)
-    n >= 0 || throw(ArgumentError("n must be nonnegative, got $n"))
-    return _batch(pop, [rand(rng, law, Int(n)) for law in values(_laws(pop))])
+    n >= 0 || throw(ArgumentError("n must be nonnegative"))
+    laws = _laws(pop)
+    _batch(pop, _draw.(Ref(rng), Int(n), laws))
 end
-
 Random.rand(pop::Population, n::Integer) = rand(Random.default_rng(), pop, n)
-
-"""
-    rand([rng], pop::Population) -> NamedTuple
-
-Draw one event from `pop`. It equals `only(rand(rng, pop, 1))` for the same RNG state.
-"""
+"""Draw one named event using the same stream as a batch of size one."""
 Random.rand(rng::AbstractRNG, pop::Population) = only(rand(rng, pop, 1))
 Random.rand(pop::Population) = rand(Random.default_rng(), pop)
 
-function _select_columns(pop::Population, fields::NamedTuple)
-    names = colnames(pop)
-    absent = setdiff(names, keys(fields))
-    isempty(absent) || throw(ArgumentError("missing fields: $(join(absent, ", "))"))
-    return NamedTuple{names}(fields)
+function _scores(d::JointLaw{K}, columns) where {K}
+    rows = StructArray(NamedTuple{K}(columns))
+    [logpdf(d, row) for row in rows]
 end
-
-_entry_logpdf(name::Symbol, law::UnivariateDistribution, columns::NamedTuple) = logpdf.(
-    Ref(law),
-    columns[name],
+_scores(d::Named{K}, columns) where {K} = logpdf(
+    d.law,
+    stack(values(NamedTuple{K}(columns)); dims = 1),
 )
-_entry_logpdf(name::Symbol, law::MultivariateDistribution, columns::NamedTuple) = logpdf(
-    law,
-    stack(values(columns[_colnames(name, law)]); dims = 1),
-)
+_scores(d::UnivariateDistribution, column) = logpdf.(Ref(d), column)
 
-"""
-    logpdf(pop::Population, events::StructVector{<:NamedTuple}) -> Vector
-    logpdf(pop::Population, columns::NamedTuple) -> Vector
-    logpdf(pop::Population, event::NamedTuple) -> Real
-
-Log density of each event under `pop`, in event order. Events can be a `StructVector`, as
-returned by `rand(pop, n)`, or a `NamedTuple` of vectors. A `NamedTuple` of numbers is one
-event and gives a number.
-
-Each law is scored once per event, a joint law with its joint density. Fields that `pop`
-does not have are ignored, so `logpdf(pop[names], events)` scores some of the entries. An
-`ArgumentError` is thrown when a field of `pop` is missing.
-"""
-function Distributions.logpdf(
+"""Score one event or a batch (StructVector or named columns), ignoring extra fields."""
+Distributions.logpdf(
     pop::Population,
     events::StructVector{<:NamedTuple, <:NamedTuple},
-)
-    columns = _select_columns(pop, StructArrays.components(events))
-    laws = _laws(pop)
-    return sum(_entry_logpdf.(keys(laws), values(laws), Ref(columns)))
+) = logpdf(pop, StructArrays.components(events))
+function Distributions.logpdf(pop::Population, x::NamedTuple)
+    names = keys(pop)
+    issubset(names, keys(x)) ||
+        throw(ArgumentError("missing fields: $(setdiff(names, keys(x)))"))
+    _logpdf_fields(pop, NamedTuple{names}(x))
 end
-
-Distributions.logpdf(pop::Population, x::NamedTuple) = _logpdf_fields(
+function _logpdf_fields(
     pop,
-    _select_columns(pop, x),
+    columns::NamedTuple{K, <:Tuple{AbstractVector, Vararg{AbstractVector}}},
+) where {K}
+    joint = _scores.(pop.joint, Ref(columns))
+    scalar = map(_scores, values(pop.scalar), values(NamedTuple{keys(pop.scalar)}(columns)))
+    sum((joint..., scalar...))
+end
+_logpdf_fields(pop, event::NamedTuple{K, <:Tuple{Real, Vararg{Real}}}) where {K} = only(
+    _logpdf_fields(pop, map(vcat, event)),
 )
-
-_logpdf_fields(
-    pop::Population,
-    columns::NamedTuple{<:Any, <:Tuple{AbstractVector, Vararg{AbstractVector}}},
-) = logpdf(pop, StructArray(columns))
-_logpdf_fields(
-    pop::Population,
-    event::NamedTuple{<:Any, <:Tuple{Real, Vararg{Real}}},
-) = only(logpdf(pop, StructArray(map(vcat, event))))
 
 """
     unit_transform(law, U::AbstractMatrix{<:Real}) -> AbstractMatrix
@@ -196,3 +174,4 @@ Add a method for a custom joint law to use it in quasi-Monte Carlo sampling of a
     GWDistributions.unit_transform(law::MyLaw, U::AbstractMatrix{<:Real}) = ...
 """
 function unit_transform end
+unit_transform(d::Named, U::AbstractMatrix{<:Real}) = unit_transform(d.law, U)

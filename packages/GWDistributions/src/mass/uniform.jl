@@ -57,26 +57,17 @@ Base.size(::OrderedUniformSourceMassPair) = (2,)
 Base.eltype(::Type{<:OrderedUniformSourceMassPair{T}}) where {T} = T
 Base.eltype(d::OrderedUniformSourceMassPair) = eltype(typeof(d))
 
-function Distributions.insupport(d::OrderedUniformSourceMassPair, value::NTuple{2, <:Real})
+function Distributions.insupport(
+    d::OrderedUniformSourceMassPair,
+    value::Tuple{<:Real, <:Real},
+)
     m1, m2 = value
     return m1 >= m2 && m2 >= d.low && m1 <= d.high
 end
 
-function Distributions.insupport(
-    d::OrderedUniformSourceMassPair,
-    value::AbstractVector{<:Real},
-)
-    length(value) == 2 || return false
-    return insupport(d, (value[1], value[2]))
-end
-
-function Distributions.logpdf(d::OrderedUniformSourceMassPair, value::NTuple{2, <:Real})
-    insupport(d, value) || return oftype(log(d.high - d.low), -Inf)
-    return log(2) - 2 * log(d.high - d.low)
-end
-
-function Distributions._logpdf(d::OrderedUniformSourceMassPair, x::AbstractVector{<:Real})
-    return logpdf(d, (x[1], x[2]))
+function Distributions.logpdf(d::OrderedUniformSourceMassPair, value::Tuple{<:Real, <:Real})
+    density = log(2) - 2 * log(d.high - d.low)
+    return insupport(d, value) ? density : oftype(density, -Inf)
 end
 
 function _ordered_uniform_draw(rng::AbstractRNG, d::OrderedUniformSourceMassPair)
@@ -89,17 +80,5 @@ end
 
 function Random.rand(rng::AbstractRNG, d::OrderedUniformSourceMassPair)
     m1, m2 = _ordered_uniform_draw(rng, d)
-    return [m1, m2]
-end
-
-function Distributions._rand!(
-    rng::AbstractRNG,
-    d::OrderedUniformSourceMassPair,
-    x::AbstractVector{<:Real},
-)
-    length(x) == 2 || throw(ArgumentError("ordered mass pair expects length-2 output"))
-    m1, m2 = _ordered_uniform_draw(rng, d)
-    x[1] = m1
-    x[2] = m2
-    return x
+    return (; source_frame_mass_1 = m1, source_frame_mass_2 = m2)
 end

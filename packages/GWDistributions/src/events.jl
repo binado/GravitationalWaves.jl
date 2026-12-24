@@ -21,8 +21,7 @@ Combine it with a population of intrinsic parameters with `merge`.
 z = RedshiftDistribution(MadauDickinson();
     params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
 )
-intrinsic = Population(;
-    source_frame_mass = OrderedUniformSourceMassPair(; low = 1.0, high = 2.5),
+intrinsic = Population(OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
 )
 events = rand(merge(intrinsic, extrinsic(z)), 1024)
 events.declination

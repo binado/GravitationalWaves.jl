@@ -50,27 +50,21 @@ Base.size(::OrderedGaussianMassPair) = (2,)
 Base.eltype(::Type{<:OrderedGaussianMassPair{T}}) where {T} = T
 Base.eltype(d::OrderedGaussianMassPair) = eltype(typeof(d))
 
-function Distributions.insupport(d::OrderedGaussianMassPair, value::NTuple{2, <:Real})
+function Distributions.insupport(d::OrderedGaussianMassPair, value::Tuple{<:Real, <:Real})
     m1, m2 = value
     return isfinite(m1) && isfinite(m2) && m1 >= m2
 end
 
-function Distributions.insupport(d::OrderedGaussianMassPair, value::AbstractVector{<:Real})
-    length(value) == 2 || return false
-    return insupport(d, (value[1], value[2]))
-end
-
-function Distributions.logpdf(d::OrderedGaussianMassPair, value::NTuple{2, <:Real})
+function Distributions.logpdf(d::OrderedGaussianMassPair, value::Tuple{<:Real, <:Real})
     m1, m2 = value
-    insupport(d, value) || return oftype(float(m1), -Inf)
+    insupport(d, value) || return convert(
+        promote_type(typeof(m1), typeof(m2), eltype(d), Float64),
+        -Inf,
+    )
     component = Normal(d.μ, d.σ)
     # `logcdf(component, m1)` from `MaxOfTwoNormals` cancels the truncated-normal
     # normalizer, including in the far tail where that `logcdf` underflows.
     return log(2) + logpdf(component, m1) + logpdf(component, m2)
-end
-
-function Distributions._logpdf(d::OrderedGaussianMassPair, x::AbstractVector{<:Real})
-    return logpdf(d, (x[1], x[2]))
 end
 
 function _ordered_gaussian_draw(rng::AbstractRNG, d::OrderedGaussianMassPair)
@@ -82,17 +76,5 @@ end
 
 function Random.rand(rng::AbstractRNG, d::OrderedGaussianMassPair)
     m1, m2 = _ordered_gaussian_draw(rng, d)
-    return [m1, m2]
-end
-
-function Distributions._rand!(
-    rng::AbstractRNG,
-    d::OrderedGaussianMassPair,
-    x::AbstractVector{<:Real},
-)
-    length(x) == 2 || throw(ArgumentError("ordered mass pair expects length-2 output"))
-    m1, m2 = _ordered_gaussian_draw(rng, d)
-    x[1] = m1
-    x[2] = m2
-    return x
+    return (; source_frame_mass_1 = m1, source_frame_mass_2 = m2)
 end

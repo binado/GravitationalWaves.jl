@@ -7,47 +7,81 @@
 # Bins where `W` is zero are inactive. Kernels check no shapes or values.
 
 """
-    NoiseMetric(S, df)
-    NoiseMetric(S::Tuple, df)
-    NoiseMetric(psd, f::AbstractRange)
-    NoiseMetric(psds::Tuple, f::AbstractRange)
-    NoiseMetric(; W, df)
+    NoiseMetric(S, df; channels = nothing)
+    NoiseMetric(S::Tuple, df; channels = nothing)
+    NoiseMetric(S::NamedTuple, df)
+    NoiseMetric(psd, f::AbstractRange; channels = nothing)
+    NoiseMetric(psds::Tuple, f::AbstractRange; channels = nothing)
+    NoiseMetric(psds::NamedTuple, f::AbstractRange)
+    NoiseMetric(; W, df, channels = nothing)
 
-Bundle a precomputed whitening factor `W = L⁻¹` (`L L† = S`) and finite positive frequency
-spacing `df` for noise-weighted inner products and whitening.
+Bundle a precomputed whitening factor `W = L⁻¹` (`L L† = S`), finite positive frequency
+spacing `df`, and optional channel names `channels::Union{Nothing, Tuple{Vararg{Symbol}}}`
+for noise-weighted inner products and whitening.
 
 Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` internally:
 - `S::AbstractVecOrMat{<:Real}` for one channel (`(nf,)`) or independent channels (`(nf, nc)`).
 - `S::AbstractArray{<:Number, 3}` for correlated channels (`(nc, nc, nf)` Hermitian per bin).
-- `S::Tuple{Vararg{AbstractVector{<:Real}}}` for per-channel PSD vectors stacked into `(nf, nc)`.
-- `psd` or `psds::Tuple` with a uniform frequency range `f::AbstractRange` for callable PSDs
-  (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`.
+- `S::Tuple` or `NamedTuple` of per-channel PSD vectors stacked into `(nf, nc)`.
+- `psd`, `psds::Tuple`, or `psds::NamedTuple` with a uniform frequency range `f::AbstractRange`
+  for callable PSDs (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`.
+  `NamedTuple` constructors record `channels = keys(...)`.
 
-Use the keyword constructor `NoiseMetric(; W, df)` to wrap an already-computed whitening
-factor `W` by reference without recomputation.
+Use the keyword constructor `NoiseMetric(; W, df, channels = nothing)` to wrap an
+already-computed whitening factor `W` by reference without recomputation.
 
 Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (same as
 `inner(a, b, metric)`), `dot(a, metric, b)` for the complex inner product
 `4df Σₖ (W aₖ)† (W bₖ)` (conjugating the first argument), and `whiten(d, metric)` /
-`whiten!(out, d, metric)` to apply `W`. For diagonal multi-channel metrics, `metric[i]`
-and `metric[is]` select channel subsets.
+`whiten!(out, d, metric)` to apply `W`. For diagonal metrics, `metric[i]`, `metric[is]`,
+`metric[:H1]`, and `metric[(:H1, :L1)]` select channel subsets.
 """
-struct NoiseMetric{WT, T <: Real}
+struct NoiseMetric{WT, T <: Real, C <: Union{Nothing, Tuple{Vararg{Symbol}}}}
     W::WT
     df::T
-    function NoiseMetric{WT, T}(W::WT, df::T) where {WT, T <: Real}
+    channels::C
+    function NoiseMetric{WT, T, C}(W::WT, df::T, channels::C) where {WT, T <: Real, C <:
+        Union{Nothing, Tuple{Vararg{Symbol}}}}
         filter_structure(W)
         isfinite(df) && df > 0 || throw(ArgumentError("df must be finite and positive"))
-        return new{WT, T}(W, df)
+        if channels !== nothing
+            length(channels) == whitening_nchannels(W) ||
+                throw(DimensionMismatch(
+                    "channel count $(length(channels)) differs from whitening factor channels $(whitening_nchannels(W))",
+                ))
+            allunique(channels) || throw(ArgumentError("channel names must be unique"))
+        end
+        return new{WT, T, C}(W, df, channels)
     end
 end
+NoiseMetric{WT, T}(W::WT, df::T) where {WT, T <: Real} = NoiseMetric{WT, T, Nothing}(
+    W,
+    df,
+    nothing,
+)
 
-function NoiseMetric(; W, df::Real)
-    return NoiseMetric{typeof(W), typeof(df)}(W, df)
+function _normalize_channels(channels)
+    channels === nothing && return nothing
+    channels isa Symbol && return (channels,)
+    names = Tuple(channels)
+    all(c -> c isa Symbol, names) || throw(ArgumentError("channel names must be Symbols"))
+    return names
 end
 
-Base.:(==)(a::NoiseMetric, b::NoiseMetric) = a.df == b.df && a.W == b.W
-Base.hash(m::NoiseMetric, h::UInt) = hash(m.W, hash(m.df, hash(:NoiseMetric, h)))
+_build_metric(W::WT, df::T, ch::C) where {WT, T <: Real, C <:
+    Union{Nothing, Tuple{Vararg{Symbol}}}} = NoiseMetric{WT, T, C}(W, df, ch)
+
+function NoiseMetric(; W, df::Real, channels = nothing)
+    return _build_metric(W, df, _normalize_channels(channels))
+end
+
+Base.:(==)(a::NoiseMetric, b::NoiseMetric) = a.df == b.df &&
+    a.channels == b.channels &&
+    a.W == b.W
+Base.hash(m::NoiseMetric, h::UInt) = hash(
+    m.W,
+    hash(m.channels, hash(m.df, hash(:NoiseMetric, h))),
+)
 
 _inverse_sqrt_psd(s::Real) = iszero(s) ? zero(float(s)) : inv(sqrt(float(s)))
 
@@ -87,34 +121,47 @@ function _whitening_from_psd(S::AbstractArray{<:Number, 3})
     return eltype(S) <: Real ? real.(W) : W
 end
 
-function NoiseMetric(S::AbstractVecOrMat{<:Real}, df::Real)
-    return NoiseMetric(; W = _whitening_from_psd(S), df)
+function NoiseMetric(S::AbstractVecOrMat{<:Real}, df::Real; channels = nothing)
+    return NoiseMetric(; W = _whitening_from_psd(S), df, channels)
 end
 
-function NoiseMetric(S::AbstractArray{<:Number, 3}, df::Real)
-    return NoiseMetric(; W = _whitening_from_psd(S), df)
+function NoiseMetric(S::AbstractArray{<:Number, 3}, df::Real; channels = nothing)
+    return NoiseMetric(; W = _whitening_from_psd(S), df, channels)
 end
 
-function NoiseMetric(S::Tuple{Vararg{AbstractVector{<:Real}}}, df::Real)
+function NoiseMetric(S::Tuple{Vararg{AbstractVector{<:Real}}}, df::Real; channels = nothing)
     isempty(S) && throw(ArgumentError("need at least one PSD vector"))
     nf = length(first(S))
     for s in S
         length(s) == nf ||
             throw(DimensionMismatch("PSD vector lengths differ: $(length(s)) vs $nf"))
     end
-    return NoiseMetric(reduce(hcat, S), df)
+    return NoiseMetric(reduce(hcat, S), df; channels)
+end
+
+function NoiseMetric(
+    S::NamedTuple{K, <:Tuple{Vararg{AbstractVector{<:Real}}}},
+    df::Real,
+) where {K}
+    isempty(S) && throw(ArgumentError("need at least one PSD vector"))
+    return NoiseMetric(values(S), df; channels = K)
 end
 
 _eval_metric_psd(curve, f) = float.(curve.(f))
 
-function NoiseMetric(psd, f::AbstractRange{<:Real})
-    return NoiseMetric(_eval_metric_psd(psd, f), step(f))
+function NoiseMetric(psd, f::AbstractRange{<:Real}; channels = nothing)
+    return NoiseMetric(_eval_metric_psd(psd, f), step(f); channels)
 end
 
-function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real})
+function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real}; channels = nothing)
     isempty(psds) && throw(ArgumentError("need at least one PSD"))
     columns = map(Base.Fix2(_eval_metric_psd, f), psds)
-    return NoiseMetric(reduce(hcat, columns), step(f))
+    return NoiseMetric(reduce(hcat, columns), step(f); channels)
+end
+
+function NoiseMetric(psds::NamedTuple{K}, f::AbstractRange{<:Real}) where {K}
+    isempty(psds) && throw(ArgumentError("need at least one PSD"))
+    return NoiseMetric(values(psds), f; channels = K)
 end
 
 # How a whitening array `W` is read. Extend `filter_structure` to opt in a new storage form.
@@ -128,22 +175,56 @@ filter_structure(::AbstractVector{<:Real}) = DiagonalFilter()
 filter_structure(::AbstractMatrix{<:Real}) = DiagonalFilter()
 filter_structure(::AbstractArray{<:Number, 3}) = BlockFilter()
 
+function _channel_index(metric::NoiseMetric, name::Symbol)
+    metric.channels === nothing &&
+        throw(ArgumentError("cannot index unnamed NoiseMetric by Symbol"))
+    idx = findfirst(==(name), metric.channels)
+    idx === nothing && throw(KeyError(name))
+    return idx
+end
+
+_sliced_channels(::Nothing, ::Any) = nothing
+_sliced_channels(ch::Tuple, c::Integer) = (ch[c],)
+_sliced_channels(ch::Tuple, cs::AbstractVector{<:Integer}) = Tuple(ch[i] for i in cs)
+
 function Base.getindex(metric::NoiseMetric, c::Integer)
     return _slice_metric(filter_structure(metric.W), metric, c)
 end
 function Base.getindex(metric::NoiseMetric, cs::AbstractVector{<:Integer})
+    isempty(cs) && throw(ArgumentError("channel selection must be non-empty"))
     return _slice_metric(filter_structure(metric.W), metric, cs)
+end
+function Base.getindex(metric::NoiseMetric, name::Symbol)
+    return metric[_channel_index(metric, name)]
+end
+function Base.getindex(metric::NoiseMetric, names::Tuple{Vararg{Symbol}})
+    isempty(names) && throw(ArgumentError("channel selection must be non-empty"))
+    idxs = [(_channel_index(metric, name)) for name in names]
+    return metric[idxs]
+end
+function Base.getindex(metric::NoiseMetric, names::AbstractVector{Symbol})
+    isempty(names) && throw(ArgumentError("channel selection must be non-empty"))
+    idxs = [(_channel_index(metric, name)) for name in names]
+    return metric[idxs]
 end
 
 function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractMatrix}, c::Integer)
-    return NoiseMetric(; W = view(metric.W, :, c), df = metric.df)
+    return NoiseMetric(;
+        W = view(metric.W, :, c),
+        df = metric.df,
+        channels = _sliced_channels(metric.channels, c),
+    )
 end
 function _slice_metric(
     ::DiagonalFilter,
     metric::NoiseMetric{<:AbstractMatrix},
     cs::AbstractVector{<:Integer},
 )
-    return NoiseMetric(; W = view(metric.W, :, cs), df = metric.df)
+    return NoiseMetric(;
+        W = view(metric.W, :, cs),
+        df = metric.df,
+        channels = _sliced_channels(metric.channels, cs),
+    )
 end
 function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractVector}, c::Integer)
     c == 1 || throw(BoundsError(metric.W, (:, c)))
@@ -155,7 +236,11 @@ function _slice_metric(
     cs::AbstractVector{<:Integer},
 )
     all(==(1), cs) || throw(BoundsError(metric.W, (:, cs)))
-    return NoiseMetric(; W = repeat(reshape(metric.W, :, 1), 1, length(cs)), df = metric.df)
+    return NoiseMetric(;
+        W = repeat(reshape(metric.W, :, 1), 1, length(cs)),
+        df = metric.df,
+        channels = _sliced_channels(metric.channels, cs),
+    )
 end
 function _slice_metric(::BlockFilter, ::NoiseMetric, ::Any)
     throw(ArgumentError(

@@ -43,15 +43,26 @@ f = 20.0:0.25:512.0
 start_time = 1126259460.0
 g = IMRPhenomXAS(; fmin = 20.0, fmax = 512.0)
 
-network = (detectors.H1, detectors.L1)
-psds = (InterpolatedPSD(sensitivities.H1), InterpolatedPSD(sensitivities.L1))
-
-model = DetectorSignal(g, network, f; start_time)
+network = (; detectors.H1, detectors.L1)
+psds = (; H1 = InterpolatedPSD(sensitivities.H1), L1 = InterpolatedPSD(sensitivities.L1))
 metric = NoiseMetric(psds, f)
+
+# A small callable struct avoids capturing non-const globals in scripts and notebooks.
+struct SignalModel{G, N, F, T}
+    generator::G
+    network::N
+    frequencies::F
+    start_time::T
+end
+function (m::SignalModel)(θ)
+    return project(hphc(m.frequencies, θ, m.generator), θ, m.network; m.start_time)
+end
+
+model = SignalModel(g, network, f, start_time)
 h = model(θ)
 
-snr_h1 = optimal_snr(h[:, 1], metric[1])
-snr_l1 = optimal_snr(h[:, 2], metric[2])
+snr_h1 = optimal_snr(h[Var = At(:H1)], metric[:H1])
+snr_l1 = optimal_snr(h[Var = At(:L1)], metric[:L1])
 snr_net = optimal_snr(h, metric)
 
 Γ = fisher(model, θ, metric; parameters = params)
@@ -60,8 +71,8 @@ snr_net = optimal_snr(h, metric)
 R = Σ ./ (σ * σ')
 
 # Also compare against H1 alone when it is positive definite.
-model_h1 = DetectorSignal(g, (detectors.H1,), f; start_time)
-Γ_h1 = Matrix(parent(fisher(model_h1, θ, metric[1:1]; parameters = params)))
+model_h1 = SignalModel(g, (; detectors.H1), f, start_time)
+Γ_h1 = Matrix(parent(fisher(model_h1, θ, metric[(:H1,)]; parameters = params)))
 Σ_h1 = isposdef(Symmetric(Γ_h1)) ? inv(Γ_h1) : nothing
 
 (;

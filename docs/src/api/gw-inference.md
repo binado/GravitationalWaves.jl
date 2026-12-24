@@ -1,6 +1,6 @@
 # GWInference
 
-Multi-detector signal models, Gaussian likelihoods, and Fisher information matrices.
+Fixed-noise Gaussian likelihoods and expected Fisher information matrices.
 
 ```@autodocs
 Modules = [GWInference]

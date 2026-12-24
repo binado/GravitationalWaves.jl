@@ -21,12 +21,12 @@ log_likelihood_ratio(h, data, metric)
 
 `NoiseMetric` accepts one-sided PSDs `S` (or callable PSDs + frequency range `f`) and precomputes the whitening factor `W = L⁻¹` (`L L† = S`, zero on inactive bins):
 
-- `NoiseMetric(S, df)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
-- `NoiseMetric((S_h1, S_l1), df)` or `NoiseMetric((psd_h1, psd_l1), f)` for multi-detector networks;
-- `NoiseMetric(noise)` (when `GWNoise` is loaded) to reuse a `GaussianNoise`'s prepared factors;
-- `NoiseMetric(; W, df)` to wrap a precomputed whitening factor `W` by reference.
+- `NoiseMetric(S, df; channels = nothing)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
+- `NoiseMetric((S_h1, S_l1), df)`, `NoiseMetric((; H1 = psd_h1, L1 = psd_l1), f)`, or `NoiseMetric(S::FrequencySeries)` for multi-detector networks (`NamedTuple` and `FrequencySeries` constructors record channel names);
+- `NoiseMetric(noise)` / `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to reuse prepared `GaussianNoise` factors;
+- `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference.
 
-For diagonal multi-channel metrics, `metric[i]` and `metric[is]` select channel subsets.
+For diagonal metrics, `metric[i]`, `metric[is]`, `metric[:H1]`, and `metric[(:H1, :L1)]` select channel subsets. When `GWSeries` is loaded, passing `FrequencySeries` arguments validates frequency grids, spacing, epochs, and channel names at the boundary before forwarding `parent(...)` to the plain-array kernels.
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API

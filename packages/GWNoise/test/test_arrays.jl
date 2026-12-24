@@ -291,7 +291,11 @@ end
         m_single = NoiseMetric((n1,))
         @test size(m_single.W) == (length(Sv), 1)
         @test m_single.W[:, 1] == Wv
+        m_named = NoiseMetric((; H1 = n1, L1 = n2))
+        @test m_named.channels == (:H1, :L1)
+        @test m_named.W == m_pair.W && m_named.df == df
         @test_throws ArgumentError NoiseMetric(())
+        @test_throws ArgumentError NoiseMetric((;))
     end
 
     # Single-channel 1D vector normalization contract.

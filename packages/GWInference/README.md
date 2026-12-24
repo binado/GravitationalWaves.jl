@@ -1,28 +1,38 @@
 # GWInference
 
-Build a multi-detector signal model once and reuse it for Bayesian inference (including Turing.jl) and Fisher matrix forecasts. Any callable returning a complex strain vector or `(frequency, detector)` matrix works.
+Fixed-noise Gaussian likelihoods (including Turing.jl integration) and expected Fisher information matrices for any callable signal model `θ -> strain` returning a complex strain vector, `(frequency, channel)` matrix, or `GWSeries.FrequencySeries`.
 
 ## Forecast and inject a signal
 
 ```julia
 using GWInference, GWMatchedFiltering, GWDetectors, GWSeries, FrequencyDomainWaveforms
 
-grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
+struct SignalModel{G, N, F, T}
+    generator::G
+    network::N
+    frequencies::F
+    start_time::T
+end
+function (m::SignalModel)(θ)
+    return project(hphc(m.frequencies, θ, m.generator), θ, m.network; m.start_time)
+end
+
+f = 20.0:1.0:128.0
 g = TaylorF2(; fmin = 20.0, fmax = 128.0)
-model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
+network = (; detectors.H1, detectors.L1)
+model = SignalModel(g, network, f, 1126259460.0)
 θ = (;
     mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3, ra = 1.2, dec = -0.4, psi = 0.7,
     geocent_time = 1126259462.25,
 )
 
-# Flat PSD of 1e-46 above 20 Hz
-S = [f >= 20 ? 1.0e-46 : 0.0 for f in grid, _ in 1:2]
-metric = NoiseMetric(S, step(grid))
+# Flat PSD of 1e-46 above 20 Hz, labelled by detector
+metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 1.0e-46), f)
 parameters = (:mass_1, :phase)
 Γ = fisher(model, θ, metric; parameters)
 
-data = model(θ)  # zero-noise injection
+data = model(θ)  # zero-noise injection (FrequencySeries with channels (:H1, :L1))
 ℓ = GaussianLikelihood(model, data, metric)
 ℓ(θ)                        # log-likelihood ratio: (h|d) - (h|h)/2
 GWInference.signal(ℓ, θ)    # not exported
@@ -30,9 +40,7 @@ GWInference.residual(ℓ, θ)
 fisher(ℓ, θ; parameters)
 ```
 
-The same sample `θ` supplies the source to the waveform and the sky position and time to the projection, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
-
-`DetectorSignal` projects into every detector in tuple order; supply data and whitening columns in the same order. For a `FourierTransformed` time-domain model, pass `ntimes` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
+The same sample `θ` supplies the source to the waveform and the sky position and time to `project`, so it stays unchanged when you switch generators. Passing a `NamedTuple` network like `(; detectors.H1, detectors.L1)` to `project` produces a `FrequencySeries` whose `Var` channels are checked against `metric` and `data` automatically. See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
 

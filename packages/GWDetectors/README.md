@@ -42,9 +42,10 @@ f = 0.0:0.25:512.0
 
 polarizations = hphc(f, θ, IMRPhenomD())  # reads the source
 strain = project(polarizations, θ, detectors.H1; start_time = 1126259460.0, channel = :H1)
+network_strain = project(polarizations, θ, (; detectors.H1, detectors.L1); start_time = 1126259460.0)
 ```
 
-One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
+Pass a `NamedTuple` network (such as `(; detectors.H1, detectors.L1)`) to project onto multiple detectors at once and label the output `FrequencySeries` channels from its keys, or pass a `Tuple` of detectors (with `channels` for `FrequencySeries`, or plain arrays for a `(frequency, detector)` matrix). One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
 
 For repeated evaluations, project plain polarization matrices in place with `project!`:
 

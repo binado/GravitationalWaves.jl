@@ -13,24 +13,32 @@
     NoiseMetric(psds::Tuple, f::AbstractRange)
     NoiseMetric(; W, df)
 
-Bundle a precomputed whitening factor `W = L⁻¹` (`L L† = S`) and finite positive frequency
-spacing `df` for noise-weighted inner products and whitening.
+Noise-weighted inner product defined by a whitening factor `W = L⁻¹` (`L L† = S`, zero on
+inactive bins) and a finite positive frequency spacing `df`.
 
 Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` internally:
 - `S::AbstractVecOrMat{<:Real}` for one channel (`(nf,)`) or independent channels (`(nf, nc)`).
 - `S::AbstractArray{<:Number, 3}` for correlated channels (`(nc, nc, nf)` Hermitian per bin).
 - `S::Tuple{Vararg{AbstractVector{<:Real}}}` for per-channel PSD vectors stacked into `(nf, nc)`.
 - `psd` or `psds::Tuple` with a uniform frequency range `f::AbstractRange` for callable PSDs
-  (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`.
+  (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`. They are evaluated at every point
+  of `f`, so an interpolated PSD must cover the whole range.
+- `NoiseMetric(noise)` or `NoiseMetric((noise1, noise2))` for `GWNoise.GaussianNoise` models,
+  available when `GWNoise` is loaded, using `df = step(noise)`.
 
 Use the keyword constructor `NoiseMetric(; W, df)` to wrap an already-computed whitening
-factor `W` by reference without recomputation.
+factor `W` by reference without recomputation. Do not pass `W` positionally: a real `W` would be
+read as a PSD without an error. This also applies to tools that rebuild a struct from its fields
+positionally, such as `ConstructionBase.setproperties`; use the keyword constructor instead.
 
-Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (same as
-`inner(a, b, metric)`), `dot(a, metric, b)` for the complex inner product
+Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (`inner(a, b, metric)`
+after checking both shapes with `check_shape`), `dot(a, metric, b)` for the complex inner product
 `4df Σₖ (W aₖ)† (W bₖ)` (conjugating the first argument), and `whiten(d, metric)` /
-`whiten!(out, d, metric)` to apply `W`. For diagonal multi-channel metrics, `metric[i]`
-and `metric[is]` select channel subsets.
+`whiten!(out, d, metric)` to apply `W`.
+
+For independent channels, `metric[i]` returns a single-channel metric for `(nf,)` data and
+`metric[is]` one for `(nf, length(is))` data; selections from an `(nf, nc)` metric are views of its
+`W`. Correlated metrics throw an `ArgumentError`.
 """
 struct NoiseMetric{WT, T <: Real}
     W::WT
@@ -111,6 +119,15 @@ function NoiseMetric(psd, f::AbstractRange{<:Real})
     return NoiseMetric(_eval_metric_psd(psd, f), step(f))
 end
 
+function NoiseMetric(
+    ::Union{AbstractArray, Tuple{AbstractArray, Vararg{AbstractArray}}},
+    ::AbstractRange{<:Real},
+)
+    throw(ArgumentError(
+        "sampled PSD arrays take the bin spacing: pass `step(f)` instead of `f`",
+    ))
+end
+
 function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real})
     isempty(psds) && throw(ArgumentError("need at least one PSD"))
     columns = map(Base.Fix2(_eval_metric_psd, f), psds)
@@ -163,7 +180,11 @@ function _slice_metric(::BlockFilter, ::NoiseMetric, ::Any)
     ))
 end
 
-(metric::NoiseMetric)(a, b) = inner(a, b, metric)
+function (metric::NoiseMetric)(a, b)
+    check_shape(a, metric)
+    check_shape(b, metric)
+    return inner(a, b, metric)
+end
 
 # Σ (W aₖ)† (W bₖ): whiten both inputs, then reduce. `whiten` is the only operation that depends on the
 # structure of `W`. The reduction is a broadcast sum rather than `mapreduce` over several arrays or

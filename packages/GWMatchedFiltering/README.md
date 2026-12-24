@@ -23,17 +23,17 @@ log_likelihood_ratio(h, data, metric)
 
 - `NoiseMetric(S, df)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
 - `NoiseMetric((S_h1, S_l1), df)` or `NoiseMetric((psd_h1, psd_l1), f)` for multi-detector networks;
-- `NoiseMetric(noise)` (when `GWNoise` is loaded) to reuse a `GaussianNoise`'s prepared factors;
-- `NoiseMetric(; W, df)` to wrap a precomputed whitening factor `W` by reference.
+- `NoiseMetric(noise)` or `NoiseMetric((noise1, noise2))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
+- `NoiseMetric(; W, df)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
-For diagonal multi-channel metrics, `metric[i]` and `metric[is]` select channel subsets.
+For independent channels, `metric[i]` returns a metric for `(nf,)` data and `metric[is]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API
 
 All statistics accept either a `NoiseMetric` or raw `(W, df)`:
 
-- `dot(a, metric, b)` (complex), `metric(a, b)` and `inner(a, b, metric)` (real part)
+- `dot(a, metric, b)` (complex), `inner(a, b, metric)` (real part), and `metric(a, b)` (real part, with shape checks)
 - `optimal_snr²(h, metric)` and `optimal_snr(h, metric)`
 - `matched_filter_snr(template, data, metric)` — call `check_template(template, metric)` on the host first
 - `residual_squared(data, template, metric)`, `likelihood_statistics`, and `log_likelihood_ratio`

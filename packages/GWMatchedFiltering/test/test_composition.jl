@@ -33,7 +33,7 @@ using TestItems
     n = rand(Xoshiro(42), noise)
     data = h + n
     @test check_template(h, metric) === nothing
-    @test metric(h, data) ≈ inner(h, data, metric)
+    @test metric(h, data) ≈ real(dot(h, metric, data))
     @test log_likelihood_ratio(h, data, metric) ≈
         real(dot(h, metric, data)) - optimal_snr²(h, metric) / 2
 

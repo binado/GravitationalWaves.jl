@@ -189,6 +189,37 @@ end
         @test whitening_factor(mixed) ≈ whitening_factor(ref)
         @test rand(Xoshiro(14), mixed) ≈ rand(Xoshiro(14), ref)
 
+        # Matrix-shaped diagonal noise keeps channel order and offsets.
+        mixed_matrix = hcat(n12, nb)
+        S_matrix = zeros(ComplexF64, 4, 4, length(f))
+        S_matrix[1, 1, :] = c1.(f)
+        S_matrix[2, 2, :] = c2.(f)
+        S_matrix[3:4, 3:4, :] = Sb
+        ref_matrix = GaussianNoise(S_matrix, step(f))
+        @test whitening_factor(mixed_matrix) ≈ whitening_factor(ref_matrix)
+        @test rand(Xoshiro(15), mixed_matrix) ≈ rand(Xoshiro(15), ref_matrix)
+
+        # Models may be inactive in different bins, in either direction and order.
+        S_gap = c1.(f)
+        S_gap[1] = 0
+        Sb_gap = copy(Sb)
+        Sb_gap[:, :, end] .= 0
+        n_gap = GaussianNoise(S_gap, step(f))
+        nb_gap = GaussianNoise(Sb_gap, step(f))
+        W_expected = zeros(ComplexF64, 3, 3, length(f))
+        W_expected[1, 1, :] = whitening_factor(n_gap)
+        W_expected[2:3, 2:3, :] = whitening_factor(nb_gap)
+        @test whitening_factor(hcat(n_gap, nb_gap)) ≈ W_expected
+        order = [2, 3, 1]
+        @test whitening_factor(hcat(nb_gap, n_gap)) ≈ W_expected[order, order, :]
+        draw = rand(Xoshiro(16), hcat(n_gap, nb_gap))
+        @test iszero(draw[1, 1]) && !iszero(draw[1, 2])
+        @test !iszero(draw[end, 1]) && iszero(draw[end, 2:3])
+
+        # Sampled PSDs take a spacing, not a range.
+        @test_throws "step(f)" GaussianNoise(c1.(f), f)
+        @test_throws "step(f)" GaussianNoise((c1.(f), c2.(f)), f)
+
         @test_throws DimensionMismatch hcat(n1, GaussianNoise(c2, 1.0:0.5:2.0))
         @test_throws ArgumentError hcat(n1, GaussianNoise(c1.(f), 1.0))
     end
@@ -292,6 +323,36 @@ end
         @test size(m_single.W) == (length(Sv), 1)
         @test m_single.W[:, 1] == Wv
         @test_throws ArgumentError NoiseMetric(())
+
+        # A tuple with a correlated member equals the sum of the separate metrics, including
+        # where the models have different inactive bins.
+        n3 = GaussianNoise([3.0, 0.0, 5.0], df)
+        nb = GaussianNoise(Sb, df)
+        x = [complex(k + c, k - 2c) for k in 1:3, c in 1:4]
+        y = [complex(k * c, c - k) for k in 1:3, c in 1:4]
+        joined = NoiseMetric((n3, nb, n2))
+        @test dot(x, joined, y) ≈
+            dot(x[:, 1], NoiseMetric(n3), y[:, 1]) +
+                dot(x[:, 2:3], NoiseMetric(nb), y[:, 2:3]) +
+                dot(x[:, 4], NoiseMetric(n2), y[:, 4])
+    end
+
+    # GWMatchedFiltering whitens PSDs itself, without depending on GWNoise: both must agree.
+    @testset "PSD whitening agrees across packages" begin
+        for S in (Sv, Sd, Sb, real.(Sb))
+            W = NoiseMetric(S, df).W
+            @test W ≈ whitening_factor(S)
+            @test eltype(W) == eltype(whitening_factor(S))
+            @test W ≈ NoiseMetric(GaussianNoise(S, df)).W
+        end
+        f = 1.0:0.5:3.0
+        curves = (
+            InterpolatedPSD([1.0, 3.0], [2.0, 6.0]),
+            InterpolatedPSD([1.0, 3.0], [4.0, 8.0]),
+        )
+        @test NoiseMetric(curves, f).W ≈ NoiseMetric(GaussianNoise(curves, f)).W
+        @test NoiseMetric(curves[1], f).W ≈ NoiseMetric(GaussianNoise(curves[1], f)).W
+        @test_throws DomainError NoiseMetric(curves[1], 0.0:0.5:3.0)
     end
 
     # Single-channel 1D vector normalization contract.

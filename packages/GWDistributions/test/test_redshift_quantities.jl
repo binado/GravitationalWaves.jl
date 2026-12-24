@@ -16,7 +16,7 @@ using TestItems
     using ForwardDiff
     using Random
 
-    const _RQ_FLAT = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+    const _RQ_FLAT = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
     const _RQ_MODELS = (
         _RQ_FLAT,
         merge(_RQ_FLAT, (; Ωₖ = 0.05)),

@@ -28,7 +28,7 @@ A single `params` named tuple supplies the cosmology and source-frame rate param
 using Distributions, GWDistributions
 import Hubble
 
-params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 
 d = RedshiftDistribution(MadauDickinson(); params)
 logpdf(d, 0.5)           # detector-frame log density at z = 0.5
@@ -118,7 +118,7 @@ logpdf(pop, row)                  # one event gives a number
 
 ```julia
 z = RedshiftDistribution(MadauDickinson();
-    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
+    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0),
 )
 full = merge(pop, extrinsic(z))   # adds redshift, right_ascension, declination,
                                   # polarization_angle and coa_phase
@@ -165,11 +165,11 @@ using DynamicQuantities: @us_str
 using GWDistributions
 
 params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, R₀ = 17.0)
+    zₚ = 2.0, R₀ = 17.0)
 plain = RedshiftDistribution(TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0)); params)
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
+    zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 quantity = RedshiftDistribution(
     TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"));
     params = params_u,

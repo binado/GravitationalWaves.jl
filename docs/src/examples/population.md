@@ -38,7 +38,7 @@ masses = DefaultBBHMassPair(;
     m_high = 100.0,
 )
 spin = AlignedSpinChiSimple(; a_max = 0.8)
-z_params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+z_params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 z_dist = RedshiftDistribution(MadauDickinson(); params = z_params, maximum_redshift = 10.0)
 
 intrinsic = Population(masses; chi_1 = spin, chi_2 = spin, theta_jn = UniformCosine())

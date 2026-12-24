@@ -2,7 +2,7 @@ using DynamicQuantities: ustrip
 using Hubble: AbstractCosmology, CosmologySolution, comoving_volume_element
 
 """
-    madau_dickinson_rate(z, γ, κ, z_peak, R₀ = 1)
+    madau_dickinson_rate(z, γ, κ, zₚ, R₀ = 1)
 
 Madau–Dickinson source-frame rate density,
 
@@ -11,11 +11,11 @@ Madau–Dickinson source-frame rate density,
 in Gpc⁻³ yr⁻¹ like the local merger rate `R₀`. With the default `R₀ = 1` it is the
 dimensionless shape with `ψ(0) = 1`.
 """
-function madau_dickinson_rate(z::Real, γ::Real, κ::Real, z_peak::Real, R₀::Real = 1.0)
+function madau_dickinson_rate(z::Real, γ::Real, κ::Real, zₚ::Real, R₀::Real = 1.0)
     one_plus_z = 1 + z
     exponent = γ + κ
-    normalization = 1 + (1 + z_peak)^(-exponent)
-    return R₀ * (normalization * one_plus_z^γ / (1 + (one_plus_z / (1 + z_peak))^exponent))
+    normalization = 1 + (1 + zₚ)^(-exponent)
+    return R₀ * (normalization * one_plus_z^γ / (1 + (one_plus_z / (1 + zₚ))^exponent))
 end
 
 # Total rate in Hz from `volume`, the all-sky dV_c/dz at `z` in Mpc³, and dz `weights`.
@@ -70,7 +70,7 @@ end
     MadauDickinson()
 
 Madau–Dickinson source-frame rate model. [`source_frame_density`](@ref) reads
-`γ`, `κ`, `z_peak` and optionally `R₀` (default 1) from `params`.
+`γ`, `κ`, `zₚ` and optionally `R₀` (default 1) from `params`.
 
 `R₀` is the local rate in Gpc⁻³ yr⁻¹. It accepts a plain number or a
 DynamicQuantities quantity with the same dimensions, converted once per
@@ -98,5 +98,5 @@ function _prepare_rate(::MadauDickinson, params)
 end
 
 function source_frame_density(p::_PreparedMadauDickinsonRate, z::Real, params)
-    return madau_dickinson_rate(z, params.γ, params.κ, params.z_peak, p.R₀)
+    return madau_dickinson_rate(z, params.γ, params.κ, params.zₚ, p.R₀)
 end

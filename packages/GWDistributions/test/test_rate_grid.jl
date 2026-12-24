@@ -8,7 +8,7 @@ using TestItems
     using ForwardDiff
     using QuadGK: quadgk
 
-    const _RG_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+    const _RG_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
     const _RG_QUANTITIES = merge(
         _RG_PARAMS,
         (H₀ = 67.66us"km/s/Constants.Mpc", R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1"),

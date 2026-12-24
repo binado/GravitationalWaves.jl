@@ -239,6 +239,11 @@ end
 Write the detector strain directly into a preallocated vector (single detector) or matrix
 (detector network) and return it. As for [`project`](@ref), supply `frequencies` for a raw
 matrix or named tuple. A `FrequencySeries` supplies its own frequencies and source epoch.
+
+Matrix columns follow the order of `network`. If `out` is a `FrequencySeries`, its frequencies,
+start and reference times must match the projection, and for a `NamedTuple` network its channels must
+equal `keys(network)`; otherwise an `ArgumentError` is thrown. Detectors passed alone or in a `Tuple`
+have no names to check.
 """
 function project!(
     out::AbstractVector,
@@ -264,6 +269,29 @@ function project!(
     )
 end
 
+# A `FrequencySeries` output must already describe the projected strain: its labels are not rewritten.
+_check_output_channels(out, names) = nothing
+function _check_output_channels(out::FrequencySeries, names)
+    channels(out) == names ||
+        throw(ArgumentError(
+            "output channels $(channels(out)) do not match network detectors $names",
+        ))
+    return nothing
+end
+
+_output_values(out, f0, df, n, start_time, reference_time) = out
+function _output_values(out::FrequencySeries, f0, df, n, start_time, reference_time)
+    expected = FrequencySeries(
+        parent(out);
+        frequencies = range(f0; step = df, length = n),
+        start_time,
+        reference_time,
+        channels = channels(out),
+    )
+    GWSeries.check_same_grid(out, expected)
+    return parent(out)
+end
+
 function _project_network!(
     out::AbstractMatrix,
     f0,
@@ -280,9 +308,10 @@ function _project_network!(
     isempty(network) && throw(ArgumentError("network must contain at least one detector"))
     axes(out) == (Base.OneTo(n), Base.OneTo(length(network))) ||
         throw(DimensionMismatch("output axes must match (frequencies, detectors)"))
+    values = _output_values(out, f0, df, n, start_time, reference_time)
     for (i, d) in pairs(network)
         _project!(
-            view(out, :, i),
+            view(values, :, i),
             f0,
             df,
             n,
@@ -329,6 +358,7 @@ function project!(
     network::NamedDetectorNetwork;
     kwargs...,
 )
+    _check_output_channels(out, keys(network))
     return project!(out, p, sky, values(network); kwargs...)
 end
 
@@ -353,6 +383,7 @@ function project!(
     network::NamedDetectorNetwork;
     kwargs...,
 )
+    _check_output_channels(out, keys(network))
     return project!(out, polarization_columns(p), sky, values(network); kwargs...)
 end
 
@@ -400,6 +431,7 @@ function project!(
     network::NamedDetectorNetwork;
     kwargs...,
 )
+    _check_output_channels(out, keys(network))
     return project!(out, p, sky, values(network); kwargs...)
 end
 
@@ -583,7 +615,8 @@ function _project!(
         source_epoch,
     )
     hp, hc = polarizations.plus, polarizations.cross
-    out .= project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
+    values = _output_values(out, f0, df, n, start_time, reference_time)
+    values .= project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
     return out
 end
 

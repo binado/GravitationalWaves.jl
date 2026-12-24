@@ -19,7 +19,9 @@ Callable fixed-PSD Gaussian log likelihood ratio relative to noise alone.
 `model` is any callable `θ -> strain` returning a complex strain vector, a
 `(frequency, channel)` matrix, or a `GWSeries.FrequencySeries`. `data` is checked against
 `metric` on construction (including frequency spacing and channel names when `data` is a
-`FrequencySeries`), and the model output is checked on evaluation.
+`FrequencySeries`). On evaluation the model output must have the size of `data`, and a
+`FrequencySeries` output must match the spacing and channel names of `metric`. If `data` is also a
+`FrequencySeries`, their frequencies and epochs must agree too. Plain arrays are matched by position.
 The noise metric and observations are held fixed during differentiation.
 """
 struct GaussianLikelihood{M, D, N <: NoiseMetric}
@@ -32,31 +34,30 @@ struct GaussianLikelihood{M, D, N <: NoiseMetric}
     end
 end
 
-_strain_values(x) = x
-_strain_values(x::FrequencySeries) = parent(x)
-
 """Return the predicted detector strains at θ. Not exported; call as `GWInference.signal`."""
 signal(ℓ::GaussianLikelihood, θ) = ℓ.model(θ)
 
-"""Return observed minus predicted detector strains at θ. Not exported; call as `GWInference.residual`."""
-function residual(ℓ::GaussianLikelihood, θ)
-    h = signal(ℓ, θ)
-    if h isa FrequencySeries && ℓ.data isa FrequencySeries
-        return ℓ.data .- h
-    end
-    return _strain_values(ℓ.data) .- _strain_values(h)
-end
-
-function log_likelihood_ratio(ℓ::GaussianLikelihood, θ)
+# The size check comes first: `check_shape` accepts a vector and an `(nf, 1)` matrix alike.
+function _checked_signal(ℓ::GaussianLikelihood, θ)
     h = signal(ℓ, θ)
     size(h) == size(ℓ.data) ||
         throw(DimensionMismatch(
             "model output has size $(size(h)) but data has size $(size(ℓ.data))",
         ))
-    if h isa FrequencySeries && ℓ.data isa FrequencySeries
-        return log_likelihood_ratio(h, ℓ.data, ℓ.metric)
-    end
-    return log_likelihood_ratio(_strain_values(h), _strain_values(ℓ.data), ℓ.metric)
+    check_shape(h, ℓ.metric)
+    return h
+end
+
+"""Return observed minus predicted detector strains at θ. Not exported; call as `GWInference.residual`."""
+residual(ℓ::GaussianLikelihood, θ) = _subtract(ℓ.data, _checked_signal(ℓ, θ))
+
+_subtract(d, h) = d .- h
+_subtract(d::FrequencySeries, h::FrequencySeries) = d .- h
+_subtract(d::FrequencySeries, h) = parent(d) .- h
+_subtract(d, h::FrequencySeries) = d .- parent(h)
+
+function log_likelihood_ratio(ℓ::GaussianLikelihood, θ)
+    return log_likelihood_ratio(_checked_signal(ℓ, θ), ℓ.data, ℓ.metric)
 end
 (ℓ::GaussianLikelihood)(θ) = log_likelihood_ratio(ℓ, θ)
 

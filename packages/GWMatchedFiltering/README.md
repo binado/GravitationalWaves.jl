@@ -26,7 +26,10 @@ log_likelihood_ratio(h, data, metric)
 - `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
 - `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
-For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced. When `GWSeries` is loaded, passing `FrequencySeries` arguments validates frequency grids, spacing, epochs, and channel names at the boundary before forwarding `parent(...)` to the plain-array kernels.
+For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
+
+When `GWSeries` is loaded, methods that take a `NoiseMetric` check each `FrequencySeries` argument against the metric's bin count, spacing, and channel names (if it has them), and check two series against each other for equal grids, epochs, and channel names. A metric does not store its starting frequency, so make sure that the data cover the same band as the PSD. Plain arrays have no labels and are matched by position.
+
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API

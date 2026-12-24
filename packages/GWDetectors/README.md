@@ -45,7 +45,7 @@ strain = project(polarizations, θ, detectors.H1; start_time = 1126259460.0, cha
 network_strain = project(polarizations, θ, (; detectors.H1, detectors.L1); start_time = 1126259460.0)
 ```
 
-Pass a `NamedTuple` network (such as `(; detectors.H1, detectors.L1)`) to project onto multiple detectors at once and label the output `FrequencySeries` channels from its keys, or pass a `Tuple` of detectors (with `channels` for `FrequencySeries`, or plain arrays for a `(frequency, detector)` matrix). One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
+Pass a network to project onto several detectors at once. With `FrequencySeries` polarizations, a `NamedTuple` such as `(; detectors.H1, detectors.L1)` labels the output channels from its keys, and a `Tuple` needs the `channels` keyword. With plain arrays, both return a `(frequency, detector)` matrix in network order. One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
 
 For repeated evaluations, project plain polarization matrices in place with `project!`:
 

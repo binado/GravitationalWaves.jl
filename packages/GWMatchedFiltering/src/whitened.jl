@@ -28,8 +28,10 @@ Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` i
   evaluated at every point of `f`, so an interpolated PSD must cover the whole range.
 - `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = noise1, L1 = noise2))`
   for `GWNoise.GaussianNoise` models, available when `GWNoise` is loaded, using `df = step(noise)`.
+- `NoiseMetric(S::FrequencySeries)` for PSDs stored in a `GWSeries.FrequencySeries`, available when
+  `GWSeries` is loaded, using `df = step(S)`.
 
-`NamedTuple` constructors record `channels = keys(...)`.
+`NamedTuple` and `FrequencySeries` constructors record the channel names; the others take `channels`.
 
 Use the keyword constructor `NoiseMetric(; W, df, channels = nothing)` to wrap an
 already-computed whitening factor `W` by reference without recomputation. Do not pass `W`
@@ -42,7 +44,14 @@ after checking both shapes with `check_shape`), `dot(a, metric, b)` for the comp
 
 For independent channels, `metric[i]` or `metric[:H1]` returns a single-channel metric for `(nf,)`
 data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data; selections from an
-`(nf, nc)` metric are views of its `W`. Correlated metrics throw an `ArgumentError`.
+`(nf, nc)` metric are views of its `W`. Correlated metrics throw an `ArgumentError`. Selecting by
+`Symbol` needs a named metric.
+
+When `GWSeries` is loaded, methods that take a metric check every `FrequencySeries` argument against
+its bin count, spacing and channel names, and check two series against each other for equal grids,
+epochs and channel names. A metric without `channels` does not check names. Its starting frequency is
+not stored, so the caller must ensure that the data cover the band of the PSD. Plain arrays carry no
+labels and are matched by position.
 """
 struct NoiseMetric{WT, T <: Real, C <: Union{Nothing, Tuple{Vararg{Symbol}}}}
     W::WT
@@ -62,11 +71,6 @@ struct NoiseMetric{WT, T <: Real, C <: Union{Nothing, Tuple{Vararg{Symbol}}}}
         return new{WT, T, C}(W, df, channels)
     end
 end
-NoiseMetric{WT, T}(W::WT, df::T) where {WT, T <: Real} = NoiseMetric{WT, T, Nothing}(
-    W,
-    df,
-    nothing,
-)
 
 function _normalize_channels(channels)
     channels === nothing && return nothing
@@ -76,8 +80,9 @@ function _normalize_channels(channels)
     return names
 end
 
-_build_metric(W::WT, df::T, ch::C) where {WT, T <: Real, C <:
-    Union{Nothing, Tuple{Vararg{Symbol}}}} = NoiseMetric{WT, T, C}(W, df, ch)
+# Function barrier: the names have a concrete type here even if the caller's were not inferred.
+_build_metric(W::WT, df::T, names::C) where {WT, T <: Real, C <:
+    Union{Nothing, Tuple{Vararg{Symbol}}}} = NoiseMetric{WT, T, C}(W, df, names)
 
 function NoiseMetric(; W, df::Real, channels = nothing)
     return _build_metric(W, df, _normalize_channels(channels))
@@ -272,6 +277,15 @@ function (metric::NoiseMetric)(a, b)
     return inner(a, b, metric)
 end
 
+# Metric methods read their arguments through these hooks. For labelled arrays, package extensions
+# check the labels against the metric and return the plain values; plain arrays pass unchecked.
+_metric_values(a, ::NoiseMetric) = a
+_check_pair(a, b) = nothing
+function _metric_pair(a, b, metric::NoiseMetric)
+    _check_pair(a, b)
+    return _metric_values(a, metric), _metric_values(b, metric)
+end
+
 # Σ (W aₖ)† (W bₖ): whiten both inputs, then reduce. `whiten` is the only operation that depends on the
 # structure of `W`. The reduction is a broadcast sum rather than `mapreduce` over several arrays or
 # `LinearAlgebra.dot`: `mapreduce` over mixed-activity arrays and BLAS `zdotc` both fail under Enzyme.
@@ -295,59 +309,59 @@ _dot(a, b, W, df) = (4 * df) * whitened_contraction(a, b, W)
 Compute `4df Σₖ (W aₖ)† (W bₖ)` for data in `(frequency, channel)` layout (a vector
 is one channel) and a whitening factor `W`: `(frequency, channel)` real for
 independent channels, `(channel, channel, frequency)` for correlated ones. The
-first argument is conjugated. Bins where `W` is zero drop out. Arrays are
-prevalidated; no shape or value checks run.
+first argument is conjugated. Bins where `W` is zero drop out. Plain
+arrays are prevalidated: no shape or value checks run. `FrequencySeries` arguments
+are checked as described for [`NoiseMetric`](@ref).
 """
-LinearAlgebra.dot(a, metric::NoiseMetric, b) = _dot(a, b, metric.W, metric.df)
+function LinearAlgebra.dot(a, metric::NoiseMetric, b)
+    x, y = _metric_pair(a, b, metric)
+    return _dot(x, y, metric.W, metric.df)
+end
 
 """Real noise-weighted inner product, the real part of [`dot`](@ref)."""
 inner(a, b, W, df) = real(_dot(a, b, W, df))
-inner(a, b, metric::NoiseMetric) = inner(a, b, metric.W, metric.df)
+inner(a, b, metric::NoiseMetric) = real(dot(a, metric, b))
 """Squared optimal SNR `⟨h, h⟩`."""
 optimal_snr²(h, W, df) = inner(h, h, W, df)
-optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(h, metric.W, metric.df)
+optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(
+    _metric_values(h, metric),
+    metric.W,
+    metric.df,
+)
 """Optimal SNR `√⟨h, h⟩`."""
 optimal_snr(h, W, df) = sqrt(optimal_snr²(h, W, df))
-optimal_snr(h, metric::NoiseMetric) = optimal_snr(h, metric.W, metric.df)
+optimal_snr(h, metric::NoiseMetric) = sqrt(optimal_snr²(h, metric))
 """Complex scalar matched-filter SNR. Requires a nonzero template; run `check_template` on the host."""
 matched_filter_snr(template, data, W, df) = _dot(template, data, W, df) /
     sqrt(optimal_snr²(template, W, df))
-matched_filter_snr(template, data, metric::NoiseMetric) = matched_filter_snr(
-    template,
-    data,
-    metric.W,
-    metric.df,
-)
+function matched_filter_snr(template, data, metric::NoiseMetric)
+    h, d = _metric_pair(template, data, metric)
+    return matched_filter_snr(h, d, metric.W, metric.df)
+end
 """Squared residual norm `⟨d - h, d - h⟩`."""
 residual_squared(data, template, W, df) = optimal_snr²(data .- template, W, df)
-residual_squared(data, template, metric::NoiseMetric) = residual_squared(
-    data,
-    template,
-    metric.W,
-    metric.df,
-)
+function residual_squared(data, template, metric::NoiseMetric)
+    d, h = _metric_pair(data, template, metric)
+    return residual_squared(d, h, metric.W, metric.df)
+end
 """Reusable fixed-PSD contractions `⟨h, d⟩` and `⟨h, h⟩`."""
 likelihood_statistics(template, data, W, df) = (;
     h_inner_d = _dot(template, data, W, df),
     h_inner_h = optimal_snr²(template, W, df),
 )
-likelihood_statistics(template, data, metric::NoiseMetric) = likelihood_statistics(
-    template,
-    data,
-    metric.W,
-    metric.df,
-)
+function likelihood_statistics(template, data, metric::NoiseMetric)
+    h, d = _metric_pair(template, data, metric)
+    return likelihood_statistics(h, d, metric.W, metric.df)
+end
 """Fixed-PSD Gaussian log likelihood ratio `Re⟨h, d⟩ - ⟨h, h⟩/2`."""
 function log_likelihood_ratio(template, data, W, df)
     stats = likelihood_statistics(template, data, W, df)
     return real(stats.h_inner_d) - stats.h_inner_h / 2
 end
-log_likelihood_ratio(template, data, metric::NoiseMetric) = log_likelihood_ratio(
-    template,
-    data,
-    metric.W,
-    metric.df,
-)
+function log_likelihood_ratio(template, data, metric::NoiseMetric)
+    h, d = _metric_pair(template, data, metric)
+    return log_likelihood_ratio(h, d, metric.W, metric.df)
+end
 
 whitening_nbins(W::AbstractVecOrMat) = size(W, 1)
 whitening_nbins(W::AbstractArray{<:Any, 3}) = size(W, 3)
@@ -382,7 +396,7 @@ function check_template(template, W, df)
     return nothing
 end
 check_template(template, metric::NoiseMetric) = check_template(
-    template,
+    _metric_values(template, metric),
     metric.W,
     metric.df,
 )
@@ -454,7 +468,11 @@ function whiten!(out, d, W)
     check_whiten_axes(structure, out, d, W)
     return whiten!(structure, out, d, W)
 end
-whiten!(out, d, metric::NoiseMetric) = whiten!(out, d, metric.W)
+function whiten!(out, d, metric::NoiseMetric)
+    y, x = _metric_pair(out, d, metric)
+    whiten!(y, x, metric.W)
+    return out
+end
 whiten!(structure::FilterStructure, out, d, W) = copyto!(out, whiten(structure, d, W))
 
 # No `reshape` here: reshaped views of constant input trip Enzyme's activity analysis.

@@ -42,7 +42,7 @@ fisher(ℓ, θ; parameters)
 
 The same sample `θ` supplies the source to the waveform and the sky position and time to `project`, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
 
-Passing a `NamedTuple` network like `(; detectors.H1, detectors.L1)` to `project` produces a `FrequencySeries` whose `Var` channels are checked against `metric` and `data` automatically. With a plain tuple network, supply data and PSD columns in the same order as the detectors. For a `FourierTransformed` time-domain generator, pass the FFT length in the model: `hphc(f, θ, generator; ntimes)`. See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
+Passing a `NamedTuple` network like `(; detectors.H1, detectors.L1)` to `project` produces a `FrequencySeries` whose channel names are checked against a `metric` with named channels, and against `data` when it is also a `FrequencySeries`. With plain arrays, supply data and PSD columns in the same order as the detectors. For a `FourierTransformed` time-domain generator, pass the FFT length in the model: `hphc(f, θ, generator; ntimes)`. See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
 

@@ -46,6 +46,10 @@ using TestItems
     )
     bad = GaussianLikelihood(waveform, reshape(data, :, 1), metric)
     @test_throws DimensionMismatch bad(θ)
+    @test_throws DimensionMismatch GWInference.residual(bad, θ)
+    # A one-channel model does not broadcast against a two-channel metric.
+    two_channel = NoiseMetric([4.0 1.0; 4.0 / 9.0 1.0; 0.0 0.0], 0.125)
+    @test_throws DimensionMismatch fisher(waveform, θ, two_channel)
     @test_throws DimensionMismatch GaussianLikelihood(waveform, data[1:2], metric)
 end
 
@@ -107,7 +111,8 @@ end
 
     g = IMRPhenomD(; fmin = 20.0)
     model = NetworkModel(g, network, f, start_t, 0.0)
-    metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 1.0e-46), f)
+    # Different PSDs, so that exchanging the detectors changes the result.
+    metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 4.0e-46), f)
     Γ = fisher(model, θ, metric)
     @test DD.val(DD.dims(Γ, :row)) == collect(keys(θ))
     @test all(isfinite, Γ)
@@ -118,6 +123,14 @@ end
         optimal_snr²(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
     @test entry(:geocent_time) ≈
         optimal_snr²(2π .* collect(f) .* parent(h), metric) rtol = 1.0e-5
+    single(name) = fisher(
+        NetworkModel(g, NamedTuple{(name,)}(network), f, start_t, 0.0),
+        θ,
+        metric[(name,)],
+    )
+    @test parent(Γ) ≈ parent(single(:H1)) + parent(single(:L1))
+    reversed = NetworkModel(g, (; detectors.L1, detectors.H1), f, start_t, 0.0)
+    @test_throws "do not match NoiseMetric channels" fisher(reversed, θ, metric)
 end
 
 @testitem "FrequencySeries validation and display" begin
@@ -159,6 +172,35 @@ end
     plain_ℓ = GaussianLikelihood(_ -> ones(ComplexF64, 4, 2), series, metric)
     @test plain_ℓ((;)) ≈
         log_likelihood_ratio(ones(ComplexF64, 4, 2), parent(series), metric)
+
+    # The origin, reference time and sub-microsecond epoch offsets are compared as well.
+    relabelled(; kwargs...) = FrequencySeries(
+        ones(ComplexF64, 4, 2);
+        grid_metadata(series)...,
+        kwargs...,
+    )
+    @test_throws "origins differ" ℓ(relabelled(; fmin = 2.0))
+    @test_throws "reference times differ" ℓ(relabelled(; reference_time = 1.0))
+    gps = relabelled(; reference_time = 1126259460.0)
+    gps_ℓ = GaussianLikelihood(identity, gps, metric)
+    @test_throws "epochs differ" gps_ℓ(relabelled(;
+        reference_time = 1126259460.0,
+        start_time = 1.0e-7,
+    ))
+
+    # A labelled model is checked against the metric when the data are a plain array.
+    values = ComplexF64[1 10; 1 10; 1 10; 1 10]
+    named = NoiseMetric((; H1 = ones(4), L1 = fill(4.0, 4)), 1.0)
+    signal = FrequencySeries(values, f, (:H1, :L1))
+    raw_ℓ = GaussianLikelihood(identity, values, named)
+    @test raw_ℓ(signal) == log_likelihood_ratio(values, values, named)
+    @test GWInference.residual(raw_ℓ, signal) == zero(values)
+    mislabelled = signal[Var = At([:L1, :H1])]
+    wide = FrequencySeries(values, 1.0:0.5:2.5, (:H1, :L1))
+    for g in (raw_ℓ, Base.Fix1(GWInference.residual, raw_ℓ))
+        @test_throws "do not match NoiseMetric channels" g(mislabelled)
+        @test_throws "frequency spacings differ" g(wide)
+    end
 
     shown = sprint(
         show,

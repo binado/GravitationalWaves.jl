@@ -21,7 +21,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [GWSeries](packages/GWSeries) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
 | [GWNoise](packages/GWNoise) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
 | [GWMatchedFiltering](packages/GWMatchedFiltering) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
-| [GWInference](packages/GWInference) | Multi-detector signal models, likelihoods, Turing integration, and Fisher matrices | MIT |
+| [GWInference](packages/GWInference) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [AbstractWaveformsTests](packages/AbstractWaveformsTests) | Shared contract, reference, and gradient test suites for waveform backends | MIT |
 | [SurrogatePyCallWaveforms](packages/SurrogatePyCallWaveforms) | Local-only PyCall adapter around upstream `gwsurrogate` | MIT |
 

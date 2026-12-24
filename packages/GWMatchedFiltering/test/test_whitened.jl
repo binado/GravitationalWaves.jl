@@ -92,8 +92,6 @@ end
     @test_throws MethodError NoiseMetric(zeros(2, 2, 2, 2), 0.5)
     @test_throws ArgumentError NoiseMetric([1.0, -1.0], 0.5)
     @test_throws ArgumentError NoiseMetric([1.0, NaN], 0.5)
-    @test NoiseMetric{typeof(W), Float64}(W, df) == metric
-    @test_throws ArgumentError NoiseMetric{typeof(W), Float64}(W, -1.0)
 
     # Tuple of PSD vectors and callable PSDs on a frequency range.
     S2 = [0.0, 4.0, 2.0, 8.0, 0.0]
@@ -183,6 +181,8 @@ end
     @test m_named[1].channels == (:H1,)
     @test m_named[1:1].channels == (:H1,)
     @test NoiseMetric((; H1 = S, L1 = S2), df).channels == (:H1, :L1)
+    @test NoiseMetric((; H1 = S, L1 = S2), df).W == m_pair.W
+    @test NoiseMetric((S, S2), df; channels = (:H1, :L1)) != m_pair
     @test NoiseMetric(S3, df; channels = (:E1, :E2)).channels == (:E1, :E2)
     @test_throws KeyError m_named[:V1]
     @test_throws ArgumentError m_fns[:H1]
@@ -249,6 +249,65 @@ end
         FrequencySeries(a_raw, 1.0:1.0:5.0, (:H1, :L1)),
         metric,
     )
+    @test_throws DomainError check_template(zero(a), metric)
+    @test_throws "do not match" check_template(swapped, metric)
+
+    # A series PSD already has a spacing and names, so a second spacing is rejected.
+    @test_throws "NoiseMetric(S)" NoiseMetric(S_series, 5.0)
+    @test_throws "NoiseMetric(S)" NoiseMetric(S_series[Var = At(:H1)], 0.5)
+end
+
+@testitem "FrequencySeries argument checks" setup = [Common, Setup_whitened] begin
+    using GWSeries
+
+    f = 1.0:0.5:3.0
+    a_raw = ComplexF64[1 + im 2 - im; 3 4im; -1 2; 0.5 -0.5im; 2 1]
+    b_raw = ComplexF64[2 1; 1 - im 3; 2im -1; 1 2; 0.5 1.5im]
+    a = FrequencySeries(a_raw, f, (:H1, :L1); start_time = 10.0)
+    b = FrequencySeries(b_raw, f, (:H1, :L1); start_time = 10.0)
+    metric = NoiseMetric((; H1 = x -> 2.0 * x, L1 = x -> 4.0 * x), f)
+    unnamed = NoiseMetric((x -> 2.0 * x, x -> 4.0 * x), f)
+
+    swapped = b[Var = At([:L1, :H1])]
+    wide = FrequencySeries(b_raw, 1.0:1.0:5.0, (:H1, :L1); start_time = 10.0)
+    offset = FrequencySeries(b_raw, 2.0:0.5:4.0, (:H1, :L1); start_time = 10.0)
+    late = FrequencySeries(b_raw, f, (:H1, :L1); start_time = 11.0)
+
+    product(x, y, m) = dot(x, m, y)
+    statistics = (
+        product,
+        inner,
+        matched_filter_snr,
+        residual_squared,
+        likelihood_statistics,
+        log_likelihood_ratio,
+    )
+    for g in statistics
+        expected = g(a_raw, b_raw, metric)
+        # Mixed series and plain arrays give the plain result, in either position.
+        @test g(a, b_raw, metric) == expected
+        @test g(a_raw, b, metric) == expected
+        # Only the second argument is wrong.
+        @test_throws "channel orders differ" g(a, swapped, metric)
+        @test_throws "channel orders differ" g(a, swapped, unnamed)
+        @test_throws "epochs differ" g(a, late, metric)
+        @test_throws "origins differ" g(a, offset, metric)
+        # With a plain partner, the labelled side is still checked against the metric.
+        for bad_call in ((a_raw, swapped), (swapped, a_raw))
+            @test_throws "do not match NoiseMetric channels" g(bad_call..., metric)
+        end
+        for bad_call in ((a_raw, wide), (wide, a_raw))
+            @test_throws "frequency spacings differ" g(bad_call..., metric)
+        end
+        @test_throws DimensionMismatch g(a, b_raw[:, 1], metric)
+    end
+
+    out = similar(a_raw)
+    @test whiten!(out, a, metric) === out
+    @test out == whiten(a_raw, metric)
+    @test_throws "do not match NoiseMetric channels" whiten!(out, swapped, metric)
+    @test_throws "channel orders differ" whiten!(swapped, a, metric)
+    @test_throws "epochs differ" whiten!(late, a, metric)
 end
 
 @testitem "Whitened contraction" setup = [Common, Setup_whitened] begin

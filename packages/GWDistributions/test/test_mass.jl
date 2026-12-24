@@ -215,6 +215,22 @@ end
     @test z_conditional ≈ 1.0 rtol = 1.0e-7
 end
 
+@testitem "DefaultBBHMassPair scores have one type" setup = [Common, Setup_mass] begin
+    # Inside the support, then outside it.
+    columns = (; source_frame_mass_1 = [35.0, 4.9], source_frame_mass_2 = [25.0, 4.5])
+    pop(βq) = Population(_default_bbh_pair(; βq))
+    dual = ForwardDiff.Dual(1.2, 1.0)
+    @test (@inferred logpdf(pop(1.2), columns)) isa Vector{Float64}
+    scores = @inferred logpdf(pop(dual), columns)
+    @test scores isa Vector{typeof(dual)}
+    @test ForwardDiff.value.(scores) == logpdf(pop(1.2), columns)
+    @test last(logpdf(pop(1.2), columns)) == -Inf
+    h = 1.0e-5
+    finite = (first(logpdf(pop(1.2 + h), columns)) - first(logpdf(pop(1.2 - h), columns))) /
+        2h
+    @test ForwardDiff.partials(first(scores), 1) ≈ finite rtol = 1.0e-6
+end
+
 @testitem "DefaultBBHMassPair rand support and shape" setup = [Common, Setup_mass] begin
     rng = MersenneTwister(1234)
     d = _default_bbh_pair()

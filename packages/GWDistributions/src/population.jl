@@ -14,10 +14,6 @@ Distributions.insupport(d::SourceMassPairDistribution, x::NamedTuple) = insuppor
     d,
     _mass_tuple(x),
 )
-Random.rand(rng::AbstractRNG, d::SourceMassPairDistribution, n::Int) = [
-    rand(rng, d)
-    for _ in 1:n
-]
 
 """
     Named{names}(law)
@@ -35,10 +31,10 @@ struct Named{K, S, D <: MultivariateDistribution{S}} <: JointLaw{K, S}
 end
 Base.length(d::Named) = length(d.law)
 Base.eltype(d::Named) = eltype(d.law)
-Random.rand(rng::AbstractRNG, d::Named{K}) where {K} = NamedTuple{K}(Tuple(rand(
-    rng,
-    d.law,
-)))
+function Random.rand(rng::AbstractRNG, d::Named{K}) where {K}
+    x = rand(rng, d.law)
+    return NamedTuple{K}(ntuple(Base.Fix1(getindex, x), Val(length(K))))
+end
 Distributions.logpdf(d::Named{K}, x::NamedTuple) where {K} = logpdf(
     d.law,
     collect(values(NamedTuple{K}(x))),
@@ -47,6 +43,11 @@ Distributions.insupport(d::Named{K}, x::NamedTuple) where {K} = insupport(
     d.law,
     collect(values(NamedTuple{K}(x))),
 )
+
+# Distributions.jl has no batch `rand` or `pdf` for a general named-tuple variate.
+const _PackageJointLaw = Union{SourceMassPairDistribution, Named}
+Random.rand(rng::AbstractRNG, d::_PackageJointLaw, n::Int) = [rand(rng, d) for _ in 1:n]
+Distributions.pdf(d::_PackageJointLaw, x::NamedTuple) = exp(logpdf(d, x))
 
 """
     Population(joint...; name=law, ...)

@@ -439,14 +439,16 @@ function _q_normalizer(d::DefaultBBHMassPair, m1::Real)
 end
 
 function Distributions.logpdf(d::DefaultBBHMassPair, value::Tuple{<:Real, <:Real})
-    insupport(d, value) || return -Inf
     m1, m2 = value
+    T = promote_type(typeof(m1), typeof(m2), eltype(d), Float64)
+    insupport(d, value) || return T(-Inf)
     q = m2 / m1
     log_s2 = _log_planck_taper(m2, d.m2_low, d.δm2)
-    log_s2 == -Inf && return -Inf
+    log_s2 == -Inf && return T(-Inf)
     zq = _q_normalizer(d, m1)
-    zq > 0 || return -Inf
-    return logpdf(d.primary, m1) + d.βq * log(q) + log_s2 - log(zq) - log(m1)
+    zq > 0 || return T(-Inf)
+    # The primary law returns a `Float64` where its density is zero.
+    return T(logpdf(d.primary, m1) + d.βq * log(q) + log_s2 - log(zq) - log(m1))
 end
 
 function _rand_primary_proposal(rng::AbstractRNG, d::DefaultBBHPrimaryMass)

@@ -197,3 +197,16 @@ end
     events = @inferred rand(pop, 8)
     @test (@inferred logpdf(pop, events)) ≈ [logpdf(law, x) for x in events]
 end
+
+@testitem "Joint law batches and densities" setup = [Common, Setup_population] begin
+    normal = MvNormal([1.0 0.2; 0.2 1.0])
+    for law in (_POP_MASSES, Named{(:a, :b)}(normal))
+        draws = @inferred rand(Xoshiro(1), law, 4)
+        rng = Xoshiro(1)
+        @test draws == [rand(rng, law) for _ in 1:4]
+        @test length(rand(law, 3)) == 3
+        @test isempty(rand(law, 0))
+        @test pdf(law, first(draws)) ≈ exp(logpdf(law, first(draws)))
+    end
+    @test pdf(Named{(:a, :b)}(normal), (; b = 0.3, a = 0.1)) ≈ pdf(normal, [0.1, 0.3])
+end

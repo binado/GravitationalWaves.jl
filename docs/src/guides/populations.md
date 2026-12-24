@@ -179,6 +179,8 @@ disk_net = QuasiMonteCarlo.sample(256, disk, QuasiMonteCarlo.SobolSample())
 
 A joint law without a `unit_transform` method still works with `rand` and `logpdf`. Quasi-Monte Carlo draws from it throw a `MethodError`.
 
+A law can also name its own columns, as the mass pairs do. Subtype `Distribution{Distributions.NamedTupleVariate{(:x, :y)}, Continuous}` and define `length(law)`, `rand(rng, law)`, which returns a `NamedTuple` with those fields, and `logpdf(law, x::NamedTuple)`. `Population` then takes the law without `Named`.
+
 ## Units
 
 The fields below accept a plain number or a [DynamicQuantities.jl](https://github.com/JuliaPhysics/DynamicQuantities.jl) quantity in any unit with the same dimensions. Quantities are converted at construction, plain numbers and quantities can be mixed, and wrong dimensions throw a `DimensionError`.

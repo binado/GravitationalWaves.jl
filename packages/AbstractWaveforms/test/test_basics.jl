@@ -33,16 +33,10 @@ end
     fd = GridProbe(FrequencyDomain)
     td = GridProbe(TimeDomain)
 
-    spectrum = hphc(SpectralGrid(x; time_samples = 32), (;), fd)
-    @test time_samples(spectrum) == 32
+    spectrum = hphc(SpectralGrid(x; ntimes = 32), (;), fd)
+    @test ntimes(spectrum) == 32
     @test fd.seen[] == x
-    @test time_samples(hphc(
-        SpectralGrid(x; time_samples = 32),
-        (;),
-        fd;
-        time_samples = 64,
-    )) ==
-        64
+    @test ntimes(hphc(SpectralGrid(x; ntimes = 32), (;), fd; ntimes = 64)) == 64
 
     strain = hphc(TimeGrid(x; reference = 1.0e9), (;), td)
     @test reference_time(strain) == 1.0e9
@@ -77,7 +71,7 @@ end
         @test_throws ArgumentError hphc!(out, x, (;), g)
     end
     @test fd.seen[] === nothing && td.seen[] === nothing
-    @test hphc!(out, 0:0.5:4, (;), fd; time_samples = 32) === out
+    @test hphc!(out, 0:0.5:4, (;), fd; ntimes = 32) === out
 end
 
 @testitem "coordinates keep their number type" setup = [Common] begin
@@ -149,7 +143,7 @@ end
     g = FallbackGenerator()
     @test_throws MethodError spin_support(g)
     @test supports_tides(g) === false
-    @test is_differentiable(g) === false
+    @test isdifferentiable(g) === false
     @test_throws MethodError hphc(0:0.5:10, (;), g)
 end
 
@@ -183,8 +177,7 @@ end
 end
 
 @testitem "show" setup = [Common] begin
-    @test sprint(show, Dummy(60.0)) ==
-        "Dummy(\"Dummy\"; reference_frequency=50.0, minimum_frequency=20.0, maximum_frequency=60.0)"
+    @test sprint(show, Dummy(60.0)) == "Dummy(\"Dummy\"; fref=50.0, fmin=20.0, fmax=60.0)"
 end
 
 @testitem "quadrupole generator contract" setup = [Common] begin
@@ -240,13 +233,13 @@ end
     fd = Counting(FrequencyDomain)
     p = (; a = 1.5)
     f = 1.0:0.5:3.0
-    h = hphc(f, p, fd; time_samples = 16)
+    h = hphc(f, p, fd; ntimes = 16)
     @test channels(h) == (:plus, :cross)
     @test frequencies(h) == f
-    @test time_samples(h) == 16
-    @test time_samples(hphc(f, p, fd)) === nothing
-    @test minimum_frequency(h) == 1.0
-    @test maximum_frequency(h) == 3.0
+    @test ntimes(h) == 16
+    @test ntimes(hphc(f, p, fd)) === nothing
+    @test fmin(h) == 1.0
+    @test fmax(h) == 3.0
     @test start_time(h) == 0.0 && reference_time(h) == 0.0 && epoch(h) == 0.0
     @test parent(h) == AbstractWaveforms.polarizations(f, p, fd)
 

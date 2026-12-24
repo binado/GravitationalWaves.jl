@@ -46,7 +46,7 @@
 #    θ_JN if parallel, and from smaller θ_JN if anti-parallel: the azimuth of ±∂N̂/∂θ_JN.
 
 """
-    is_aligned(a, tilt)
+    isaligned(a, tilt)
 
 Whether a spin of magnitude `a` and angle `tilt` to the orbital angular momentum is aligned
 or anti-aligned (or zero). Compares with the rounded double, not the `Irrational`, because
@@ -56,7 +56,7 @@ The tests are strict `<` comparisons against `floatmin` rather than `==`. For re
 agree with exact equality, but dual numbers break `==` ties with their partials, which would send
 a differentiated aligned input down the singular precessing path.
 """
-function is_aligned(a::Number, tilt::Number)
+function isaligned(a::Number, tilt::Number)
     tiny = floatmin(Float64)
     return (abs(a) < tiny) | (abs(tilt) < tiny) | (abs(tilt - Float64(π)) < tiny)
 end
@@ -84,7 +84,7 @@ end
     _azimuth(𝐯)
 
 Azimuth of `𝐯`, or zero with zero derivatives when `𝐯` is along z. The comparisons are strict for
-the reason given in [`is_aligned`](@ref).
+the reason given in [`isaligned`](@ref).
 """
 function _azimuth(𝐯::SVector{3})
     x, y, _ = 𝐯
@@ -239,7 +239,7 @@ No joint gradient exists there.
 function spins_to_lal_frame(p::NamedTuple, f_ref::Number)
     a_1, a_2 = get(p, :a_1, 0.0), get(p, :a_2, 0.0)
     tilt_1, tilt_2 = get(p, :tilt_1, 0.0), get(p, :tilt_2, 0.0)
-    aligned = is_aligned(a_1, tilt_1) & is_aligned(a_2, tilt_2)
+    aligned = isaligned(a_1, tilt_1) & isaligned(a_2, tilt_2)
     aligned_result = aligned_spins_to_lal_frame(p.theta_jn, a_1, tilt_1, a_2, tilt_2)
     # Eager numeric selection evaluates both paths. Substitute the nonsingular
     # precessing regression configuration before evaluating the inactive path.

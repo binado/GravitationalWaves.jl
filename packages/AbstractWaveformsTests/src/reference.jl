@@ -22,8 +22,8 @@ end
 
 # Intersection of the two generators' supported bands, clipped to the grid.
 function default_band(f, gs...)
-    low = max(first(f), maximum(minimum_frequency, gs))
-    highs = filter(!isnothing, map(maximum_frequency, gs))
+    low = max(first(f), maximum(fmin, gs))
+    highs = filter(!isnothing, map(fmax, gs))
     high = min(last(f), highs...)
     return low, high
 end
@@ -32,7 +32,7 @@ resolve_whitening(W::AbstractArray, f, nchannels, gs) = W
 resolve_whitening(whitening, f, nchannels, gs) = whitening(f)
 function resolve_whitening(::Nothing, f, nchannels, gs)
     low, high = default_band(f, gs...)
-    return flat_whitening(f; nchannels, minimum_frequency = low, maximum_frequency = high)
+    return flat_whitening(f; nchannels, fmin = low, fmax = high)
 end
 
 """

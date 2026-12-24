@@ -11,9 +11,9 @@ using TestItems
 
     struct DirectFD <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::DirectFD) = "DirectFD"
-    AbstractWaveforms.reference_frequency(::DirectFD) = 40.0
-    AbstractWaveforms.minimum_frequency(::DirectFD) = 10.0
-    AbstractWaveforms.maximum_frequency(::DirectFD) = 100.0
+    AbstractWaveforms.fref(::DirectFD) = 40.0
+    AbstractWaveforms.fmin(::DirectFD) = 10.0
+    AbstractWaveforms.fmax(::DirectFD) = 100.0
     AbstractWaveforms.spin_support(::DirectFD) = :aligned
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
@@ -29,9 +29,9 @@ using TestItems
     end
     CountingTD() = CountingTD(0)
     AbstractWaveforms.approximant(::CountingTD) = "CountingTD"
-    AbstractWaveforms.reference_frequency(::CountingTD) = 0.0
-    AbstractWaveforms.minimum_frequency(::CountingTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::CountingTD) = nothing
+    AbstractWaveforms.fref(::CountingTD) = 0.0
+    AbstractWaveforms.fmin(::CountingTD) = 0.0
+    AbstractWaveforms.fmax(::CountingTD) = nothing
     AbstractWaveforms.spin_support(::CountingTD) = :precessing
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
@@ -57,9 +57,9 @@ using TestItems
     end
     NativeWriteTD() = NativeWriteTD(0, 0)
     AbstractWaveforms.approximant(::NativeWriteTD) = "NativeWriteTD"
-    AbstractWaveforms.reference_frequency(::NativeWriteTD) = 0.0
-    AbstractWaveforms.minimum_frequency(::NativeWriteTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::NativeWriteTD) = nothing
+    AbstractWaveforms.fref(::NativeWriteTD) = 0.0
+    AbstractWaveforms.fmin(::NativeWriteTD) = 0.0
+    AbstractWaveforms.fmax(::NativeWriteTD) = nothing
     AbstractWaveforms.spin_support(::NativeWriteTD) = :aligned
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
@@ -83,9 +83,9 @@ using TestItems
 
     struct QuadFD <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::QuadFD) = "QuadFD"
-    AbstractWaveforms.reference_frequency(::QuadFD) = 50.0
-    AbstractWaveforms.minimum_frequency(::QuadFD) = 20.0
-    AbstractWaveforms.maximum_frequency(::QuadFD) = 80.0
+    AbstractWaveforms.fref(::QuadFD) = 50.0
+    AbstractWaveforms.fmin(::QuadFD) = 20.0
+    AbstractWaveforms.fmax(::QuadFD) = 80.0
     AbstractWaveforms.spin_support(::QuadFD) = :aligned
     function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
@@ -99,9 +99,9 @@ using TestItems
 
     struct QuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain} end
     AbstractWaveforms.approximant(::QuadTD) = "QuadTD"
-    AbstractWaveforms.reference_frequency(::QuadTD) = 0.0
-    AbstractWaveforms.minimum_frequency(::QuadTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::QuadTD) = nothing
+    AbstractWaveforms.fref(::QuadTD) = 0.0
+    AbstractWaveforms.fmin(::QuadTD) = 0.0
+    AbstractWaveforms.fmax(::QuadTD) = nothing
     AbstractWaveforms.spin_support(::QuadTD) = :aligned
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
@@ -114,9 +114,9 @@ using TestItems
     # Time-domain quadrupole that only defines amplitude_phase: must not inherit FD assembly.
     struct IncompleteQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain} end
     AbstractWaveforms.approximant(::IncompleteQuadTD) = "IncompleteQuadTD"
-    AbstractWaveforms.reference_frequency(::IncompleteQuadTD) = 0.0
-    AbstractWaveforms.minimum_frequency(::IncompleteQuadTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::IncompleteQuadTD) = nothing
+    AbstractWaveforms.fref(::IncompleteQuadTD) = 0.0
+    AbstractWaveforms.fmin(::IncompleteQuadTD) = 0.0
+    AbstractWaveforms.fmax(::IncompleteQuadTD) = nothing
     AbstractWaveforms.spin_support(::IncompleteQuadTD) = :aligned
     function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
@@ -128,9 +128,9 @@ using TestItems
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::ModesFD) = "ModesFD"
-    AbstractWaveforms.reference_frequency(::ModesFD) = 50.0
-    AbstractWaveforms.minimum_frequency(::ModesFD) = 20.0
-    AbstractWaveforms.maximum_frequency(::ModesFD) = 80.0
+    AbstractWaveforms.fref(::ModesFD) = 50.0
+    AbstractWaveforms.fmin(::ModesFD) = 20.0
+    AbstractWaveforms.fmax(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
     function AbstractWaveforms.spherical_modes(
         f::AbstractRange{<:Real},
@@ -149,9 +149,9 @@ using TestItems
 
     struct ModesTD <: HigherModesWaveformGenerator{TimeDomain} end
     AbstractWaveforms.approximant(::ModesTD) = "ModesTD"
-    AbstractWaveforms.reference_frequency(::ModesTD) = 0.0
-    AbstractWaveforms.minimum_frequency(::ModesTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::ModesTD) = nothing
+    AbstractWaveforms.fref(::ModesTD) = 0.0
+    AbstractWaveforms.fmin(::ModesTD) = 0.0
+    AbstractWaveforms.fmax(::ModesTD) = nothing
     AbstractWaveforms.spin_support(::ModesTD) = :precessing
     function AbstractWaveforms.spherical_modes(
         t::AbstractVector{<:Real},

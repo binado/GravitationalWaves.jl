@@ -9,7 +9,7 @@ units: required `mass_1`, `mass_2` (detector-frame solar masses),
 ignored. `CBCParameters` and the result of [`waveform_parameters`](@ref) are also accepted.
 
 `f` may select a contiguous band of LAL’s zero-origin grid. The output is zero
-outside `minimum_frequency ≤ f ≤ maximum_frequency`.
+outside `fmin ≤ f ≤ fmax`.
 
 Throws `ArgumentError` for a malformed `f` and for `params` that
 [`waveform_parameters`](@ref) rejects, and [`LALError`](@ref) when LAL rejects the input.
@@ -36,7 +36,7 @@ function polarizations(
     silent_errors!(fns)
 
     f_min, f_max = frequency_bounds(g, f64)
-    f_ref = g.reference_frequency
+    f_ref = g.fref
     approx = g.code
 
     start_frequency = if g.pn_amplitude_order != 0

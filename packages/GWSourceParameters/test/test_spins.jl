@@ -16,11 +16,11 @@ end
     end
 
     @testset "alignment test uses the rounded double" begin
-        @test is_aligned(0.0, 1.0)
-        @test is_aligned(0.5, 0.0)
-        @test is_aligned(0.5, Float64(π))
-        @test !is_aligned(0.5, 1.0)
-        @test !is_aligned(0.5, π - 1.0e-12)
+        @test isaligned(0.0, 1.0)
+        @test isaligned(0.5, 0.0)
+        @test isaligned(0.5, Float64(π))
+        @test !isaligned(0.5, 1.0)
+        @test !isaligned(0.5, π - 1.0e-12)
     end
 end
 
@@ -277,11 +277,11 @@ end
 @testitem "alignment under dual numbers" setup = [Common, Setup_spins] begin
     using ForwardDiff: Dual, jacobian
     @testset "tests look at values, not partials" begin
-        @test is_aligned(0.5, Dual(0.0, 1.0))
-        @test is_aligned(Dual(0.0, 1.0), 1.0)
-        @test is_aligned(0.5, Dual(Float64(π), 1.0))
-        @test !is_aligned(0.5, Dual(1.0, 1.0))
-        @test !is_aligned(Dual(0.5, 1.0), Dual(Float64(π) - 1.0e-12, 1.0))
+        @test isaligned(0.5, Dual(0.0, 1.0))
+        @test isaligned(Dual(0.0, 1.0), 1.0)
+        @test isaligned(0.5, Dual(Float64(π), 1.0))
+        @test !isaligned(0.5, Dual(1.0, 1.0))
+        @test !isaligned(Dual(0.5, 1.0), Dual(Float64(π) - 1.0e-12, 1.0))
     end
 
     base = (

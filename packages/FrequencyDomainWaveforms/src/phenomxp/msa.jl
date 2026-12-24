@@ -67,7 +67,7 @@ function xp_initialize_msa_system(
     chi2x,
     chi2y,
     chi2z,
-    reference_frequency,
+    fref,
 )
     (mass_1_SI, mass_2_SI, eta, x1, x2, Mtot_SI_wf, _) = lal_mass_conventions(
         mass_1,
@@ -105,7 +105,7 @@ function xp_initialize_msa_system(
         ((Float64(π) * (mass_1_SI + mass_2_SI)) * (6.6743e-11 / 299792458.0)) /
             (299792458.0 * 299792458.0)
     )
-    v_0 = cbrt((piGM * reference_frequency))
+    v_0 = cbrt((piGM * fref))
     v_0_2 = (v_0 * v_0)
     L_0 = xp_vector_scalar(Lhat, (eta / v_0))
     dotS1L = xp_vector_dot_product(S1v, Lhat)

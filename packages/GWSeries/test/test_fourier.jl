@@ -13,7 +13,7 @@ end
     h32 = FrequencySeries(
         ones(ComplexF32, 5, 2);
         frequency_spacing = 0.5,
-        time_samples = 8,
+        ntimes = 8,
         channels = (:plus, :cross),
     )
     x32 = irfft(h32)
@@ -47,7 +47,7 @@ end
         @test_throws ArgumentError irfft(x, n)
         @test_throws ArgumentError plan_rfft(h)
         @test_throws ArgumentError plan_irfft(x, n)
-        @test time_samples(h) == n
+        @test ntimes(h) == n
         @test parent(irfft(h)) ≈ a
         @test parent(plan_irfft(h) * h) ≈ a
         # N and N+1 (or N-1) can share a bin count; the recorded length disambiguates.
@@ -130,29 +130,29 @@ end
         frequency_spacing = step(h),
         channels = (:H1,),
     )
-    @test time_samples(bare) === nothing
+    @test ntimes(bare) === nothing
     @test_throws ArgumentError irfft(bare)
     @test irfft(bare, 8) isa TimeSeries
     @test irfft(bare, 9) isa TimeSeries
     # Recorded and unrecorded spectra share a grid; two different recorded lengths do not.
     @test check_same_grid(h, bare) === nothing
-    odd = FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = 9)
+    odd = FrequencySeries(copy(parent(h)); grid_metadata(h)..., ntimes = 9)
     @test_throws ArgumentError check_same_grid(h, odd)
     @test_throws DimensionMismatch FrequencySeries(
         copy(parent(h));
         grid_metadata(h)...,
-        time_samples = 6,
+        ntimes = 6,
     )
     @test_throws ArgumentError FrequencySeries(
         copy(parent(h));
         grid_metadata(h)...,
-        time_samples = 1,
+        ntimes = 1,
     )
     # Arithmetic and full-row slices keep the record; contiguous bands do too.
-    @test time_samples(h .+ h) == 8
-    @test time_samples(h[:, :]) == 8
-    @test time_samples(2h) == 8
-    @test time_samples(h[2:end, :]) == 8
+    @test ntimes(h .+ h) == 8
+    @test ntimes(h[:, :]) == 8
+    @test ntimes(2h) == 8
+    @test ntimes(h[2:end, :]) == 8
 end
 
 @testitem "Series assignment checks the destination grid" setup = [
@@ -253,7 +253,7 @@ end
             band = view(h, bins, :)
             @test_throws ArgumentError irfft(band)
             @test_throws ArgumentError plan_irfft(band)
-            @test_throws ArgumentError pad(band; time_samples = n + 1)
+            @test_throws ArgumentError pad(band; ntimes = n + 1)
             full = pad(band)
             expected = zero(parent(h))
             expected[bins, :] .= parent(h)[bins, :]
@@ -264,16 +264,16 @@ end
         end
     end
     meta = (; start_time = 0, channels = (:plus,), frequency_spacing = 0.1)
-    band = FrequencySeries(ones(3); meta..., minimum_frequency = 0.3)
+    band = FrequencySeries(ones(3); meta..., fmin = 0.3)
     @test_throws ArgumentError pad(band)
     @test_throws ArgumentError irfft(band, 4)
     @test_throws ArgumentError plan_irfft(band, 4)
-    @test_throws DimensionMismatch pad(band; time_samples = 8)
-    @test vec(parent(pad(band; time_samples = 10))) == [0, 0, 0, 1, 1, 1]
-    offgrid = FrequencySeries(ones(3); meta..., minimum_frequency = 0.35)
-    @test_throws ArgumentError pad(offgrid; time_samples = 16)
+    @test_throws DimensionMismatch pad(band; ntimes = 8)
+    @test vec(parent(pad(band; ntimes = 10))) == [0, 0, 0, 1, 1, 1]
+    offgrid = FrequencySeries(ones(3); meta..., fmin = 0.35)
+    @test_throws ArgumentError pad(offgrid; ntimes = 16)
     @test_throws ArgumentError band .+ offgrid
-    @test_throws ArgumentError FrequencySeries(ones(3); meta..., minimum_frequency = -1)
+    @test_throws ArgumentError FrequencySeries(ones(3); meta..., fmin = -1)
 end
 
 @testitem "AbstractFFTs plan API" setup = [Common] begin
@@ -310,9 +310,9 @@ end
         @test parent(inv(q) * x) ≈ parent(h)
         @test grid_metadata(inv(q)) == grid_metadata(p)
         # A spectrum without a recorded length gets one from the inverse's inverse.
-        bare = FrequencySeries(copy(parent(h)); grid_metadata(h)..., time_samples = nothing)
+        bare = FrequencySeries(copy(parent(h)); grid_metadata(h)..., ntimes = nothing)
         qb = plan_irfft(bare, n)
-        @test time_samples(inv(qb) * (qb * bare)) == n
+        @test ntimes(inv(qb) * (qb * bare)) == n
         @test_throws ArgumentError plan_irfft(bare)
         @test parent(plan_irfft(h) * h) ≈ a
         # Preallocated output through mul!, with series or raw storage.

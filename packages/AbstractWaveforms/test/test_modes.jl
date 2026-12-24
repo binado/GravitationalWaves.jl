@@ -36,11 +36,11 @@ using TestItems
         return (p.theta_jn, get(p, :azimuth, 0.0))
     end
     AbstractWaveforms.spin_support(::SyntheticModes) = :precessing
-    AbstractWaveforms.minimum_frequency(::SyntheticModes) = 0.0
-    AbstractWaveforms.maximum_frequency(::SyntheticModes) = nothing
+    AbstractWaveforms.fmin(::SyntheticModes) = 0.0
+    AbstractWaveforms.fmax(::SyntheticModes) = nothing
 
     struct QuadrupoleModes <: HigherModesWaveformGenerator{FrequencyDomain}
-        reference_frequency::Float64
+        fref::Float64
     end
     QuadrupoleModes() = QuadrupoleModes(50.0)
     AbstractWaveforms.waveform_parameters(
@@ -52,10 +52,10 @@ using TestItems
         p.values.theta_jn,
         zero(p.values.theta_jn),
     )
-    AbstractWaveforms.reference_frequency(g::QuadrupoleModes) = g.reference_frequency
+    AbstractWaveforms.fref(g::QuadrupoleModes) = g.fref
     AbstractWaveforms.spin_support(::QuadrupoleModes) = :aligned
-    AbstractWaveforms.minimum_frequency(::QuadrupoleModes) = 20.0
-    AbstractWaveforms.maximum_frequency(::QuadrupoleModes) = 60.0
+    AbstractWaveforms.fmin(::QuadrupoleModes) = 20.0
+    AbstractWaveforms.fmax(::QuadrupoleModes) = 60.0
     function AbstractWaveforms.spherical_modes(f, params, g::QuadrupoleModes)
         p = waveform_parameters(g, params).values
         a = amplitude_phase(f, p, DummyQuadrupole())

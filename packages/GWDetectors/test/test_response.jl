@@ -50,39 +50,34 @@ end
         sky = (; ra, dec, geocent_time = 1126259462.25)
         a, b = detectors.H1, detectors.L1
         @test time_delay(sky, a, b) ≈ -time_delay(sky, b, a)
-        @test time_delay(sky, a, b) ≈
-            time_delay(sky, a) -
-                time_delay(sky, b) atol = 1.0e-17
+        @test time_delay(sky, a, b) ≈ time_delay(sky, a) - time_delay(sky, b) atol = 1.0e-17
         @test abs(time_delay(sky, a, b)) <= light_travel_time(a, b)
         @test light_travel_time(a, b) == light_travel_time(b, a)
         @test light_travel_time(a, a) == 0
     end
     for t in (Float32(1126259462), Float16(100))
-        @test greenwich_mean_sidereal_time(t) == greenwich_mean_sidereal_time(Float64(t))
+        @test gmst(t) == gmst(Float64(t))
     end
     t = 1126259462.25
     rate = 2π / 86164.0905
-    @test greenwich_mean_sidereal_time(t) > 2π
-    @test (greenwich_mean_sidereal_time(t + 0.25) - greenwich_mean_sidereal_time(t)) /
-        0.25 ≈
-        rate rtol = 1.0e-6
+    @test gmst(t) > 2π
+    @test (gmst(t + 0.25) - gmst(t)) / 0.25 ≈ rate rtol = 1.0e-6
     for leap in GWDetectors.LEAP_SECONDS
-        g = greenwich_mean_sidereal_time(leap)
-        @test g == greenwich_mean_sidereal_time(leap + 1)
-        @test greenwich_mean_sidereal_time(leap - 1) < g
-        @test g < greenwich_mean_sidereal_time(leap + 2)
+        g = gmst(leap)
+        @test g == gmst(leap + 1)
+        @test gmst(leap - 1) < g
+        @test g < gmst(leap + 2)
         # Fractional parts of the duplicated civil second also coincide.
         for fraction in (0.25, 0.5, 0.75)
-            @test greenwich_mean_sidereal_time(leap + fraction) ==
-                greenwich_mean_sidereal_time(leap + 1 + fraction)
+            @test gmst(leap + fraction) == gmst(leap + 1 + fraction)
         end
     end
     # Unwrapped J2000-relative full turns: J2000 itself, both sides of it, and
     # the supported GPS endpoints.
     j2000 = 630763213.0
-    @test floor(greenwich_mean_sidereal_time(j2000) / 2π) == 0
-    @test floor(greenwich_mean_sidereal_time(j2000 - 86400.0) / 2π) == -1
-    @test floor(greenwich_mean_sidereal_time(j2000 + 86400.0) / 2π) == 1
-    @test greenwich_mean_sidereal_time(0.0) < 0
-    @test greenwich_mean_sidereal_time(2147483647.0) > 0
+    @test floor(gmst(j2000) / 2π) == 0
+    @test floor(gmst(j2000 - 86400.0) / 2π) == -1
+    @test floor(gmst(j2000 + 86400.0) / 2π) == 1
+    @test gmst(0.0) < 0
+    @test gmst(2147483647.0) > 0
 end

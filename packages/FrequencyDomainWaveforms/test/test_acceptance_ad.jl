@@ -50,7 +50,7 @@ end
     Setup_acceptance_ad,
 ] begin
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
-        generator = G(; minimum_frequency = 20.0)
+        generator = G(; fmin = 20.0)
         function loss(x)
             p = (;
                 mass_1 = x[1],
@@ -97,10 +97,7 @@ end
     using FFTW: FFTW
     using Mooncake: Mooncake
 
-    w = FourierTransformed(IMRPhenomD(;
-        minimum_frequency = 20.0,
-        maximum_frequency = 200.0,
-    ))
+    w = FourierTransformed(IMRPhenomD(; fmin = 20.0, fmax = 200.0))
     p = default_cases()["bbh_aligned"]
     x, scales = scaled_coordinates(p)
     # 1 s at 512 Hz, peak-relative.

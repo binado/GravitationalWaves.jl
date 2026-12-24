@@ -355,7 +355,7 @@ function prepare_model(p, g::TaylorF2)
     m1 = p.mass_1
     m2 = p.mass_2
     r = p.luminosity_distance * 1.0e6 * PC_SI
-    f_ref = g.reference_frequency
+    f_ref = g.fref
 
     m = m1 + m2
     m_sec = m * MTSUN_SI

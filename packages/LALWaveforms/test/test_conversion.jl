@@ -115,7 +115,7 @@ end
 @testitem "waveform_parameters" setup = [Common, Setup_preparation] begin
     LW = LALWaveforms
     aligned = LALWaveformGenerator("IMRPhenomD")
-    precessing = LALWaveformGenerator("IMRPhenomXPHM"; reference_frequency = 30.0)
+    precessing = LALWaveformGenerator("IMRPhenomXPHM"; fref = 30.0)
 
     @testset "LAL arguments" begin
         source = merge(
@@ -136,7 +136,7 @@ end
             @test getfield(p, name) ≈ frame[name] atol = 1.0e-12
         end
         # The spin frame depends on the reference frequency of the generator.
-        other = LALWaveformGenerator("IMRPhenomXPHM"; reference_frequency = 60.0)
+        other = LALWaveformGenerator("IMRPhenomXPHM"; fref = 60.0)
         @test waveform_parameters(other, source).iota != p.iota
 
         plain = waveform_parameters(aligned, BASE)
@@ -190,7 +190,7 @@ end
             g = LALWaveformGenerator{D}("IMRPhenomD")
             p = waveform_parameters(g, BASE)
             for other in (
-                    LALWaveformGenerator{D}("IMRPhenomD"; reference_frequency = 30.0),
+                    LALWaveformGenerator{D}("IMRPhenomD"; fref = 30.0),
                     LALWaveformGenerator{D}("IMRPhenomXAS"),
                     LALWaveformGenerator{D}("IMRPhenomD"; pn_phase_order = 4),
                     LALWaveformGenerator{D === TimeDomain ? FrequencyDomain : TimeDomain}(

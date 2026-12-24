@@ -44,6 +44,6 @@ end
         @test approximant(native) == approximant(lal)
         @test native isa AbstractWaveformGenerator && lal isa AbstractWaveformGenerator
         @test strain_norm(native) ≈ strain_norm(lal) rtol = 1.0e-10
-        @test is_differentiable(native) && !is_differentiable(lal)
+        @test isdifferentiable(native) && !isdifferentiable(lal)
     end
 end

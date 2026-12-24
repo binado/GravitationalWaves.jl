@@ -34,7 +34,7 @@ declination (radians, in `[-π/2, π/2]`), and `ψ` is the polarization angle
 (radians, periodic modulo `π`). `gmst` is the Greenwich mean sidereal angle in
 radians and may be unwrapped. The `params` named tuple supplies `ra`, `dec`,
 `psi`, and `geocent_time` in GPS seconds, including fractions; its epoch follows
-the conventions of [`greenwich_mean_sidereal_time`](@ref). Extra keys are
+the conventions of [`gmst`](@ref). Extra keys are
 ignored. Inputs are assumed finite and real; argument values are not validated.
 """
 function antenna_pattern(ra::Number, dec::Number, ψ::Number, gmst::Number, d::Detector)
@@ -42,8 +42,7 @@ function antenna_pattern(ra::Number, dec::Number, ψ::Number, gmst::Number, d::D
 end
 
 function antenna_pattern(params::NamedTuple, d::Detector)
-    gmst = greenwich_mean_sidereal_time(params.geocent_time)
-    return antenna_pattern(params.ra, params.dec, params.psi, gmst, d)
+    return antenna_pattern(params.ra, params.dec, params.psi, gmst(params.geocent_time), d)
 end
 
 function _delay(ra, dec, gmst, vertex)
@@ -61,7 +60,7 @@ Arrival time at the detector minus arrival time at Earth's center, in seconds:
 (conventionally `[0, 2π)`), `dec` is declination in radians (`[-π/2, π/2]`), and
 `gmst` is the Greenwich mean sidereal angle in radians, optionally unwrapped.
 `params` supplies `ra`, `dec`, and `geocent_time` in GPS seconds, including fractions;
-its epoch follows [`greenwich_mean_sidereal_time`](@ref). Inputs are assumed finite
+its epoch follows [`gmst`](@ref). Inputs are assumed finite
 and real; argument values are not validated.
 """
 function time_delay(ra::Number, dec::Number, gmst::Number, d::Detector)
@@ -69,8 +68,7 @@ function time_delay(ra::Number, dec::Number, gmst::Number, d::Detector)
 end
 
 function time_delay(params::NamedTuple, d::Detector)
-    gmst = greenwich_mean_sidereal_time(params.geocent_time)
-    return time_delay(params.ra, params.dec, gmst, d)
+    return time_delay(params.ra, params.dec, gmst(params.geocent_time), d)
 end
 
 """
@@ -79,13 +77,12 @@ end
 Arrival time at detector 1 minus arrival time at detector 2, in seconds.
 `params` supplies right ascension `ra` (radians, conventionally `[0, 2π)`), declination
 `dec` (radians, `[-π/2, π/2]`), and `geocent_time` (GPS seconds, including fractions,
-following [`greenwich_mean_sidereal_time`](@ref)). Inputs are assumed finite and
+following [`gmst`](@ref)). Inputs are assumed finite and
 real; argument values are not validated.
 """
 function time_delay(params::NamedTuple, d1::Detector, d2::Detector)
-    gmst = greenwich_mean_sidereal_time(params.geocent_time)
     baseline = d1.vertex .- d2.vertex
-    return _delay(params.ra, params.dec, gmst, baseline)
+    return _delay(params.ra, params.dec, gmst(params.geocent_time), baseline)
 end
 
 """
@@ -99,8 +96,8 @@ function light_travel_time(d1::Detector, d2::Detector)
 end
 
 """
-    project_fd(polarizations::FrequencySeries, sky, detector; start_time, reference_time=0.0, channel=:strain, gmst_time=sky.geocent_time)
-    project_fd(polarizations, sky, detector; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
+    project(polarizations::FrequencySeries, sky, detector; start_time, reference_time=0.0, channel=:strain, gmst_time=sky.geocent_time)
+    project(polarizations, sky, detector; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
 
 Project a `FrequencySeries` with `(:plus, :cross)` channels into one detector channel.
 The destination start is explicit: its absolute GPS time is `reference_time + start_time`,
@@ -114,7 +111,7 @@ Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
 a vector and assume a peak-relative source epoch of zero. Extra sky keys are
 ignored.
 """
-function project_fd(
+function project(
     polarizations::NamedTuple,
     sky,
     d::Detector;
@@ -123,7 +120,7 @@ function project_fd(
     reference_time::Real = 0.0,
     gmst_time = sky.geocent_time,
 )
-    return _project_fd(
+    return _project(
         first(frequencies),
         step(frequencies),
         length(frequencies),
@@ -142,18 +139,18 @@ function polarization_columns(p::AbstractMatrix)
     return (; plus = view(p, :, 1), cross = view(p, :, 2))
 end
 
-function project_fd(p::AbstractMatrix, sky, d::Detector; kwargs...)
-    return project_fd(polarization_columns(p), sky, d; kwargs...)
+function project(p::AbstractMatrix, sky, d::Detector; kwargs...)
+    return project(polarization_columns(p), sky, d; kwargs...)
 end
 
 """
-    project_fd!(out, polarizations, sky, detector; start_time, reference_time=0.0, gmst_time=sky.geocent_time, ...)
+    project!(out, polarizations, sky, detector; start_time, reference_time=0.0, gmst_time=sky.geocent_time, ...)
 
 Write the detector strain directly into a preallocated vector and return it.
-As for [`project_fd`](@ref), supply `frequencies` for a raw matrix or named tuple.
+As for [`project`](@ref), supply `frequencies` for a raw matrix or named tuple.
 A FrequencySeries supplies its own frequencies and source epoch.
 """
-function project_fd!(
+function project!(
     out::AbstractVector,
     p::NamedTuple,
     sky,
@@ -163,7 +160,7 @@ function project_fd!(
     reference_time::Real = 0.0,
     gmst_time = sky.geocent_time,
 )
-    return _project_fd!(
+    return _project!(
         out,
         first(frequencies),
         step(frequencies),
@@ -177,11 +174,11 @@ function project_fd!(
     )
 end
 
-function project_fd!(out::AbstractVector, p::AbstractMatrix, sky, d::Detector; kwargs...)
-    return project_fd!(out, polarization_columns(p), sky, d; kwargs...)
+function project!(out::AbstractVector, p::AbstractMatrix, sky, d::Detector; kwargs...)
+    return project!(out, polarization_columns(p), sky, d; kwargs...)
 end
 
-function project_fd!(
+function project!(
     out::AbstractVector,
     p::FrequencySeries,
     sky,
@@ -193,7 +190,7 @@ function project_fd!(
     return project_series!(out, p, sky, d, start_time, reference_time, gmst_time)
 end
 
-function project_fd(
+function project(
     polarizations::FrequencySeries,
     sky,
     d::Detector;
@@ -222,7 +219,7 @@ end
 # added after subtracting the GPS epochs to retain timing precision.
 function project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
     f = frequencies(polarizations)
-    return _project_fd(
+    return _project(
         first(f),
         step(f),
         length(f),
@@ -238,7 +235,7 @@ end
 
 function project_series!(out, polarizations, sky, d, start_time, reference_time, gmst_time)
     f = frequencies(polarizations)
-    return _project_fd!(
+    return _project!(
         out,
         first(f),
         step(f),
@@ -261,8 +258,7 @@ end
 
 # Antenna factors and the phase per hertz shared by all bins.
 function projection_factors(start_time, reference_time, sky, d, gmst_time, source_epoch)
-    gmst = greenwich_mean_sidereal_time(gmst_time)
-    factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst, d)
+    factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst(gmst_time), d)
     delay = time_delay(sky, d)
     # Subtract the large destination epochs before adding the small offsets.
     dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
@@ -272,7 +268,7 @@ end
 
 # One scalar broadcast function prevents Base's range arithmetic shortcuts
 # from constructing a floating-point range inside differentiated code.
-function _project_fd(
+function _project(
     f0,
     df,
     n,
@@ -298,7 +294,7 @@ function _project_fd(
     return project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
 end
 
-function _project_fd!(
+function _project!(
     out,
     f0,
     df,

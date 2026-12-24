@@ -212,10 +212,10 @@ end
         (:H1, :L1);
         reference_time = 5.0,
         start_time = 1.0,
-        time_samples = 6,
+        ntimes = 6,
     )
     @test frequencies(h) == f &&
-        time_samples(h) == 6 &&
+        ntimes(h) == 6 &&
         reference_time(h) == 5 &&
         start_time(h) == 1
     hu = FrequencySeries(ones(4), f, :H1)
@@ -223,7 +223,7 @@ end
     @test_throws DimensionMismatch FrequencySeries(ones(4), f[1:2], :H1)
     sg = SpectralGrid(0.5, 4, 1.0, 6; reference = 5.0)
     @test reference_time(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 5
-    @test time_samples(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
+    @test ntimes(FrequencySeries(complex.(ones(4, 2)), sg, (:H1, :L1))) == 6
 end
 
 @testitem "Plans keep the reference time" setup = [Common] begin

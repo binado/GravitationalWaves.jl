@@ -42,11 +42,7 @@ end
     end
 
     @testset "shape and masking" begin
-        s = LALWaveformGenerator(
-            "IMRPhenomD";
-            minimum_frequency = 30.0,
-            maximum_frequency = 500.0,
-        )
+        s = LALWaveformGenerator("IMRPhenomD"; fmin = 30.0, fmax = 500.0)
         h = hphc(f, p, s)
         @test h == AbstractWaveforms.polarizations(f, p, s)
         band = h[161:801, :]
@@ -61,7 +57,7 @@ end
 
     @testset "default maximum frequency is the end of the grid" begin
         h = hphc(f, p, LALWaveformGenerator(:IMRPhenomD))
-        h2 = hphc(f, p, LALWaveformGenerator(:IMRPhenomD; maximum_frequency = last(f)))
+        h2 = hphc(f, p, LALWaveformGenerator(:IMRPhenomD; fmax = last(f)))
         @test h[:, 1] == h2[:, 1] && h[:, 2] == h2[:, 2]
     end
 
@@ -83,11 +79,7 @@ end
     end
 
     @testset "mutating fallback" begin
-        s = LALWaveformGenerator(
-            "IMRPhenomXPHM";
-            minimum_frequency = 30.0,
-            maximum_frequency = 500.0,
-        )
+        s = LALWaveformGenerator("IMRPhenomXPHM"; fmin = 30.0, fmax = 500.0)
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
         # No native in-place kernel: `polarizations!` resolves to the generic allocate-and-copy fallback.
         fallback = which(
@@ -114,11 +106,7 @@ end
     end
 
     @testset "non-Float64 frequency ranges" begin
-        s = LALWaveformGenerator(
-            "IMRPhenomD";
-            minimum_frequency = 30.0,
-            maximum_frequency = 500.0,
-        )
+        s = LALWaveformGenerator("IMRPhenomD"; fmin = 30.0, fmax = 500.0)
         f32 = 0.0f0:0.25f0:1024.0f0
         @test all(iszero, hphc(1.0f0:0.1f0:10.0f0, p, s))
         @test any(!iszero, hphc(4:2:1024, p, s))
@@ -135,17 +123,17 @@ end
     end
 
     @testset "show" begin
-        @test sprint(show, LALWaveformGenerator("IMRPhenomD"; maximum_frequency = 300)) ==
-            "LALWaveformGenerator(\"IMRPhenomD\"; reference_frequency=50.0, minimum_frequency=20.0, maximum_frequency=300.0)"
+        @test sprint(show, LALWaveformGenerator("IMRPhenomD"; fmax = 300)) ==
+            "LALWaveformGenerator(\"IMRPhenomD\"; fref=50.0, fmin=20.0, fmax=300.0)"
     end
 
     @testset "generator interface" begin
-        g = LALWaveformGenerator(; approximant = :IMRPhenomXPHM, reference_frequency = 30)
+        g = LALWaveformGenerator(; approximant = :IMRPhenomXPHM, fref = 30)
         @test approximant(g) == "IMRPhenomXPHM"
-        @test reference_frequency(g) == 30.0
-        @test minimum_frequency(g) == 20.0
-        @test maximum_frequency(g) === nothing
-        @test !is_differentiable(g)
+        @test fref(g) == 30.0
+        @test fmin(g) == 20.0
+        @test fmax(g) === nothing
+        @test !isdifferentiable(g)
         @test domain(g) == FrequencyDomain
         @test supports_tides(g)
         @test spin_support(g) === :precessing
@@ -167,7 +155,7 @@ end
         @test LALWaveformGenerator{TimeDomain}(; approximant = :IMRPhenomT).native_domain
         @test_throws ArgumentError LALWaveformGenerator{TimeDomain}(
             "IMRPhenomT";
-            maximum_frequency = 100,
+            fmax = 100,
         )
         fns = LW.lal()
         for opts in (

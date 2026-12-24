@@ -44,8 +44,8 @@ end
     end
 
     @testset "redshift" begin
-        @test source_to_detector_mass(30.0, 0.5) == 45.0
-        @test detector_to_source_mass(source_to_detector_mass(30.0, 0.3), 0.3) ≈ 30.0
+        @test detector_mass(30.0, 0.5) == 45.0
+        @test source_mass(detector_mass(30.0, 0.3), 0.3) ≈ 30.0
     end
 
     @testset "automatic differentiation" begin
@@ -66,8 +66,8 @@ end
                 m -> symmetric_mass_ratio_to_mass_ratio(m / 100),
                 m -> mass_1_and_chirp_mass_to_mass_ratio(36.0, m),
                 m -> mass_2_and_chirp_mass_to_mass_ratio(m + 29, 28.0),
-                m -> source_to_detector_mass(m, 0.5),
-                m -> detector_to_source_mass(m, 0.5),
+                m -> detector_mass(m, 0.5),
+                m -> source_mass(m, 0.5),
             )
             @test isfinite(d(f, 20.0))
         end

@@ -27,8 +27,8 @@ spacing and widths to at least `Float64`, preserving `BigFloat` inputs.
 The object owns a real `weights` vector and the sample spacing, independent of
 epoch and channels. Treat its weights as read-only configuration. Construct it
 on the host, outside differentiation, and use `check_compatible(td, window)` there.
-Use `check_data(td, h)` for vector/matrix layouts. Apply it using [`apply_window`](@ref) or
-[`apply_window!`](@ref) inside numerical kernels.
+Use `check_data(td, h)` for vector/matrix layouts. Apply it using [`taper`](@ref) or
+[`taper!`](@ref) inside numerical kernels.
 """
 struct PlanckWindow{D <: Real, T <: AbstractFloat}
     spacing::D
@@ -81,7 +81,7 @@ function check_compatible(td::TimeSeries, w::PlanckWindow)
 end
 
 """
-    apply_window(window::PlanckWindow, h)
+    taper(window::PlanckWindow, h)
 
 Allocate tapered samples by broadcasting the weights with a numeric array `h`.
 Weights act along the first dimension; trailing dimensions broadcast normally.
@@ -92,11 +92,11 @@ layouts, use `check_data` for shape validation. Higher-dimensional arrays
 are also supported when their axes broadcast with the weights. This kernel does
 not repeat series checks. Differentiation is with respect to `h` only.
 """
-apply_window(w::PlanckWindow, h::AbstractArray{<:Number}) = w.weights .* h
+taper(w::PlanckWindow, h::AbstractArray{<:Number}) = w.weights .* h
 
 """
-    apply_window!(h, window::PlanckWindow)
-    apply_window!(out, window::PlanckWindow, h)
+    taper!(h, window::PlanckWindow)
+    taper!(out, window::PlanckWindow, h)
 
 Apply prepared weights in place, or write tapered `h` into `out`, returning the
 destination. Weights and `h` must broadcast to the axes of `out`. Destination
@@ -104,15 +104,11 @@ storage determines the element type and must represent the
 result. The two-argument form modifies `h`; the three-argument form also permits
 `out === h`. Keep window weights as read-only configuration.
 """
-function apply_window!(
-    out::AbstractArray{<:Number},
-    w::PlanckWindow,
-    h::AbstractArray{<:Number},
-)
+function taper!(out::AbstractArray{<:Number}, w::PlanckWindow, h::AbstractArray{<:Number})
     out .= w.weights .* h
     return out
 end
-apply_window!(h::AbstractArray{<:Number}, w::PlanckWindow) = apply_window!(h, w, h)
+taper!(h::AbstractArray{<:Number}, w::PlanckWindow) = taper!(h, w, h)
 
 function PlanckWindow(;
     nsamples::Integer,
@@ -130,14 +126,14 @@ function PlanckWindow(;
     )
     return PlanckWindow(prototype; start_width, end_width)
 end
-function apply_window(w::PlanckWindow, h::TimeSeries)
+function taper(w::PlanckWindow, h::TimeSeries)
     check_compatible(h, w)
-    return rebuild(h, apply_window(w, parent(h)))
+    return rebuild(h, taper(w, parent(h)))
 end
-function apply_window!(out::TimeSeries, w::PlanckWindow, h::TimeSeries)
+function taper!(out::TimeSeries, w::PlanckWindow, h::TimeSeries)
     check_same_grid(out, h)
     check_compatible(h, w)
-    apply_window!(parent(out), w, parent(h))
+    taper!(parent(out), w, parent(h))
     return out
 end
-apply_window!(h::TimeSeries, w::PlanckWindow) = apply_window!(h, w, h)
+taper!(h::TimeSeries, w::PlanckWindow) = taper!(h, w, h)

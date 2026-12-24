@@ -24,11 +24,11 @@ end
         luminosity_distance = 500.0,
     )
     const GRID = -0.15:(1 / 4096):0.05
-    const GENERATOR = IMRPhenomT(reference_frequency = 30.0)
-    const HIGHER = IMRPhenomTHM(reference_frequency = 30.0)
+    const GENERATOR = IMRPhenomT(fref = 30.0)
+    const HIGHER = IMRPhenomTHM(fref = 30.0)
     # Same models at another reference frequency: values prepared for one do not fit the other.
-    const OTHER = IMRPhenomT(reference_frequency = 35.0)
-    const OTHER_HIGHER = IMRPhenomTHM(reference_frequency = 35.0)
+    const OTHER = IMRPhenomT(fref = 35.0)
+    const OTHER_HIGHER = IMRPhenomTHM(fref = 35.0)
     const SOURCE = CBCParameters(PARAMS)
     # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
     const SPECTRAL = 16.0:0.25:1024.0
@@ -39,7 +39,7 @@ end
         f, n = grid, 8192
         ht = hphc(params, w.generator; dt = inv(n * step(f)))
         if w.taper !== nothing
-            ht = apply_window(
+            ht = taper(
                 PlanckWindow(ht; start_width = w.taper[1], end_width = w.taper[2]),
                 ht,
             )
@@ -71,8 +71,8 @@ end
         luminosity_distance = 500.0,
     )
     const AD_GRID = -0.15:(1 / 4096):0.05
-    const PHENOM_T = IMRPhenomT(reference_frequency = 30.0)
-    const PHENOM_THM = IMRPhenomTHM(reference_frequency = 30.0)
+    const PHENOM_T = IMRPhenomT(fref = 30.0)
+    const PHENOM_THM = IMRPhenomTHM(fref = 30.0)
 
     function binary_parameters(x)
         return (;
@@ -100,11 +100,7 @@ end
 end
 
 @testsnippet Setup_reference begin
-    using AbstractWaveforms:
-        approximant,
-        maximum_frequency,
-        minimum_frequency,
-        reference_frequency
+    using AbstractWaveforms: approximant, fmax, fmin, fref
     using AbstractWaveformsTests
     using LALWaveforms
 
@@ -142,8 +138,8 @@ end
     function lal_twin(g)
         return LALWaveformGenerator{TimeDomain}(
             approximant(g);
-            reference_frequency = reference_frequency(g),
-            minimum_frequency = minimum_frequency(g),
+            fref = fref(g),
+            fmin = fmin(g),
         )
     end
 
@@ -165,15 +161,10 @@ end
         actual_fd = rfft(h_actual)
         expected_fd = rfft(h_expected)
         f = frequencies(expected_fd)
-        low = max(first(f), maximum(minimum_frequency, (g, twin)))
-        highs = filter(!isnothing, map(maximum_frequency, (g, twin)))
+        low = max(first(f), maximum(fmin, (g, twin)))
+        highs = filter(!isnothing, map(fmax, (g, twin)))
         high = isempty(highs) ? last(f) : min(last(f), highs...)
-        W = AbstractWaveformsTests.flat_whitening(
-            f;
-            nchannels = 2,
-            minimum_frequency = low,
-            maximum_frequency = high,
-        )
+        W = AbstractWaveformsTests.flat_whitening(f; nchannels = 2, fmin = low, fmax = high)
         mm = mismatch(
             parent(actual_fd),
             parent(expected_fd),

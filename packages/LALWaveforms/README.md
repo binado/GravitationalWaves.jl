@@ -11,7 +11,7 @@ See [Installation](../../README.md#installation) and [LAL setup](../../README.md
 ```julia
 using LALWaveforms
 
-generator = LALWaveformGenerator("IMRPhenomD"; minimum_frequency = 20.0)
+generator = LALWaveformGenerator("IMRPhenomD"; fmin = 20.0)
 f = 0.0:0.25:1024.0   # DC-aligned bands such as 20.0:0.25:1024.0 also work
 params = (mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,
     theta_jn = 0.4, phase = 1.3)
@@ -28,7 +28,7 @@ Parameters are a `NamedTuple` with bilby's names (keys that do not describe the 
 ## Domain and options
 
 - The default constructor picks LAL's native domain (preferring frequency when both exist). Pass `LALWaveformGenerator{FrequencyDomain}("IMRPhenomT")` or `LALWaveformGenerator{TimeDomain}("TaylorF2")` to request conversion, or wrap in `FourierTransformed(generator)` with an FFT backend such as `FFTW`.
-- For time-domain models, call `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)` to receive a `TimeSeries` on LAL's native span (explicit time grids and `maximum_frequency` are not supported).
+- For time-domain models, call `hphc(params, LALWaveformGenerator("IMRPhenomT"); dt = 1/4096)` to receive a `TimeSeries` on LAL's native span (explicit time grids and `fmax` are not supported).
 - Optional `lambda_1` / `lambda_2` (or `Tides` in `CBCParameters`) specify nonnegative tidal deformabilities. Constructor `lal_dict` accepts string or symbol keys with float, `Int32`, or string values.
 
 ## Tests

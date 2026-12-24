@@ -28,7 +28,7 @@ using TestItems
     @test band isa TB.RegularSpectrum
     @test TB.freqs(band) === frequencies(band)
     @test first(TB.freqs(band)) == frequencies(h)[4]
-    @test time_samples(band) == 257
+    @test ntimes(band) == 257
     @test_throws ArgumentError irfft(band)
 end
 

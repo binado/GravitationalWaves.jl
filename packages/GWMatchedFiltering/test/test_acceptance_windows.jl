@@ -29,9 +29,9 @@ end
     )
     window = PlanckWindow(td; start_width = 0.5, end_width = 0.75)
     w = window.weights
-    loss(h) = sum(abs2, apply_window(window, h))
-    inplace_loss(h) = sum(abs2, apply_window!(copy(h), window))
-    buffered_loss(h) = sum(abs2, apply_window!(similar(h), window, h))
+    loss(h) = sum(abs2, taper(window, h))
+    inplace_loss(h) = sum(abs2, taper!(copy(h), window))
+    buffered_loss(h) = sum(abs2, taper!(similar(h), window, h))
     for h in (
             collect(range(-2.0, 3.0; length = 17)),
             reshape(collect(1.0:34), 17, 2),

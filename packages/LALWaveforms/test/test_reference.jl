@@ -43,7 +43,16 @@ end
                 Symbol(k) => Float64(v)
                 for (k, v) in get(c, "julia_params", c["params"])
             )
-            kw = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in c["settings"])
+            # The fixtures use the names of bilby.
+            names = Dict(
+                "reference_frequency" => :fref,
+                "minimum_frequency" => :fmin,
+                "maximum_frequency" => :fmax,
+            )
+            kw = Dict{Symbol, Any}(
+                get(names, k, Symbol(k)) => v
+                for (k, v) in c["settings"]
+            )
             if haskey(kw, :mode_array)
                 kw[:mode_array] = [(Int(m[1]), Int(m[2])) for m in kw[:mode_array]]
             end

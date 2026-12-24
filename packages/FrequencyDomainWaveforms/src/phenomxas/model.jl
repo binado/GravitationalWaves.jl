@@ -361,7 +361,7 @@ xas_norm(amp0, eta) = amp0 * sqrt(2 * eta / 3) * Float64(π)^(-1 / 6)
 # `0.3 / M_sec`.
 function prepare_model(p, g::IMRPhenomXAS)
     r = checked_xas_remnant(p)
-    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.fmin))
     M = p.mass_1 + p.mass_2
     coefficients = phenomxas_model(r, M, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(p.mass_1, p.mass_2, p.luminosity_distance)

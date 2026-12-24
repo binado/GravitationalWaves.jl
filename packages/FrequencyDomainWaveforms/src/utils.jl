@@ -1,4 +1,4 @@
-const MAX_FREQUENCY_ISCO_MESSAGE = "maximum_frequency must be positive: the default cutoff " *
+const MAX_FREQUENCY_ISCO_MESSAGE = "fmax must be positive: the default cutoff " *
     "is not exposed by hphc; set an explicit upper frequency bound"
 
 # `XLALSimInspiralfLow2fStart`: the amplitude corrections of
@@ -55,9 +55,7 @@ maximum_or_nothing(f::Nothing) = nothing
 maximum_or_nothing(f::Real) = Float64(f)
 
 # LAL uses the starting frequency when no reference frequency is specified.
-phenom_reference_frequency(g, f_start) = g.reference_frequency == 0.0 ?
-    f_start :
-    g.reference_frequency
+phenom_reference_frequency(g, f_start) = g.fref == 0.0 ? f_start : g.fref
 
 # Shared strain scale; keep LAL's multiplication order for numerical fidelity.
 function phenom_amplitude_scale(m1, m2, luminosity_distance)

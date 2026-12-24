@@ -110,17 +110,15 @@ function mass_2_and_chirp_mass_to_mass_ratio(mass_2::Number, chirp_mass::Number)
 end
 
 """
-    source_to_detector_mass(mass_source, redshift)
+    detector_mass(mass_source, redshift)
 
 `mass_source * (1 + redshift)`.
 """
-source_to_detector_mass(mass_source::Number, redshift::Number) = mass_source *
-    (1 + redshift)
+detector_mass(mass_source::Number, redshift::Number) = mass_source * (1 + redshift)
 
 """
-    detector_to_source_mass(mass_detector, redshift)
+    source_mass(mass_detector, redshift)
 
 `mass_detector / (1 + redshift)`.
 """
-detector_to_source_mass(mass_detector::Number, redshift::Number) = mass_detector /
-    (1 + redshift)
+source_mass(mass_detector::Number, redshift::Number) = mass_detector / (1 + redshift)

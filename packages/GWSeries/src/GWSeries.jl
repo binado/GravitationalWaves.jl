@@ -30,7 +30,7 @@ export epoch,
     nsamples,
     times,
     frequencies,
-    time_samples
+    ntimes
 # Re-exported from TimeseriesBase, which defines `duration` as `last(times) - first(times)`.
 export duration, samplingrate, samplingperiod
 public fft_period
@@ -39,10 +39,10 @@ public check_data,
     check_same_frequency_grid,
     check_compatible,
     check_fourier_domain
-export minimum_frequency, maximum_frequency, frequency_bins, crop, pad
+export fmin, fmax, frequency_bins, crop, pad
 # Re-exported from AbstractFFTs, so transforming a series needs only a loaded backend.
 export rfft, irfft
-export PlanckWindow, apply_window, apply_window!
+export PlanckWindow, taper, taper!
 
 # Construction helpers that dependent packages build prepared objects from.
 public time_metadata,

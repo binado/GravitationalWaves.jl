@@ -98,25 +98,20 @@ function frequency_bins(
 end
 
 """
-    pad(h::FrequencySeries; time_samples = GWSeries.time_samples(h))
+    pad(h::FrequencySeries; ntimes = GWSeries.ntimes(h))
 
 Restore missing low and high bins with zeros on the complete real FFT grid.
 Supply the original time length when unknown. The band must align with DC
 and fit in the requested spectrum. The epoch, spacing and channels are preserved.
 """
-function pad(h::FrequencySeries; time_samples = nothing)
-    n = inverse_length(h, time_samples)
-    n >= 2 || throw(ArgumentError("time_samples must be at least two"))
+function pad(h::FrequencySeries; ntimes = nothing)
+    n = inverse_length(h, ntimes)
+    n >= 2 || throw(ArgumentError("ntimes must be at least two"))
     offset = check_band(frequencies(h), n)
     data = similar(parent(h), (n ÷ 2 + 1, Base.tail(size(h))...))
     fill!(data, zero(eltype(data)))
     data[(offset + 1):(offset + nsamples(h)), trailing_colons(h)...] .= parent(h)
-    return FrequencySeries(
-        data;
-        grid_metadata(h)...,
-        minimum_frequency = 0,
-        time_samples = n,
-    )
+    return FrequencySeries(data; grid_metadata(h)..., fmin = 0, ntimes = n)
 end
 
 """
@@ -158,7 +153,7 @@ function reference_time(x::AbstractSeries, t_ref::Real)
     # Subtracting the references first keeps the result accurate; resolvability guards the rest.
     spacing = x isa TimeSeries ?
         step(x) :
-        inv(something(time_samples(x), 2 * nsamples(x)) * step(x))
+        inv(something(ntimes(x), 2 * nsamples(x)) * step(x))
     coordinate_tolerance(start, start, spacing, "shifted start time")
     check_coordinate(ref + start, epoch(x), spacing, "shifted epoch")
     return reconstruct(

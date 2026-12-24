@@ -193,7 +193,7 @@ end
     Common,
     Setup_arrays,
 ] begin
-    using GWMatchedFiltering: NoiseMetric, dot, whiten, optimal_snr_squared
+    using GWMatchedFiltering: NoiseMetric, dot, whiten, optimal_snr²
     rng = Xoshiro(11)
     df = 0.25
     draws = 20_000
@@ -224,22 +224,16 @@ end
     # ⟨n, n⟩ = 4df Σ |W n|² has mean 2 per active complex component (chi-squared, 2 dof).
     for (noise, W, nactive) in cases
         buf = Array{eltype(noise)}(undef, size(noise))
-        mean_snr2 = sum(
-            optimal_snr_squared(rand!(rng, noise, buf), W, df)
-            for _ in 1:draws
-        ) /
+        mean_snr2 = sum(optimal_snr²(rand!(rng, noise, buf), W, df) for _ in 1:draws) /
             draws
         @test mean_snr2 ≈ 2nactive rtol = 0.01
     end
     # The matched-filter statistic ⟨h, n⟩/√⟨h, h⟩ has E|ρ|² = 2 (unit variance in Re and Im).
     noise_b = cases[2][1]
     h = ones(ComplexF64, size(noise_b))
-    norm = sqrt(optimal_snr_squared(h, Wb, df))
+    norm = sqrt(optimal_snr²(h, Wb, df))
     buf_b = Array{eltype(noise_b)}(undef, size(noise_b))
-    rho = [
-        dot(h, NoiseMetric(Wb, df), rand!(rng, noise_b, buf_b)) / norm
-        for _ in 1:draws
-    ]
+    rho = [dot(h, NoiseMetric(Wb, df), rand!(rng, noise_b, buf_b)) / norm for _ in 1:draws]
     @test sum(abs2, rho) / draws ≈ 2 rtol = 0.03
     @test abs(sum(rho) / draws) < 0.05
 
@@ -257,13 +251,13 @@ end
         end
         @test energy_v / draws ≈ 2 / (2df) rtol = 0.03
         mean_snr2_v = sum(
-            optimal_snr_squared(rand!(rng_v, noise_v, buf_v), Wv, df)
+            optimal_snr²(rand!(rng_v, noise_v, buf_v), Wv, df)
             for _ in 1:draws
         ) /
             draws
         @test mean_snr2_v ≈ 4 rtol = 0.03
         hv = ones(ComplexF64, size(noise_v))
-        norm_v = sqrt(optimal_snr_squared(hv, Wv, df))
+        norm_v = sqrt(optimal_snr²(hv, Wv, df))
         rho_v = [
             dot(hv, NoiseMetric(Wv, df), rand!(rng_v, noise_v, buf_v)) / norm_v
             for _ in 1:draws

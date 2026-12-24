@@ -19,7 +19,7 @@ end
         W = whitening_diagonal(psds)
         @test dot(h, NoiseMetric(W, df), d) ≈
             ascomplex(reference["diagonal_overlap"]) rtol = 1.0e-14
-        @test optimal_snr_squared(h, W, df) ≈ reference["diagonal_norm"] rtol = 1.0e-14
+        @test optimal_snr²(h, W, df) ≈ reference["diagonal_norm"] rtol = 1.0e-14
         @test matched_filter_snr(h[:, 1], d[:, 1], W[:, 1], df) ≈
             ascomplex(reference["single_matched"]) rtol = 1.0e-14
         S = zeros(ComplexF64, 2, 2, 5)

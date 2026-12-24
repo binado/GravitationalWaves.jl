@@ -41,7 +41,7 @@ function test_waveform_gradients(
         x_template = AD_X0 .* [1.01, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
         for G in generators
             @testset "$G" begin
-                generator = G(; minimum_frequency = 25.0)
+                generator = G(; fmin = 25.0)
                 template = 1.0e22 .*
                     parent(hphc(AD_GRID, ad_params(x_template), generator))[:, 2]
                 loss(x) = ad_loss(generator, template)(x)

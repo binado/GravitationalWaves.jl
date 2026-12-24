@@ -17,11 +17,7 @@ end
 channel_samples(s::Union{TimeSeries, FrequencySeries}, i) = ndims(s) == 1 ?
     parent(s) :
     view(parent(s), :, i)
-plot_coordinates(s::TimeSeries) = range(
-    zero(step(s));
-    step = step(s),
-    length = size(s, 1),
-)
+plot_coordinates(s::TimeSeries) = range(zero(step(s)); step = step(s), length = size(s, 1))
 plot_coordinates(s::FrequencySeries) = frequencies(s)
 plot_transform(::TimeSeries, ::Nothing) = identity
 plot_transform(s::FrequencySeries, representation) = representation_function(

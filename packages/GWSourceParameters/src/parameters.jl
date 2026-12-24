@@ -383,8 +383,8 @@ end
 # source-frame coordinates. Check those against the resolved binary.
 function _check_source_masses(nt, m1, m2, rtol)
     from = (:mass_1, :mass_2, :redshift)
-    s1 = detector_to_source_mass(m1, nt.redshift)
-    s2 = detector_to_source_mass(m2, nt.redshift)
+    s1 = source_mass(m1, nt.redshift)
+    s2 = source_mass(m2, nt.redshift)
     haskey(nt, :mass_1_source) && _check(nt.mass_1_source, s1, :mass_1_source, from, rtol)
     haskey(nt, :mass_2_source) && _check(nt.mass_2_source, s2, :mass_2_source, from, rtol)
     haskey(nt, :total_mass_source) &&
@@ -444,7 +444,7 @@ end
 AlignedSpins(spins::AlignedSpins) = spins
 function AlignedSpins(spins::PrecessingSpins)
     require(
-        is_aligned(spins.a_1, spins.tilt_1) & is_aligned(spins.a_2, spins.tilt_2),
+        isaligned(spins.a_1, spins.tilt_1) & isaligned(spins.a_2, spins.tilt_2),
         "spins are not aligned: tilt_1 and tilt_2 must be 0 or π, or the magnitude zero",
     )
     return AlignedSpins(
@@ -469,7 +469,7 @@ function PrecessingSpins(spins::AlignedSpins)
     )
 end
 # bilby's `arccos(sign(chi))`, except that zero spins get tilt 0 (the magnitude is zero anyway).
-# The angle stays the exact double `Float64(π)` that `is_aligned` compares with; the
+# The angle stays the exact double `Float64(π)` that `isaligned` compares with; the
 # `PrecessingSpins` constructor promotes the magnitudes to it, so narrower spin types
 # (`Float32`, integers) still round-trip as aligned.
 _aligned_tilt(chi) = _nonnegative(chi) ? 0.0 : Float64(π)

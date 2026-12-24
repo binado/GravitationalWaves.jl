@@ -84,15 +84,15 @@ using TestItems
         channel = :V1,
         frequency_spacing = 0.5,
         start_time = 1,
-        time_samples = 14,
+        ntimes = 14,
     )
     @test h isa FrequencySeries{ComplexF64, 1}
     @test channels(h) == (:V1,)
     @test grid_metadata(FrequencySeries(flatten(h)[1]; grid_metadata(h)...)) ==
         grid_metadata(h)
     @test h[2:4] isa FrequencySeries{ComplexF64, 1}
-    @test time_samples(h[2:4]) == 14
-    @test pad(h[1:4]; time_samples = 14) isa FrequencySeries{ComplexF64, 1}
+    @test ntimes(h[2:4]) == 14
+    @test pad(h[1:4]; ntimes = 14) isa FrequencySeries{ComplexF64, 1}
     @test_throws DimensionMismatch FrequencySeries(
         v;
         frequencies = 0.0:0.5:2.0,
@@ -140,7 +140,7 @@ end
         @test h isa FrequencySeries{<:Complex, 1}
         @test parent(h) ≈ rfft(a) .* T(0.125)
         @test channels(h) == (:H1,)
-        @test time_samples(h) == n
+        @test ntimes(h) == n
         @test parent(h) ≈
             parent(rfft(TimeSeries(
                 reshape(a, :, 1);
@@ -167,13 +167,13 @@ end
     @test check_compatible(td, w) === nothing
     @test check_data(td, ones(16)) === nothing
     @test_throws DimensionMismatch check_data(td, ones(16, 2))
-    tapered = apply_window(w, td)
+    tapered = taper(w, td)
     @test tapered isa TimeSeries{Float64, 1}
     @test parent(tapered) == w.weights
     out = similar(td)
-    @test apply_window!(out, w, td) === out
+    @test taper!(out, w, td) === out
     @test parent(out) == w.weights
-    @test apply_window(w, parent(td)) == w.weights
+    @test taper(w, parent(td)) == w.weights
 end
 
 @testitem "Univariate series under AD" tags = [:ad] setup = [Common] begin

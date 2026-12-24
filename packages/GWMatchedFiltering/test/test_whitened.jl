@@ -16,8 +16,8 @@ end
     @test dot(h, NoiseMetric(W, df), d) ≈ 12
     @test dot(h, NoiseMetric(vec(W), df), d) ≈ 12
     @test dot(reshape(h, :, 1), NoiseMetric(W, df), reshape(d, :, 1)) ≈ 12
-    @test noise_weighted_inner_product(h, d, W, df) ≈ 12
-    @test optimal_snr_squared(h, W, df) ≈ 6
+    @test inner(h, d, W, df) ≈ 12
+    @test optimal_snr²(h, W, df) ≈ 6
     @test optimal_snr(h, W, df) ≈ sqrt(6)
     @test matched_filter_snr(h, d, W, df) ≈ 2sqrt(6)
     @test matched_filter_snr(h, im .* h, W, df) ≈ im * sqrt(6)
@@ -35,21 +35,21 @@ end
     @test stats.h_inner_d ≈ 12 && stats.h_inner_h ≈ 6
     @test log_likelihood_ratio(h, d, W, df) ≈ 9
     @test log_likelihood_ratio(h, d, W, df) ≈
-        (optimal_snr_squared(d, W, df) - residual_squared(d, h, W, df)) / 2
+        (optimal_snr²(d, W, df) - residual_squared(d, h, W, df)) / 2
 
     # Zero weights mark inactive bins.
     W0 = copy(W)
     W0[1:2] .= 0
-    @test optimal_snr_squared(h, W0, df) ≈ 4df * (4 / 2 + 1 / 2)
+    @test optimal_snr²(h, W0, df) ≈ 4df * (4 / 2 + 1 / 2)
 
     # Equicorrelated three-channel noise: the common-mode eigenvalue is 1+2r.
     r = 0.2
     S = repeat(reshape(fill(r, 3, 3) + (1 - r) * I, 3, 3, 1), 1, 1, length(f))
     Wb = whitening_blocks(S)
     common = ones(ComplexF64, length(f), 3)
-    @test optimal_snr_squared(common, Wb, df) ≈ 4df * 5 * 3 / (1 + 2r)
+    @test optimal_snr²(common, Wb, df) ≈ 4df * 5 * 3 / (1 + 2r)
     differential = repeat(reshape([1.0, -1.0, 0.0], 1, 3), length(f), 1)
-    @test optimal_snr_squared(differential, Wb, df) ≈ 4df * 5 * 2 / (1 - r)
+    @test optimal_snr²(differential, Wb, df) ≈ 4df * 5 * 2 / (1 - r)
     # One channel in (1, 1, nf) block storage matches the diagonal path.
     Wone = reshape(vec(W), 1, 1, :)
     @test dot(h, NoiseMetric(Wone, df), d) ≈ 12
@@ -65,8 +65,8 @@ end
     @test metric.W === W
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
-    @test noise_weighted_inner_product(h, data, metric) ≈ 12
-    @test optimal_snr_squared(h, metric) ≈ 6
+    @test inner(h, data, metric) ≈ 12
+    @test optimal_snr²(h, metric) ≈ 6
     @test optimal_snr(h, metric) ≈ sqrt(6)
     @test matched_filter_snr(h, data, metric) ≈ (2 + 3im) * sqrt(6)
     @test residual_squared(data, h, metric) ≈ 60
@@ -107,8 +107,7 @@ end
     # Views take the same kernels as arrays.
     @test dot(view(h, :, :), NoiseMetric(Wb, 0.25), view(d, :, :)) ≈
         dot(h, NoiseMetric(Wb, 0.25), d)
-    @test optimal_snr_squared(h .* 1.0e-22, Wd, 0.25) ≈
-        1.0e-44 * optimal_snr_squared(h, Wd, 0.25)
+    @test optimal_snr²(h .* 1.0e-22, Wd, 0.25) ≈ 1.0e-44 * optimal_snr²(h, Wd, 0.25)
     @test GWMatchedFiltering.filter_structure(Wd) isa GWMatchedFiltering.DiagonalFilter
     @test GWMatchedFiltering.filter_structure(Wb) isa GWMatchedFiltering.BlockFilter
 end
@@ -194,6 +193,5 @@ end
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wd)
     @test_throws DimensionMismatch whiten!(similar(d1), d1, Wb)
     # Whitened Euclidean sums reproduce the inner product.
-    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈
-        dot(d, NoiseMetric(Wb, 0.5), d)
+    @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈ dot(d, NoiseMetric(Wb, 0.5), d)
 end

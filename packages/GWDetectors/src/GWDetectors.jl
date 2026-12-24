@@ -11,12 +11,12 @@ export Detector,
     detectors,
     sensitivities,
     detector_tensor,
-    greenwich_mean_sidereal_time,
+    gmst,
     antenna_pattern,
     time_delay,
     light_travel_time,
-    project_fd,
-    project_fd!
+    project,
+    project!
 
 const C_SI = 299792458
 

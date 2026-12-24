@@ -31,8 +31,8 @@ Build `W = L⁻¹` (with `L L† = S` per bin and zero on inactive bins) using `
 
 All statistics accept either `(W, df)` or a `NoiseMetric(W, df)`:
 
-- `dot(a, metric, b)` and `noise_weighted_inner_product`
-- `optimal_snr_squared(h, metric)` and `optimal_snr(h, metric)`
+- `dot(a, metric, b)` (complex) and `inner(a, b, metric)`, its real part
+- `optimal_snr²(h, metric)` and `optimal_snr(h, metric)`
 - `matched_filter_snr(template, data, metric)` — call `check_template(template, metric)` on the host first
 - `residual_squared(data, template, metric)`, `likelihood_statistics`, and `log_likelihood_ratio`
 - `whiten(d, metric)` and `whiten!(out, d, metric)`

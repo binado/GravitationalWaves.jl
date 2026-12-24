@@ -88,10 +88,7 @@ end
                     phi_ref = ref["mks_phi_ref"],
                 )
                 params = bilby_parameters(cartesian, ref["mks_f_ref"])
-                gen = SurrogateWaveforms.PrecessingGenerator(
-                    sur;
-                    reference_frequency = ref["mks_f_ref"],
-                )
+                gen = SurrogateWaveforms.PrecessingGenerator(sur; fref = ref["mks_f_ref"])
                 out = AbstractWaveforms.hphc(params, gen; dt = ref["mks_dt"])
                 grid = times(out)[2:(end - 1)]
                 explicit = AbstractWaveforms.hphc(grid, params, gen)
@@ -170,20 +167,17 @@ end
                     gen;
                     params,
                     source = CBCParameters(params),
-                    other = SurrogateWaveforms.PrecessingGenerator(
-                        sur;
-                        reference_frequency = 30.0,
-                    ),
+                    other = SurrogateWaveforms.PrecessingGenerator(sur; fref = 30.0),
                     dt = ref["mks_dt"],
                 )
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)
                 @test SurrogateWaveforms.AbstractWaveforms.spin_support(gen) == :precessing
-                @test SurrogateWaveforms.AbstractWaveforms.is_differentiable(gen)
+                @test SurrogateWaveforms.AbstractWaveforms.isdifferentiable(gen)
                 @test domain(gen) == TimeDomain
                 @test !supports_tides(gen)
-                @test reference_frequency(gen) == gen.reference_frequency
-                @test minimum_frequency(gen) == gen.minimum_frequency
-                @test maximum_frequency(gen) === nothing
+                @test fref(gen) == gen.fref
+                @test fmin(gen) == gen.fmin
+                @test fmax(gen) === nothing
 
                 h = out[Var = At(:plus)] .- im .* out[Var = At(:cross)]
                 expected = ref["mks_h"]
@@ -267,18 +261,14 @@ end
                 )
                 @test_throws ArgumentError SurrogateWaveforms.PrecessingGenerator(
                     sur;
-                    reference_frequency = 10.0,
-                    minimum_frequency = 20.0,
+                    fref = 10.0,
+                    fmin = 20.0,
                 )
             end
 
             @testset "ForwardDiff strain gradients" begin
                 fdm = central_fdm(5, 1)
-                gen = SurrogateWaveforms.PrecessingGenerator(
-                    sur;
-                    ell_max = 3,
-                    reference_frequency = 25.0,
-                )
+                gen = SurrogateWaveforms.PrecessingGenerator(sur; ell_max = 3, fref = 25.0)
                 function objective(p)
                     params = (
                         total_mass = p[1],

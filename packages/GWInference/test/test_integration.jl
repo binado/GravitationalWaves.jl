@@ -29,7 +29,7 @@ end
     import Mooncake
 
     grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
-    g = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
+    g = TaylorF2(; fmin = 20.0, fmax = 128.0)
     network = (detectors.H1, detectors.L1)
     model = DetectorSignal(g, network, grid)
     θ = (;
@@ -63,10 +63,10 @@ end
         reference_time = reference_time(grid),
     )(θ) ≈
         data[:, 1:1]
-    pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
+    pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
     for (i, d) in pairs(network)
         @test data[:, i] ≈
-            project_fd(
+            project(
                 pol,
                 θ,
                 d;
@@ -110,8 +110,8 @@ end
     using FFTW: FFTW
 
     # A 4 s segment at 512 Hz; the band starts above DC and records the segment length.
-    grid = SpectralGrid(20.0:0.25:256.0; reference = 1126259460.0, time_samples = 2048)
-    g = FourierTransformed(IMRPhenomT(reference_frequency = 30.0))
+    grid = SpectralGrid(20.0:0.25:256.0; reference = 1126259460.0, ntimes = 2048)
+    g = FourierTransformed(IMRPhenomT(fref = 30.0))
     network = (detectors.H1, detectors.L1)
     model = DetectorSignal(g, network, grid)
     θ = (;
@@ -130,10 +130,10 @@ end
     data = model(θ)
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
-    pol = parent(hphc(parent(grid), θ, g; time_samples = time_samples(grid)))
+    pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
     for (i, d) in pairs(network)
         @test data[:, i] ==
-            project_fd(
+            project(
                 pol,
                 θ,
                 d;
@@ -145,13 +145,7 @@ end
     prototype = FrequencySeries(data, grid, (:H1, :L1))
     @test DetectorSignal(g, network, prototype)(θ) == data
     ranged = (; start_time = 0.0, reference_time = reference_time(grid))
-    @test DetectorSignal(
-        g,
-        network,
-        parent(grid);
-        ranged...,
-        time_samples = time_samples(grid),
-    )(θ) ==
+    @test DetectorSignal(g, network, parent(grid); ranged..., ntimes = ntimes(grid))(θ) ==
         data
     @test_throws "FFT length" DetectorSignal(g, network, parent(grid); ranged...)(θ)
     @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)

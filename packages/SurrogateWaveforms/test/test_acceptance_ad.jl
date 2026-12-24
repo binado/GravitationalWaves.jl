@@ -50,7 +50,7 @@ end
         check_gradients(
             q -> begin
                 n = sqrt(sum(abs2, q))
-                D = G.wigner_D(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
+                D = G.wignerD(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
                 sum(real, D) + sum(imag, D .* (1:7))
             end,
             [0.3, -0.2, 0.7, 0.4],
@@ -154,8 +154,8 @@ end
                 end
             end
 
-            @testset "SI strain with reference_frequency and dt" begin
-                gen = G.PrecessingGenerator(sur; ell_max = 3, reference_frequency = 25.0)
+            @testset "SI strain with fref and dt" begin
+                gen = G.PrecessingGenerator(sur; ell_max = 3, fref = 25.0)
                 check_gradients(
                     p -> begin
                         params = (

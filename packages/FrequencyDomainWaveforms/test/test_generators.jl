@@ -17,14 +17,14 @@ end
     @testset "generators" begin
         g = IMRPhenomD()
         @test g isa AbstractWaveformGenerator
-        @test minimum_frequency(g) == 20.0
-        @test reference_frequency(g) == 50.0
-        @test maximum_frequency(g) === nothing
+        @test fmin(g) == 20.0
+        @test fref(g) == 50.0
+        @test fmax(g) === nothing
         @test approximant(g) == "IMRPhenomD"
         @test approximant(TaylorF2()) == "TaylorF2"
         @test spin_support(g) === :aligned
-        @test is_differentiable(g)
-        @test TaylorF2(; reference_frequency = 20).reference_frequency === 20.0
+        @test isdifferentiable(g)
+        @test TaylorF2(; fref = 20).fref === 20.0
         @test_throws ArgumentError TaylorF2(; pn_amplitude_order = 1)
         @test_throws ArgumentError TaylorF2(; pn_phase_order = 8)
         @test_throws ArgumentError TaylorF2(; pn_spin_order = -2)
@@ -33,16 +33,16 @@ end
         @test_throws MethodError IMRPhenomD(; mode_array = [(2, 2)])
         @test_throws MethodError IMRPhenomD(; pn_phase_order = 3)
         @test_throws MethodError TaylorF2(; pn_tidal_order = 3)
-        @test sprint(show, TaylorF2(; maximum_frequency = 300)) ==
-            "TaylorF2(\"TaylorF2\"; reference_frequency=50.0, minimum_frequency=20.0, maximum_frequency=300.0)"
+        @test sprint(show, TaylorF2(; fmax = 300)) ==
+            "TaylorF2(\"TaylorF2\"; fref=50.0, fmin=20.0, fmax=300.0)"
         @test_throws ArgumentError IMRPhenomXAS(; pn_amplitude_order = 1)
         @test_throws MethodError IMRPhenomXAS(; mode_array = [(2, 2)])
         for G in (IMRPhenomXP, IMRPhenomXPHM)
-            @test_throws ArgumentError G(; minimum_frequency = 0.0)
-            @test_throws ArgumentError G(; minimum_frequency = NaN)
-            @test_throws ArgumentError G(; reference_frequency = -1.0)
-            @test_throws ArgumentError G(; maximum_frequency = 10.0)
-            @test_throws ArgumentError G(; maximum_frequency = Inf)
+            @test_throws ArgumentError G(; fmin = 0.0)
+            @test_throws ArgumentError G(; fmin = NaN)
+            @test_throws ArgumentError G(; fref = -1.0)
+            @test_throws ArgumentError G(; fmax = 10.0)
+            @test_throws ArgumentError G(; fmax = Inf)
         end
     end
 
@@ -92,11 +92,8 @@ end
             lambda_2 = 400.0,
         )
         ft = range(0, 1024; step = 1.0)
-        tidal_generator = IMRPhenomXAS_NRTidalv3(;
-            reference_frequency = 50.0,
-            minimum_frequency = 20.0,
-        )
-        @test is_differentiable(tidal_generator)
+        tidal_generator = IMRPhenomXAS_NRTidalv3(; fref = 50.0, fmin = 20.0)
+        @test isdifferentiable(tidal_generator)
         @test spin_support(tidal_generator) === :aligned
         quiet = merge(bns, (; lambda_1 = 0.0, lambda_2 = 0.0))
         loud = merge(bns, (; lambda_1 = 1500.0, lambda_2 = 1200.0))
@@ -113,7 +110,7 @@ end
 
     @testset "parameter values" begin
         for G in (IMRPhenomD, TaylorF2, IMRPhenomXAS)
-            g = G(; minimum_frequency = 30.0, maximum_frequency = 400.0)
+            g = G(; fmin = 30.0, fmax = 400.0)
             for bad in (
                     (; mass_2 = -1.0),
                     (; luminosity_distance = 0.0),
@@ -123,11 +120,11 @@ end
                 @test_throws ArgumentError hphc(f, merge(base, bad), g)
             end
             for invalid in (
-                    G(; minimum_frequency = 0.0),
-                    G(; minimum_frequency = 450.0, maximum_frequency = 400.0),
-                    G(; reference_frequency = -1.0),
+                    G(; fmin = 0.0),
+                    G(; fmin = 450.0, fmax = 400.0),
+                    G(; fref = -1.0),
                     # The default cutoff depends on the masses, which the static path does not support.
-                    G(; maximum_frequency = 0),
+                    G(; fmax = 0),
                 )
                 @test_throws ArgumentError hphc(f, base, invalid)
             end
@@ -161,7 +158,7 @@ end
         df = 0.25
         fcut = FrequencyDomainWaveforms.F_CUT /
             ((pd.mass_1 + pd.mass_2) * FrequencyDomainWaveforms.MTSUN_SI)
-        gd = IMRPhenomD(; minimum_frequency = 25.0, maximum_frequency = fcut)
+        gd = IMRPhenomD(; fmin = 25.0, fmax = fcut)
         f_min, f_max = FrequencyDomainWaveforms.frequency_bounds(gd, fd)
         upper = floor(min(fcut, f_max) / df) * df
         ap = amplitude_phase(fd, pd, gd)
@@ -183,20 +180,16 @@ end
 
     @testset "masking and f_max" begin
         for G in (IMRPhenomD, TaylorF2, IMRPhenomXAS)
-            h = hphc(f, base, G(; minimum_frequency = 30, maximum_frequency = 200))
+            h = hphc(f, base, G(; fmin = 30, fmax = 200))
             below = f .< 30
             above = f .> 200
             inside = .!(below .| above)
             @test all(iszero, h[:, 1][below]) && all(iszero, h[:, 2][below])
             @test all(iszero, h[:, 1][above]) && all(iszero, h[:, 2][above])
             @test all(!iszero, h[:, 1][inside][1:(end - 1)])
-            # `maximum_frequency = nothing` means the last frequency of the grid.
-            h_default = hphc(f, base, G(; minimum_frequency = 30))
-            h_explicit = hphc(
-                f,
-                base,
-                G(; minimum_frequency = 30, maximum_frequency = last(f)),
-            )
+            # `fmax = nothing` means the last frequency of the grid.
+            h_default = hphc(f, base, G(; fmin = 30))
+            h_explicit = hphc(f, base, G(; fmin = 30, fmax = last(f)))
             @test h_default[:, 1] == h_explicit[:, 1]
             @test h_default[:, 2] == h_explicit[:, 2]
         end
@@ -240,7 +233,7 @@ end
         @testset "$G" begin
             g = G()
             @test spin_support(g) === :precessing
-            @test is_differentiable(g)
+            @test isdifferentiable(g)
             prepared = waveform_parameters(g, binary)
             @test isconcretetype(typeof(prepared)) && !ismutabletype(typeof(prepared))
             h = @inferred hphc(fp, prepared, g)
@@ -303,11 +296,11 @@ end
             @test hphc(fp, signed, g) == hphc(fp, tilted, g)
 
             # A zero reference frequency selects the minimum frequency.
-            fallback = G(; reference_frequency = 0.0, minimum_frequency = 25.0)
-            explicit = G(; reference_frequency = 25.0, minimum_frequency = 25.0)
+            fallback = G(; fref = 0.0, fmin = 25.0)
+            explicit = G(; fref = 25.0, fmin = 25.0)
             @test hphc(fp, binary, fallback) == hphc(fp, binary, explicit)
             @test hphc(fp, binary, fallback) !=
-                hphc(fp, binary, G(; reference_frequency = 50.0, minimum_frequency = 25.0))
+                hphc(fp, binary, G(; fref = 50.0, fmin = 25.0))
 
             # Degenerate configurations remain finite.
             for p in (
@@ -361,7 +354,7 @@ end
         # A grid above the cutoff or the configured maximum gives zeros.
         @test any(!iszero, hphc(f, prepared, g))
         @test all(iszero, hphc(300.0:1.0:400.0, prepared, g))
-        bounded = typeof(g)(; maximum_frequency = 100.0)
+        bounded = typeof(g)(; fmax = 100.0)
         light = merge(binary, (; mass_1 = 36.0, mass_2 = 24.0))
         @test any(!iszero, hphc(150.0:1.0:200.0, light, g))
         @test all(iszero, hphc(150.0:1.0:200.0, light, bounded))

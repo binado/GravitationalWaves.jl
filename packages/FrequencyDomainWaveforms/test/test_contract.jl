@@ -14,7 +14,7 @@ end
     )
     spinning = merge(params, (; chi_1 = 0.3, chi_2 = -0.2))
     tidal = merge(spinning, (; lambda_1 = 400.0, lambda_2 = 50.0))
-    settings = (; minimum_frequency = 30.0, maximum_frequency = 400.0)
+    settings = (; fmin = 30.0, fmax = 400.0)
     for (G, p) in (
             (TaylorF2, params),
             (TaylorF2, spinning),
@@ -29,7 +29,7 @@ end
             G(; settings...);
             params = p,
             source = CBCParameters(p),
-            other = G(; settings..., reference_frequency = 30.0),
+            other = G(; settings..., fref = 30.0),
             f,
         )
     end
@@ -51,10 +51,10 @@ end
     aligned = merge(params, (; chi_1 = 0.3, chi_2 = -0.2))
     for G in (IMRPhenomXP, IMRPhenomXPHM), p in (precessing, aligned)
         test_generator_contract(
-            G(; maximum_frequency = 500.0);
+            G(; fmax = 500.0);
             params = p,
             source = CBCParameters(p),
-            other = G(; maximum_frequency = 500.0, reference_frequency = 30.0),
+            other = G(; fmax = 500.0, fref = 30.0),
             f = fp,
         )
     end
@@ -146,10 +146,7 @@ end
         tilt_1 = 0.0,
         tilt_2 = 0.0,
     )
-    const FOURIER_GENERATOR = IMRPhenomD(;
-        minimum_frequency = 20.0,
-        maximum_frequency = 512.0,
-    )
+    const FOURIER_GENERATOR = IMRPhenomD(; fmin = 20.0, fmax = 512.0)
     # 4 s at 2048 Hz, peak-relative: the merger sits 0.5 s before the end.
     const FOURIER_TIMES = range(-3.5; step = 1 / 2048, length = 8192)
 end
@@ -163,11 +160,7 @@ end
         w;
         params = FOURIER_PARAMS,
         source = CBCParameters(FOURIER_PARAMS),
-        other = FourierTransformed(IMRPhenomD(;
-            minimum_frequency = 20.0,
-            maximum_frequency = 512.0,
-            reference_frequency = 30.0,
-        )),
+        other = FourierTransformed(IMRPhenomD(; fmin = 20.0, fmax = 512.0, fref = 30.0)),
         grid = FOURIER_TIMES,
     )
 end
@@ -287,26 +280,11 @@ end
 
 @testitem "Float32, Int, and exact Float64 grids" setup = [Common, Setup_grid_types] begin
     cases = (
+        (TaylorF2(; fmin = 30.0, fmax = 400.0), bbh32, bbh64, aligned_cbc32),
+        (IMRPhenomD(; fmin = 30.0, fmax = 400.0), bbh32, bbh64, aligned_cbc32),
+        (IMRPhenomXAS(; fmin = 30.0, fmax = 400.0), bbh32, bbh64, aligned_cbc32),
         (
-            TaylorF2(; minimum_frequency = 30.0, maximum_frequency = 400.0),
-            bbh32,
-            bbh64,
-            aligned_cbc32,
-        ),
-        (
-            IMRPhenomD(; minimum_frequency = 30.0, maximum_frequency = 400.0),
-            bbh32,
-            bbh64,
-            aligned_cbc32,
-        ),
-        (
-            IMRPhenomXAS(; minimum_frequency = 30.0, maximum_frequency = 400.0),
-            bbh32,
-            bbh64,
-            aligned_cbc32,
-        ),
-        (
-            IMRPhenomXAS_NRTidalv3(; minimum_frequency = 30.0, maximum_frequency = 400.0),
+            IMRPhenomXAS_NRTidalv3(; fmin = 30.0, fmax = 400.0),
             tidal32,
             tidal64,
             tidal_cbc32,
@@ -336,10 +314,10 @@ end
     )
     p_bns_64 = map(Float64, p_bns_32)
     for g in (
-            TaylorF2(; minimum_frequency = 20.0),
-            IMRPhenomD(; minimum_frequency = 20.0),
-            IMRPhenomXAS(; minimum_frequency = 20.0),
-            IMRPhenomXAS_NRTidalv3(; minimum_frequency = 20.0),
+            TaylorF2(; fmin = 20.0),
+            IMRPhenomD(; fmin = 20.0),
+            IMRPhenomXAS(; fmin = 20.0),
+            IMRPhenomXAS_NRTidalv3(; fmin = 20.0),
         )
         p32_use = supports_tides(g) ?
             p_bns_32 :
@@ -368,18 +346,8 @@ end
     Setup_grid_types,
 ] begin
     cases = (
-        (
-            IMRPhenomXP(; minimum_frequency = 30.0, maximum_frequency = 400.0),
-            prec32,
-            prec64,
-            prec_cbc32,
-        ),
-        (
-            IMRPhenomXPHM(; minimum_frequency = 30.0, maximum_frequency = 400.0),
-            prec32,
-            prec64,
-            prec_cbc32,
-        ),
+        (IMRPhenomXP(; fmin = 30.0, fmax = 400.0), prec32, prec64, prec_cbc32),
+        (IMRPhenomXPHM(; fmin = 30.0, fmax = 400.0), prec32, prec64, prec_cbc32),
     )
     test_grid_types(cases)
 end

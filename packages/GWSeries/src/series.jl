@@ -67,17 +67,17 @@ struct TimeSeries{
 end
 
 """
-    FrequencySeries(array; start_time = 0, reference_time = 0, frequency_spacing, channels, minimum_frequency = 0, time_samples = nothing)
-    FrequencySeries(array; start_time = 0, reference_time = 0, frequencies, channels, time_samples = nothing)
+    FrequencySeries(array; start_time = 0, reference_time = 0, frequency_spacing, channels, fmin = 0, ntimes = nothing)
+    FrequencySeries(array; start_time = 0, reference_time = 0, frequencies, channels, ntimes = nothing)
     FrequencySeries(vector; channel, ...)
-    FrequencySeries(array, f::AbstractRange, channel::Symbol | channels; reference_time = 0, start_time = 0, time_samples = nothing)
+    FrequencySeries(array, f::AbstractRange, channel::Symbol | channels; reference_time = 0, start_time = 0, ntimes = nothing)
 
 A vector with the `channel` keyword is a univariate spectrum, as for [`TimeSeries`](@ref).
 
 Uniform one-sided spectrum or band with ordered channels in columns.
 Provide a uniform range `frequencies` matching the rows, or specify the first bin
-`minimum_frequency` and spacing `frequency_spacing` in Hz. The original time
-length is recorded in `time_samples` when the spectrum comes from a real FFT (it fixes
+`fmin` and spacing `frequency_spacing` in Hz. The original time
+length is recorded in `ntimes` when the spectrum comes from a real FFT (it fixes
 the even/odd ambiguity of the inverse) and is `nothing` otherwise, in which case inverse
 transforms need an explicit length.
 
@@ -156,8 +156,8 @@ spectral_grid(a, m) = SpectralGrid(
     m.frequency_spacing,
     size(a, 1),
     m.start_time,
-    m.time_samples;
-    minimum_frequency = m.minimum_frequency,
+    m.ntimes;
+    fmin = m.fmin,
     reference = m.reference_time,
 )
 FrequencySeries(a::AbstractMatrix, m::NamedTuple, ::Validated) = FrequencySeries(
@@ -327,26 +327,26 @@ function TimeSeries(a; channel = nothing, channels = nothing, kwargs...)
     return TimeSeries(data, univariate_metadata(m, data), Validated())
 end
 
-"""Validated `(start_time, reference_time, frequency_spacing, minimum_frequency, channels, time_samples)` keywords for a [`FrequencySeries`](@ref)."""
+"""Validated `(start_time, reference_time, frequency_spacing, fmin, channels, ntimes)` keywords for a [`FrequencySeries`](@ref)."""
 function frequency_metadata(;
     start_time::Real = 0.0,
     reference_time::Real = 0.0,
     channels,
     frequency_spacing::Real,
-    minimum_frequency::Real = 0,
-    time_samples::Union{Nothing, Integer} = nothing,
+    fmin::Real = 0,
+    ntimes::Union{Nothing, Integer} = nothing,
 )
-    f0 = metadata_value(minimum_frequency)
+    f0 = metadata_value(fmin)
     t0, ref = start_and_reference(start_time, reference_time)
     df = metadata_value(frequency_spacing)
-    check_spectral_metadata(f0, df, t0, time_samples, ref)
+    check_spectral_metadata(f0, df, t0, ntimes, ref)
     return (;
         start_time = t0,
         reference_time = ref,
         frequency_spacing = df,
-        minimum_frequency = f0,
+        fmin = f0,
         channels = channel_order(channels),
-        time_samples = time_samples === nothing ? nothing : Int(time_samples),
+        ntimes = ntimes === nothing ? nothing : Int(ntimes),
     )
 end
 
@@ -364,10 +364,10 @@ function FrequencySeries(
     else
         length(frequencies) == size(data, 1) ||
             throw(DimensionMismatch("frequency range must match the number of rows"))
-        (haskey(kwargs, :frequency_spacing) || haskey(kwargs, :minimum_frequency)) &&
+        (haskey(kwargs, :frequency_spacing) || haskey(kwargs, :fmin)) &&
             throw(ArgumentError("supply frequencies or the origin and spacing separately"))
         frequency_metadata(;
-            minimum_frequency = first(frequencies),
+            fmin = first(frequencies),
             frequency_spacing = step(frequencies),
             kwargs...,
             channels = names,
@@ -544,9 +544,9 @@ grid_metadata(s::FrequencySeries) = (;
     start_time = start_time(s),
     reference_time = reference_time(s),
     frequency_spacing = step(s),
-    minimum_frequency = minimum_frequency(s),
+    fmin = fmin(s),
     channel_metadata(s)...,
-    time_samples = time_samples(s),
+    ntimes = ntimes(s),
 )
 """Return parent storage and constructor keywords without copying samples."""
 flatten(s::AbstractSeries) = (parent(s), grid_metadata(s))
@@ -583,13 +583,13 @@ transform. It exceeds `duration`, the span `last(times) - first(times)`, by one 
 """
 fft_period(s::TimeSeries) = nsamples(s) * step(s)
 """Frequency of the first stored bin in Hz."""
-minimum_frequency(s::FrequencySeries) = first(frequencies(s))
+fmin(s::FrequencySeries) = first(frequencies(s))
 """Frequency of the last stored bin in Hz."""
-maximum_frequency(s::FrequencySeries) = last(frequencies(s))
+fmax(s::FrequencySeries) = last(frequencies(s))
 """Bin spacing in Hz."""
 Base.step(s::FrequencySeries) = step(frequencies(s))
 """Original time length of a spectrum produced by a real FFT, or `nothing` when unrecorded."""
-time_samples(s::FrequencySeries) = time_samples(grid(s))
+ntimes(s::FrequencySeries) = ntimes(grid(s))
 
 # TimeseriesBase uses its own time and variable dimensions for channel-wise analysis.
 """Wrap the same samples in a native TimeseriesBase array with time and variable labels."""

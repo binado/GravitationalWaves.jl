@@ -49,10 +49,10 @@ using TestItems
         phase::Float64
     end
     AbstractWaveforms.approximant(g::Shifted) = "Shifted"
-    AbstractWaveforms.reference_frequency(::Shifted) = 50.0
+    AbstractWaveforms.fref(::Shifted) = 50.0
     AbstractWaveforms.spin_support(::Shifted) = :aligned
-    AbstractWaveforms.minimum_frequency(::Shifted) = 20.0
-    AbstractWaveforms.maximum_frequency(::Shifted) = nothing
+    AbstractWaveforms.fmin(::Shifted) = 20.0
+    AbstractWaveforms.fmax(::Shifted) = nothing
     function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Shifted)
         waveform_parameters(g, params)
         check_frequency_grid(f)
@@ -67,10 +67,10 @@ using TestItems
         width::Float64
     end
     AbstractWaveforms.approximant(::Pulse) = "Pulse"
-    AbstractWaveforms.reference_frequency(::Pulse) = 0.0
+    AbstractWaveforms.fref(::Pulse) = 0.0
     AbstractWaveforms.spin_support(::Pulse) = :aligned
-    AbstractWaveforms.minimum_frequency(::Pulse) = 0.0
-    AbstractWaveforms.maximum_frequency(::Pulse) = nothing
+    AbstractWaveforms.fmin(::Pulse) = 0.0
+    AbstractWaveforms.fmax(::Pulse) = nothing
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
@@ -89,10 +89,10 @@ using TestItems
         maximum::Union{Nothing, Float64}
     end
     AbstractWaveforms.approximant(::Dummy) = "Dummy"
-    AbstractWaveforms.reference_frequency(::Dummy) = 50.0
+    AbstractWaveforms.fref(::Dummy) = 50.0
     AbstractWaveforms.spin_support(::Dummy) = :aligned
-    AbstractWaveforms.minimum_frequency(::Dummy) = 20.0
-    AbstractWaveforms.maximum_frequency(g::Dummy) = g.maximum
+    AbstractWaveforms.fmin(::Dummy) = 20.0
+    AbstractWaveforms.fmax(g::Dummy) = g.maximum
     function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
         waveform_parameters(g, params)
         check_frequency_grid(f)
@@ -108,14 +108,14 @@ using TestItems
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
-        reference_frequency::Float64
+        fref::Float64
     end
     DummyQuadrupole() = DummyQuadrupole(50.0)
     AbstractWaveforms.approximant(::DummyQuadrupole) = "DummyQuadrupole"
-    AbstractWaveforms.reference_frequency(g::DummyQuadrupole) = g.reference_frequency
+    AbstractWaveforms.fref(g::DummyQuadrupole) = g.fref
     AbstractWaveforms.spin_support(::DummyQuadrupole) = :aligned
-    AbstractWaveforms.minimum_frequency(::DummyQuadrupole) = 20.0
-    AbstractWaveforms.maximum_frequency(::DummyQuadrupole) = 60.0
+    AbstractWaveforms.fmin(::DummyQuadrupole) = 20.0
+    AbstractWaveforms.fmax(::DummyQuadrupole) = 60.0
     function AbstractWaveforms.amplitude_phase(
         f::AbstractRange{<:Real},
         params,

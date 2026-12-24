@@ -43,13 +43,13 @@ end
             native = SurrogateWaveforms.PrecessingGenerator(
                 surrogate;
                 ell_max,
-                reference_frequency = F_REF,
+                fref = F_REF,
             )
             reference = SurrogatePyCallWaveforms.PyCallGenerator(
                 model;
                 path = SurrogateWaveforms.data_path(model),
                 ell_max,
-                reference_frequency = F_REF,
+                fref = F_REF,
             )
 
             # Signed modes, on the model grid, a fixed time step and explicit times.
@@ -92,7 +92,7 @@ end
             # Beyond the trained range the port must extrapolate as upstream does.
             @testset "extrapolation" begin
                 path = SurrogateWaveforms.data_path(model)
-                opts = (; ell_max, reference_frequency = F_REF, extrapolate = true)
+                opts = (; ell_max, fref = F_REF, extrapolate = true)
                 wide = (
                     SurrogateWaveforms.PrecessingGenerator(surrogate; opts...),
                     SurrogatePyCallWaveforms.PyCallGenerator(model; path, opts...),
@@ -128,7 +128,7 @@ end
                     AbstractWaveformsTests.surrogate_parameters(case),
                     F_REF,
                 )),
-                prepare = h -> apply_window(WINDOW, h),
+                prepare = h -> taper(WINDOW, h),
                 max_mismatch = 1.0e-14,
                 rtol = 1.0e-9,
             )

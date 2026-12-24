@@ -1,5 +1,5 @@
 """
-    flat_whitening(f; nchannels = 2, minimum_frequency = first(f), maximum_frequency = last(f), nsamples = nothing)
+    flat_whitening(f; nchannels = 2, fmin = first(f), fmax = last(f), nsamples = nothing)
 
 Unit-PSD whitening factor `W` on the uniform grid `f`, so inner products are plain sums: ones with
 shape `(length(f), nchannels)` inside the inclusive band and zero outside. DC is always zero; with `nsamples`
@@ -8,14 +8,11 @@ shape `(length(f), nchannels)` inside the inclusive band and zero outside. DC is
 function flat_whitening(
     f::AbstractRange;
     nchannels::Integer = 2,
-    minimum_frequency = first(f),
-    maximum_frequency = last(f),
+    fmin = first(f),
+    fmax = last(f),
     nsamples = nothing,
 )
-    W = [
-        (minimum_frequency <= x <= maximum_frequency && x > 0) ? 1.0 : 0.0
-        for x in f, _ in 1:nchannels
-    ]
+    W = [(fmin <= x <= fmax && x > 0) ? 1.0 : 0.0 for x in f, _ in 1:nchannels]
     if nsamples !== nothing && iseven(nsamples) && last(f) ≈ (nsamples ÷ 2) * step(f)
         W[end, :] .= 0
     end
@@ -28,8 +25,8 @@ end
 const DETECTOR_PSD_CURVES = (; L1 = :AplusDesign, S1 = :ET_COBA_15km)
 
 """
-    detector_whitening(f, detector; nchannels = 2, minimum_frequency = first(f), maximum_frequency = last(f))
-    detector_whitening(f, curve::TabulatedPSD; nchannels = 2, minimum_frequency = first(f), maximum_frequency = last(f))
+    detector_whitening(f, detector; nchannels = 2, fmin = first(f), fmax = last(f))
+    detector_whitening(f, curve::TabulatedPSD; nchannels = 2, fmin = first(f), fmax = last(f))
 
 Colored whitening factor `W = 1/√S` on the uniform grid `f`, with shape
 `(length(f), nchannels)` like [`flat_whitening`](@ref), for use as the `W` argument of
@@ -45,29 +42,29 @@ function detector_whitening(
     f::AbstractRange,
     detector::Symbol;
     nchannels::Integer = 2,
-    minimum_frequency = first(f),
-    maximum_frequency = last(f),
+    fmin = first(f),
+    fmax = last(f),
 )
     haskey(DETECTOR_PSD_CURVES, detector) ||
         throw(ArgumentError(
             "unknown detector `$detector`; expected one of $(keys(DETECTOR_PSD_CURVES))",
         ))
     curve = TabulatedPSD(DETECTOR_PSD_CURVES[detector]; interpolation = :loglog)
-    return detector_whitening(f, curve; nchannels, minimum_frequency, maximum_frequency)
+    return detector_whitening(f, curve; nchannels, fmin, fmax)
 end
 
 function detector_whitening(
     f::AbstractRange,
     curve::TabulatedPSD;
     nchannels::Integer = 2,
-    minimum_frequency = first(f),
-    maximum_frequency = last(f),
+    fmin = first(f),
+    fmax = last(f),
 )
-    low = max(minimum_frequency, first(curve.frequencies))
-    high = min(maximum_frequency, last(curve.frequencies))
+    low = max(fmin, first(curve.frequencies))
+    high = min(fmax, last(curve.frequencies))
     low <= high ||
         throw(ArgumentError(
-            "band [$minimum_frequency, $maximum_frequency] does not overlap PSD coverage [$(first(curve.frequencies)), $(last(curve.frequencies))]",
+            "band [$fmin, $fmax] does not overlap PSD coverage [$(first(curve.frequencies)), $(last(curve.frequencies))]",
         ))
     S = band_psd(curve, f; fmin = low, fmax = high)
     return repeat(whitening_factor(S), 1, nchannels)
@@ -102,8 +99,8 @@ function mismatch(
     size(a) == size(b) ||
         throw(DimensionMismatch("waveforms differ in shape: $(size(a)) vs $(size(b))"))
     df = step(f)
-    norm_a = optimal_snr_squared(a, W, df)
-    norm_b = optimal_snr_squared(b, W, df)
+    norm_a = optimal_snr²(a, W, df)
+    norm_b = optimal_snr²(b, W, df)
     (isfinite(norm_a) && norm_a > 0 && isfinite(norm_b) && norm_b > 0) ||
         throw(DomainError(
             (norm_a, norm_b),

@@ -37,8 +37,8 @@ TD-native approximant or `XLALSimInspiralTD` for an FD-native approximant, and t
 Defaults are those of bilby's `lal_binary_black_hole`.
 
 # Keywords
-- `reference_frequency = 50.0`, `minimum_frequency = 20.0` (Hz)
-- `maximum_frequency = nothing`: the last frequency of the grid (rejected with
+- `fref = 50.0`, `fmin = 20.0` (Hz)
+- `fmax = nothing`: the last frequency of the grid (rejected with
   `ArgumentError` for `TimeDomain` generators)
 - `pn_spin_order = -1`, `pn_tidal_order = -1`, `pn_phase_order = -1`,
   `pn_amplitude_order = 0`
@@ -52,9 +52,9 @@ struct LALWaveformGenerator{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
     code::Cint
     native_domain::Bool
     spin_support::Symbol
-    reference_frequency::Float64
-    minimum_frequency::Float64
-    maximum_frequency::Union{Nothing, Float64}
+    fref::Float64
+    fmin::Float64
+    fmax::Union{Nothing, Float64}
     pn_amplitude_order::Int
     dict::LALDictHandle
 end
@@ -83,9 +83,9 @@ end
 
 function LALWaveformGenerator{D}(
     approximant::Union{Symbol, AbstractString};
-    reference_frequency::Real = 50.0,
-    minimum_frequency::Real = 20.0,
-    maximum_frequency::Union{Nothing, Real} = nothing,
+    fref::Real = 50.0,
+    fmin::Real = 20.0,
+    fmax::Union{Nothing, Real} = nothing,
     pn_spin_order::Integer = -1,
     pn_tidal_order::Integer = -1,
     pn_phase_order::Integer = -1,
@@ -95,10 +95,8 @@ function LALWaveformGenerator{D}(
 ) where {D <: AbstractDomain}
     D in (FrequencyDomain, TimeDomain) || throw(ArgumentError("unsupported domain $D"))
     D === TimeDomain &&
-        maximum_frequency !== nothing &&
-        throw(ArgumentError(
-            "maximum_frequency is not supported for time-domain LALWaveformGenerator",
-        ))
+        fmax !== nothing &&
+        throw(ArgumentError("fmax is not supported for time-domain LALWaveformGenerator"))
     fns = lal()
     silent_errors!(fns)
     name = String(approximant)
@@ -133,9 +131,9 @@ function LALWaveformGenerator{D}(
         code,
         native,
         spin_support_symbol(spin),
-        reference_frequency,
-        minimum_frequency,
-        maximum_frequency === nothing ? nothing : Float64(maximum_frequency),
+        fref,
+        fmin,
+        fmax === nothing ? nothing : Float64(fmax),
         amplitude_order,
         dict,
     )
@@ -156,11 +154,11 @@ function spin_support_symbol(code::Integer)
 end
 
 approximant(g::LALWaveformGenerator) = g.name
-reference_frequency(g::LALWaveformGenerator) = g.reference_frequency
-minimum_frequency(g::LALWaveformGenerator) = g.minimum_frequency
-maximum_frequency(g::LALWaveformGenerator) = g.maximum_frequency
+fref(g::LALWaveformGenerator) = g.fref
+fmin(g::LALWaveformGenerator) = g.fmin
+fmax(g::LALWaveformGenerator) = g.fmax
 spin_support(g::LALWaveformGenerator) = g.spin_support
-is_differentiable(::LALWaveformGenerator) = false
+isdifferentiable(::LALWaveformGenerator) = false
 supports_tides(::LALWaveformGenerator) = true
 
 # Mirrors bilby's `set_waveform_dictionary` for the options we support: the four PN

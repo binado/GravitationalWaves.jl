@@ -767,7 +767,7 @@ function prepare_model(p, g::IMRPhenomD)
         final_spin_0815(nudged_eta(m1, m2), m1, m2, p.chi_1, p.chi_2) <= 1.0,
         "final spin > 1.0 is not supported",
     )
-    f_ref = phenom_reference_frequency(g, start_frequency(g, g.minimum_frequency))
+    f_ref = phenom_reference_frequency(g, start_frequency(g, g.fmin))
     coefficients = phenomd_model(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(m1, m2, p.luminosity_distance)
     f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)

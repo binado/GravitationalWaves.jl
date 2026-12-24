@@ -7,7 +7,7 @@ using TestItems
     using GWSeries
 
     f = 0.0:0.25:512.0
-    g = IMRPhenomD(; minimum_frequency = 20.0)
+    g = IMRPhenomD(; fmin = 20.0)
     # One joint sample supplies both the source and the sky position.
     θ = (;
         mass_1 = 36.0,
@@ -22,7 +22,7 @@ using TestItems
     )
     t0 = 1126259460.0
     pol = parent(hphc(f, θ, g))
-    h = project_fd(pol, θ, detectors.H1; frequencies = f, start_time = t0)
+    h = project(pol, θ, detectors.H1; frequencies = f, start_time = t0)
 
     S = band_psd(TabulatedPSD(sensitivities.H1), f; fmin = 20.0)
     noise = GaussianNoise(S, step(f))
@@ -31,12 +31,12 @@ using TestItems
     data = h + n
     @test check_template(h, metric) === nothing
     @test log_likelihood_ratio(h, data, metric) ≈
-        real(dot(h, metric, data)) - optimal_snr_squared(h, metric) / 2
+        real(dot(h, metric, data)) - optimal_snr²(h, metric) / 2
 
     fill!(pol, ComplexF64(NaN, NaN))
     out = fill(ComplexF64(NaN, NaN), size(h))
     @test hphc!(pol, f, waveform_parameters(g, θ), g) === pol
-    project_fd!(out, pol, θ, detectors.H1; frequencies = f, start_time = t0)
+    project!(out, pol, θ, detectors.H1; frequencies = f, start_time = t0)
     @test out == h
     noise_buf = fill(ComplexF64(NaN, NaN), size(noise))
     @test rand!(Xoshiro(42), noise, noise_buf) === noise_buf

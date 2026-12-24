@@ -37,7 +37,7 @@ end
             @test 0 <= c.wrapped < TWOPI
             @test c.turns == floor(c.turns)
             @test c.unwrapped ≈ c.wrapped + TWOPI * c.turns rtol = 0 atol = 1.0e-12
-            actual = greenwich_mean_sidereal_time(c.gps)
+            actual = gmst(c.gps)
             # PR2 separate whole/fraction seconds match the Astropy/Decimal
             # reference to 1.46e-11 rad unwrapped (1.29e-11 wrapped), about one
             # ULP of the large unwrapped angle.
@@ -53,8 +53,7 @@ end
             d = detectors[Symbol(c.name)]
             actual = antenna_pattern(args..., d)
             @test [actual.plus, actual.cross] ≈ [c.plus, c.cross] rtol = 0 atol = 2.0e-15
-            @test time_delay(args[1], args[2], args[4], d) ≈
-                c.delay rtol = 0 atol = 1.0e-16
+            @test time_delay(args[1], args[2], args[4], d) ≈ c.delay rtol = 0 atol = 1.0e-16
         end
         for c in fixtures.projections
             sky = sky_reference(c.sky)
@@ -62,7 +61,7 @@ end
             p = (; plus = complex_vector(c.plus), cross = complex_vector(c.cross))
             f = range(first(c.f); step = c.f[2] - c.f[1], length = length(c.f))
             @test length(p.plus) == length(p.cross) == length(f)
-            actual = project_fd(
+            actual = project(
                 p,
                 sky,
                 d;
@@ -98,7 +97,7 @@ end
             d = detectors[Symbol(c.name)]
             p = (; plus = complex_vector(c.plus), cross = complex_vector(c.cross))
             f = range(first(c.f); step = c.f[2] - c.f[1], length = length(c.f))
-            actual = project_fd(
+            actual = project(
                 p,
                 sky,
                 d;

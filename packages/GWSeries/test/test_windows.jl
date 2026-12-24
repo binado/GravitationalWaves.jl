@@ -117,17 +117,17 @@ using TestItems
                 view(repeat(matrix_data; inner = (2, 1)), 1:2:34, :),
             )
             original = copy(h)
-            result = apply_window(window, h)
+            result = taper(window, h)
             @test size(result) == size(h)
             @test h == original
             out = copy(h)
-            @test apply_window!(out, window, h) === out
+            @test taper!(out, window, h) === out
             @test out == result
             @test h == original
-            @test apply_window!(h, window) === h
+            @test taper!(h, window) === h
             @test h == result
             h .= original
-            @test apply_window!(h, window, h) === h
+            @test taper!(h, window, h) === h
             @test h == result
             h .= original
             @test window.weights == w
@@ -135,7 +135,7 @@ using TestItems
                 all(iszero, selectdim(result, 1, length(w)))
             @test result == w .* original
         end
-        @test eltype(apply_window(window, Float32.(real_data))) === Float64
-        @test eltype(apply_window(window, ComplexF32.(complex_data))) === ComplexF64
+        @test eltype(taper(window, Float32.(real_data))) === Float64
+        @test eltype(taper(window, ComplexF32.(complex_data))) === ComplexF64
     end
 end

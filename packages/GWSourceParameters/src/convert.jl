@@ -51,11 +51,11 @@ const MASS_CONVERSIONS = (
     Conversion((:mass_2, :chirp_mass), (:mass_ratio,), mass_2_and_chirp_mass_to_mass_ratio),
     # Source <-> detector frame (the redshift is an input; deriving it needs a cosmology).
     (
-        Conversion((name, :redshift), (Symbol(name, :_source),), detector_to_source_mass)
+        Conversion((name, :redshift), (Symbol(name, :_source),), source_mass)
         for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
     )...,
     (
-        Conversion((Symbol(name, :_source), :redshift), (name,), source_to_detector_mass)
+        Conversion((Symbol(name, :_source), :redshift), (name,), detector_mass)
         for name in (:mass_1, :mass_2, :chirp_mass, :total_mass)
     )...
 )

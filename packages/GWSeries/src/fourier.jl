@@ -4,7 +4,7 @@ function check_fourier_domain(s::TimeSeries)
 end
 function check_fourier_domain(s::FrequencySeries; nsamples::Integer)
     inverse_length(s, nsamples)
-    iszero(minimum_frequency(s)) ||
+    iszero(fmin(s)) ||
         throw(ArgumentError("inverse real FFT needs DC; use pad to restore missing bins"))
     nsamples >= 2 && size(s, 1) == nsamples ÷ 2 + 1 ||
         throw(ArgumentError(
@@ -49,15 +49,15 @@ function fourier_metadata(s::TimeSeries)
         start_time = start_time(s),
         reference_time = reference_time(s),
         frequency_spacing = inv(fft_period(s)),
-        minimum_frequency = zero(step(s)),
+        fmin = zero(step(s)),
         channel_metadata(s)...,
-        time_samples = nsamples(s),
+        ntimes = nsamples(s),
     )
 end
 
 # The recorded length fixes the even/odd ambiguity of the inverse (N and N+1 can share a bin count).
 function inverse_length(s::FrequencySeries, n)
-    known = time_samples(s)
+    known = ntimes(s)
     n === nothing &&
         known === nothing &&
         throw(ArgumentError("the original time length is not recorded; pass it explicitly"))
@@ -289,7 +289,7 @@ function Base.inv(p::SeriesFFTPlan{Forward})
 end
 function Base.inv(p::SeriesFFTPlan{Inverse})
     output = p.output_metadata
-    recorded = merge(p.input_metadata, (; time_samples = size(p.work, 1)))
+    recorded = merge(p.input_metadata, (; ntimes = size(p.work, 1)))
     return SeriesFFTPlan{Forward}(
         inv(p.fft),
         similar(p.work),

@@ -7,7 +7,7 @@ Native Julia implementations of `IMRPhenomT` and `IMRPhenomTHM` for quasi-circul
 ```julia
 using TimeDomainWaveforms, GWSeries
 
-g = IMRPhenomT(; minimum_frequency = 20.0, reference_frequency = 30.0)
+g = IMRPhenomT(; fmin = 20.0, fref = 30.0)
 p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 t = -0.5:1/4096:0.05
@@ -27,13 +27,13 @@ For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p
 
 ## Frequency-domain output
 
-Wrap the generator in `FourierTransformed` with an FFT backend such as `FFTW`. The FFT length `time_samples = N` is required (as a keyword or recorded in a `SpectralGrid`) and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
+Wrap the generator in `FourierTransformed` with an FFT backend such as `FFTW`. The FFT length `ntimes = N` is required (as a keyword or recorded in a `SpectralGrid`) and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
 
 ```julia
 using FFTW
 
 w = FourierTransformed(g; taper = (0.2, 0.0))
-H = hphc(20.0:0.25:1024.0, p, w; time_samples = 8192)
+H = hphc(20.0:0.25:1024.0, p, w; ntimes = 8192)
 ```
 
 ## Conventions and differences from LAL

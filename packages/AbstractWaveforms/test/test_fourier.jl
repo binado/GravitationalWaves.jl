@@ -4,8 +4,8 @@ using TestItems
 # sine) and its closed-form continuous Fourier transform.
 @testsnippet FourierMocks begin
     using FFTW
-    using AbstractWaveforms: approximant, reference_frequency
-    using AbstractWaveforms: spin_support, supports_tides, is_differentiable
+    using AbstractWaveforms: approximant, fref
+    using AbstractWaveforms: spin_support, supports_tides, isdifferentiable
 
     const σ = 0.05
     const f0 = 40.0
@@ -33,18 +33,14 @@ using TestItems
         maximum::Union{Nothing, Float64}
         calls::Base.RefValue{Int}
     end
-    PulseTD(; minimum_frequency = 0.0, maximum_frequency = nothing) = PulseTD(
-        minimum_frequency,
-        maximum_frequency,
-        Ref(0),
-    )
+    PulseTD(; fmin = 0.0, fmax = nothing) = PulseTD(fmin, fmax, Ref(0))
     AbstractWaveforms.approximant(::PulseTD) = "PulseTD"
-    AbstractWaveforms.reference_frequency(::PulseTD) = 20.0
-    AbstractWaveforms.minimum_frequency(g::PulseTD) = g.minimum
-    AbstractWaveforms.maximum_frequency(g::PulseTD) = g.maximum
+    AbstractWaveforms.fref(::PulseTD) = 20.0
+    AbstractWaveforms.fmin(g::PulseTD) = g.minimum
+    AbstractWaveforms.fmax(g::PulseTD) = g.maximum
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
-    AbstractWaveforms.is_differentiable(::PulseTD) = true
+    AbstractWaveforms.isdifferentiable(::PulseTD) = true
     function AbstractWaveforms.waveform_parameters(::PulseTD, params::NamedTuple)
         haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
         return params
@@ -75,9 +71,9 @@ using TestItems
     PulseFD() = PulseFD(Ref(0))
     AbstractWaveforms.waveform_parameters(::PulseFD, params::NamedTuple) = params
     AbstractWaveforms.approximant(::PulseFD) = "PulseFD"
-    AbstractWaveforms.reference_frequency(::PulseFD) = 20.0
-    AbstractWaveforms.minimum_frequency(::PulseFD) = 0.0
-    AbstractWaveforms.maximum_frequency(::PulseFD) = nothing
+    AbstractWaveforms.fref(::PulseFD) = 20.0
+    AbstractWaveforms.fmin(::PulseFD) = 0.0
+    AbstractWaveforms.fmax(::PulseFD) = nothing
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -94,8 +90,8 @@ using TestItems
         series::S
     end
     AbstractWaveforms.waveform_parameters(::Tabulated, params::NamedTuple) = params
-    AbstractWaveforms.minimum_frequency(::Tabulated) = 0.0
-    AbstractWaveforms.maximum_frequency(::Tabulated) = nothing
+    AbstractWaveforms.fmin(::Tabulated) = 0.0
+    AbstractWaveforms.fmax(::Tabulated) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
         dt ≈ samplingperiod(g.series) ||
             throw(ArgumentError("tabulated at a different sampling interval"))
@@ -115,8 +111,8 @@ using TestItems
 
     struct OpaqueTD <: AbstractWaveformGenerator{TimeDomain} end
     AbstractWaveforms.waveform_parameters(::OpaqueTD, params::NamedTuple) = params
-    AbstractWaveforms.minimum_frequency(::OpaqueTD) = 0.0
-    AbstractWaveforms.maximum_frequency(::OpaqueTD) = nothing
+    AbstractWaveforms.fmin(::OpaqueTD) = 0.0
+    AbstractWaveforms.fmax(::OpaqueTD) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
         data = OpaqueMatrix(zeros(8, 2))
         return TimeSeries(
@@ -141,19 +137,19 @@ end
         w = FourierTransformed(PulseTD())
         # A band starting above DC; the model span starts before the peak.
         f = band_frequencies(n)
-        H = hphc(f, P, w; time_samples = n)
+        H = hphc(f, P, w; ntimes = n)
         @test first(f) > 0
         @test H isa FrequencySeries
         @test size(H) == (length(f), 2)
         @test frequencies(H) == f
         @test channels(H) == (:plus, :cross)
-        @test time_samples(H) == n
+        @test ntimes(H) == n
         @test start_time(H) == 0.0 && reference_time(H) == 0.0
         @test isapprox(parent(H), analytic_fd(f, P); atol = 1.0e-10)
 
         full = range(0.0; step = fs / n, length = n ÷ 2 + 1)
         @test isapprox(
-            parent(hphc(full, P, w; time_samples = n)),
+            parent(hphc(full, P, w; ntimes = n)),
             analytic_fd(full, P);
             atol = 1.0e-10,
         )
@@ -168,10 +164,10 @@ end
     FourierMocks,
 ] begin
     n = 4096
-    g = PulseTD(; minimum_frequency = 30.0, maximum_frequency = 45.0)
+    g = PulseTD(; fmin = 30.0, fmax = 45.0)
     w = FourierTransformed(g)
     f = band_frequencies(n)
-    H = parent(hphc(f, P, w; time_samples = n))
+    H = parent(hphc(f, P, w; ntimes = n))
     inside = in_band.(f, 30.0, 45.0)
     @test any(inside) && !all(inside)
     @test all(iszero, H[.!inside, :])
@@ -181,16 +177,16 @@ end
 
 @testitem "TD → FD taper composition" setup = [Common, FourierMocks] begin
     for n in (4095, 4096)
-        taper = (0.35, 0.3)
+        widths = (0.35, 0.3)
         g = PulseTD()
-        w = FourierTransformed(g; taper)
+        w = FourierTransformed(g; taper = widths)
         f = band_frequencies(n)
         dt = inv(n * step(f))
-        H = parent(hphc(f, P, w; time_samples = n))
+        H = parent(hphc(f, P, w; ntimes = n))
         # Compose a Planck window, zero padding, physical rfft and rephasing.
         ht = hphc(P, g; dt)
-        tapered = apply_window(
-            PlanckWindow(ht; start_width = taper[1], end_width = taper[2]),
+        tapered = taper(
+            PlanckWindow(ht; start_width = widths[1], end_width = widths[2]),
             ht,
         )
         padded = vcat(parent(tapered), zeros(n - nsamples(ht), 2))
@@ -200,15 +196,15 @@ end
         @test isapprox(H, expected; atol = 1.0e-12)
         @test !isapprox(
             H,
-            parent(hphc(f, P, FourierTransformed(g); time_samples = n));
+            parent(hphc(f, P, FourierTransformed(g); ntimes = n));
             atol = 1.0e-6,
         )
     end
     n = 4096
     f = band_frequencies(n)
     g = PulseTD()
-    tapered = hphc(f, P, FourierTransformed(g; taper = (0, 0)); time_samples = n)
-    untapered = hphc(f, P, FourierTransformed(g); time_samples = n)
+    tapered = hphc(f, P, FourierTransformed(g; taper = (0, 0)); ntimes = n)
+    untapered = hphc(f, P, FourierTransformed(g); ntimes = n)
     @test isapprox(parent(tapered), parent(untapered); atol = 1.0e-14)
 end
 
@@ -236,7 +232,7 @@ end
         # N dt contains the signal, so the series transforms back to the input spectrum.
         df = inv(n * dt)
         f = range(10df; step = df, length = 200)
-        back = hphc(f, P, FourierTransformed(Tabulated(ht)); time_samples = n)
+        back = hphc(f, P, FourierTransformed(Tabulated(ht)); ntimes = n)
         @test isapprox(parent(back), parent(hphc(f, P, PulseFD())); atol = 1.0e-10)
     end
 end
@@ -258,21 +254,21 @@ end
     @test hphc(t, P, td) isa TimeSeries
     @test hphc(t, P, v) isa TimeSeries
     @test hphc(f, P, fd) isa FrequencySeries
-    @test hphc(f, P, w; time_samples = 1024) isa FrequencySeries
+    @test hphc(f, P, w; ntimes = 1024) isa FrequencySeries
     @test_throws "explicit output coordinates" hphc(P, w; dt = 1 / fs)
     @test_throws "explicit output coordinates" hphc(P, v; dt = 1 / fs)
 end
 
 @testitem "wrapper accessors and show" setup = [Common, FourierMocks] begin
-    g = PulseTD(; minimum_frequency = 15.0, maximum_frequency = 300.0)
+    g = PulseTD(; fmin = 15.0, fmax = 300.0)
     w = FourierTransformed(g)
     @test approximant(w) == "PulseTD"
-    @test reference_frequency(w) == 20.0
-    @test minimum_frequency(w) == 15.0
-    @test maximum_frequency(w) == 300.0
+    @test fref(w) == 20.0
+    @test fmin(w) == 15.0
+    @test fmax(w) == 300.0
     @test spin_support(w) === :precessing
     @test supports_tides(w) === true
-    @test is_differentiable(w) === true
+    @test isdifferentiable(w) === true
     @test waveform_parameters(w, P) === waveform_parameters(g, P)
     @test_throws "amplitude a" waveform_parameters(w, (; τ = 0.0))
     @test sprint(show, w) == "FourierTransformed(" * sprint(show, g) * "; taper=nothing)"
@@ -301,20 +297,20 @@ end
 @testitem "TD → FD errors" setup = [Common, FourierMocks] begin
     w = FourierTransformed(PulseTD())
     f = range(0.0; step = fs / 512, length = 257)
-    @test_throws "more than the 512 time samples" hphc(f, P, w; time_samples = 512)
-    @test_throws DimensionMismatch hphc(f, P, w; time_samples = 256)
+    @test_throws "more than the 512 time samples" hphc(f, P, w; ntimes = 512)
+    @test_throws DimensionMismatch hphc(f, P, w; ntimes = 256)
     unrecorded = FrequencySeries(zeros(ComplexF64, length(f), 2), f, (:plus, :cross))
     @test_throws "FFT length" hphc!(unrecorded, P, w)
     off_bin = range(10.5 * fs / 512; step = fs / 512, length = 20)
-    @test_throws ArgumentError hphc(off_bin, P, w; time_samples = 512)
+    @test_throws ArgumentError hphc(off_bin, P, w; ntimes = 512)
     @test_throws "taper widths must fit" hphc(
         band_frequencies(4096),
         P,
         FourierTransformed(PulseTD(); taper = (0.5, 0.5));
-        time_samples = 4096,
+        ntimes = 4096,
     )
     opaque = FourierTransformed(OpaqueTD())
-    @test_throws "no AbstractFFTs backend" hphc(0.0:1.0:8.0, P, opaque; time_samples = 16)
+    @test_throws "no AbstractFFTs backend" hphc(0.0:1.0:8.0, P, opaque; ntimes = 16)
 end
 
 @testitem "FD → TD errors" setup = [Common, FourierMocks] begin
@@ -336,10 +332,10 @@ end
     f = band_frequencies(n)
     g = PulseTD()
     w = FourierTransformed(g)
-    H = hphc(f, P, w; time_samples = n)
+    H = hphc(f, P, w; ntimes = n)
     @test g.calls[] == 1
     out = fill(complex(NaN, NaN), length(f), 2)
-    @test hphc!(out, f, P, w; time_samples = n) === out
+    @test hphc!(out, f, P, w; ntimes = n) === out
     @test out == parent(H)
     @test g.calls[] == 2
 
@@ -347,7 +343,7 @@ end
         fill(complex(NaN, NaN), length(f), 2),
         f,
         (:plus, :cross);
-        time_samples = n,
+        ntimes = n,
     )
     storage = parent(fseries)
     @test hphc!(fseries, P, w) === fseries
@@ -389,19 +385,14 @@ end
     g = PulseTD()
     w = FourierTransformed(g)
     @test_throws DimensionMismatch hphc!(zeros(ComplexF64, m, 1), f, P, w)
-    bad_channels = FrequencySeries(
-        zeros(ComplexF64, m, 2),
-        f,
-        (:cross, :plus);
-        time_samples = n,
-    )
+    bad_channels = FrequencySeries(zeros(ComplexF64, m, 2), f, (:cross, :plus); ntimes = n)
     @test_throws "(:plus, :cross)" hphc!(bad_channels, P, w)
     started = FrequencySeries(
         zeros(ComplexF64, m, 2),
         f,
         (:plus, :cross);
         start_time = 2.0,
-        time_samples = n,
+        ntimes = n,
     )
     @test_throws "start_time = 0" hphc!(started, P, w)
     @test g.calls[] == 0
@@ -419,8 +410,8 @@ end
     w = FourierTransformed(PulseTD())
     n = 4095
     f = band_frequencies(n)
-    grid = SpectralGrid(f; time_samples = n)
-    H = hphc(f, P, w; time_samples = n)
+    grid = SpectralGrid(f; ntimes = n)
+    H = hphc(f, P, w; ntimes = n)
     @test hphc(grid, P, w) == H
     out = zeros(ComplexF64, length(f), 2)
     @test hphc!(out, grid, P, w) == parent(H)
@@ -448,7 +439,7 @@ end
     g = PulseTD()
     w = FourierTransformed(g)
     for f in (-1.0:1.0:4.0, 4.0:-1.0:0.0, range(1.0; step = 1.0, length = 1))
-        @test_throws ArgumentError hphc(f, P, w; time_samples = 1024)
+        @test_throws ArgumentError hphc(f, P, w; ntimes = 1024)
     end
     @test g.calls[] == 0
 end

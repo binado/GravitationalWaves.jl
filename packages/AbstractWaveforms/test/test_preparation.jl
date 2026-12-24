@@ -19,8 +19,8 @@ using TestItems
         return Prepared(g, params)
     end
     AbstractWaveforms.waveform_parameters(g::Counted, p::Prepared) = reuse(g, p)
-    AbstractWaveforms.minimum_frequency(::Counted) = 0.0
-    AbstractWaveforms.maximum_frequency(::Counted) = nothing
+    AbstractWaveforms.fmin(::Counted) = 0.0
+    AbstractWaveforms.fmax(::Counted) = nothing
 
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
@@ -151,7 +151,7 @@ end
             CountedModes{FrequencyDomain}(Ref(0)),
         )
         w = FourierTransformed(g)
-        kwargs = domain(w) == FrequencyDomain ? (; time_samples = 16) : (;)
+        kwargs = domain(w) == FrequencyDomain ? (; ntimes = 16) : (;)
         p = waveform_parameters(w, RAW)
         @test p.generator === g
         @test waveform_parameters(w, p) === p

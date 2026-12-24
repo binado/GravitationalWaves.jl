@@ -20,8 +20,8 @@ using TestItems
     Base.getindex(m::ShiftedMatrix, i::Int, j::Int) = m.data[i, j + 1]
 
     function projection_allocations(out, input, sky, d, f, start_time)
-        project_fd!(out, input, sky, d; frequencies = f, start_time)
-        return @allocated project_fd!(out, input, sky, d; frequencies = f, start_time)
+        project!(out, input, sky, d; frequencies = f, start_time)
+        return @allocated project!(out, input, sky, d; frequencies = f, start_time)
     end
 end
 
@@ -41,26 +41,19 @@ end
         a = antenna_pattern(sky, d)
         dt = (sky.geocent_time - start_time) + time_delay(sky, d)
         expected = (a.plus .* hp .+ a.cross .* hc) .* exp.(-2π * im .* f .* dt)
-        h = project_fd(p, sky, d; frequencies = f, start_time = start_time)
+        h = project(p, sky, d; frequencies = f, start_time = start_time)
         @test h ≈ expected atol = 1.0e-13
         matrix = hcat(hp, hc)
-        @test project_fd(matrix, sky, d; frequencies = f, start_time = start_time) == h
+        @test project(matrix, sky, d; frequencies = f, start_time = start_time) == h
         for input in (p, matrix)
             out = similar(h)
-            @test project_fd!(
-                out,
-                input,
-                sky,
-                d;
-                frequencies = f,
-                start_time = start_time,
-            ) ===
+            @test project!(out, input, sky, d; frequencies = f, start_time = start_time) ===
                 out
             @test out == h
         end
         @test h !== hp
         @test eltype(h) <: Complex
-        @test project_fd(
+        @test project(
             (; plus = 2hp, cross = 2hc),
             sky,
             d;
@@ -73,7 +66,7 @@ end
         refsky = merge(sky, (; geocent_time = ref))
         r = antenna_pattern(refsky, d)
         expected_ref = (r.plus .* hp .+ r.cross .* hc) .* exp.(-2π * im .* f .* dt)
-        @test project_fd(
+        @test project(
             p,
             sky,
             d;
@@ -83,14 +76,14 @@ end
         ) ≈
             expected_ref atol = 1.0e-13
     end
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         zeros(2, 3),
         sky,
         d;
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd!(
+    @test_throws DimensionMismatch project!(
         zeros(ComplexF64, 1),
         zeros(2, 2),
         sky,
@@ -98,14 +91,14 @@ end
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         zeros(1, 2),
         sky,
         d;
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd!(
+    @test_throws DimensionMismatch project!(
         zeros(ComplexF64, 2),
         zeros(1, 2),
         sky,
@@ -113,14 +106,14 @@ end
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         zeros(2, 2),
         sky,
         d;
         frequencies = 0:0,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd!(
+    @test_throws DimensionMismatch project!(
         zeros(ComplexF64, 1),
         zeros(2, 2),
         sky,
@@ -128,28 +121,28 @@ end
         frequencies = 0:0,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         (; plus = zeros(1), cross = zeros(1)),
         sky,
         d;
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         (; plus = zeros(2), cross = zeros(2)),
         sky,
         d;
         frequencies = 0:0,
         start_time = start_time,
     )
-    @test_throws ArgumentError project_fd(
+    @test_throws ArgumentError project(
         ShiftedMatrix(zeros(2, 2)),
         sky,
         d;
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws ArgumentError project_fd!(
+    @test_throws ArgumentError project!(
         zeros(ComplexF64, 2),
         ShiftedMatrix(zeros(2, 2)),
         sky,
@@ -157,14 +150,14 @@ end
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd(
+    @test_throws DimensionMismatch project(
         (; plus = ShiftedVector(zeros(2)), cross = zeros(2)),
         sky,
         d;
         frequencies = 0:1,
         start_time = start_time,
     )
-    @test_throws DimensionMismatch project_fd!(
+    @test_throws DimensionMismatch project!(
         ShiftedVector(zeros(ComplexF64, 2)),
         zeros(2, 2),
         sky,
@@ -184,8 +177,8 @@ end
     extra_sky = merge(sky, (; ignored = "extra", nested = (1, 2)))
     @test antenna_pattern(extra_sky, d) == antenna_pattern(sky, d)
     @test time_delay(extra_sky, d) == time_delay(sky, d)
-    @test project_fd(p_alloc, extra_sky, d; frequencies = f_alloc, start_time) ==
-        project_fd(p_alloc, sky, d; frequencies = f_alloc, start_time)
+    @test project(p_alloc, extra_sky, d; frequencies = f_alloc, start_time) ==
+        project(p_alloc, sky, d; frequencies = f_alloc, start_time)
     domain = frequency_prototype(;
         frequencies = 0:20:20,
         start_time = start_time,

@@ -5,11 +5,7 @@ using TestItems
     using FrequencyDomainWaveforms
     using LALWaveforms: LALWaveformGenerator
     using AbstractWaveformsTests
-    using AbstractWaveforms:
-        approximant,
-        reference_frequency,
-        minimum_frequency,
-        maximum_frequency
+    using AbstractWaveforms: approximant, fref, fmin, fmax
 
     # The LAL-backed `LALWaveformGenerator` is the reference generator. It needs the LAL shared libraries
     # (`LALWAVEFORMS_LIBDIR` or a saved preference). Missing libraries warn-skip locally in default
@@ -18,11 +14,7 @@ using TestItems
 
     # The LAL generator with the same approximant and options as the native `g`.
     function lal_twin(g)
-        common = (;
-            reference_frequency = reference_frequency(g),
-            minimum_frequency = minimum_frequency(g),
-            maximum_frequency = maximum_frequency(g),
-        )
+        common = (; fref = fref(g), fmin = fmin(g), fmax = fmax(g))
         options = g isa TaylorF2 ?
             (; g.pn_spin_order, g.pn_phase_order, g.pn_amplitude_order) :
             g isa Union{IMRPhenomXP, IMRPhenomXPHM} ?
@@ -55,9 +47,7 @@ using TestItems
                 maximum(abs, actual[:, i] .- expected[:, i]) / maximum(abs, expected[:, i])
                 for i in axes(actual, 2)
             ]
-            @info "LAL reference measurement" model = approximant(
-                g,
-            ) case = id reference_frequency = reference_frequency(
+            @info "LAL reference measurement" model = approximant(g) case = id fref = fref(
                 g,
             ) mismatch = mm pointwise = maximum(errors)
         else
@@ -125,14 +115,14 @@ using TestItems
             "XAS reference zero",
             "IMRPhenomXAS",
             merge(BBH, ALIGNED),
-            (; reference_frequency = 0.0),
+            (; fref = 0.0),
             1.0e-10,
         ),
         (
             "XAS reference alternate",
             "IMRPhenomXAS",
             merge(BBH, ALIGNED),
-            (; reference_frequency = 30.0),
+            (; fref = 30.0),
             1.0e-10,
         ),
         ("XAS amplitude order", "IMRPhenomXAS", BBH, (; pn_amplitude_order = 3), 1.0e-10),
@@ -140,7 +130,7 @@ using TestItems
             "XAS noninteger limits",
             "IMRPhenomXAS",
             BBH,
-            (; minimum_frequency = 20.1, maximum_frequency = 200.3),
+            (; fmin = 20.1, fmax = 200.3),
             1.0e-10,
         ),
         ("D equal mass", "IMRPhenomD", merge(BBH, (; mass_2 = 36.0)), (;), 1.0e-10),
@@ -183,21 +173,21 @@ using TestItems
             "D other reference frequency",
             "IMRPhenomD",
             merge(BBH, ALIGNED),
-            (; reference_frequency = 30.0),
+            (; fref = 30.0),
             1.0e-10,
         ),
         (
             "D zero reference frequency",
             "IMRPhenomD",
             merge(BBH, ALIGNED),
-            (; reference_frequency = 0.0),
+            (; fref = 0.0),
             1.0e-10,
         ),
         (
             "D maximum frequency",
             "IMRPhenomD",
             merge(BBH, ALIGNED),
-            (; maximum_frequency = 300.0),
+            (; fmax = 300.0),
             1.0e-10,
         ),
         ("D amplitude order", "IMRPhenomD", BBH, (; pn_amplitude_order = 3), 1.0e-10),
@@ -216,17 +206,17 @@ using TestItems
             "F2 other reference frequency",
             "TaylorF2",
             merge(BNS, ALIGNED),
-            (; reference_frequency = 25.0),
+            (; fref = 25.0),
             1.0e-10,
         ),
         (
             "F2 zero reference frequency",
             "TaylorF2",
             merge(BNS, ALIGNED),
-            (; reference_frequency = 0.0),
+            (; fref = 0.0),
             1.0e-10,
         ),
-        ("F2 maximum frequency", "TaylorF2", BNS, (; maximum_frequency = 400.0), 1.0e-10),
+        ("F2 maximum frequency", "TaylorF2", BNS, (; fmax = 400.0), 1.0e-10),
         (
             "F2 phase order -1",
             "TaylorF2",
@@ -313,7 +303,7 @@ end
     else
         grid = range(0.0, 1024.0; step = 0.25)
         for name in ("TaylorF2", "IMRPhenomD", "IMRPhenomXAS")
-            g = generator(name; maximum_frequency = 1024.0)
+            g = generator(name; fmax = 1024.0)
             test_reference(
                 g,
                 lal_twin(g),
@@ -376,7 +366,7 @@ end
         )
         @testset "precessing" begin
             for G in (IMRPhenomXP, IMRPhenomXPHM), ref in (50.0, 30.0)
-                g = G(; reference_frequency = ref)
+                g = G(; fref = ref)
                 twin = lal_twin(g)
                 cases = applicable_cases(
                     g,
@@ -424,9 +414,7 @@ end
                         )
                         @info "LAL reference measurement" model = approximant(
                             g,
-                        ) case = id reference_frequency = reference_frequency(
-                            g,
-                        ) detector mismatch = colored
+                        ) case = id fref = fref(g) detector mismatch = colored
                         @test colored <= 10 * mismatch_bound
                     end
                 end
@@ -454,8 +442,8 @@ end
                 interior = flat_whitening(
                     grid;
                     nchannels = 2,
-                    minimum_frequency = minimum_frequency(tidal),
-                    maximum_frequency = last(grid) - step(grid),
+                    fmin = fmin(tidal),
+                    fmax = last(grid) - step(grid),
                 )
                 report_reference_measurement(
                     tidal,

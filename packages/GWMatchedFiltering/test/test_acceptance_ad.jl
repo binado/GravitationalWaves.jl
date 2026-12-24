@@ -28,7 +28,7 @@ using TestItems
         start_time = 1126259460.0,
         channels = (:L1,),
     )
-    const PIPE_GENERATOR = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
+    const PIPE_GENERATOR = TaylorF2(; fmin = 20.0, fmax = 128.0)
     const PIPE_METRIC_domain = frequency_prototype(;
         frequencies = PIPE_F,
         start_time = 1126259460.0,
@@ -58,14 +58,14 @@ using TestItems
             geocent_time = x[5],
         )
         pol = hphc(PIPE_F, θ, PIPE_GENERATOR)
-        h1 = project_fd(
+        h1 = project(
             pol,
             θ,
             detectors.H1;
             start_time = epoch(PIPE_H1_DOMAIN),
             channel = :H1,
         )
-        l1 = project_fd(
+        l1 = project(
             pol,
             θ,
             detectors.L1;

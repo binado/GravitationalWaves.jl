@@ -20,7 +20,7 @@ callable reused for both Bayesian inference and Fisher forecasts:
 using GWInference, GWMatchedFiltering, GWDetectors, GWSeries, FrequencyDomainWaveforms
 
 grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
-g = TaylorF2(; minimum_frequency = 20.0, maximum_frequency = 128.0)
+g = TaylorF2(; fmin = 20.0, fmax = 128.0)
 model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
 θ = (;
     mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0,

@@ -49,15 +49,15 @@ import AbstractWaveforms:
     amplitude_phase,
     amplitude_phase!,
     approximant,
+    fmax,
+    fmin,
+    fref,
     hphc,
     hphc!,
-    is_differentiable,
-    maximum_frequency,
-    minimum_frequency,
+    isdifferentiable,
     mode_angles,
     polarizations,
     polarizations!,
-    reference_frequency,
     spin_support,
     supports_tides,
     waveform_parameters
@@ -70,8 +70,8 @@ export hphc,
     amplitude_phase,
     amplitude_phase!,
     waveform_parameters
-export approximant, reference_frequency, minimum_frequency, maximum_frequency
-export spin_support, supports_tides, is_differentiable
+export approximant, fref, fmin, fmax
+export spin_support, supports_tides, isdifferentiable
 export IMRPhenomXP, IMRPhenomXPHM
 export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
 export CBCParameters,

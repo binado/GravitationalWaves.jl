@@ -17,7 +17,7 @@ end
             JET.test_package(GWDetectors; target_modules = (GWDetectors,))
             @test (@inferred antenna_pattern(1.2, -0.4, 0.7, 2.0, detectors.H1)).plus isa
                 Float64
-            @test (@inferred greenwich_mean_sidereal_time(1126259462.25)) isa Float64
+            @test (@inferred gmst(1126259462.25)) isa Float64
         end
     end
 end

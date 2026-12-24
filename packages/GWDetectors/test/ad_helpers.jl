@@ -46,12 +46,12 @@ function timing_loss(x)
     return 10time_delay(sky, d) +
         2time_delay(sky, d, other) +
         light_travel_time(d, other) +
-        0.001greenwich_mean_sidereal_time(sky.geocent_time)
+        0.001gmst(sky.geocent_time)
 end
 
 function projection_loss(x)
     sky = (; ra = x[1], dec = x[2], psi = x[3], geocent_time = 1126259462 + x[4])
-    h = project_fd(
+    h = project(
         AD_POL,
         sky,
         ad_detector(x);
@@ -64,7 +64,7 @@ end
 
 function projection_matrix_loss(x)
     sky = (; ra = x[1], dec = x[2], psi = x[3], geocent_time = 1126259462 + x[4])
-    h = project_fd(
+    h = project(
         AD_POL_MATRIX,
         sky,
         ad_detector(x);

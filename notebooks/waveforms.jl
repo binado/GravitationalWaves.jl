@@ -29,7 +29,7 @@ params = (;
 )
 
 # ╔═╡ 5ccaa5c5-5ef2-40ff-87fc-486de091927f
-waveform_generator = IMRPhenomXAS(; minimum_frequency = 20.0, maximum_frequency = 2048.0)
+waveform_generator = IMRPhenomXAS(; fmin = 20.0, fmax = 2048.0)
 
 # ╔═╡ 9572a2c4-79c4-4aa3-920e-2baa7595fb48
 f = 5.0:0.25:2048.0

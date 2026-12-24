@@ -14,7 +14,7 @@ using AbstractWaveforms:
 using GWSeries
 using GWNoise: TabulatedPSD, band_psd, whitening_factor
 using GWMatchedFiltering
-using GWMatchedFiltering: NoiseMetric, dot, optimal_snr_squared
+using GWMatchedFiltering: NoiseMetric, dot, optimal_snr²
 using ADTypes: AutoFiniteDifferences
 using DifferentiationInterface: gradient, jacobian, prepare_gradient, value_and_gradient
 using FiniteDifferences: central_fdm

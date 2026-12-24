@@ -39,8 +39,8 @@ range of the model. `IMRPhenomXAS_NRTidalv3` keeps the tides and reads absent on
 
 A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
 for any other. Frequency grids and cutoffs are checked when the waveform is evaluated: before any
-sample is written, a grid, a `maximum_frequency` or a model cutoff that does not exceed the
-starting frequency throws `ArgumentError`. A valid grid above the cutoff or `maximum_frequency`
+sample is written, a grid, a `fmax` or a model cutoff that does not exceed the
+starting frequency throws `ArgumentError`. A valid grid above the cutoff or `fmax`
 gives zeros.
 """
 function waveform_parameters(g::NativeGenerator, params::NamedTuple)
@@ -68,11 +68,8 @@ end
 
 # The coefficients are fixed at the reference frequency, or at the starting frequency instead.
 function check_generator(g)
-    require(g.reference_frequency >= 0, "reference frequency must not be negative")
-    require(
-        start_frequency(g, g.minimum_frequency) > 0,
-        "minimum frequency must be positive",
-    )
+    require(g.fref >= 0, "reference frequency must not be negative")
+    require(start_frequency(g, g.fmin) > 0, "minimum frequency must be positive")
     return nothing
 end
 

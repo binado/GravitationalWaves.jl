@@ -42,7 +42,7 @@ end
     Common,
     Setup_population_workflow,
 ] begin
-    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0)
+    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0)
     intrinsic = Population(
         OrderedGaussianMassPair(; μ = 1.33, σ = 0.09);
         spin = UniformAlignedSpin(),

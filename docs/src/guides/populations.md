@@ -6,13 +6,13 @@
 ## Redshift and time-delay distributions
 
 A single `params` NamedTuple supplies both Hubble keys (`H₀`, `Ωₘ`, optional `w0`, `wa`)
-and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`):
+and rate parameters (`γ`, `κ`, `zₚ`, optional `R₀`):
 
 ```@example populations
 using Distributions, GWDistributions
 import Hubble
 
-params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 d = RedshiftDistribution(MadauDickinson(); params)
 
 delayed = TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
@@ -201,7 +201,7 @@ The model below is the delayed model above, with units:
 using DynamicQuantities: @us_str
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    z_peak = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
+    zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 delay_u = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr")
 tdu = RedshiftDistribution(TimeDelayed(MadauDickinson(), delay_u); params = params_u)
 

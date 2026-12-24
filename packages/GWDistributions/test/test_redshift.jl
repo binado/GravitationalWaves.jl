@@ -6,18 +6,16 @@ using TestItems
     using ForwardDiff
     using Random
 
-    const _RS_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+    const _RS_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 end
 
 @testitem "madau_dickinson_rate" setup = [Common, Setup_redshift] begin
-    γ, κ, z_peak = 2.7, 3.0, 2.0
-    @test madau_dickinson_rate(0.0, γ, κ, z_peak) ≈ 1.0
-    @test madau_dickinson_rate(0.0, γ, κ, z_peak, 17.0) ≈ 17.0
+    γ, κ, zₚ = 2.7, 3.0, 2.0
+    @test madau_dickinson_rate(0.0, γ, κ, zₚ) ≈ 1.0
+    @test madau_dickinson_rate(0.0, γ, κ, zₚ, 17.0) ≈ 17.0
     for z in (0.5, 2.0, 3.0)
-        by_hand = (1 + (1 + z_peak)^(-(γ + κ))) *
-            (1 + z)^γ /
-            (1 + ((1 + z) / (1 + z_peak))^(γ + κ))
-        @test madau_dickinson_rate(z, γ, κ, z_peak) ≈ by_hand
+        by_hand = (1 + (1 + zₚ)^(-(γ + κ))) * (1 + z)^γ / (1 + ((1 + z) / (1 + zₚ))^(γ + κ))
+        @test madau_dickinson_rate(z, γ, κ, zₚ) ≈ by_hand
     end
 end
 
@@ -86,7 +84,7 @@ end
 
 @testitem "RedshiftDistribution preserves AD" setup = [Common, Setup_redshift] begin
     f = Ωₘ -> begin
-        p = (H₀ = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, z_peak = 2.0, R₀ = 17.0)
+        p = (H₀ = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
         d = RedshiftDistribution(
             MadauDickinson();
             params = p,
@@ -135,14 +133,14 @@ end
                 z,
                 _RS_PARAMS.γ,
                 _RS_PARAMS.κ,
-                _RS_PARAMS.z_peak,
+                _RS_PARAMS.zₚ,
                 _RS_PARAMS.R₀,
             )
     end
 
     g = ForwardDiff.derivative(
-        zp -> source_frame_density(model, 1.0, merge(_RS_PARAMS, (; z_peak = zp))),
-        _RS_PARAMS.z_peak,
+        zp -> source_frame_density(model, 1.0, merge(_RS_PARAMS, (; zₚ = zp))),
+        _RS_PARAMS.zₚ,
     )
     @test isfinite(g) && g != 0.0
 end

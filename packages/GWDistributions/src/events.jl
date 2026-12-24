@@ -19,7 +19,7 @@ Combine it with a population of intrinsic parameters with `merge`.
 
 ```julia
 z = RedshiftDistribution(MadauDickinson();
-    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, z_peak = 2.0),
+    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0),
 )
 intrinsic = Population(OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
 )

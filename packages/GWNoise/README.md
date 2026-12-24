@@ -41,7 +41,7 @@ curve(100.0)
 
 - Data are complex one-sided arrays in `rfft(x) * dt` units: length-`nf` vectors for one channel or `(nf, nc)` matrices for `nc` channels.
 - `S` uses shape `(nf,)` (single channel), `(nf, nc)` (independent channels), or `(nc, nc, nf)` Hermitian (correlated channels). Zeros mark inactive bins; on full even-length `rfft` grids, zero DC and Nyquist bins when synthesizing real time-domain noise.
-- Draws satisfy `E[n n†] = S / (2Δf)` and consume random numbers for every bin so streams stay aligned across bands. Caller RNGs are never reseeded.
+- Draws satisfy `E[n n†] = S / (2Δf)` and consume random numbers for every bin, including zero bins, so streams stay aligned across zero masks on the same grid. Grids of different lengths consume different amounts. Caller RNGs are never reseeded.
 - `whitening_factor(S)` returns `W = L⁻¹` with `L L† = S` on active bins and zero on inactive bins. Non-finite, non-Hermitian, or non-positive-definite active blocks throw `ArgumentError`.
 
 ## Tests

@@ -52,8 +52,9 @@ end
 Prepare a stationary, one-sided frequency-domain Gaussian noise model with covariance
 `E[n n†] = S / (2df)` in `rfft(strain) * dt` units. `df` is the finite, positive bin spacing
 in Hz. `S` is a real `(nf,)` vector for one channel, a real `(nf, nc)` matrix for independent
-channels, or a Hermitian `(nc, nc, nf)` array for correlated channels. Use full-length
-arrays with zeros for inactive bins and at DC and Nyquist by convention.
+channels, or a Hermitian `(nc, nc, nf)` array for correlated channels. `S` may cover only
+the analysis band. Zeros mark inactive bins; on a full even-length `rfft` grid, set DC and
+Nyquist to zero before synthesizing real time-domain noise.
 
 Preparation validates `S` and caches the scales or Cholesky factors needed for repeated
 draws. `size(noise)`, `length(noise)`, and `eltype(noise)` describe a single draw so buffers

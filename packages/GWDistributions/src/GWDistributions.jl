@@ -9,8 +9,7 @@ export AbstractSourceFrameDensity,
     total_merger_rate,
     merger_rate,
     source_frame_density,
-    redshift_grid,
-    distance_ratio
+    redshift_grid
 export DefaultBBHPrimaryMass, DefaultBBHMassPair, planck_taper
 export MaxOfTwoNormals,
     MaxOfTwoUniforms,
@@ -38,7 +37,6 @@ include("spins/aligned.jl")
 include("tidal.jl")
 include("delay.jl")
 include("orientation.jl")
-include("redshift/cosmology.jl")
 include("redshift/base.jl")
 include("redshift/time_delayed.jl")
 include("redshift/madau_dickinson.jl")

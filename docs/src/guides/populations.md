@@ -6,7 +6,7 @@
 ## Redshift and time-delay distributions
 
 A single `params` NamedTuple supplies both Hubble keys (`H₀`, `Ωₘ`, optional `w0`, `wa`)
-and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`, `Ξ₀`, `Ξₙ`):
+and rate parameters (`γ`, `κ`, `z_peak`, optional `R₀`):
 
 ```@example populations
 using Distributions, GWDistributions
@@ -22,7 +22,7 @@ td = RedshiftDistribution(delayed; params)
     logpdf_z05 = logpdf(d, 0.5),
     total_rate = total_merger_rate(d),
     delayed_z0 = merger_rate(td, 0.0),
-    gw_dL = Hubble.luminosity_distance(Hubble.cosmology(params), 0.5) * distance_ratio(d, 0.5),
+    dL = Hubble.luminosity_distance(Hubble.cosmology(params), 0.5),
 )
 ```
 
@@ -122,7 +122,7 @@ catalogue = rand(rng, full, 1024)
 (; columns = colnames(full), finite = all(isfinite, logpdf(full, catalogue)))
 ```
 
-Distances are not included. Compute them from `catalogue.redshift` with Hubble and `distance_ratio`, as in the first example.
+Distances are not included. Compute them from `catalogue.redshift` with Hubble, as in the first example. For modified gravitational-wave propagation, multiply them by your own ratio.
 
 ### Quasi-Monte Carlo draws
 

@@ -89,20 +89,6 @@ using TestItems
     )
 end
 
-@testitem "quantity H₀ gives the GW distance through Hubble" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
-    modified = (; Ξ₀ = 0.8, Ξₙ = 1.5)
-    d = _rq_direct(merge(_rq_symbolic(_RQ_FLAT), modified))
-    ratio = @inferred distance_ratio(d, 1.0)
-    @test ratio isa Float64
-    @test ratio ≈ 0.8 + (1 - 0.8) * (1 + 1.0)^(-1.5)
-    gw = Hubble.luminosity_distance(Hubble.cosmology(d.params), 1.0) * ratio
-    @test dimension(gw) == dimension(us"Constants.Mpc")
-    @test ustrip(gw) ≈ Hubble.luminosity_distance(Hubble.cosmology(_RQ_FLAT), 1.0) * ratio
-end
-
 @testitem "rate models receive the original quantity params" setup = [
     Common,
     Setup_redshift_quantities,

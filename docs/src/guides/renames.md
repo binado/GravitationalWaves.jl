@@ -67,7 +67,7 @@ Sample keys and fields keep bilby's names, such as `mass_1` and `theta_jn`.
 | `α1`, `α2`, `μ1`, `μ2`, `σ1`, `σ2` | `α₁`, `α₂`, `μ₁`, `μ₂`, `σ₁`, `σ₂` |
 | `λ0`, `λ1`, `λ2` | `λ₀`, `λ₁`, `λ₂` |
 | `δm1`, `δm2`, `m1_low`, `m2_low` | `δm₁`, `δm₂`, `m₁_low`, `m₂_low` |
-| `xi_0`, `xi_n` | `Ξ₀`, `Ξₙ` |
 
-In the REPL, type `\ell`, `\Xi`, `\_0`, `\_n` or `\^2` and press Tab for these symbols.
-`RedshiftDistribution` throws an `ArgumentError` for the old keys `xi_0` and `xi_n`.
+In the REPL, type `\ell`, `\_0` or `\^2` and press Tab for these symbols.
+`distance_ratio` and the propagation keys `xi_0` and `xi_n` were removed. `RedshiftDistribution` ignores
+such keys in `params`; multiply Hubble's luminosity distance by your own ratio instead.

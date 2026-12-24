@@ -4,7 +4,7 @@ Distributions.jl population models following `astrogwb.distributions`.
 
 - Treat `astrogwb.distributions` as the behavioral reference; `test/test_astrogwb_reference.jl` pins JAX x64 values (regenerate when semantics change).
 - Follow Distributions.jl naming, omitting a `Distribution` suffix where it does.
-- Keep `Hubble` as the sole cosmology dependency (via `[sources]` until registered). Do not wrap Hubble's distance or volume functions; this package adds only `distance_ratio`.
+- Keep `Hubble` as the sole cosmology dependency (via `[sources]` until registered). Do not wrap Hubble's distance or volume functions, and leave modified gravitational-wave propagation to the caller.
 - Model configuration accepts `DynamicQuantities` quantities; the README lists the fields. Evaluation points and every output stay plain numbers. Strip `H₀` with `ustrip(cosmology(params))`, and convert rates, masses and delays once in the public constructors with `_to_unit(x, unit)` from `src/units.jl`, before promotion and validation. It keeps a value already in `unit` exact, so do not replace it with a bare `uconvert`.
 - Keep the original `params` on the distribution and pass it untouched to `source_frame_density`. Work that depends on `params` but not on redshift belongs in `_prepare_rate(model, params)`, which runs once per vector call. Evaluate its result with `source_frame_density(prepared, z, params)` using the same tuple.
 - Source-frame densities must return plain numbers. The vector method of `source_frame_density` checks this with `_check_plain_rates`, so a quantity throws an `ArgumentError`. Build tables through that method.

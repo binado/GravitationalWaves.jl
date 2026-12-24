@@ -9,8 +9,11 @@ channel) and `FrequencySeries`.
 frequency range `f`, a `FrequencySeries` of PSDs, or `GaussianNoise` models. A `NamedTuple` of
 PSDs or noise models also names the channels. The metric stores the whitening factor
 `W = L⁻¹` (`L L† = S`) with zeros on inactive bins, labelled with the frequencies and channel
-names it was given. A `FrequencySeries` must match those labels; plain arrays are matched by
-position, so their alignment is up to you.
+names it was given.
+
+Labels are checked and plain arrays are trusted. A `FrequencySeries` must match the labels of the
+metric, and two series must share one grid, start time and channel order. A plain array is matched
+by position, also next to a `FrequencySeries`, so its alignment is up to you.
 
 The layout of `W` is
 

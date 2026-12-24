@@ -1,6 +1,6 @@
 # GWMatchedFiltering
 
-Whitened frequency-domain inner products, SNRs, and fixed-PSD Gaussian log-likelihood ratios on plain arrays. Its only runtime dependency is `LinearAlgebra`.
+Whitened frequency-domain inner products, SNRs, and fixed-PSD Gaussian log-likelihood ratios for plain arrays and `GWSeries.FrequencySeries`.
 
 ## Usage
 
@@ -28,7 +28,7 @@ log_likelihood_ratio(h, data, metric)
 
 For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
 
-`metric.W` is a `DimArray` holding those labels; read them with `GWSeries.frequencies(metric)` and `GWSeries.channels(metric)`, and get the plain array with `parent(metric.W)`. Every `FrequencySeries` argument is checked against the labels that exist, so a strain on a different band or with swapped detectors throws. Two series must also share one grid, epoch, and channel order. Without `frequencies`, only the bin count and spacing are compared. Plain arrays have no labels and are matched by position; the kernels always run on plain arrays.
+`metric.W` is a `DimArray` holding those labels; read them with `GWSeries.frequencies(metric)` and `GWSeries.channels(metric)`, and get the plain array with `parent(metric.W)`. Every `FrequencySeries` argument is checked against the labels that exist, so a strain on a different band or with swapped detectors throws. Two series must also share one grid, epoch, and channel order. Without `frequencies`, only the bin count and spacing are compared. The rule is that labels are checked and plain arrays are trusted. A plain array is matched by position, also next to a `FrequencySeries`, where only its size is compared (as in `series .- array`). Its channel order, frequencies, and start time are up to you. The kernels always run on plain arrays.
 
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 

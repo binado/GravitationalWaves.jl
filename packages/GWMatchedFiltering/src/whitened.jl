@@ -43,8 +43,12 @@ without an error.
 Every `FrequencySeries` argument is checked against the labels that exist, and two series are
 checked against each other for equal grids, epochs and channel names. Start times are not compared
 with the metric, because the noise is stationary. Without `frequencies` only the bin count and
-spacing are compared, so the caller must ensure that the data cover the band of the PSD. Plain
-arrays carry no labels and are matched by position.
+spacing are compared, so the caller must ensure that the data cover the band of the PSD.
+
+Labels are checked, plain arrays are trusted. A plain array is matched by position, also when the
+other argument is a `FrequencySeries`: only its size is compared, as in `series .- array`, and the
+caller guarantees the channel order, frequencies and start time. To have an array checked, label it:
+`FrequencySeries(x; frequencies, channels, start_time)`.
 
 # Use
 

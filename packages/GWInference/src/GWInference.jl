@@ -21,7 +21,8 @@ Callable fixed-PSD Gaussian log likelihood ratio relative to noise alone.
 `metric` on construction (including frequency spacing and channel names when `data` is a
 `FrequencySeries`). On evaluation the model output must have the size of `data`, and a
 `FrequencySeries` output must match the spacing and channel names of `metric`. If `data` is also a
-`FrequencySeries`, their frequencies and epochs must agree too. Plain arrays are matched by position.
+`FrequencySeries`, their frequencies and epochs must agree too. Plain arrays are
+trusted: only their size is checked, and they are matched by position.
 The noise metric and observations are held fixed during differentiation.
 """
 struct GaussianLikelihood{M, D, N <: NoiseMetric}

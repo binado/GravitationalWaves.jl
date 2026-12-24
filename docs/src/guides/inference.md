@@ -2,14 +2,17 @@
 
 ## Noise metrics and inner products
 
-`GWMatchedFiltering` operates on plain `(frequency, channel)` complex arrays (or vectors
-for one channel). When `GWSeries` is loaded it also accepts `FrequencySeries`, and checks their
-spacing and channel names against the metric and their grids and epochs against each other.
+`GWMatchedFiltering` accepts plain `(frequency, channel)` complex arrays (or vectors for one
+channel) and `FrequencySeries`.
 
 `NoiseMetric` accepts sampled one-sided PSDs `S` with a spacing `df`, callable PSDs with a
 frequency range `f`, a `FrequencySeries` of PSDs, or `GaussianNoise` models. A `NamedTuple` of
 PSDs or noise models also names the channels. The metric stores the whitening factor
-`W = L⁻¹` (`L L† = S`) with zeros on inactive bins:
+`W = L⁻¹` (`L L† = S`) with zeros on inactive bins, labelled with the frequencies and channel
+names it was given. A `FrequencySeries` must match those labels; plain arrays are matched by
+position, so their alignment is up to you.
+
+The layout of `W` is
 
 - `(nf, nc)` real (`1 / √S`) for independent channels (`DiagonalFilter()`).
 - `(nc, nc, nf)` lower triangular for correlated channels (`BlockFilter()`).

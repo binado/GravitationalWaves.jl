@@ -129,6 +129,10 @@ end
         metric[(name,)],
     )
     @test parent(Γ) ≈ parent(single(:H1)) + parent(single(:L1))
+    # A model on another band with as many bins is rejected as well.
+    offset = NetworkModel(g, network, f .+ 5, start_t, 0.0)
+    @test_throws "origins differ" fisher(offset, θ, metric)
+    @test_throws "origins differ" GaussianLikelihood(offset, parent(h), metric)(θ)
     reversed = NetworkModel(g, (; detectors.L1, detectors.H1), f, start_t, 0.0)
     @test_throws "do not match NoiseMetric channels" fisher(reversed, θ, metric)
 end
@@ -199,7 +203,7 @@ end
     wide = FrequencySeries(values, 1.0:0.5:2.5, (:H1, :L1))
     for g in (raw_ℓ, Base.Fix1(GWInference.residual, raw_ℓ))
         @test_throws "do not match NoiseMetric channels" g(mislabelled)
-        @test_throws "frequency spacings differ" g(wide)
+        @test_throws "spacings differ" g(wide)
     end
 
     shown = sprint(

@@ -57,6 +57,8 @@ end
 end
 
 @testitem "NoiseMetric" setup = [Common, Setup_whitened] begin
+    using GWSeries: channels
+
     h = ComplexF64[0, 1, 2im, -1, 0]
     data = (2 + 3im) .* h
     S = fill(2.0, length(h))
@@ -64,7 +66,7 @@ end
     df = 0.5
     metric = NoiseMetric(S, df)
     @test metric.W ≈ W
-    @test NoiseMetric(; W, df).W === W
+    @test parent(NoiseMetric(; W, df).W) === W
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
     @test metric(h, data) ≈ 12
@@ -167,23 +169,23 @@ end
 
     # Named channels and symbol slicing.
     m_named = NoiseMetric((; H1 = x -> 2.0 * x, L1 = x -> 4.0 * x), f)
-    @test m_named.channels == (:H1, :L1)
-    @test m_named[:H1].channels == (:H1,)
+    @test channels(m_named) == (:H1, :L1)
+    @test channels(m_named[:H1]) == (:H1,)
     @test m_named[:H1].W == m_fns[1].W
-    @test m_named[:L1].channels == (:L1,)
+    @test channels(m_named[:L1]) == (:L1,)
     @test m_named[:L1].W == m_fns[2].W
-    @test m_named[(:H1,)].channels == (:H1,)
+    @test channels(m_named[(:H1,)]) == (:H1,)
     @test size(m_named[(:H1,)].W) == (length(f), 1)
-    @test m_named[(:L1, :H1)].channels == (:L1, :H1)
+    @test channels(m_named[(:L1, :H1)]) == (:L1, :H1)
     @test m_named[(:L1, :H1)].W[:, 1] == m_named[:L1].W
     @test m_named[(:L1, :H1)].W[:, 2] == m_named[:H1].W
     @test m_named[[:H1]] == m_named[(:H1,)]
-    @test m_named[1].channels == (:H1,)
-    @test m_named[1:1].channels == (:H1,)
-    @test NoiseMetric((; H1 = S, L1 = S2), df).channels == (:H1, :L1)
-    @test NoiseMetric((; H1 = S, L1 = S2), df).W == m_pair.W
+    @test channels(m_named[1]) == (:H1,)
+    @test channels(m_named[1:1]) == (:H1,)
+    @test channels(NoiseMetric((; H1 = S, L1 = S2), df)) == (:H1, :L1)
+    @test parent(NoiseMetric((; H1 = S, L1 = S2), df).W) == parent(m_pair.W)
     @test NoiseMetric((S, S2), df; channels = (:H1, :L1)) != m_pair
-    @test NoiseMetric(S3, df; channels = (:E1, :E2)).channels == (:E1, :E2)
+    @test channels(NoiseMetric(S3, df; channels = (:E1, :E2))) == (:E1, :E2)
     @test_throws KeyError m_named[:V1]
     @test_throws ArgumentError m_fns[:H1]
     @test_throws ArgumentError m_named[()]
@@ -297,7 +299,7 @@ end
             @test_throws "do not match NoiseMetric channels" g(bad_call..., metric)
         end
         for bad_call in ((a_raw, wide), (wide, a_raw))
-            @test_throws "frequency spacings differ" g(bad_call..., metric)
+            @test_throws "spacings differ" g(bad_call..., metric)
         end
         @test_throws DimensionMismatch g(a, b_raw[:, 1], metric)
     end
@@ -308,6 +310,89 @@ end
     @test_throws "do not match NoiseMetric channels" whiten!(out, swapped, metric)
     @test_throws "channel orders differ" whiten!(swapped, a, metric)
     @test_throws "epochs differ" whiten!(late, a, metric)
+end
+
+@testitem "NoiseMetric labels" setup = [Common, Setup_whitened] begin
+    using GWSeries
+    import DimensionalData as DD
+
+    f = 20.0:0.25:22.0
+    nf = length(f)
+    S = hcat(1.0 .+ (1:nf), 2.0 .* (1:nf))
+    psds = (; H1 = x -> x, L1 = x -> 2x)
+    labelled = NoiseMetric(S, step(f); frequencies = f, channels = (:H1, :L1))
+    names_only = NoiseMetric(S, step(f); channels = (:H1, :L1))
+    plain = NoiseMetric(S, step(f))
+    strain(f, names = (:H1, :L1); kwargs...) = FrequencySeries(
+        complex.(reshape(1.0:2length(f), :, 2)),
+        f,
+        names;
+        kwargs...,
+    )
+    h = strain(f; start_time = 1126259460.0)
+
+    # Constructors keep the labels they are given.
+    @test frequencies(labelled) === f && channels(labelled) == (:H1, :L1)
+    @test frequencies(names_only) === nothing && channels(names_only) == (:H1, :L1)
+    @test frequencies(plain) === nothing && channels(plain) === nothing
+    @test frequencies(NoiseMetric(psds, f)) === f
+    @test frequencies(NoiseMetric(psds.H1, f)) === f
+    @test frequencies(NoiseMetric((; H1 = S[:, 1]), step(f); frequencies = f)) === f
+    @test NoiseMetric(FrequencySeries(S, f, (:H1, :L1))) == labelled
+    @test frequencies(NoiseMetric(S, step(f); frequencies = SpectralGrid(f))) === f
+    @test labelled != names_only && names_only != plain
+    @test hash(labelled) == hash(NoiseMetric(FrequencySeries(S, f, (:H1, :L1))))
+
+    # The labels live in `W`, so DimensionalData selectors work on it.
+    @test labelled.W[Var = At(:L1)] == parent(labelled.W)[:, 2]
+    @test labelled.W[𝑓 = At(21.0), Var = At(:H1)] == parent(labelled.W)[5, 1]
+
+    # Slices keep the frequencies; a labelled `W` can be passed on by reference.
+    @test frequencies(labelled[:L1]) === frequencies(labelled[[2, 1]]) === f
+    @test channels(labelled[:L1]) == (:L1,)
+    for m in (labelled, names_only, plain, labelled[:L1])
+        copied = NoiseMetric(; m.W, m.df)
+        @test copied == m && parent(copied.W) === parent(m.W)
+    end
+    @test_throws "own labels" NoiseMetric(; labelled.W, df = step(f), channels = (:L1, :H1))
+    @test_throws "must have dimensions" NoiseMetric(;
+        W = permutedims(labelled.W),
+        df = step(f),
+    )
+
+    # A labelled strain on a different band is rejected, whatever its start time.
+    offset = strain(f .- 10)
+    @test optimal_snr(h, labelled) == optimal_snr(parent(h), plain)
+    @test_throws "origins differ" optimal_snr(offset, labelled)
+    @test_throws "origins differ" optimal_snr(offset[Var = At(:H1)], labelled[:H1])
+    @test_throws "origins differ" labelled(offset, offset)
+    @test_throws "origins differ" dot(parent(h), labelled, offset)
+    @test_throws "origins differ" whiten(offset, labelled)
+    @test_throws "spacings differ" optimal_snr(strain(20.0:0.5:24.0), labelled)
+    # Rounding of the frequencies is tolerated.
+    rounded = range(20.0 * (1 + 2eps()); step = 0.25, length = nf)
+    @test optimal_snr(strain(rounded), labelled) == optimal_snr(h, labelled)
+    # Without frequencies only the names are compared, and without names only the spacing.
+    @test optimal_snr(offset, names_only) == optimal_snr(h, names_only)
+    @test_throws "do not match" optimal_snr(strain(f, (:L1, :H1)), names_only)
+    @test optimal_snr(strain(f, (:L1, :H1)), plain) == optimal_snr(h, plain)
+    @test_throws "spacings differ" optimal_snr(strain(20.0:0.5:24.0), plain)
+
+    # Correlated metrics carry the same labels.
+    S3 = repeat(ComplexF64[2 0.5im; -0.5im 1], 1, 1, nf)
+    block = NoiseMetric(S3, step(f); frequencies = f, channels = (:H1, :L1))
+    @test map(DD.name, DD.dims(block.W)) == (:row, :column, :𝑓)
+    @test frequencies(block) === f && channels(block) == (:H1, :L1)
+    @test NoiseMetric(; block.W, block.df) == block
+    @test optimal_snr(h, block) == optimal_snr(parent(h), NoiseMetric(S3, step(f)))
+    @test_throws "origins differ" optimal_snr(offset, block)
+    @test_throws "do not match" optimal_snr(strain(f, (:L1, :H1)), block)
+
+    # Labels must fit the whitening factor.
+    @test_throws DimensionMismatch NoiseMetric(S, step(f); frequencies = 20.0:0.25:21.0)
+    @test_throws "spacings differ" NoiseMetric(S, 0.5; frequencies = f)
+    @test_throws "uniform range" NoiseMetric(S, step(f); frequencies = collect(f))
+    @test_throws "must be Symbols" NoiseMetric(S, step(f); channels = ("H1", "L1"))
 end
 
 @testitem "Whitened contraction" setup = [Common, Setup_whitened] begin

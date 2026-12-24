@@ -7,35 +7,46 @@
 # Bins where `W` is zero are inactive. Kernels check no shapes or values.
 
 """
-    NoiseMetric(S, df; channels = nothing)
-    NoiseMetric(S::Tuple, df; channels = nothing)
-    NoiseMetric(S::NamedTuple, df)
+    NoiseMetric(S, df; frequencies = nothing, channels = nothing)
+    NoiseMetric(S::NamedTuple, df; frequencies = nothing)
+    NoiseMetric(S::FrequencySeries)
     NoiseMetric(psd, f::AbstractRange; channels = nothing)
-    NoiseMetric(psds::Tuple, f::AbstractRange; channels = nothing)
     NoiseMetric(psds::NamedTuple, f::AbstractRange)
-    NoiseMetric(; W, df, channels = nothing)
+    NoiseMetric(; W, df, frequencies = nothing, channels = nothing)
 
 Noise-weighted inner product defined by a whitening factor `W = L⁻¹` (`L L† = S`, zero on
-inactive bins), a finite positive frequency spacing `df`, and optional channel names
-`channels::Union{Nothing, Tuple{Vararg{Symbol}}}`.
+inactive bins) and a finite positive frequency spacing `df`.
 
 Positional constructors take one-sided PSDs `S` in strain²/Hz and compute `W` internally:
 - `S::AbstractVecOrMat{<:Real}` for one channel (`(nf,)`) or independent channels (`(nf, nc)`).
 - `S::AbstractArray{<:Number, 3}` for correlated channels (`(nc, nc, nf)` Hermitian per bin).
 - `S::Tuple` or `NamedTuple` of per-channel PSD vectors stacked into `(nf, nc)`.
-- `psd`, `psds::Tuple`, or `psds::NamedTuple` with a uniform frequency range `f::AbstractRange`
-  for callable PSDs (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`. They are
-  evaluated at every point of `f`, so an interpolated PSD must cover the whole range.
+- `S::FrequencySeries` for PSDs with their own frequencies and channel names.
+- `psd`, or a `Tuple` or `NamedTuple` of them, with a uniform frequency range `f` for callable
+  PSDs (such as `GWNoise.InterpolatedPSD`), using `df = step(f)`. They are evaluated at every
+  point of `f`, so an interpolated PSD must cover the whole range.
 - `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = noise1, L1 = noise2))`
   for `GWNoise.GaussianNoise` models, available when `GWNoise` is loaded, using `df = step(noise)`.
-- `NoiseMetric(S::FrequencySeries)` for PSDs stored in a `GWSeries.FrequencySeries`, available when
-  `GWSeries` is loaded, using `df = step(S)`.
+  These models do not store frequencies; pass `frequencies` to label the bins.
 
-`NamedTuple` and `FrequencySeries` constructors record the channel names; the others take `channels`.
+Use the keyword constructor to wrap an already-computed whitening factor `W` by reference
+without recomputation. Do not pass `W` positionally: a real `W` would be read as a PSD
+without an error.
 
-Use the keyword constructor `NoiseMetric(; W, df, channels = nothing)` to wrap an
-already-computed whitening factor `W` by reference without recomputation. Do not pass `W`
-positionally: a real `W` would be read as a PSD without an error.
+# Labels
+
+`metric.W` is a `DimArray` that carries whatever labels the constructor was given: the frequencies
+`f` and the channel names (the keys of a `NamedTuple`). Its dimensions are `(𝑓,)`, `(𝑓, Var)`, or
+`(row, column, 𝑓)` for correlated channels. `GWSeries.frequencies(metric)` and
+`GWSeries.channels(metric)` return the labels, or `nothing`; `parent(metric.W)` is the plain array.
+
+Every `FrequencySeries` argument is checked against the labels that exist, and two series are
+checked against each other for equal grids, epochs and channel names. Start times are not compared
+with the metric, because the noise is stationary. Without `frequencies` only the bin count and
+spacing are compared, so the caller must ensure that the data cover the band of the PSD. Plain
+arrays carry no labels and are matched by position.
+
+# Use
 
 Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (`inner(a, b, metric)`
 after checking both shapes with `check_shape`), `dot(a, metric, b)` for the complex inner product
@@ -46,31 +57,73 @@ For independent channels, `metric[i]` or `metric[:H1]` returns a single-channel 
 data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data; selections from an
 `(nf, nc)` metric are views of its `W`. Correlated metrics throw an `ArgumentError`. Selecting by
 `Symbol` needs a named metric.
-
-When `GWSeries` is loaded, methods that take a metric check every `FrequencySeries` argument against
-its bin count, spacing and channel names, and check two series against each other for equal grids,
-epochs and channel names. A metric without `channels` does not check names. Its starting frequency is
-not stored, so the caller must ensure that the data cover the band of the PSD. Plain arrays carry no
-labels and are matched by position.
 """
-struct NoiseMetric{WT, T <: Real, C <: Union{Nothing, Tuple{Vararg{Symbol}}}}
+struct NoiseMetric{WT <: AbstractDimArray, T <: Real}
     W::WT
     df::T
-    channels::C
-    function NoiseMetric{WT, T, C}(W::WT, df::T, channels::C) where {WT, T <: Real, C <:
-        Union{Nothing, Tuple{Vararg{Symbol}}}}
-        filter_structure(W)
+    function NoiseMetric{WT, T}(W::WT, df::T) where {WT <: AbstractDimArray, T <: Real}
+        filter_structure(parent(W))
         isfinite(df) && df > 0 || throw(ArgumentError("df must be finite and positive"))
-        if channels !== nothing
-            length(channels) == whitening_nchannels(W) ||
-                throw(DimensionMismatch(
-                    "channel count $(length(channels)) differs from whitening factor channels $(whitening_nchannels(W))",
-                ))
-            allunique(channels) || throw(ArgumentError("channel names must be unique"))
-        end
-        return new{WT, T, C}(W, df, channels)
+        return new{WT, T}(W, df)
     end
 end
+
+# A dimension without labels gets `NoLookup`, which the checks skip.
+_frequency_dim(::Nothing) = 𝑓(:)
+_frequency_dim(f::AbstractRange) = 𝑓(f)
+_channel_dim(D, ::Nothing) = D(:)
+_channel_dim(D, names::Tuple) = D(Categorical(ChannelNames(names); order = Unordered()))
+
+# The channel of a vector `W` is a reference dimension, as in a univariate `FrequencySeries`.
+_label(W::AbstractVector, f, ::Nothing) = DimArray(W, (_frequency_dim(f),))
+_label(W::AbstractVector, f, names::Tuple) = DimArray(
+    W,
+    (_frequency_dim(f),);
+    refdims = (_channel_dim(Var, names),),
+)
+_label(W::AbstractMatrix, f, names) = DimArray(
+    W,
+    (_frequency_dim(f), _channel_dim(Var, names)),
+)
+_label(W::AbstractArray{<:Any, 3}, f, names) = DimArray(
+    W,
+    (_channel_dim(Dim{:row}, names), _channel_dim(Dim{:column}, names), _frequency_dim(f)),
+)
+
+_lookup_values(::NoLookup) = nothing
+_lookup_values(l::Lookup) = parent(l)
+_channel_dims(W::AbstractDimArray{<:Any, 1}) = DD.refdims(W, (Var,))
+_channel_dims(W::AbstractDimArray{<:Any, 2}) = (dims(W, 2),)
+_channel_dims(W::AbstractDimArray{<:Any, 3}) = (dims(W, 2),)
+_channel_values(::Tuple{}) = nothing
+_channel_values(d::Tuple{Dimension}) = _names_tuple(_lookup_values(lookup(only(d))))
+_names_tuple(::Nothing) = nothing
+_names_tuple(names) = Tuple(names)
+
+"""
+    frequencies(metric::NoiseMetric)
+
+Frequency range of the bins of `metric`, or `nothing` if it was built without one.
+"""
+GWSeries.frequencies(metric::NoiseMetric) = _lookup_values(lookup(metric.W, 𝑓))
+
+"""
+    channels(metric::NoiseMetric)
+
+Channel names of `metric` as a tuple of `Symbol`s, or `nothing` if it was built without names.
+"""
+GWSeries.channels(metric::NoiseMetric) = _channel_values(_channel_dims(metric.W))
+
+# Kernels only see the plain array, never its labels.
+_weights(metric::NoiseMetric) = parent(metric.W)
+
+# `SpectralGrid` also records a start time, which stationary noise does not have.
+_metric_range(::Nothing) = nothing
+_metric_range(f::AbstractRange) = f
+_metric_range(f::SpectralGrid) = parent(f)
+_metric_range(f) = throw(ArgumentError(
+    "metric frequencies must be a uniform range, got $(typeof(f))",
+))
 
 function _normalize_channels(channels)
     channels === nothing && return nothing
@@ -80,20 +133,70 @@ function _normalize_channels(channels)
     return names
 end
 
-# Function barrier: the names have a concrete type here even if the caller's were not inferred.
-_build_metric(W::WT, df::T, names::C) where {WT, T <: Real, C <:
-    Union{Nothing, Tuple{Vararg{Symbol}}}} = NoiseMetric{WT, T, C}(W, df, names)
+function _check_labels(W, df, f, names)
+    if f !== nothing
+        length(f) == whitening_nbins(W) ||
+            throw(DimensionMismatch(
+                "frequency count $(length(f)) differs from whitening factor bins $(whitening_nbins(W))",
+            ))
+        check_coordinate(step(f), df, step(f), "frequency spacings")
+    end
+    if names !== nothing
+        length(names) == whitening_nchannels(W) ||
+            throw(DimensionMismatch(
+                "channel count $(length(names)) differs from whitening factor channels $(whitening_nchannels(W))",
+            ))
+        allunique(names) || throw(ArgumentError("channel names must be unique"))
+    end
+    return nothing
+end
 
-function NoiseMetric(; W, df::Real, channels = nothing)
-    return _build_metric(W, df, _normalize_channels(channels))
+# Function barrier: the labelled array has a concrete type here even if the names were not inferred.
+_build_metric(W::WT, df::T) where {WT <: AbstractDimArray, T <: Real} = NoiseMetric{WT, T}(
+    W,
+    df,
+)
+
+function _labelled_metric(W::AbstractArray, df, frequencies, channels)
+    # Validate `df` before it is compared with the frequency spacing.
+    isfinite(df) && df > 0 || throw(ArgumentError("df must be finite and positive"))
+    f, names = _metric_range(frequencies), _normalize_channels(channels)
+    _check_labels(W, df, f, names)
+    return _build_metric(_label(W, f, names), df)
+end
+
+_layout(::AbstractVector) = (:𝑓,)
+_layout(::AbstractMatrix) = (:𝑓, :Var)
+_layout(::AbstractArray{<:Any, 3}) = (:row, :column, :𝑓)
+
+function _labelled_metric(W::AbstractDimArray, df, frequencies, channels)
+    frequencies === nothing && channels === nothing ||
+        throw(ArgumentError(
+            "a labelled W has its own labels: do not pass `frequencies` or `channels`",
+        ))
+    map(DD.name, dims(W)) == _layout(W) ||
+        throw(ArgumentError(
+            "a labelled W must have dimensions $(_layout(W)), got $(map(DD.name, dims(W)))",
+        ))
+    return _labelled_metric(
+        parent(W),
+        df,
+        _lookup_values(lookup(W, 𝑓)),
+        _channel_values(_channel_dims(W)),
+    )
+end
+
+function NoiseMetric(; W, df::Real, frequencies = nothing, channels = nothing)
+    return _labelled_metric(W, df, frequencies, channels)
 end
 
 Base.:(==)(a::NoiseMetric, b::NoiseMetric) = a.df == b.df &&
-    a.channels == b.channels &&
-    a.W == b.W
+    channels(a) == channels(b) &&
+    frequencies(a) == frequencies(b) &&
+    _weights(a) == _weights(b)
 Base.hash(m::NoiseMetric, h::UInt) = hash(
-    m.W,
-    hash(m.channels, hash(m.df, hash(:NoiseMetric, h))),
+    _weights(m),
+    hash(frequencies(m), hash(channels(m), hash(m.df, hash(:NoiseMetric, h)))),
 )
 
 _inverse_sqrt_psd(s::Real) = iszero(s) ? zero(float(s)) : inv(sqrt(float(s)))
@@ -134,36 +237,73 @@ function _whitening_from_psd(S::AbstractArray{<:Number, 3})
     return eltype(S) <: Real ? real.(W) : W
 end
 
-function NoiseMetric(S::AbstractVecOrMat{<:Real}, df::Real; channels = nothing)
-    return NoiseMetric(; W = _whitening_from_psd(S), df, channels)
+function NoiseMetric(
+    S::AbstractVecOrMat{<:Real},
+    df::Real;
+    frequencies = nothing,
+    channels = nothing,
+)
+    return NoiseMetric(; W = _whitening_from_psd(S), df, frequencies, channels)
 end
 
-function NoiseMetric(S::AbstractArray{<:Number, 3}, df::Real; channels = nothing)
-    return NoiseMetric(; W = _whitening_from_psd(S), df, channels)
+function NoiseMetric(
+    S::AbstractArray{<:Number, 3},
+    df::Real;
+    frequencies = nothing,
+    channels = nothing,
+)
+    return NoiseMetric(; W = _whitening_from_psd(S), df, frequencies, channels)
 end
 
-function NoiseMetric(S::Tuple{Vararg{AbstractVector{<:Real}}}, df::Real; channels = nothing)
+# Without this method the generic constructor would ignore the spacing and channel names of `S`.
+function NoiseMetric(
+    ::Union{FrequencySeries{<:Real, 1}, FrequencySeries{<:Real, 2}},
+    ::Real;
+    frequencies = nothing,
+    channels = nothing,
+)
+    throw(ArgumentError(
+        "a FrequencySeries PSD carries its own frequencies and channel names: call `NoiseMetric(S)`",
+    ))
+end
+
+function NoiseMetric(S::FrequencySeries)
+    return NoiseMetric(
+        parent(S),
+        step(S);
+        frequencies = frequencies(S),
+        channels = channels(S),
+    )
+end
+
+function NoiseMetric(
+    S::Tuple{Vararg{AbstractVector{<:Real}}},
+    df::Real;
+    frequencies = nothing,
+    channels = nothing,
+)
     isempty(S) && throw(ArgumentError("need at least one PSD vector"))
     nf = length(first(S))
     for s in S
         length(s) == nf ||
             throw(DimensionMismatch("PSD vector lengths differ: $(length(s)) vs $nf"))
     end
-    return NoiseMetric(reduce(hcat, S), df; channels)
+    return NoiseMetric(reduce(hcat, S), df; frequencies, channels)
 end
 
 function NoiseMetric(
     S::NamedTuple{K, <:Tuple{Vararg{AbstractVector{<:Real}}}},
-    df::Real,
+    df::Real;
+    frequencies = nothing,
 ) where {K}
     isempty(S) && throw(ArgumentError("need at least one PSD vector"))
-    return NoiseMetric(values(S), df; channels = K)
+    return NoiseMetric(values(S), df; frequencies, channels = K)
 end
 
 _eval_metric_psd(curve, f) = float.(curve.(f))
 
 function NoiseMetric(psd, f::AbstractRange{<:Real}; channels = nothing)
-    return NoiseMetric(_eval_metric_psd(psd, f), step(f); channels)
+    return NoiseMetric(_eval_metric_psd(psd, f), step(f); frequencies = f, channels)
 end
 
 function NoiseMetric(
@@ -172,14 +312,14 @@ function NoiseMetric(
     channels = nothing,
 )
     throw(ArgumentError(
-        "sampled PSD arrays take the bin spacing: pass `step(f)` instead of `f`",
+        "sampled PSD arrays take the bin spacing: pass `step(f)` and optionally `frequencies = f`",
     ))
 end
 
 function NoiseMetric(psds::Tuple, f::AbstractRange{<:Real}; channels = nothing)
     isempty(psds) && throw(ArgumentError("need at least one PSD"))
     columns = map(Base.Fix2(_eval_metric_psd, f), psds)
-    return NoiseMetric(reduce(hcat, columns), step(f); channels)
+    return NoiseMetric(reduce(hcat, columns), step(f); frequencies = f, channels)
 end
 
 function NoiseMetric(psds::NamedTuple{K}, f::AbstractRange{<:Real}) where {K}
@@ -199,9 +339,9 @@ filter_structure(::AbstractMatrix{<:Real}) = DiagonalFilter()
 filter_structure(::AbstractArray{<:Number, 3}) = BlockFilter()
 
 function _channel_index(metric::NoiseMetric, name::Symbol)
-    metric.channels === nothing &&
-        throw(ArgumentError("cannot index unnamed NoiseMetric by Symbol"))
-    idx = findfirst(==(name), metric.channels)
+    names = channels(metric)
+    names === nothing && throw(ArgumentError("cannot index unnamed NoiseMetric by Symbol"))
+    idx = findfirst(==(name), names)
     idx === nothing && throw(KeyError(name))
     return idx
 end
@@ -211,11 +351,11 @@ _sliced_channels(ch::Tuple, c::Integer) = (ch[c],)
 _sliced_channels(ch::Tuple, cs::AbstractVector{<:Integer}) = Tuple(ch[i] for i in cs)
 
 function Base.getindex(metric::NoiseMetric, c::Integer)
-    return _slice_metric(filter_structure(metric.W), metric, c)
+    return _slice_metric(filter_structure(_weights(metric)), metric, c)
 end
 function Base.getindex(metric::NoiseMetric, cs::AbstractVector{<:Integer})
     isempty(cs) && throw(ArgumentError("channel selection must be non-empty"))
-    return _slice_metric(filter_structure(metric.W), metric, cs)
+    return _slice_metric(filter_structure(_weights(metric)), metric, cs)
 end
 function Base.getindex(metric::NoiseMetric, name::Symbol)
     return metric[_channel_index(metric, name)]
@@ -231,39 +371,20 @@ function Base.getindex(metric::NoiseMetric, names::AbstractVector{Symbol})
     return metric[idxs]
 end
 
-function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractMatrix}, c::Integer)
-    return NoiseMetric(;
-        W = view(metric.W, :, c),
-        df = metric.df,
-        channels = _sliced_channels(metric.channels, c),
-    )
-end
-function _slice_metric(
-    ::DiagonalFilter,
-    metric::NoiseMetric{<:AbstractMatrix},
-    cs::AbstractVector{<:Integer},
+_slice_metric(::DiagonalFilter, metric::NoiseMetric, cs) = NoiseMetric(;
+    W = _slice_weights(_weights(metric), cs),
+    df = metric.df,
+    frequencies = frequencies(metric),
+    channels = _sliced_channels(channels(metric), cs),
 )
-    return NoiseMetric(;
-        W = view(metric.W, :, cs),
-        df = metric.df,
-        channels = _sliced_channels(metric.channels, cs),
-    )
+_slice_weights(W::AbstractMatrix, cs) = view(W, :, cs)
+function _slice_weights(W::AbstractVector, c::Integer)
+    c == 1 || throw(BoundsError(W, (:, c)))
+    return W
 end
-function _slice_metric(::DiagonalFilter, metric::NoiseMetric{<:AbstractVector}, c::Integer)
-    c == 1 || throw(BoundsError(metric.W, (:, c)))
-    return metric
-end
-function _slice_metric(
-    ::DiagonalFilter,
-    metric::NoiseMetric{<:AbstractVector},
-    cs::AbstractVector{<:Integer},
-)
-    all(==(1), cs) || throw(BoundsError(metric.W, (:, cs)))
-    return NoiseMetric(;
-        W = repeat(reshape(metric.W, :, 1), 1, length(cs)),
-        df = metric.df,
-        channels = _sliced_channels(metric.channels, cs),
-    )
+function _slice_weights(W::AbstractVector, cs::AbstractVector{<:Integer})
+    all(==(1), cs) || throw(BoundsError(W, (:, cs)))
+    return repeat(reshape(W, :, 1), 1, length(cs))
 end
 function _slice_metric(::BlockFilter, ::NoiseMetric, ::Any)
     throw(ArgumentError(
@@ -277,10 +398,22 @@ function (metric::NoiseMetric)(a, b)
     return inner(a, b, metric)
 end
 
-# Metric methods read their arguments through these hooks. For labelled arrays, package extensions
-# check the labels against the metric and return the plain values; plain arrays pass unchecked.
+# Metric methods read their arguments through `_metric_pair` / `_metric_values`: labels are compared
+# here and the kernels get plain arrays. Plain arguments have no labels and pass unchecked.
 _metric_values(a, ::NoiseMetric) = a
+function _metric_values(s::FrequencySeries, metric::NoiseMetric)
+    check_shape(s, metric)
+    return parent(s)
+end
+function _check_same_size(a, b)
+    size(a) == size(b) ||
+        throw(DimensionMismatch("array sizes $(size(a)) and $(size(b)) differ"))
+    return nothing
+end
 _check_pair(a, b) = nothing
+_check_pair(a::FrequencySeries, b::FrequencySeries) = check_same_grid(a, b)
+_check_pair(a::FrequencySeries, b) = _check_same_size(a, b)
+_check_pair(a, b::FrequencySeries) = _check_same_size(a, b)
 function _metric_pair(a, b, metric::NoiseMetric)
     _check_pair(a, b)
     return _metric_values(a, metric), _metric_values(b, metric)
@@ -315,7 +448,7 @@ are checked as described for [`NoiseMetric`](@ref).
 """
 function LinearAlgebra.dot(a, metric::NoiseMetric, b)
     x, y = _metric_pair(a, b, metric)
-    return _dot(x, y, metric.W, metric.df)
+    return _dot(x, y, _weights(metric), metric.df)
 end
 
 """Real noise-weighted inner product, the real part of [`dot`](@ref)."""
@@ -325,7 +458,7 @@ inner(a, b, metric::NoiseMetric) = real(dot(a, metric, b))
 optimal_snr²(h, W, df) = inner(h, h, W, df)
 optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(
     _metric_values(h, metric),
-    metric.W,
+    _weights(metric),
     metric.df,
 )
 """Optimal SNR `√⟨h, h⟩`."""
@@ -336,13 +469,13 @@ matched_filter_snr(template, data, W, df) = _dot(template, data, W, df) /
     sqrt(optimal_snr²(template, W, df))
 function matched_filter_snr(template, data, metric::NoiseMetric)
     h, d = _metric_pair(template, data, metric)
-    return matched_filter_snr(h, d, metric.W, metric.df)
+    return matched_filter_snr(h, d, _weights(metric), metric.df)
 end
 """Squared residual norm `⟨d - h, d - h⟩`."""
 residual_squared(data, template, W, df) = optimal_snr²(data .- template, W, df)
 function residual_squared(data, template, metric::NoiseMetric)
     d, h = _metric_pair(data, template, metric)
-    return residual_squared(d, h, metric.W, metric.df)
+    return residual_squared(d, h, _weights(metric), metric.df)
 end
 """Reusable fixed-PSD contractions `⟨h, d⟩` and `⟨h, h⟩`."""
 likelihood_statistics(template, data, W, df) = (;
@@ -351,7 +484,7 @@ likelihood_statistics(template, data, W, df) = (;
 )
 function likelihood_statistics(template, data, metric::NoiseMetric)
     h, d = _metric_pair(template, data, metric)
-    return likelihood_statistics(h, d, metric.W, metric.df)
+    return likelihood_statistics(h, d, _weights(metric), metric.df)
 end
 """Fixed-PSD Gaussian log likelihood ratio `Re⟨h, d⟩ - ⟨h, h⟩/2`."""
 function log_likelihood_ratio(template, data, W, df)
@@ -360,7 +493,7 @@ function log_likelihood_ratio(template, data, W, df)
 end
 function log_likelihood_ratio(template, data, metric::NoiseMetric)
     h, d = _metric_pair(template, data, metric)
-    return log_likelihood_ratio(h, d, metric.W, metric.df)
+    return log_likelihood_ratio(h, d, _weights(metric), metric.df)
 end
 
 whitening_nbins(W::AbstractVecOrMat) = size(W, 1)
@@ -382,7 +515,30 @@ function check_shape(array, W)
         throw(DimensionMismatch("array shape differs from whitening factor"))
     return nothing
 end
-check_shape(array, metric::NoiseMetric) = check_shape(array, metric.W)
+check_shape(array, metric::NoiseMetric) = check_shape(array, _weights(metric))
+function check_shape(s::FrequencySeries, metric::NoiseMetric)
+    check_shape(parent(s), metric)
+    _check_frequencies(s, metric, frequencies(metric))
+    names = channels(metric)
+    names === nothing ||
+        channels(s) == names ||
+        throw(ArgumentError(
+            "series channels $(channels(s)) do not match NoiseMetric channels $names",
+        ))
+    return nothing
+end
+# Constant time for any two ranges. `Dimensions.comparedims` reads every bin when the range types
+# differ (a `SpectralGrid` against a plain range) or the values differ by rounding.
+_check_frequencies(s, metric, f::AbstractRange) = check_same_frequency_grid(
+    frequencies(s),
+    f,
+)
+_check_frequencies(s, metric, ::Nothing) = check_coordinate(
+    step(s),
+    metric.df,
+    step(s),
+    "spacings",
+)
 
 """Host-only check of template shape against `W` and of a finite nonzero template norm."""
 function check_template(template, W, df)
@@ -397,7 +553,7 @@ function check_template(template, W, df)
 end
 check_template(template, metric::NoiseMetric) = check_template(
     _metric_values(template, metric),
-    metric.W,
+    _weights(metric),
     metric.df,
 )
 
@@ -409,7 +565,10 @@ Apply the whitening factor per frequency bin. Use `W[k, c] * d[k, c]` for diagon
 and `W[:, :, k] * d[k, :]` for blocks. The array expressions compose with automatic differentiation.
 """
 whiten(d, W) = whiten(filter_structure(W), d, W)
-whiten(d, metric::NoiseMetric) = whiten(d, metric.W)
+whiten(d, metric::NoiseMetric) = whiten(d, _weights(metric))
+function whiten(d::FrequencySeries, metric::NoiseMetric)
+    return FrequencySeries(whiten(_metric_values(d, metric), metric); grid_metadata(d)...)
+end
 
 """
     whiten!(out, d, W)
@@ -470,7 +629,7 @@ function whiten!(out, d, W)
 end
 function whiten!(out, d, metric::NoiseMetric)
     y, x = _metric_pair(out, d, metric)
-    whiten!(y, x, metric.W)
+    whiten!(y, x, _weights(metric))
     return out
 end
 whiten!(structure::FilterStructure, out, d, W) = copyto!(out, whiten(structure, d, W))

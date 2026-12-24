@@ -21,14 +21,14 @@ log_likelihood_ratio(h, data, metric)
 
 `NoiseMetric` accepts one-sided PSDs `S` (or callable PSDs + frequency range `f`) and precomputes the whitening factor `W = L⁻¹` (`L L† = S`, zero on inactive bins):
 
-- `NoiseMetric(S, df; channels = nothing)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
-- `NoiseMetric((S_h1, S_l1), df)`, `NoiseMetric((; H1 = psd_h1, L1 = psd_l1), f)`, or `NoiseMetric(S::FrequencySeries)` for multi-detector networks (`NamedTuple` and `FrequencySeries` constructors record channel names);
-- `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
-- `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
+- `NoiseMetric(S, df; frequencies = nothing, channels = nothing)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
+- `NoiseMetric((S_h1, S_l1), df)`, `NoiseMetric((; H1 = psd_h1, L1 = psd_l1), f)`, or `NoiseMetric(S::FrequencySeries)` for multi-detector networks (`NamedTuple` keys name the channels; callable PSDs and `FrequencySeries` also label the frequencies);
+- `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models, with `frequencies = f` to label the bins;
+- `NoiseMetric(; W, df, frequencies = nothing, channels = nothing)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
 For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
 
-When `GWSeries` is loaded, methods that take a `NoiseMetric` check each `FrequencySeries` argument against the metric's bin count, spacing, and channel names (if it has them), and check two series against each other for equal grids, epochs, and channel names. A metric does not store its starting frequency, so make sure that the data cover the same band as the PSD. Plain arrays have no labels and are matched by position.
+`metric.W` is a `DimArray` holding those labels; read them with `GWSeries.frequencies(metric)` and `GWSeries.channels(metric)`, and get the plain array with `parent(metric.W)`. Every `FrequencySeries` argument is checked against the labels that exist, so a strain on a different band or with swapped detectors throws. Two series must also share one grid, epoch, and channel order. Without `frequencies`, only the bin count and spacing are compared. Plain arrays have no labels and are matched by position; the kernels always run on plain arrays.
 
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 

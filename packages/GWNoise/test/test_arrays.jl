@@ -267,7 +267,7 @@ end
     Common,
     Setup_arrays,
 ] begin
-    using GWMatchedFiltering: NoiseMetric, dot, whiten, optimal_snr²
+    using GWMatchedFiltering: NoiseMetric, channels, dot, frequencies, whiten, optimal_snr²
     rng = Xoshiro(11)
     df = 0.25
     draws = 20_000
@@ -323,10 +323,18 @@ end
         @test size(m_single.W) == (length(Sv), 1)
         @test m_single.W[:, 1] == Wv
         m_named = NoiseMetric((; H1 = n1, L1 = n2))
-        @test m_named.channels == (:H1, :L1)
-        @test m_named.W == m_pair.W && m_named.df == df
+        @test channels(m_named) == (:H1, :L1)
+        @test parent(m_named.W) == parent(m_pair.W) && m_named.df == df
         @test NoiseMetric((n1, n2); channels = (:H1, :L1)) == m_named
-        @test NoiseMetric(n1; channels = :H1).channels == (:H1,)
+        f3 = range(20.0; step = df, length = length(Sv))
+        for m in (
+                NoiseMetric(n1; frequencies = f3),
+                NoiseMetric((n1, n2); frequencies = f3),
+                NoiseMetric((; H1 = n1, L1 = n2); frequencies = f3),
+            )
+            @test frequencies(m) === f3
+        end
+        @test channels(NoiseMetric(n1; channels = :H1)) == (:H1,)
         @test_throws ArgumentError NoiseMetric(())
         @test_throws ArgumentError NoiseMetric((;))
 

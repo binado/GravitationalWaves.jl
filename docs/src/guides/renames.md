@@ -13,6 +13,9 @@ Results are unchanged, except for the `NoiseMetric` constructor and `DetectorSig
 The positional argument is now the one-sided PSD `S`. A real whitening factor passed
 positionally does not throw: it is read as a PSD and gives wrong results.
 
+`metric.W` is now a `DimArray` labelled with the known frequencies and channel names. Use
+`parent(metric.W)` for the plain array.
+
 ## Detector signal models
 
 `GWInference.DetectorSignal` was removed. Pass any callable `θ -> strain` instead, for example one

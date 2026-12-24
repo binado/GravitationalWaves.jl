@@ -236,11 +236,11 @@ end
     b_h1 = b[Var = At(:H1)]
     @test optimal_snr(a_h1, metric[:H1]) ≈ optimal_snr(a_raw[:, 1], metric[1])
     @test dot(a_h1, metric[:H1], b_h1) ≈ dot(a_raw[:, 1], metric[1], b_raw[:, 1])
-    @test_throws ArgumentError optimal_snr(a_h1, metric[:L1])
+    @test_throws DimensionMismatch optimal_snr(a_h1, metric[:L1])
 
     # Swapped channels, mismatched epochs, and mismatched frequency spacing throw.
     swapped = a[Var = At([:L1, :H1])]
-    @test_throws ArgumentError optimal_snr(swapped, metric)
+    @test_throws DimensionMismatch optimal_snr(swapped, metric)
     @test_throws ArgumentError dot(swapped, metric, b)
     @test_throws ArgumentError dot(
         a,
@@ -296,7 +296,7 @@ end
         @test_throws "origins differ" g(a, offset, metric)
         # With a plain partner, the labelled side is still checked against the metric.
         for bad_call in ((a_raw, swapped), (swapped, a_raw))
-            @test_throws "do not match NoiseMetric channels" g(bad_call..., metric)
+            @test_throws "Lookup values" g(bad_call..., metric)
         end
         for bad_call in ((a_raw, wide), (wide, a_raw))
             @test_throws "spacings differ" g(bad_call..., metric)
@@ -307,7 +307,7 @@ end
     out = similar(a_raw)
     @test whiten!(out, a, metric) === out
     @test out == whiten(a_raw, metric)
-    @test_throws "do not match NoiseMetric channels" whiten!(out, swapped, metric)
+    @test_throws "Lookup values" whiten!(out, swapped, metric)
     @test_throws "channel orders differ" whiten!(swapped, a, metric)
     @test_throws "epochs differ" whiten!(late, a, metric)
 end
@@ -347,34 +347,31 @@ end
     @test labelled.W[Var = At(:L1)] == parent(labelled.W)[:, 2]
     @test labelled.W[𝑓 = At(21.0), Var = At(:H1)] == parent(labelled.W)[5, 1]
 
-    # Slices keep the frequencies; a labelled `W` can be passed on by reference.
+    # Slices keep the frequencies and stay sliceable, also when they are vectors.
     @test frequencies(labelled[:L1]) === frequencies(labelled[[2, 1]]) === f
-    @test channels(labelled[:L1]) == (:L1,)
-    for m in (labelled, names_only, plain, labelled[:L1])
-        copied = NoiseMetric(; m.W, m.df)
-        @test copied == m && parent(copied.W) === parent(m.W)
-    end
-    @test_throws "own labels" NoiseMetric(; labelled.W, df = step(f), channels = (:L1, :H1))
-    @test_throws "must have dimensions" NoiseMetric(;
-        W = permutedims(labelled.W),
-        df = step(f),
-    )
+    @test channels(labelled[:L1]) == channels(labelled[:L1][1:1]) == (:L1,)
+    @test labelled[:L1][1] == labelled[:L1] && plain[2][1] == plain[2]
+    @test size(plain[2][1:1].W) == (nf, 1)
+    @test_throws BoundsError labelled[:L1][2]
+
+    # A labelled `W` is refused rather than stripped of its labels.
+    @test_throws "parent(W)" NoiseMetric(; labelled.W, df = step(f))
 
     # A labelled strain on a different band is rejected, whatever its start time.
     offset = strain(f .- 10)
     @test optimal_snr(h, labelled) == optimal_snr(parent(h), plain)
-    @test_throws "origins differ" optimal_snr(offset, labelled)
-    @test_throws "origins differ" optimal_snr(offset[Var = At(:H1)], labelled[:H1])
-    @test_throws "origins differ" labelled(offset, offset)
-    @test_throws "origins differ" dot(parent(h), labelled, offset)
-    @test_throws "origins differ" whiten(offset, labelled)
+    @test_throws "Lookup values" optimal_snr(offset, labelled)
+    @test_throws "Lookup values" optimal_snr(offset[Var = At(:H1)], labelled[:H1])
+    @test_throws "Lookup values" labelled(offset, offset)
+    @test_throws "Lookup values" dot(parent(h), labelled, offset)
+    @test_throws "Lookup values" whiten(offset, labelled)
     @test_throws "spacings differ" optimal_snr(strain(20.0:0.5:24.0), labelled)
     # Rounding of the frequencies is tolerated.
     rounded = range(20.0 * (1 + 2eps()); step = 0.25, length = nf)
     @test optimal_snr(strain(rounded), labelled) == optimal_snr(h, labelled)
     # Without frequencies only the names are compared, and without names only the spacing.
     @test optimal_snr(offset, names_only) == optimal_snr(h, names_only)
-    @test_throws "do not match" optimal_snr(strain(f, (:L1, :H1)), names_only)
+    @test_throws "Lookup values" optimal_snr(strain(f, (:L1, :H1)), names_only)
     @test optimal_snr(strain(f, (:L1, :H1)), plain) == optimal_snr(h, plain)
     @test_throws "spacings differ" optimal_snr(strain(20.0:0.5:24.0), plain)
 
@@ -383,15 +380,14 @@ end
     block = NoiseMetric(S3, step(f); frequencies = f, channels = (:H1, :L1))
     @test map(DD.name, DD.dims(block.W)) == (:row, :column, :𝑓)
     @test frequencies(block) === f && channels(block) == (:H1, :L1)
-    @test NoiseMetric(; block.W, block.df) == block
     @test optimal_snr(h, block) == optimal_snr(parent(h), NoiseMetric(S3, step(f)))
-    @test_throws "origins differ" optimal_snr(offset, block)
-    @test_throws "do not match" optimal_snr(strain(f, (:L1, :H1)), block)
+    @test_throws "Lookup values" optimal_snr(offset, block)
+    @test_throws "Lookup values" optimal_snr(strain(f, (:L1, :H1)), block)
 
     # Labels must fit the whitening factor.
     @test_throws DimensionMismatch NoiseMetric(S, step(f); frequencies = 20.0:0.25:21.0)
     @test_throws "spacings differ" NoiseMetric(S, 0.5; frequencies = f)
-    @test_throws "uniform range" NoiseMetric(S, step(f); frequencies = collect(f))
+    @test_throws TypeError NoiseMetric(S, step(f); frequencies = collect(f))
     @test_throws "must be Symbols" NoiseMetric(S, step(f); channels = ("H1", "L1"))
 end
 

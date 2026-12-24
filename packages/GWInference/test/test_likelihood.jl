@@ -131,10 +131,10 @@ end
     @test parent(Γ) ≈ parent(single(:H1)) + parent(single(:L1))
     # A model on another band with as many bins is rejected as well.
     offset = NetworkModel(g, network, f .+ 5, start_t, 0.0)
-    @test_throws "origins differ" fisher(offset, θ, metric)
-    @test_throws "origins differ" GaussianLikelihood(offset, parent(h), metric)(θ)
+    @test_throws "Lookup values" fisher(offset, θ, metric)
+    @test_throws "Lookup values" GaussianLikelihood(offset, parent(h), metric)(θ)
     reversed = NetworkModel(g, (; detectors.L1, detectors.H1), f, start_t, 0.0)
-    @test_throws "do not match NoiseMetric channels" fisher(reversed, θ, metric)
+    @test_throws "Lookup values" fisher(reversed, θ, metric)
 end
 
 @testitem "FrequencySeries validation and display" begin
@@ -160,7 +160,7 @@ end
         series,
         NoiseMetric((; H1 = ones(4), L1 = ones(4)), 0.5),
     )
-    @test_throws ArgumentError GaussianLikelihood(
+    @test_throws DimensionMismatch GaussianLikelihood(
         identity,
         series[Var = At([:L1, :H1])],
         metric,
@@ -202,7 +202,7 @@ end
     mislabelled = signal[Var = At([:L1, :H1])]
     wide = FrequencySeries(values, 1.0:0.5:2.5, (:H1, :L1))
     for g in (raw_ℓ, Base.Fix1(GWInference.residual, raw_ℓ))
-        @test_throws "do not match NoiseMetric channels" g(mislabelled)
+        @test_throws "Lookup values" g(mislabelled)
         @test_throws "spacings differ" g(wide)
     end
 

@@ -1,18 +1,20 @@
 """Whitened frequency-domain inner products, SNRs and Gaussian likelihood statistics."""
 module GWMatchedFiltering
 
-import DimensionalData as DD
-using DimensionalData: AbstractDimArray, Dim, DimArray, Dimension, dims, lookup
+using DimensionalData:
+    AbstractDimArray,
+    Dim,
+    DimArray,
+    Dimension,
+    dims,
+    lookup,
+    otherdims,
+    refdims
+using DimensionalData.Dimensions: comparedims
 using DimensionalData.Lookups: Categorical, Lookup, NoLookup, Unordered
 import GWSeries
-using GWSeries: ChannelNames, FrequencySeries, SpectralGrid, Var, 𝑓
-using GWSeries:
-    channels,
-    check_coordinate,
-    check_same_frequency_grid,
-    check_same_grid,
-    frequencies,
-    grid_metadata
+using GWSeries: ChannelNames, FrequencySeries, Var, 𝑓
+using GWSeries: channels, check_coordinate, check_same_grid, frequencies, grid_metadata
 import LinearAlgebra
 using LinearAlgebra: Hermitian, LowerTriangular, PosDefException, cholesky, dot, ishermitian
 

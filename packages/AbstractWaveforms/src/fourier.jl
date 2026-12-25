@@ -130,6 +130,9 @@ function planck_transition(x)
     return inv(one(z) + exp(z))
 end
 
+# Weight `k` samples from an edge whose transition lasts `width` seconds.
+planck_edge(k, dt, width) = iszero(width) ? one(dt) : planck_transition(k * dt / width)
+
 """
     planck_window(n, dt; start_width, end_width) -> Vector
 
@@ -143,8 +146,7 @@ function planck_window(n::Integer, dt::Real; start_width::Real, end_width::Real)
         throw(ArgumentError("taper widths must be finite and nonnegative"))
     start + stop <= max(n - 1, 0) * dt ||
         throw(ArgumentError("taper widths must fit between the first and last samples"))
-    edge(k, width) = iszero(width) ? one(dt) : planck_transition(k * dt / width)
-    return [edge(i - 1, start) * edge(n - i, stop) for i in 1:n]
+    return [planck_edge(i - 1, dt, start) * planck_edge(n - i, dt, stop) for i in 1:n]
 end
 
 apply_taper(::Nothing, h, dt) = h

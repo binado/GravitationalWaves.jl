@@ -20,9 +20,8 @@ using TestItems
     @test r.mode_indices == ((2, 2), (2, -2))
     @test r.modes[:, 2] == conj.(r.modes[:, 1])
     s = hphc(PARAMS, g; dt = 1 / 4096)
-    @test channels(s) == (:plus, :cross)
-    @test parent(s) ≈ hphc(times(s), PARAMS, g)
-    @test parent(hphc(collect(times(s)), PARAMS, g)) ≈ parent(s)
+    @test s.h ≈ hphc(s.t, PARAMS, g)
+    @test hphc(collect(s.t), PARAMS, g) ≈ s.h
 end
 
 @testitem "Source checks happen at preparation" setup = [Common, Setup_contract] begin
@@ -116,9 +115,6 @@ end
         out = fill(NaN, size(expected))
         @test hphc!(out, GRID, PARAMS, g) === out
         @test out == expected
-        series = TimeSeries(fill(NaN, size(expected)), GRID, (:plus, :cross))
-        @test hphc!(series, PARAMS, g) === series
-        @test parent(series) == expected
         @test_throws DimensionMismatch hphc!(zeros(length(GRID) - 1, 2), GRID, PARAMS, g)
     end
 end

@@ -1,10 +1,8 @@
 using TestItems
 
 @testsnippet Setup_acceptance_ad begin
-    include("prototypes.jl")
     using Test
     using GWMatchedFiltering
-    using GWSeries
     using GWDetectors
     using FrequencyDomainWaveforms
     using GWNoise
@@ -18,22 +16,7 @@ using TestItems
     include("ad_helpers.jl")
 
     const PIPE_F = 0.0:1.0:128.0
-    const PIPE_H1_DOMAIN = frequency_prototype(;
-        frequencies = PIPE_F,
-        start_time = 1126259460.0,
-        channels = (:H1,),
-    )
-    const PIPE_L1_DOMAIN = frequency_prototype(;
-        frequencies = PIPE_F,
-        start_time = 1126259460.0,
-        channels = (:L1,),
-    )
     const PIPE_GENERATOR = TaylorF2(; fmin = 20.0, fmax = 128.0)
-    const PIPE_METRIC_domain = frequency_prototype(;
-        frequencies = PIPE_F,
-        start_time = 1126259460.0,
-        channels = (:H1, :L1),
-    )
     const PIPE_DF = step(PIPE_F)
     # Correlated H1/L1 noise above 20 Hz; zero blocks mark the inactive bins.
     const PIPE_W = whitening_blocks(cat(
@@ -58,21 +41,13 @@ using TestItems
             geocent_time = x[5],
         )
         pol = hphc(PIPE_F, θ, PIPE_GENERATOR)
-        h1 = project(
+        return project(
             pol,
             θ,
-            detectors.H1;
-            start_time = epoch(PIPE_H1_DOMAIN),
-            channel = :H1,
+            (detectors.H1, detectors.L1);
+            frequencies = PIPE_F,
+            start_time = 1126259460.0,
         )
-        l1 = project(
-            pol,
-            θ,
-            detectors.L1;
-            start_time = epoch(PIPE_L1_DOMAIN),
-            channel = :L1,
-        )
-        return hcat(parent(h1), parent(l1))
     end
 
     const PIPE_DATA = pipeline_signal([36.0, 1.3, 1.2, -0.4, 1126259462.25])
@@ -129,54 +104,17 @@ end
     @test isfinite(optimal_snr(rand(Xoshiro(1), noise), W, step(f)))
 end
 
-@testitem "Series metadata at the inference boundary" tags = [
-    :integration,
-    :ad,
-    :slow,
-] setup = [Setup_acceptance_ad] begin
-    fd = PIPE_METRIC_domain
+@testitem "Gradient with respect to the strain" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_ad,
+] begin
     a = pipeline_signal(PIPE_SAMPLE)
     b = PIPE_DATA
-    GWSeries.check_data(fd, a)
-    GWSeries.check_data(fd, b)
     check_template(a, PIPE_W, PIPE_DF)
-    @test GWSeries.check_same_grid(
-        fd,
-        frequency_prototype(;
-            frequencies = PIPE_F,
-            start_time = epoch(fd),
-            channels = channels(fd),
-        ),
-    ) ===
-        nothing
     loss(values) = log_likelihood_ratio(values .* a, b, PIPE_W, PIPE_DF)
     sample = ones(size(a))
     expected = ForwardDiff.gradient(loss, sample)
     @test DifferentiationInterface.gradient(
         loss,
-        AutoMooncake(; config = nothing),
-        sample,
-    ) ≈
-        expected rtol = 1.0e-7
-end
-
-@testitem "Flatten, raw kernel, and series reconstruction AD" tags = [
-    :integration,
-    :ad,
-    :slow,
-] setup = [Setup_acceptance_ad] begin
-    data = FrequencySeries(PIPE_DATA; grid_metadata(PIPE_METRIC_domain)...)
-    function boundary_loss(values)
-        array, meta = flatten(data)
-        signal = FrequencySeries(values .* array; meta...)
-        return log_likelihood_ratio(parent(signal), array, PIPE_W, PIPE_DF)
-    end
-    # Stay away from the likelihood maximum, where the exact gradient is zero
-    # and a relative-only comparison measures cancellation roundoff.
-    sample = fill(0.8, size(data))
-    expected = ForwardDiff.gradient(boundary_loss, sample)
-    @test DifferentiationInterface.gradient(
-        boundary_loss,
         AutoMooncake(; config = nothing),
         sample,
     ) ≈

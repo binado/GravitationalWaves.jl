@@ -4,20 +4,19 @@
 Reverse the output domain of `generator`. Load an AbstractFFTs backend such as FFTW.
 
 For a time-domain model, `hphc(f, params, wrapper; ntimes)` samples its own
-span at `dt = 1/(ntimes * step(f))`, optionally applies a Planck taper
-`(start_width, end_width)` in seconds, pads and transforms with GWSeries. The model
+span at `dt = 1/(ntimes * step(f))`, optionally applies a [`planck_window`](@ref) of widths
+`(start_width, end_width)` in seconds, pads to `ntimes` samples and computes `dt * rfft`. The model
 must fit in the transform. The returned band is referenced to merger and masked to
-the model's frequency bounds. `ntimes` is required, as a keyword or recorded in
-a `SpectralGrid`: a band alone does not determine the sampling rate.
+the model's frequency bounds. The keyword `ntimes` is required: a band alone does not determine
+the sampling rate.
 
 For a frequency-domain model, `hphc(t, params, wrapper)` evaluates the dual spectrum
-from DC, shifts to the first time and inverts with GWSeries. Content longer than
+from DC, shifts to the first time and computes `irfft / dt`. Content longer than
 `length(t) * step(t)` wraps around.
 
 Wrappers cannot nest. `taper` must be a tuple of two finite, nonnegative widths and
-applies only to time-domain models. A wrapper has a [`domain`](@ref) but is the
-exception to the interface of [`AbstractWaveformGenerator`](@ref): it has no matrix form
-`polarizations(x, params, wrapper)`, no model span, and no modes or amplitude and phase.
+applies only to time-domain models. A wrapper has a [`domain`](@ref) but no model span, and no
+modes or amplitude and phase.
 """
 struct FourierTransformed{
     D <: AbstractDomain,
@@ -92,23 +91,6 @@ function hphc(params, ::FourierTransformed; dt, kwargs...)
     throw(ArgumentError("a Fourier transform needs explicit output coordinates"))
 end
 
-function hphc!(
-    out::AbstractMatrix,
-    x::AbstractVector{<:Real},
-    params,
-    w::FourierTransformed;
-    kwargs...,
-)
-    check_destination(out, length(x))
-    return copyto!(out, parent(hphc(x, params, w; kwargs...)))
-end
-
-function hphc!(out::FrequencySeries, params, w::FourierTransformed{FrequencyDomain})
-    check_spectral_destination(out)
-    hphc!(parent(out), frequencies(out), params, w; ntimes = ntimes(out))
-    return out
-end
-
 # Phase factor of a time shift by `t`: bin `fk` is multiplied by `exp(2πi fk t)`.
 shift_phase(h, fk, t) = h * cis(oftype(float(fk * t), 2π) * fk * t)
 function shift_phase_in_support(h, fk, t, lo, hi)
@@ -116,63 +98,101 @@ function shift_phase_in_support(h, fk, t, lo, hi)
     return lo <= fk <= hi ? x : zero(x)
 end
 
-apply_taper(::Nothing, ht::TimeSeries) = ht
-function apply_taper(widths::NTuple{2, Float64}, ht::TimeSeries)
-    # Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
-    window = PlanckWindow(ht; start_width = widths[1], end_width = widths[2])
-    # Rebuilding a series is inferred as `Union{DimArray, TimeSeries}`; same grid, so a series.
-    return taper(window, ht)::TimeSeries
+# Rising Planck transition, with endpoint guards and an overflow-safe logistic.
+function planck_transition(x)
+    x <= 0 && return zero(x)
+    x >= 1 && return one(x)
+    z = inv(x) - inv(one(x) - x)
+    if z > 0
+        e = exp(-z)
+        return e / (one(e) + e)
+    end
+    return inv(one(z) + exp(z))
+end
+
+"""
+    planck_window(n, dt; start_width, end_width) -> Vector
+
+Planck taper for `n` samples spaced by `dt`. Widths are transition durations in seconds, anchored
+at the first and last samples; zero disables an edge. Their sum must not exceed `(n - 1) * dt`.
+Apply it as `window .* x`.
+"""
+function planck_window(n::Integer, dt::Real; start_width::Real, end_width::Real)
+    dt, start, stop = promote(float(dt), start_width, end_width)
+    isfinite(start) && start >= 0 && isfinite(stop) && stop >= 0 ||
+        throw(ArgumentError("taper widths must be finite and nonnegative"))
+    start + stop <= max(n - 1, 0) * dt ||
+        throw(ArgumentError("taper widths must fit between the first and last samples"))
+    edge(k, width) = iszero(width) ? one(dt) : planck_transition(k * dt / width)
+    return [edge(i - 1, start) * edge(n - i, stop) for i in 1:n]
+end
+
+apply_taper(::Nothing, h, dt) = h
+# Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
+apply_taper((start_width, end_width)::NTuple{2, Float64}, h, dt) = planck_window(
+    size(h, 1),
+    dt;
+    start_width,
+    end_width,
+) .*
+    h
+
+# Scaled transforms along the samples. FFTW supports neither dual numbers nor Mooncake, so package
+# extensions add derivative rules to these two functions.
+function scaled_rfft(a::AbstractMatrix{<:Real}, scale::Real)
+    check_fft_backend(AbstractFFTs.plan_rfft, a, 1)
+    return rfft(a, 1) .* scale
+end
+function scaled_irfft(a::AbstractMatrix{<:Complex}, n::Integer, scale::Real)
+    check_fft_backend(AbstractFFTs.plan_brfft, a, n, 1)
+    return irfft(a, n, 1) .* scale
+end
+
+# Without a backend, the generic fallbacks of AbstractFFTs recurse until the stack overflows.
+function check_fft_backend(plan, a, args...)
+    types = typeof((a, args...))
+    hasmethod(plan, types) && parentmodule(which(plan, types)) !== AbstractFFTs ||
+        throw(ArgumentError(
+            "no AbstractFFTs backend is loaded for $(typeof(a)); load one, for example `using FFTW`",
+        ))
+    return nothing
 end
 
 # TD → FD on the band `f` of an `n`-sample real FFT grid.
-function frequency_waveform(
-    f,
+function polarizations(
+    f::AbstractRange{<:Real},
     params,
     w::FourierTransformed{FrequencyDomain};
-    ntimes = nothing,
+    ntimes::Integer,
 )
-    ntimes === nothing &&
-        throw(ArgumentError(
-            "transforming a time-domain model needs the FFT length: pass ntimes, or a SpectralGrid or FrequencySeries that records it",
-        ))
-    check_frequency_grid(f; require_dc = false)
     df = step(f)
-    n = ntimes
-    grid = SpectralGrid(f; ntimes = n)
-    dt = inv(n * df)
-    ht = hphc(params, w.generator; dt)
-    m = nsamples(ht)
-    m <= n ||
-        throw(ArgumentError(
-            "the model spans $m samples at dt = $dt, more than the $n time samples of the frequency grid",
-        ))
-    # Re-grid on host constants: a parameter-dependent start time must not reach the FFT scaling.
-    samples = TimeSeries(parent(ht); sampling_interval = dt, channels = channels(ht))
-    spectrum = parent(rfft(pad(apply_taper(w.taper, samples); after = n - m)))
     offset = round(Int, first(f) / df)
-    band = spectrum[(offset + 1):(offset + length(f)), :]
+    isapprox(first(f), offset * df; atol = 1.0e-6 * df) ||
+        throw(ArgumentError("the frequencies must lie on the bins of the transform"))
+    offset + length(f) <= ntimes ÷ 2 + 1 ||
+        throw(DimensionMismatch("the band exceeds the spectrum of $ntimes samples"))
+    dt = inv(ntimes * df)
+    (; t, h) = hphc(params, w.generator; dt)
+    m = size(h, 1)
+    m <= ntimes ||
+        throw(ArgumentError(
+            "the model spans $m samples at dt = $dt, more than the $ntimes time samples of the frequency grid",
+        ))
+    padded = vcat(apply_taper(w.taper, h, dt), zeros(eltype(h), ntimes - m, 2))
+    band = scaled_rfft(padded, dt)[(offset + 1):(offset + length(f)), :]
     lo, hi = frequency_bounds(w, f)
     # Reference phases to merger at t = 0 instead of the first model sample.
-    data = shift_phase_in_support.(band, f, -start_time(ht), lo, hi)
-    return FrequencySeries(data, grid, (:plus, :cross))
+    return shift_phase_in_support.(band, f, -first(t), lo, hi)
 end
 
 # FD → TD sampled exactly on the peak-relative times `t`.
-function time_waveform(grid, params, w::FourierTransformed{TimeDomain})
-    t = parent(grid)
+function polarizations(t::AbstractRange{<:Real}, params, w::FourierTransformed{TimeDomain})
     n = length(t)
     n >= 2 ||
         throw(ArgumentError(
             "the frequency-to-time transform needs at least two time samples, got $n",
         ))
     f = dual_frequencies(t)
-    df = step(f)
     shifted = shift_phase.(polarizations(f, params, w.generator), f, first(t))
-    spectrum = FrequencySeries(
-        shifted;
-        frequency_spacing = df,
-        channels = (:plus, :cross),
-        ntimes = n,
-    )
-    return TimeSeries(parent(irfft(spectrum)), grid, (:plus, :cross))
+    return scaled_irfft(shifted, n, n * step(f))
 end

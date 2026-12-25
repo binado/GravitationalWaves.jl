@@ -98,8 +98,8 @@ end
         phase = 1.3f0,
     )
     for generator in (TaylorF2(), IMRPhenomD(), IMRPhenomXAS(), IMRPhenomXAS_NRTidalv3())
-        @test (@inferred hphc(f, params, generator)) isa FrequencySeries
-        @test (@inferred hphc(f32, params32, generator)) isa FrequencySeries{ComplexF32}
-        @test (@inferred hphc(f32, params, generator)) isa FrequencySeries{ComplexF64}
+        @test (@inferred hphc(f, params, generator)) isa Matrix{ComplexF64}
+        @test (@inferred hphc(f32, params32, generator)) isa Matrix{ComplexF32}
+        @test (@inferred hphc(f32, params, generator)) isa Matrix{ComplexF64}
     end
 end

@@ -40,7 +40,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params, g::CountedDirect{TimeDomain}; dt)
         t = range(0.0; step = dt, length = 4)
-        return hphc(t, params, g)
+        return (; t, h = hphc(t, params, g))
     end
 
     function AbstractWaveforms.amplitude_phase(
@@ -119,7 +119,6 @@ end
             q -> AbstractWaveforms.polarizations(X, q, g),
             q -> AbstractWaveforms.polarizations!(similar(parent(expected)), X, q, g),
             q -> hphc!(similar(parent(expected)), X, q, g),
-            q -> parent(hphc!(similar(expected), q, g)),
         ]
         for call in calls
             g.prepared[] = 0

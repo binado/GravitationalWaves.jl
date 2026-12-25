@@ -5,7 +5,6 @@ using TestItems
 ] begin
     module DownstreamContracts
     using AbstractWaveforms
-    using GWSeries
     import ..Prepared, ..prepare
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain}
@@ -62,12 +61,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params, g::DirectQuadTD; dt::Real)
         t = range(-0.25, 0.25; step = dt)
-        return TimeSeries(
-            AbstractWaveforms.polarizations(t, params, g);
-            start_time = first(t),
-            sampling_interval = step(t),
-            channels = (:plus, :cross),
-        )
+        return (; t, h = AbstractWaveforms.polarizations(t, params, g))
     end
     end
 
@@ -118,7 +112,6 @@ end
 @testitem "TD reference owns the grid" setup = [Common] begin
     module TDReferenceMock
     using AbstractWaveforms
-    using GWSeries
 
     struct Generator <: AbstractWaveformGenerator{TimeDomain}
         reference::Bool
@@ -144,22 +137,12 @@ end
     function AbstractWaveforms.hphc(p::NamedTuple, g::Generator; dt::Real)
         push!(g.calls, (:span, p))
         t = range(-0.25 + g.start_offset; step = dt, length = 257 + g.extra_samples)
-        return TimeSeries(
-            values(t, p, g);
-            start_time = first(t),
-            sampling_interval = dt,
-            channels = (:plus, :cross),
-        )
+        return (; t, h = values(t, p, g))
     end
     function AbstractWaveforms.hphc(t::AbstractVector{<:Real}, p::NamedTuple, g::Generator)
         g.reference && error("reference must not be evaluated on a grid")
         push!(g.calls, (:grid, p, t))
-        return TimeSeries(
-            values(t, p, g);
-            start_time = first(t),
-            sampling_interval = step(t),
-            channels = (:plus, :cross),
-        )
+        return values(t, p, g)
     end
     end
     makegen(;

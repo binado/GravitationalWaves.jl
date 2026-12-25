@@ -6,16 +6,12 @@ using TestItems
     td = GridProbe(TimeDomain)
     for coords in (x, collect(x), 0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0))
         spectrum = hphc(coords, (;), fd)
-        @test spectrum isa FrequencySeries
+        @test spectrum isa Matrix{<:Complex}
         @test fd.seen[] isa AbstractRange{eltype(coords)}
-        @test frequencies(spectrum) == fd.seen[] == x
-        @test channels(spectrum) == (:plus, :cross)
         @test size(spectrum) == (length(x), 2)
         strain = hphc(coords, (;), td)
-        @test strain isa TimeSeries
+        @test strain isa Matrix{<:Real}
         @test td.seen[] isa AbstractRange{eltype(coords)}
-        @test times(strain) == td.seen[] == x
-        @test channels(strain) == (:plus, :cross)
         @test size(strain) == (length(x), 2)
     end
     @test fd.seen[] == x
@@ -26,33 +22,6 @@ using TestItems
     @test_throws ArgumentError hphc(-1:0.5:4, (;), fd)
     @test_throws ArgumentError hphc(4:-0.5:0, (;), td)
     @test_throws ArgumentError hphc((;), fd; dt = 0.5)
-end
-
-@testitem "typed grids state their domain and keep their metadata" setup = [Common] begin
-    x = 0:0.5:4
-    fd = GridProbe(FrequencyDomain)
-    td = GridProbe(TimeDomain)
-
-    spectrum = hphc(SpectralGrid(x; ntimes = 32), (;), fd)
-    @test ntimes(spectrum) == 32
-    @test fd.seen[] == x
-    @test ntimes(hphc(SpectralGrid(x; ntimes = 32), (;), fd; ntimes = 64)) == 64
-
-    strain = hphc(TimeGrid(x; reference = 1.0e9), (;), td)
-    @test reference_time(strain) == 1.0e9
-    @test times(strain) == x
-
-    out = zeros(ComplexF64, length(x), 2)
-    for (grid, g) in ((TimeGrid(x), fd), (SpectralGrid(x), td))
-        g.seen[] = nothing
-        @test_throws ArgumentError hphc(grid, (;), g)
-        @test_throws ArgumentError hphc!(out, grid, (;), g)
-        @test g.seen[] === nothing
-    end
-    for grid in (SpectralGrid(x; start = 1.0), SpectralGrid(x; reference = 1.0))
-        @test_throws "referenced to merger" hphc(grid, (;), fd)
-        @test_throws "referenced to merger" hphc!(out, grid, (;), fd)
-    end
 end
 
 @testitem "uniformity tolerance follows the input precision" setup = [Common] begin
@@ -71,15 +40,15 @@ end
         @test_throws ArgumentError hphc!(out, x, (;), g)
     end
     @test fd.seen[] === nothing && td.seen[] === nothing
-    @test hphc!(out, 0:0.5:4, (;), fd; ntimes = 32) === out
+    @test hphc!(out, 0:0.5:4, (;), fd) === out
 end
 
 @testitem "coordinates keep their number type" setup = [Common] begin
     using ForwardDiff
     out = zeros(Float32, 9, 2)
-    for t in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0), TimeGrid(0.0f0:0.5f0:4.0f0))
+    for t in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0))
         g = GridProbe(TimeDomain)
-        @test eltype(times(hphc(t, (;), g))) === Float32
+        hphc(t, (;), g)
         @test eltype(g.seen[]) === Float32
         g.seen[] = nothing
         hphc!(out, t, (;), g)
@@ -87,20 +56,16 @@ end
     end
 
     out_fd = zeros(ComplexF64, 9, 2)
-    for f in (
-            0.0f0:0.5f0:4.0f0,
-            collect(0.0f0:0.5f0:4.0f0),
-            SpectralGrid(0.0f0:0.5f0:4.0f0),
-        )
+    for f in (0.0f0:0.5f0:4.0f0, collect(0.0f0:0.5f0:4.0f0))
         fd = GridProbe(FrequencyDomain)
-        @test eltype(frequencies(hphc(f, (;), fd))) === Float32
+        hphc(f, (;), fd)
         @test eltype(fd.seen[]) === Float32
         fd.seen[] = nothing
         hphc!(out_fd, f, (;), fd)
         @test eltype(fd.seen[]) === Float32
     end
     let fd = GridProbe(FrequencyDomain)
-        @test eltype(frequencies(hphc(0:1:4, (;), fd))) === Int
+        hphc(0:1:4, (;), fd)
         @test eltype(fd.seen[]) === Int
     end
 
@@ -224,30 +189,7 @@ end
     t = -1.0:0.25:1.0
     @test parent(hphc(t, p, g; scale = 2.0)) == 2 .* parent(hphc(t, p, g))
     span = hphc(p, g; dt = 0.25, scale = 2.0)
-    @test span isa TimeSeries
-    @test parent(span) == 2 .* parent(hphc(p, g; dt = 0.25))
+    @test span.t == range(-1.0; step = 0.25, length = 5)
+    @test span.h == 2 .* hphc(p, g; dt = 0.25).h
     @test_throws MethodError hphc(0:0.5:2, p, Counting(FrequencyDomain); scale = 2.0)
-end
-
-@testitem "series metadata" setup = [Common] begin
-    fd = Counting(FrequencyDomain)
-    p = (; a = 1.5)
-    f = 1.0:0.5:3.0
-    h = hphc(f, p, fd; ntimes = 16)
-    @test channels(h) == (:plus, :cross)
-    @test frequencies(h) == f
-    @test ntimes(h) == 16
-    @test ntimes(hphc(f, p, fd)) === nothing
-    @test fmin(h) == 1.0
-    @test fmax(h) == 3.0
-    @test start_time(h) == 0.0 && reference_time(h) == 0.0 && epoch(h) == 0.0
-    @test parent(h) == AbstractWaveforms.polarizations(f, p, fd)
-
-    td = Counting(TimeDomain)
-    t = -0.5:0.25:0.25
-    h = hphc(t, p, td)
-    @test channels(h) == (:plus, :cross)
-    @test times(h) == t
-    @test start_time(h) == -0.5 && reference_time(h) == 0.0
-    @test parent(h) == AbstractWaveforms.polarizations(t, p, td)
 end

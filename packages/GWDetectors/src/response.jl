@@ -99,29 +99,20 @@ const DetectorNetwork = Tuple{Vararg{Detector}}
 const NamedDetectorNetwork = NamedTuple{<:Any, <:Tuple{Vararg{Detector}}}
 
 """
-    project(polarizations::FrequencySeries, sky, detector; start_time, reference_time=0.0, channel=:strain, gmst_time=sky.geocent_time)
-    project(polarizations::FrequencySeries, sky, network::NamedTuple; start_time, reference_time=0.0, gmst_time=sky.geocent_time)
-    project(polarizations::FrequencySeries, sky, network::Tuple; start_time, reference_time=0.0, channels, gmst_time=sky.geocent_time)
     project(polarizations, sky, detector; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
     project(polarizations, sky, network; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
 
-Project a `FrequencySeries` with `(:plus, :cross)` channels into one detector or a detector
-network (`NamedTuple` or `Tuple` of `Detector`s). For a `NamedTuple` network (such as
-`(; detectors.H1, detectors.L1)`), the returned `FrequencySeries` takes its channel names
-from `keys(network)`. For an unnamed `Tuple` network with a `FrequencySeries`, pass
-`channels` explicitly.
+Project merger-referenced frequency-domain polarizations onto one detector or a detector network
+(a `Tuple` or `NamedTuple` of `Detector`s, such as `(; detectors.H1, detectors.L1)`).
+`polarizations` is a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
+`(; plus, cross)`, sampled at the range `frequencies`. The result is a vector for a single detector
+and a `(frequency, detector)` matrix for a network (even for one detector), with columns in the
+order of `network`. Extra sky keys are ignored.
 
-The destination start is explicit: its absolute GPS time is `reference_time + start_time`,
-as for a GWSeries grid, and the output series carries both. Source waveform times are
-peak-relative. `gmst_time` is the GPS time that sets the antenna factors.
-The phase subtracts the large destination epochs
-(`sky.geocent_time - reference_time - start_time`) before adding the small
-arrival delay and source epoch, retaining precision at GPS-scale times.
-Raw inputs are a two-column matrix `(plus, cross)` or a `NamedTuple` of vectors
-`(; plus, cross)`. Supply `frequencies` as a range for raw inputs. Raw inputs return
-a vector for a single detector and a `(frequency, detector)` matrix for a network (even
-for one detector), assuming a peak-relative source epoch of zero. Extra sky keys are
-ignored.
+The absolute GPS start of the output segment is `reference_time + start_time`. The phase subtracts
+these large epochs (`sky.geocent_time - reference_time - start_time`) before adding the small
+arrival delay, retaining precision at GPS-scale times. `gmst_time` is the GPS time that sets the
+antenna factors.
 """
 function project(
     polarizations::NamedTuple,
@@ -156,7 +147,6 @@ function _project_one(ctx, d::Detector)
         ctx.sky,
         d,
         ctx.gmst_time,
-        ctx.source_epoch,
     )
 end
 
@@ -170,20 +160,9 @@ function _project_network(
     sky,
     network::DetectorNetwork,
     gmst_time,
-    source_epoch = 0.0,
 )
     isempty(network) && throw(ArgumentError("network must contain at least one detector"))
-    ctx = (;
-        f0,
-        df,
-        n,
-        start_time,
-        reference_time,
-        polarizations,
-        sky,
-        gmst_time,
-        source_epoch,
-    )
+    ctx = (; f0, df, n, start_time, reference_time, polarizations, sky, gmst_time)
     strains = map(Base.Fix1(_project_one, ctx), network)
     return reduce(hcat, strains)
 end
@@ -233,17 +212,11 @@ function project(p::AbstractMatrix, sky, network::NamedDetectorNetwork; kwargs..
 end
 
 """
-    project!(out, polarizations, sky, detector; start_time, reference_time=0.0, gmst_time=sky.geocent_time, ...)
-    project!(out::AbstractMatrix, polarizations, sky, network; start_time, reference_time=0.0, gmst_time=sky.geocent_time, ...)
+    project!(out, polarizations, sky, detector; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
+    project!(out::AbstractMatrix, polarizations, sky, network; frequencies, start_time, reference_time=0.0, gmst_time=sky.geocent_time)
 
-Write the detector strain directly into a preallocated vector (single detector) or matrix
-(detector network) and return it. As for [`project`](@ref), supply `frequencies` for a raw
-matrix or named tuple. A `FrequencySeries` supplies its own frequencies and source epoch.
-
-Matrix columns follow the order of `network`. If `out` is a `FrequencySeries`, its frequencies,
-start and reference times must match the projection, and for a `NamedTuple` network its channels must
-equal `keys(network)`; otherwise an `ArgumentError` is thrown. Detectors passed alone or in a `Tuple`
-have no names to check.
+Write [`project`](@ref) directly into a preallocated vector (single detector) or matrix (detector
+network) and return it.
 """
 function project!(
     out::AbstractVector,
@@ -269,29 +242,6 @@ function project!(
     )
 end
 
-# A `FrequencySeries` output must already describe the projected strain: its labels are not rewritten.
-_check_output_channels(out, names) = nothing
-function _check_output_channels(out::FrequencySeries, names)
-    channels(out) == names ||
-        throw(ArgumentError(
-            "output channels $(channels(out)) do not match network detectors $names",
-        ))
-    return nothing
-end
-
-_output_values(out, f0, df, n, start_time, reference_time) = out
-function _output_values(out::FrequencySeries, f0, df, n, start_time, reference_time)
-    expected = FrequencySeries(
-        parent(out);
-        frequencies = range(f0; step = df, length = n),
-        start_time,
-        reference_time,
-        channels = channels(out),
-    )
-    GWSeries.check_same_grid(out, expected)
-    return parent(out)
-end
-
 function _project_network!(
     out::AbstractMatrix,
     f0,
@@ -303,15 +253,13 @@ function _project_network!(
     sky,
     network::DetectorNetwork,
     gmst_time,
-    source_epoch = 0.0,
 )
     isempty(network) && throw(ArgumentError("network must contain at least one detector"))
     axes(out) == (Base.OneTo(n), Base.OneTo(length(network))) ||
         throw(DimensionMismatch("output axes must match (frequencies, detectors)"))
-    values = _output_values(out, f0, df, n, start_time, reference_time)
     for (i, d) in pairs(network)
         _project!(
-            view(values, :, i),
+            view(out, :, i),
             f0,
             df,
             n,
@@ -321,7 +269,6 @@ function _project_network!(
             sky,
             d,
             gmst_time,
-            source_epoch,
         )
     end
     return out
@@ -358,7 +305,6 @@ function project!(
     network::NamedDetectorNetwork;
     kwargs...,
 )
-    _check_output_channels(out, keys(network))
     return project!(out, p, sky, values(network); kwargs...)
 end
 
@@ -383,166 +329,7 @@ function project!(
     network::NamedDetectorNetwork;
     kwargs...,
 )
-    _check_output_channels(out, keys(network))
     return project!(out, polarization_columns(p), sky, values(network); kwargs...)
-end
-
-function project!(
-    out::AbstractVector,
-    p::FrequencySeries,
-    sky,
-    d::Detector;
-    start_time::Real,
-    reference_time::Real = 0.0,
-    gmst_time = sky.geocent_time,
-)
-    return project_series!(out, p, sky, d, start_time, reference_time, gmst_time)
-end
-
-function project!(
-    out::AbstractMatrix,
-    p::FrequencySeries,
-    sky,
-    network::DetectorNetwork;
-    start_time::Real,
-    reference_time::Real = 0.0,
-    gmst_time = sky.geocent_time,
-)
-    f = frequencies(p)
-    return _project_network!(
-        out,
-        first(f),
-        step(f),
-        length(f),
-        start_time,
-        reference_time,
-        series_columns(p),
-        sky,
-        network,
-        gmst_time,
-        GWSeries.epoch(p),
-    )
-end
-
-function project!(
-    out::AbstractMatrix,
-    p::FrequencySeries,
-    sky,
-    network::NamedDetectorNetwork;
-    kwargs...,
-)
-    _check_output_channels(out, keys(network))
-    return project!(out, p, sky, values(network); kwargs...)
-end
-
-function project(
-    polarizations::FrequencySeries,
-    sky,
-    d::Detector;
-    start_time::Real,
-    reference_time::Real = 0.0,
-    channel = :strain,
-    gmst_time = sky.geocent_time,
-)
-    a = project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
-    return FrequencySeries(
-        a;
-        grid_metadata(polarizations)...,
-        start_time,
-        reference_time,
-        channels = (channel,),
-    )
-end
-
-function project(
-    polarizations::FrequencySeries,
-    sky,
-    network::DetectorNetwork;
-    start_time::Real,
-    reference_time::Real = 0.0,
-    channels,
-    gmst_time = sky.geocent_time,
-)
-    f = frequencies(polarizations)
-    a = _project_network(
-        first(f),
-        step(f),
-        length(f),
-        start_time,
-        reference_time,
-        series_columns(polarizations),
-        sky,
-        network,
-        gmst_time,
-        GWSeries.epoch(polarizations),
-    )
-    return FrequencySeries(
-        a;
-        grid_metadata(polarizations)...,
-        start_time,
-        reference_time,
-        channels,
-    )
-end
-
-function project(
-    polarizations::FrequencySeries,
-    sky,
-    network::NamedTuple{K, <:Tuple{Vararg{Detector}}};
-    start_time::Real,
-    reference_time::Real = 0.0,
-    gmst_time = sky.geocent_time,
-) where {K}
-    return project(
-        polarizations,
-        sky,
-        values(network);
-        start_time,
-        reference_time,
-        channels = K,
-        gmst_time,
-    )
-end
-
-function series_columns(polarizations::FrequencySeries)
-    channels(polarizations) == (:plus, :cross) ||
-        throw(ArgumentError("polarizations must have channels (:plus, :cross)"))
-    return polarization_columns(parent(polarizations))
-end
-
-# The source FFT is relative to its first sample, which may precede the peak. The source epoch is
-# added after subtracting the GPS epochs to retain timing precision.
-function project_series(polarizations, sky, d, start_time, reference_time, gmst_time)
-    f = frequencies(polarizations)
-    return _project(
-        first(f),
-        step(f),
-        length(f),
-        start_time,
-        reference_time,
-        series_columns(polarizations),
-        sky,
-        d,
-        gmst_time,
-        GWSeries.epoch(polarizations),
-    )
-end
-
-function project_series!(out, polarizations, sky, d, start_time, reference_time, gmst_time)
-    f = frequencies(polarizations)
-    return _project!(
-        out,
-        first(f),
-        step(f),
-        length(f),
-        start_time,
-        reference_time,
-        series_columns(polarizations),
-        sky,
-        d,
-        gmst_time,
-        GWSeries.epoch(polarizations),
-    )
 end
 
 function check_polarization_axes(polarizations, indices)
@@ -552,29 +339,18 @@ function check_polarization_axes(polarizations, indices)
 end
 
 # Antenna factors and the phase per hertz shared by all bins.
-function projection_factors(start_time, reference_time, sky, d, gmst_time, source_epoch)
+function projection_factors(start_time, reference_time, sky, d, gmst_time)
     factors = antenna_pattern(sky.ra, sky.dec, sky.psi, gmst(gmst_time), d)
     delay = time_delay(sky, d)
     # Subtract the large destination epochs before adding the small offsets.
-    dt = ((sky.geocent_time - reference_time) - start_time) + (delay + source_epoch)
+    dt = ((sky.geocent_time - reference_time) - start_time) + delay
     phase_scale = ((-2 * Float64(π)) * dt) * im
     return (; factors.plus, factors.cross, phase_scale)
 end
 
 # One scalar broadcast function prevents Base's range arithmetic shortcuts
 # from constructing a floating-point range inside differentiated code.
-function _project(
-    f0,
-    df,
-    n,
-    start_time,
-    reference_time,
-    polarizations,
-    sky,
-    d,
-    gmst_time,
-    source_epoch = 0.0,
-)
+function _project(f0, df, n, start_time, reference_time, polarizations, sky, d, gmst_time)
     indices = Base.OneTo(n)
     check_polarization_axes(polarizations, indices)
     (; plus, cross, phase_scale) = projection_factors(
@@ -583,7 +359,6 @@ function _project(
         sky,
         d,
         gmst_time,
-        source_epoch,
     )
     hp, hc = polarizations.plus, polarizations.cross
     return project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
@@ -600,7 +375,6 @@ function _project!(
     sky,
     d,
     gmst_time,
-    source_epoch = 0.0,
 )
     indices = Base.OneTo(n)
     check_polarization_axes(polarizations, indices)
@@ -612,11 +386,9 @@ function _project!(
         sky,
         d,
         gmst_time,
-        source_epoch,
     )
     hp, hc = polarizations.plus, polarizations.cross
-    values = _output_values(out, f0, df, n, start_time, reference_time)
-    values .= project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
+    out .= project_bin.(hp, hc, indices, plus, cross, phase_scale, f0, df)
     return out
 end
 

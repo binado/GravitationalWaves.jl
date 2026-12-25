@@ -2,7 +2,6 @@ using TestItems
 
 @testsnippet Setup_acceptance_ad begin
     using Test
-    using GWSeries
     using GWDetectors
     using ForwardDiff
     using DifferentiationInterface

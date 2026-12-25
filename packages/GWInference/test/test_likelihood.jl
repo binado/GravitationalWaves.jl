@@ -4,7 +4,6 @@ using TestItems
     using GWMatchedFiltering, LinearAlgebra, ForwardDiff, DifferentiationInterface
     # fatou-ignore unused-import: loading FiniteDiff registers the AutoFiniteDiff backend
     import FiniteDiff
-    import DimensionalData as DD
 
     waveform(p) = [p.a^2 + im * p.b, p.scale * p.a + (1 + im) * p.b, p.b]
     θ = (; a = 1.5, b = -0.2, scale = 2.0)
@@ -21,11 +20,8 @@ using TestItems
     derivatives = ([im, 1 + im, 1], [2θ.a, θ.scale, 0])
     expected = [real(dot(u, metric, v)) for u in derivatives, v in derivatives]
     Γ = fisher(waveform, θ, metric; parameters)
-    @test parent(Γ) isa Symmetric
-    @test DD.val(DD.dims(Γ, :row)) == [:b, :a]
-    @test DD.val(DD.dims(Γ, :column)) == [:b, :a]
+    @test Γ isa Symmetric
     @test Γ ≈ expected
-    @test Γ[row = DD.At(:b), column = DD.At(:a)] ≈ expected[1, 2]
     @test fisher(ℓ, θ; parameters, backend = AutoFiniteDiff()) ≈ Γ rtol = 1.0e-6
     @test fisher(ℓ, θ)[[2, 1], [2, 1]] ≈ Γ
     loss(x) = ℓ((; b = x[1], a = x[2], scale = θ.scale))
@@ -54,9 +50,8 @@ using TestItems
 end
 
 @testitem "Joint sample drives waveform, network projection and Fisher derivatives" begin
-    using FrequencyDomainWaveforms, GWDetectors, GWMatchedFiltering, GWSeries
+    using FrequencyDomainWaveforms, GWDetectors, GWMatchedFiltering
     using LinearAlgebra
-    import DimensionalData as DD
 
     struct NetworkModel{G, N, F, S, R}
         generator::G
@@ -71,6 +66,7 @@ end
             pol,
             θ,
             m.network;
+            frequencies = m.frequencies,
             start_time = m.start_time,
             reference_time = m.reference_time,
         )
@@ -97,8 +93,7 @@ end
             IMRPhenomXP(; fmin = 20.0),
         )
         strain = NetworkModel(g, network, f, start_t, 0.0)(θ)
-        @test strain isa FrequencySeries
-        @test channels(strain) == (:H1, :L1)
+        @test size(strain) == (length(f), 2)
         @test all(isfinite, strain) && !iszero(strain)
         for params in (source, CBCParameters(source), waveform_parameters(g, θ))
             pol = parent(hphc(f, params, g))
@@ -112,96 +107,22 @@ end
     g = IMRPhenomD(; fmin = 20.0)
     model = NetworkModel(g, network, f, start_t, 0.0)
     # Different PSDs, so that exchanging the detectors changes the result.
-    metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 4.0e-46), f)
+    metric = NoiseMetric((_ -> 1.0e-46, _ -> 4.0e-46), f)
     Γ = fisher(model, θ, metric)
-    @test DD.val(DD.dims(Γ, :row)) == collect(keys(θ))
     @test all(isfinite, Γ)
     @test all(>(0), diag(parent(Γ)))
     h = model(θ)
-    entry(name) = Γ[row = DD.At(name), column = DD.At(name)]
+    entry(name) = (i = findfirst(==(name), keys(θ)); Γ[i, i])
     @test entry(:luminosity_distance) ≈
         optimal_snr²(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
     @test entry(:geocent_time) ≈
         optimal_snr²(2π .* collect(f) .* parent(h), metric) rtol = 1.0e-5
-    single(name) = fisher(
-        NetworkModel(g, NamedTuple{(name,)}(network), f, start_t, 0.0),
-        θ,
-        metric[(name,)],
-    )
-    @test parent(Γ) ≈ parent(single(:H1)) + parent(single(:L1))
-    reversed = NetworkModel(g, (; detectors.L1, detectors.H1), f, start_t, 0.0)
-    @test_throws "do not match NoiseMetric channels" fisher(reversed, θ, metric)
+    single(i) = fisher(NetworkModel(g, (network[i],), f, start_t, 0.0), θ, metric[[i]])
+    @test Γ ≈ single(1) + single(2)
 end
 
-@testitem "FrequencySeries validation and display" begin
-    using GWSeries, GWMatchedFiltering
-
-    f = 1.0:1.0:4.0
-    series = FrequencySeries(
-        ones(ComplexF64, 4, 2);
-        frequencies = f,
-        start_time = 0.0,
-        channels = (:H1, :L1),
-    )
-    metric = NoiseMetric((; H1 = ones(4), L1 = ones(4)), 1.0)
-    ℓ = GaussianLikelihood(identity, series, metric)
-    @test ℓ.data === series
-    @test ℓ(series) ≈ log_likelihood_ratio(series, series, metric)
-    @test GWInference.residual(ℓ, series) isa FrequencySeries
-    @test all(iszero, GWInference.residual(ℓ, series))
-
-    # Spacing and channel mismatches are caught at construction.
-    @test_throws ArgumentError GaussianLikelihood(
-        identity,
-        series,
-        NoiseMetric((; H1 = ones(4), L1 = ones(4)), 0.5),
-    )
-    @test_throws ArgumentError GaussianLikelihood(
-        identity,
-        series[Var = At([:L1, :H1])],
-        metric,
-    )
-    # Epoch mismatch between model output and data is caught on evaluation.
-    shifted = FrequencySeries(
-        ones(ComplexF64, 4, 2);
-        grid_metadata(series)...,
-        start_time = 1.0,
-    )
-    @test_throws ArgumentError ℓ(shifted)
-    # Plain-array model with FrequencySeries data works seamlessly.
-    plain_ℓ = GaussianLikelihood(_ -> ones(ComplexF64, 4, 2), series, metric)
-    @test plain_ℓ((;)) ≈
-        log_likelihood_ratio(ones(ComplexF64, 4, 2), parent(series), metric)
-
-    # The origin, reference time and sub-microsecond epoch offsets are compared as well.
-    relabelled(; kwargs...) = FrequencySeries(
-        ones(ComplexF64, 4, 2);
-        grid_metadata(series)...,
-        kwargs...,
-    )
-    @test_throws "origins differ" ℓ(relabelled(; fmin = 2.0))
-    @test_throws "reference times differ" ℓ(relabelled(; reference_time = 1.0))
-    gps = relabelled(; reference_time = 1126259460.0)
-    gps_ℓ = GaussianLikelihood(identity, gps, metric)
-    @test_throws "epochs differ" gps_ℓ(relabelled(;
-        reference_time = 1126259460.0,
-        start_time = 1.0e-7,
-    ))
-
-    # A labelled model is checked against the metric when the data are a plain array.
-    values = ComplexF64[1 10; 1 10; 1 10; 1 10]
-    named = NoiseMetric((; H1 = ones(4), L1 = fill(4.0, 4)), 1.0)
-    signal = FrequencySeries(values, f, (:H1, :L1))
-    raw_ℓ = GaussianLikelihood(identity, values, named)
-    @test raw_ℓ(signal) == log_likelihood_ratio(values, values, named)
-    @test GWInference.residual(raw_ℓ, signal) == zero(values)
-    mislabelled = signal[Var = At([:L1, :H1])]
-    wide = FrequencySeries(values, 1.0:0.5:2.5, (:H1, :L1))
-    for g in (raw_ℓ, Base.Fix1(GWInference.residual, raw_ℓ))
-        @test_throws "do not match NoiseMetric channels" g(mislabelled)
-        @test_throws "frequency spacings differ" g(wide)
-    end
-
+@testitem "display" begin
+    using GWMatchedFiltering
     shown = sprint(
         show,
         MIME("text/plain"),

@@ -133,7 +133,7 @@ end
 @testsnippet Setup_fourier begin
     using AbstractWaveformsTests
     # fatou-ignore unused-import: registers the FFT backend used by the contract tests
-    using FFTW: FFTW
+    using FFTW: FFTW, rfft
 
     const FOURIER_PARAMS = (
         mass_1 = 36.0,
@@ -177,10 +177,8 @@ end
     # FD → TD → FD: the forward transform of the peak-relative samples, referenced back to
     # merger at t = 0, reproduces the native spectrum. DC and Nyquist lie outside the support.
     ht = hphc(t, FOURIER_PARAMS, w)
-    @test times(ht) == t
     @test eltype(parent(ht)) === Float64
-    spectrum = rfft(ht)
-    @test frequencies(spectrum) == f
+    spectrum = step(t) .* rfft(ht, 1)
     recovered = parent(spectrum) .* cis.(-2π .* f .* first(t))
     @test iszero(native[1, :]) && iszero(native[end, :])
     @test maximum(abs, recovered .- native) <= 1.0e-12 * maximum(abs, native)
@@ -191,6 +189,7 @@ end
 end
 
 @testsnippet Setup_grid_types begin
+    import AbstractWaveforms
     f32 = 0.0f0:0.25f0:512.0f0
     f64 = 0.0:0.25:512.0
     fint = 0:1:512
@@ -243,24 +242,20 @@ end
                 h32 = hphc(f32, p32, g)
                 h64 = hphc(f64, p64, g)
                 @test eltype(h32) === ComplexF32
-                @test eltype(frequencies(h32)) === Float32
                 @test parent(h32) ≈ parent(h64) rtol = 1.0e-6
 
                 h32_cbc = hphc(f32, cbc32, g)
                 @test eltype(h32_cbc) === ComplexF32
-                @test eltype(frequencies(h32_cbc)) === Float32
 
                 # Mixed Float32 grid + Float64 parameters promotes output element type while keeping grid eltype.
                 hmix = hphc(f32, p64, g)
                 @test eltype(hmix) === ComplexF64
-                @test eltype(frequencies(hmix)) === Float32
                 @test parent(hmix) == parent(h64)
 
                 # Integer frequency grid with Float32 and Float64 parameters.
                 hi32 = hphc(fint, p32, g)
                 hi64 = hphc(fint_64, p64, g)
                 @test eltype(hi32) === ComplexF32
-                @test eltype(frequencies(hi32)) === Int
                 @test parent(hi32) ≈ parent(hi64) rtol = 1.0e-6
                 @test eltype(hphc(fint, p64, g)) === ComplexF64
 
@@ -335,10 +330,11 @@ end
         @test parent(h32) ≈ parent(h64) rtol = 1.0e-5
     end
 
-    # Non-dyadic Float64 range keeps its exact object identity and bin arithmetic.
+    # A non-dyadic Float64 range reaches the kernel unchanged.
     f_nondyadic = range(0.0, 100.0; length = 1001)
-    h_nd = hphc(f_nondyadic, bbh64, IMRPhenomD())
-    @test frequencies(h_nd) === f_nondyadic
+    g = IMRPhenomD()
+    @test hphc(f_nondyadic, bbh64, g) ==
+        AbstractWaveforms.polarizations(f_nondyadic, bbh64, g)
 end
 
 @testitem "Precessing Float32, Int, and exact Float64 grids" setup = [

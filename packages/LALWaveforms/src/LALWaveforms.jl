@@ -50,7 +50,6 @@ import AbstractWaveforms:
     supports_tides,
     waveform_parameters
 using Libdl
-using GWSeries: TimeSeries
 using Preferences
 
 export domain, TimeDomain, FrequencyDomain

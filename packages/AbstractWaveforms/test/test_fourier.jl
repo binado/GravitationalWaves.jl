@@ -56,12 +56,7 @@ using TestItems
     function AbstractWaveforms.hphc(params::NamedTuple, g::PulseTD; dt)
         g.calls[] += 1
         t = range(SPAN_START; step = dt, length = round(Int, SPAN / dt))
-        return TimeSeries(
-            analytic_td(t, params);
-            start_time = first(t),
-            sampling_interval = dt,
-            channels = (:plus, :cross),
-        )
+        return (; t, h = analytic_td(t, params))
     end
 
     # Frequency-domain only, with the closed-form spectrum; counts every backend evaluation.
@@ -86,19 +81,19 @@ using TestItems
     end
 
     # Replays a stored time series as its model span, to close the FD → TD → FD round trip.
-    struct Tabulated{S <: TimeSeries} <: AbstractWaveformGenerator{TimeDomain}
-        series::S
+    struct Tabulated{T <: AbstractRange} <: AbstractWaveformGenerator{TimeDomain}
+        t::T
+        h::Matrix{Float64}
     end
     AbstractWaveforms.waveform_parameters(::Tabulated, params::NamedTuple) = params
     AbstractWaveforms.fmin(::Tabulated) = 0.0
     AbstractWaveforms.fmax(::Tabulated) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
-        dt ≈ samplingperiod(g.series) ||
-            throw(ArgumentError("tabulated at a different sampling interval"))
-        return g.series
+        dt ≈ step(g.t) || throw(ArgumentError("tabulated at a different sampling interval"))
+        return (; g.t, g.h)
     end
 
-    # Storage that no FFT backend implements, to reach GWSeries' missing-backend error.
+    # Storage that no FFT backend implements, to reach the missing-backend error.
     struct OpaqueMatrix <: AbstractMatrix{Float64}
         data::Matrix{Float64}
     end
@@ -115,12 +110,7 @@ using TestItems
     AbstractWaveforms.fmax(::OpaqueTD) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
         data = OpaqueMatrix(zeros(8, 2))
-        return TimeSeries(
-            data;
-            start_time = -4dt,
-            sampling_interval = dt,
-            channels = (:plus, :cross),
-        )
+        return (; t = range(-4dt; step = dt, length = 8), h = data)
     end
 
     const P = (; a = 2.0, τ = 0.03)
@@ -139,12 +129,8 @@ end
         f = band_frequencies(n)
         H = hphc(f, P, w; ntimes = n)
         @test first(f) > 0
-        @test H isa FrequencySeries
+        @test H isa Matrix{ComplexF64}
         @test size(H) == (length(f), 2)
-        @test frequencies(H) == f
-        @test channels(H) == (:plus, :cross)
-        @test ntimes(H) == n
-        @test start_time(H) == 0.0 && reference_time(H) == 0.0
         @test isapprox(parent(H), analytic_fd(f, P); atol = 1.0e-10)
 
         full = range(0.0; step = fs / n, length = n ÷ 2 + 1)
@@ -154,8 +140,8 @@ end
             atol = 1.0e-10,
         )
         # Never inferred from the band, even one ending at Nyquist.
-        @test_throws "FFT length" hphc(full, P, w)
-        @test_throws "FFT length" hphc!(zeros(ComplexF64, length(f), 2), f, P, w)
+        @test_throws UndefKeywordError hphc(full, P, w)
+        @test_throws UndefKeywordError hphc!(zeros(ComplexF64, length(f), 2), f, P, w)
     end
 end
 
@@ -184,15 +170,17 @@ end
         dt = inv(n * step(f))
         H = parent(hphc(f, P, w; ntimes = n))
         # Compose a Planck window, zero padding, physical rfft and rephasing.
-        ht = hphc(P, g; dt)
-        tapered = taper(
-            PlanckWindow(ht; start_width = widths[1], end_width = widths[2]),
-            ht,
+        (; t, h) = hphc(P, g; dt)
+        window = AbstractWaveforms.planck_window(
+            length(t),
+            dt;
+            start_width = widths[1],
+            end_width = widths[2],
         )
-        padded = vcat(parent(tapered), zeros(n - nsamples(ht), 2))
+        padded = vcat(window .* h, zeros(n - length(t), 2))
         offset = round(Int, first(f) / step(f))
         spectrum = rfft(padded, 1)[(offset + 1):(offset + length(f)), :] .* dt
-        expected = spectrum .* cis.(-2π .* f .* start_time(ht))
+        expected = spectrum .* cis.(-2π .* f .* first(t))
         @test isapprox(H, expected; atol = 1.0e-12)
         @test !isapprox(
             H,
@@ -213,12 +201,9 @@ end
         v = FourierTransformed(PulseFD())
         t = range(t0; step = 1 / fs, length = n)
         h = hphc(t, P, v)
-        @test h isa TimeSeries
+        @test h isa Matrix{Float64}
         @test size(h) == (n, 2)
         @test eltype(h) <: Real
-        @test channels(h) == (:plus, :cross)
-        @test times(h) == t
-        @test start_time(h) == t0 && reference_time(h) == 0.0
         @test isapprox(parent(h), analytic_td(t, P); atol = 1.0e-10)
     end
 end
@@ -232,7 +217,7 @@ end
         # N dt contains the signal, so the series transforms back to the input spectrum.
         df = inv(n * dt)
         f = range(10df; step = df, length = 200)
-        back = hphc(f, P, FourierTransformed(Tabulated(ht)); ntimes = n)
+        back = hphc(f, P, FourierTransformed(Tabulated(t, ht)); ntimes = n)
         @test isapprox(parent(back), parent(hphc(f, P, PulseFD())); atol = 1.0e-10)
     end
 end
@@ -251,10 +236,10 @@ end
 
     t = range(SPAN_START; step = 1 / fs, length = 1000)
     f = range(0.0; step = 1.0, length = 500)
-    @test hphc(t, P, td) isa TimeSeries
-    @test hphc(t, P, v) isa TimeSeries
-    @test hphc(f, P, fd) isa FrequencySeries
-    @test hphc(f, P, w; ntimes = 1024) isa FrequencySeries
+    @test hphc(t, P, td) isa Matrix{Float64}
+    @test hphc(t, P, v) isa Matrix{Float64}
+    @test hphc(f, P, fd) isa Matrix{ComplexF64}
+    @test hphc(f, P, w; ntimes = 1024) isa Matrix{ComplexF64}
     @test_throws "explicit output coordinates" hphc(P, w; dt = 1 / fs)
     @test_throws "explicit output coordinates" hphc(P, v; dt = 1 / fs)
 end
@@ -299,8 +284,6 @@ end
     f = range(0.0; step = fs / 512, length = 257)
     @test_throws "more than the 512 time samples" hphc(f, P, w; ntimes = 512)
     @test_throws DimensionMismatch hphc(f, P, w; ntimes = 256)
-    unrecorded = FrequencySeries(zeros(ComplexF64, length(f), 2), f, (:plus, :cross))
-    @test_throws "FFT length" hphc!(unrecorded, P, w)
     off_bin = range(10.5 * fs / 512; step = fs / 512, length = 20)
     @test_throws ArgumentError hphc(off_bin, P, w; ntimes = 512)
     @test_throws "taper widths must fit" hphc(
@@ -339,18 +322,6 @@ end
     @test out == parent(H)
     @test g.calls[] == 2
 
-    fseries = FrequencySeries(
-        fill(complex(NaN, NaN), length(f), 2),
-        f,
-        (:plus, :cross);
-        ntimes = n,
-    )
-    storage = parent(fseries)
-    @test hphc!(fseries, P, w) === fseries
-    @test parent(fseries) === storage
-    @test fseries == H
-    @test g.calls[] == 3
-
     g = PulseFD()
     v = FourierTransformed(g)
     t = range(-0.37; step = 1 / fs, length = 1001)
@@ -360,19 +331,6 @@ end
     @test hphc!(out, t, P, v) === out
     @test out == parent(h)
     @test g.calls[] == 2
-
-    tseries = TimeSeries(
-        fill(NaN, length(t), 2),
-        t,
-        (:plus, :cross);
-        reference_time = 1.0e9,
-    )
-    storage = parent(tseries)
-    @test hphc!(tseries, P, v) === tseries
-    @test parent(tseries) === storage
-    @test parent(tseries) == parent(h)
-    @test start_time(tseries) == -0.37 && reference_time(tseries) == 1.0e9
-    @test g.calls[] == 3
 end
 
 @testitem "hphc! destination checks on transformed paths" setup = [
@@ -385,45 +343,13 @@ end
     g = PulseTD()
     w = FourierTransformed(g)
     @test_throws DimensionMismatch hphc!(zeros(ComplexF64, m, 1), f, P, w)
-    bad_channels = FrequencySeries(zeros(ComplexF64, m, 2), f, (:cross, :plus); ntimes = n)
-    @test_throws "(:plus, :cross)" hphc!(bad_channels, P, w)
-    started = FrequencySeries(
-        zeros(ComplexF64, m, 2),
-        f,
-        (:plus, :cross);
-        start_time = 2.0,
-        ntimes = n,
-    )
-    @test_throws "start_time = 0" hphc!(started, P, w)
     @test g.calls[] == 0
 
     fd = PulseFD()
     v = FourierTransformed(fd)
     t = range(-0.37; step = 1 / fs, length = 64)
     @test_throws DimensionMismatch hphc!(zeros(64, 3), t, P, v)
-    td = TimeSeries(zeros(64, 2), t, (:h1, :l1))
-    @test_throws "(:plus, :cross)" hphc!(td, P, v)
     @test fd.calls[] == 0
-end
-
-@testitem "transforms use a typed grid's metadata" setup = [Common, FourierMocks] begin
-    w = FourierTransformed(PulseTD())
-    n = 4095
-    f = band_frequencies(n)
-    grid = SpectralGrid(f; ntimes = n)
-    H = hphc(f, P, w; ntimes = n)
-    @test hphc(grid, P, w) == H
-    out = zeros(ComplexF64, length(f), 2)
-    @test hphc!(out, grid, P, w) == parent(H)
-
-    v = FourierTransformed(PulseFD())
-    t = range(-0.5; step = 1 / 1024, length = 1024)
-    h = hphc(TimeGrid(t; reference = 1.0e9), P, v)
-    @test reference_time(h) == 1.0e9
-    @test parent(h) == parent(hphc(t, P, v))
-
-    @test_throws ArgumentError hphc(TimeGrid(t), P, w)
-    @test_throws ArgumentError hphc(grid, P, v)
 end
 
 @testitem "a wrapper checks the inner generator's coordinates at evaluation" setup = [
@@ -442,4 +368,25 @@ end
         @test_throws ArgumentError hphc(f, P, w; ntimes = 1024)
     end
     @test g.calls[] == 0
+end
+
+@testitem "planck_window" setup = [Common] begin
+    using AbstractWaveforms: planck_window
+    w = planck_window(17, 1 / 8; start_width = 0.5, end_width = 0.75)
+    @test w isa Vector{Float64} && length(w) == 17
+    @test iszero(w[1]) && iszero(w[end]) && all(isone, w[5:11])
+    @test w[3] ≈ 0.5 && w[14] ≈ 0.5
+    @test issorted(w[1:5]) && issorted(w[11:17]; rev = true)
+    @test all(isone, planck_window(5, 0.1; start_width = 0, end_width = 0))
+    @test planck_window(9, 0.125f0; start_width = 0.25f0, end_width = 0.0f0) isa
+        Vector{Float32}
+    @test_throws "must fit" planck_window(17, 1 / 8; start_width = 1.5, end_width = 0.75)
+    for bad in (-0.1, Inf, NaN)
+        @test_throws "finite and nonnegative" planck_window(
+            9,
+            0.1;
+            start_width = bad,
+            end_width = 0,
+        )
+    end
 end

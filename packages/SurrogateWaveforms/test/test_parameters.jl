@@ -133,8 +133,6 @@ end
     t = range(-0.1; step = DT, length = 16)
     f = 0.0:0.5:256.0
     w = FourierTransformed(GENERATOR)
-    series = hphc(t, ALIGNED, GENERATOR)
-    spectrum = hphc(f, ALIGNED, w; ntimes = 4096)
     entries = (
         p -> waveform_parameters(GENERATOR, p),
         p -> waveform_parameters(w, p),
@@ -147,10 +145,8 @@ end
         p -> hphc(p, GENERATOR; dt = DT),
         p -> hphc(t, p, GENERATOR),
         p -> hphc!(zeros(length(t), 2), t, p, GENERATOR),
-        p -> hphc!(similar(series), p, GENERATOR),
         p -> hphc(f, p, w; ntimes = 4096),
         p -> hphc!(zeros(ComplexF64, length(f), 2), f, p, w; ntimes = 4096),
-        p -> hphc!(similar(spectrum), p, w),
     )
     legacy = (;
         spin_1 = (0.0, 0.0, 0.4),

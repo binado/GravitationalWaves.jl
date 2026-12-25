@@ -3,8 +3,7 @@ using TestItems
 @testsnippet Setup_acceptance_reference begin
     using Test
     using FFTW
-    using GWSeries
-    using AbstractWaveforms: waveform_parameters
+    using AbstractWaveforms: planck_window, waveform_parameters
     import SurrogateWaveforms
     import SurrogatePyCallWaveforms
     using AbstractWaveformsTests
@@ -23,9 +22,9 @@ using TestItems
     )
     # Peak-relative times: the inspiral's last 0.1 s, merger and a short ringdown.
     const TIMES = range(-0.1, 0.01; step = 1 / 2048)
-    const WINDOW = PlanckWindow(;
-        nsamples = length(TIMES),
-        sampling_interval = step(TIMES),
+    const WINDOW = planck_window(
+        length(TIMES),
+        step(TIMES);
         start_width = 0.02,
         end_width = 0.005,
     )
@@ -124,7 +123,7 @@ end
                     AbstractWaveformsTests.surrogate_parameters(case),
                     F_REF,
                 )),
-                prepare = h -> taper(WINDOW, h),
+                prepare = h -> WINDOW .* h,
                 max_mismatch = 1.0e-14,
                 rtol = 1.0e-9,
             )

@@ -11,7 +11,7 @@ using AbstractWaveforms:
     frequency_bounds,
     polarizations,
     polarizations!
-using GWSeries
+using AbstractFFTs: rfft
 using GWNoise: InterpolatedPSD, whitening_factor
 using GWMatchedFiltering
 using GWMatchedFiltering: NoiseMetric, dot, optimal_snr²

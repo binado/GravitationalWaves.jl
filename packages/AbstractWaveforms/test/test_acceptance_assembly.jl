@@ -2,7 +2,6 @@
 using TestItems
 
 @testsnippet Setup_acceptance_assembly begin
-    using GWSeries
     using Test
     import AbstractWaveforms
     using AbstractWaveforms:

@@ -79,7 +79,7 @@ end
     Setup_ad,
 ] begin
     x = collect(values(AD_PARAMS))
-    band = SpectralGrid(20.0:0.25:256.0; ntimes = 4096)
+    band = 20.0:0.25:256.0
     backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
     for taper in (nothing, (0.2, 0.0))
         w = FourierTransformed(PHENOM_T; taper)
@@ -91,6 +91,7 @@ end
             backends,
             rtol = 1.0e-6,
             fd_rtol = 1.0e-4,
+            ntimes = 4096,
         )
     end
 end

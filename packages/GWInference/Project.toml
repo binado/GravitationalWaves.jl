@@ -4,10 +4,8 @@ version = "0.3.0"
 
 [deps]
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
-DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
-GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [sources]
@@ -15,21 +13,18 @@ AbstractWaveforms = {path = "../AbstractWaveforms"}
 FrequencyDomainWaveforms = {path = "../FrequencyDomainWaveforms"}
 GWDetectors = {path = "../GWDetectors"}
 GWMatchedFiltering = {path = "../GWMatchedFiltering"}
-GWSeries = {path = "../GWSeries"}
 TimeDomainWaveforms = {path = "../TimeDomainWaveforms"}
 
 [compat]
 AbstractWaveforms = "0.7"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
-DimensionalData = "0.30"
 FFTW = "1"
 FiniteDiff = "2"
 ForwardDiff = "1"
 FrequencyDomainWaveforms = "0.8"
 GWDetectors = "0.4"
 GWMatchedFiltering = "0.4"
-GWSeries = "0.4"
 LinearAlgebra = "1"
 Mooncake = "0.5"
 Random = "1"

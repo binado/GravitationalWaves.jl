@@ -90,14 +90,12 @@ end
                 params = bilby_parameters(cartesian, ref["mks_f_ref"])
                 gen = SurrogateWaveforms.PrecessingGenerator(sur; fref = ref["mks_f_ref"])
                 out = AbstractWaveforms.hphc(params, gen; dt = ref["mks_dt"])
-                grid = times(out)[2:(end - 1)]
+                grid = out.t[2:(end - 1)]
                 explicit = AbstractWaveforms.hphc(grid, params, gen)
                 sampled = AbstractWaveforms.hphc(collect(grid), params, gen)
-                @test explicit isa TimeSeries
-                @test explicit ≈ parent(out)[2:(end - 1), :]
+                @test explicit isa Matrix{Float64}
+                @test explicit ≈ out.h[2:(end - 1), :]
                 @test sampled ≈ explicit
-                @test times(sampled) == grid
-                @test channels(sampled) == (:plus, :cross)
                 irregular = collect(grid)[[1, 3, 8, 9]]
                 @test AbstractWaveforms.polarizations(irregular, params, gen) ≈
                     explicit[[1, 3, 8, 9], :]
@@ -132,9 +130,6 @@ end
                     fill!(dest, NaN)
                     @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
                     @test dest == parent(sampled)
-                    target = TimeSeries(fill(NaN, length(grid), 2), grid, (:plus, :cross))
-                    @test AbstractWaveforms.hphc!(target, params, gen) === target
-                    @test parent(target) == explicit
                     @test_throws DimensionMismatch AbstractWaveforms.hphc!(
                         zeros(length(grid), 1),
                         grid,
@@ -156,7 +151,7 @@ end
                 @test all(
                     isapprox.(
                         modes_si.t,
-                        times(out);
+                        out.t;
                         rtol = 0,
                         atol = 8eps(maximum(abs, modes_si.t)),
                     ),
@@ -179,14 +174,14 @@ end
                 @test fmin(gen) == gen.fmin
                 @test fmax(gen) === nothing
 
-                h = out[Var = At(:plus)] .- im .* out[Var = At(:cross)]
+                h = out.h[:, 1] .- im .* out.h[:, 2]
                 expected = ref["mks_h"]
                 @test length(h) == length(expected)
-                keep = collect(times(out)) .<=
+                keep = collect(out.t) .<=
                     sur.coorbital.t[end - 1] *
                         SurrogateWaveforms.MSUN_IN_SECONDS *
                         ref["mks_M"]
-                @test maximum(abs, collect(times(out)) - ref["mks_t"]) < 1.0e-12
+                @test maximum(abs, collect(out.t) - ref["mks_t"]) < 1.0e-12
                 @test maximum(abs, h[keep] - expected[keep]) <
                     1.0e-11 * maximum(abs, expected)
             end
@@ -289,10 +284,7 @@ end
                         gen,
                     )
                     return 1.0e21 *
-                        sum(
-                            out[Var = At(:plus)] .* range(1, 2; length = 40) .+
-                                2 .* out[Var = At(:cross)],
-                        )
+                        sum(out[:, 1] .* range(1, 2; length = 40) .+ 2 .* out[:, 2])
                 end
                 p0 = [60.0, 0.45, 0.5, 0.9, 0.7, 0.6, 0.7, 0.3]
                 g = ForwardDiff.gradient(objective, p0)

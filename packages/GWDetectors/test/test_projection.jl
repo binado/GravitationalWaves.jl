@@ -3,7 +3,6 @@ using TestItems
 @testsnippet Setup_projection begin
     using StaticArrays
 
-    include("prototypes.jl")
     # A tiny shifted-axis vector verifies that equal lengths do not suffice.
     struct ShiftedVector{T} <: AbstractVector{T}
         data::Vector{T}
@@ -179,12 +178,4 @@ end
     @test time_delay(extra_sky, d) == time_delay(sky, d)
     @test project(p_alloc, extra_sky, d; frequencies = f_alloc, start_time) ==
         project(p_alloc, sky, d; frequencies = f_alloc, start_time)
-    domain = frequency_prototype(;
-        frequencies = 0:20:20,
-        start_time = start_time,
-        channels = (:H1,),
-    )
-    @test_throws DimensionMismatch check_data(domain, ones(1))
-    @test_throws ArgumentError check_data(domain, ShiftedVector(ones(2)))
-    @test_throws ArgumentError check_data(domain, 1)
 end

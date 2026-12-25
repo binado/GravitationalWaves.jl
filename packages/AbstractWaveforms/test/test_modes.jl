@@ -115,27 +115,23 @@ end
         )
         for k in 1:n
     ]
-    @test collect(times(out)) == t
+    @test collect(out.t) == t
     evaluated = AbstractWaveforms.polarizations(t, p, g)
     @test evaluated isa Matrix
-    @test evaluated == parent(out)
+    @test evaluated == out.h
     sampled = hphc(t, p, g)
     @test parent(sampled) == evaluated
-    @test channels(sampled) == (:plus, :cross)
-    @test times(sampled) == t
     buffer = fill(NaN, n, 2)
     @test hphc!(buffer, t, p, g) === buffer
     @test buffer == evaluated
     g.calls[] = 0
-    single = TimeSeries(zeros(n); sampling_interval = 1.0, channel = :unused)
-    @test_throws "pass times(series)" AbstractWaveforms.polarizations(single, p, g)
     @test_throws MethodError hphc(t, p, g; times = reverse(t))
     @test_throws MethodError hphc(p, g; dt = 1.0, times = t)
     @test_throws MethodError hphc!(buffer, t, p, g; times = t[1:3])
     @test buffer == evaluated
     @test g.calls[] == 0
-    @test out[:, 1] ≈ real.(direct)
-    @test out[:, 2] ≈ -imag.(direct)
+    @test out.h[:, 1] ≈ real.(direct)
+    @test out.h[:, 2] ≈ -imag.(direct)
     order = (3, 1, 4, 2)
     @test mode_sum(
         modes[:, collect(order)],
@@ -154,8 +150,6 @@ end
     @test gfd.calls[] == 1
     polarizations = hphc(f, p, gfd)
     @test parent(polarizations) == outfd
-    @test channels(polarizations) == (:plus, :cross)
-    @test frequencies(polarizations) == f
     buffer = fill(complex(NaN, NaN), length(f), 2)
     @test hphc!(buffer, f, p, gfd) === buffer
     @test buffer == outfd
@@ -173,8 +167,8 @@ end
     @test outfd[:, 2] ≈ reordered_out[:, 2]
     @test isreal(outfd[:, 1][1]) && isreal(outfd[:, 2][1])
     @test positive[1, :] == negative[1, :]
-    @test outfd[:, 1] ≈ dft(out[:, 1], f) atol = 1.0e-13
-    @test outfd[:, 2] ≈ dft(out[:, 2], f) atol = 1.0e-13
+    @test outfd[:, 1] ≈ dft(out.h[:, 1], f) atol = 1.0e-13
+    @test outfd[:, 2] ≈ dft(out.h[:, 2], f) atol = 1.0e-13
 
     @testset "quadrupole reconstruction and masking" begin
         f = 0:0.5:100
@@ -220,6 +214,5 @@ end
         @test eltype(h32) === ComplexF32
         s32 = hphc(f32, (; theta_jn = 0.4f0, azimuth = 0.2f0), g32)
         @test eltype(s32) === ComplexF32
-        @test eltype(frequencies(s32)) === Float32
     end
 end

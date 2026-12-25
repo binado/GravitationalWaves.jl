@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_acceptance_snr begin
-    using GWSeries
     using Test
     using FrequencyDomainWaveforms
 

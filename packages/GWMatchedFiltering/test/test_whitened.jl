@@ -121,8 +121,6 @@ end
     # Sampled PSDs take a spacing, not a range.
     @test_throws "step(f)" NoiseMetric(S, f)
     @test_throws "step(f)" NoiseMetric((S, S2), f)
-    @test_throws "step(f)" NoiseMetric(S, f; channels = :H1)
-    @test_throws "step(f)" NoiseMetric((; H1 = S, L1 = S2), f)
 
     # Channel slices keep `df` and split the inner product.
     x = hcat(h, (1 - 2im) .* h)
@@ -164,150 +162,6 @@ end
     bad3[:, :, 2] = ComplexF64[1 1im; 1im 1]
     @test_throws ArgumentError NoiseMetric(bad3, df)
     @test_throws DimensionMismatch NoiseMetric(zeros(2, 3, 4), df)
-
-    # Named channels and symbol slicing.
-    m_named = NoiseMetric((; H1 = x -> 2.0 * x, L1 = x -> 4.0 * x), f)
-    @test m_named.channels == (:H1, :L1)
-    @test m_named[:H1].channels == (:H1,)
-    @test m_named[:H1].W == m_fns[1].W
-    @test m_named[:L1].channels == (:L1,)
-    @test m_named[:L1].W == m_fns[2].W
-    @test m_named[(:H1,)].channels == (:H1,)
-    @test size(m_named[(:H1,)].W) == (length(f), 1)
-    @test m_named[(:L1, :H1)].channels == (:L1, :H1)
-    @test m_named[(:L1, :H1)].W[:, 1] == m_named[:L1].W
-    @test m_named[(:L1, :H1)].W[:, 2] == m_named[:H1].W
-    @test m_named[[:H1]] == m_named[(:H1,)]
-    @test m_named[1].channels == (:H1,)
-    @test m_named[1:1].channels == (:H1,)
-    @test NoiseMetric((; H1 = S, L1 = S2), df).channels == (:H1, :L1)
-    @test NoiseMetric((; H1 = S, L1 = S2), df).W == m_pair.W
-    @test NoiseMetric((S, S2), df; channels = (:H1, :L1)) != m_pair
-    @test NoiseMetric(S3, df; channels = (:E1, :E2)).channels == (:E1, :E2)
-    @test_throws KeyError m_named[:V1]
-    @test_throws ArgumentError m_fns[:H1]
-    @test_throws ArgumentError m_named[()]
-    @test_throws ArgumentError m_named[(:H1, :H1)]
-    @test_throws ArgumentError NoiseMetric((;), df)
-    @test_throws ArgumentError NoiseMetric((;), f)
-    @test_throws DimensionMismatch NoiseMetric(S, df; channels = (:H1, :L1))
-    @test_throws ArgumentError NoiseMetric(hcat(S, S2), df; channels = (:H1, :H1))
-end
-
-@testitem "FrequencySeries boundary dispatch" setup = [Common, Setup_whitened] begin
-    using GWSeries
-
-    f = 1.0:0.5:3.0
-    a_raw = ComplexF64[1 + im 2 - im; 3 4im; -1 2; 0.5 -0.5im; 2 1]
-    b_raw = ComplexF64[2 1; 1 - im 3; 2im -1; 1 2; 0.5 1.5im]
-    a = FrequencySeries(a_raw, f, (:H1, :L1); start_time = 10.0)
-    b = FrequencySeries(b_raw, f, (:H1, :L1); start_time = 10.0)
-    metric = NoiseMetric((; H1 = x -> 2.0 * x, L1 = x -> 4.0 * x), f)
-
-    # Construct NoiseMetric directly from a FrequencySeries PSD.
-    S_series = FrequencySeries(hcat(2.0 .* collect(f), 4.0 .* collect(f)), f, (:H1, :L1))
-    @test NoiseMetric(S_series) == metric
-
-    @test dot(a, metric, b) ≈ dot(a_raw, metric, b_raw)
-    @test metric(a, b) ≈ metric(a_raw, b_raw)
-    @test inner(a, b, metric) ≈ inner(a_raw, b_raw, metric)
-    @test optimal_snr²(a, metric) ≈ optimal_snr²(a_raw, metric)
-    @test optimal_snr(a, metric) ≈ optimal_snr(a_raw, metric)
-    @test matched_filter_snr(a, b, metric) ≈ matched_filter_snr(a_raw, b_raw, metric)
-    @test residual_squared(b, a, metric) ≈ residual_squared(b_raw, a_raw, metric)
-    @test likelihood_statistics(a, b, metric) == likelihood_statistics(a_raw, b_raw, metric)
-    @test log_likelihood_ratio(a, b, metric) ≈ log_likelihood_ratio(a_raw, b_raw, metric)
-    @test check_shape(a, metric) === nothing
-    @test check_template(a, metric) === nothing
-
-    # whiten / whiten! preserve FrequencySeries metadata.
-    wa = whiten(a, metric)
-    @test wa isa FrequencySeries
-    @test channels(wa) == (:H1, :L1)
-    @test parent(wa) ≈ whiten(a_raw, metric)
-    wout = FrequencySeries(similar(a_raw), f, (:H1, :L1); start_time = 10.0)
-    @test whiten!(wout, a, metric) === wout
-    @test parent(wout) ≈ parent(wa)
-
-    # Univariate FrequencySeries pairs with symbol-indexed NoiseMetric.
-    a_h1 = a[Var = At(:H1)]
-    b_h1 = b[Var = At(:H1)]
-    @test optimal_snr(a_h1, metric[:H1]) ≈ optimal_snr(a_raw[:, 1], metric[1])
-    @test dot(a_h1, metric[:H1], b_h1) ≈ dot(a_raw[:, 1], metric[1], b_raw[:, 1])
-    @test_throws ArgumentError optimal_snr(a_h1, metric[:L1])
-
-    # Swapped channels, mismatched epochs, and mismatched frequency spacing throw.
-    swapped = a[Var = At([:L1, :H1])]
-    @test_throws ArgumentError optimal_snr(swapped, metric)
-    @test_throws ArgumentError dot(swapped, metric, b)
-    @test_throws ArgumentError dot(
-        a,
-        metric,
-        FrequencySeries(b_raw, f, (:H1, :L1); start_time = 11.0),
-    )
-    @test_throws ArgumentError optimal_snr(
-        FrequencySeries(a_raw, 1.0:1.0:5.0, (:H1, :L1)),
-        metric,
-    )
-    @test_throws DomainError check_template(zero(a), metric)
-    @test_throws "do not match" check_template(swapped, metric)
-
-    # A series PSD already has a spacing and names, so a second spacing is rejected.
-    @test_throws "NoiseMetric(S)" NoiseMetric(S_series, 5.0)
-    @test_throws "NoiseMetric(S)" NoiseMetric(S_series[Var = At(:H1)], 0.5)
-end
-
-@testitem "FrequencySeries argument checks" setup = [Common, Setup_whitened] begin
-    using GWSeries
-
-    f = 1.0:0.5:3.0
-    a_raw = ComplexF64[1 + im 2 - im; 3 4im; -1 2; 0.5 -0.5im; 2 1]
-    b_raw = ComplexF64[2 1; 1 - im 3; 2im -1; 1 2; 0.5 1.5im]
-    a = FrequencySeries(a_raw, f, (:H1, :L1); start_time = 10.0)
-    b = FrequencySeries(b_raw, f, (:H1, :L1); start_time = 10.0)
-    metric = NoiseMetric((; H1 = x -> 2.0 * x, L1 = x -> 4.0 * x), f)
-    unnamed = NoiseMetric((x -> 2.0 * x, x -> 4.0 * x), f)
-
-    swapped = b[Var = At([:L1, :H1])]
-    wide = FrequencySeries(b_raw, 1.0:1.0:5.0, (:H1, :L1); start_time = 10.0)
-    offset = FrequencySeries(b_raw, 2.0:0.5:4.0, (:H1, :L1); start_time = 10.0)
-    late = FrequencySeries(b_raw, f, (:H1, :L1); start_time = 11.0)
-
-    product(x, y, m) = dot(x, m, y)
-    statistics = (
-        product,
-        inner,
-        matched_filter_snr,
-        residual_squared,
-        likelihood_statistics,
-        log_likelihood_ratio,
-    )
-    for g in statistics
-        expected = g(a_raw, b_raw, metric)
-        # Mixed series and plain arrays give the plain result, in either position.
-        @test g(a, b_raw, metric) == expected
-        @test g(a_raw, b, metric) == expected
-        # Only the second argument is wrong.
-        @test_throws "channel orders differ" g(a, swapped, metric)
-        @test_throws "channel orders differ" g(a, swapped, unnamed)
-        @test_throws "epochs differ" g(a, late, metric)
-        @test_throws "origins differ" g(a, offset, metric)
-        # With a plain partner, the labelled side is still checked against the metric.
-        for bad_call in ((a_raw, swapped), (swapped, a_raw))
-            @test_throws "do not match NoiseMetric channels" g(bad_call..., metric)
-        end
-        for bad_call in ((a_raw, wide), (wide, a_raw))
-            @test_throws "frequency spacings differ" g(bad_call..., metric)
-        end
-        @test_throws DimensionMismatch g(a, b_raw[:, 1], metric)
-    end
-
-    out = similar(a_raw)
-    @test whiten!(out, a, metric) === out
-    @test out == whiten(a_raw, metric)
-    @test_throws "do not match NoiseMetric channels" whiten!(out, swapped, metric)
-    @test_throws "channel orders differ" whiten!(swapped, a, metric)
-    @test_throws "epochs differ" whiten!(late, a, metric)
 end
 
 @testitem "Whitened contraction" setup = [Common, Setup_whitened] begin
@@ -415,4 +269,43 @@ end
     # Whitened Euclidean sums reproduce the inner product.
     @test 4 * 0.5 * sum(conj.(white) .* whiten(d, Wb)) ≈
         dot(d, NoiseMetric(; W = Wb, df = 0.5), d)
+end
+
+@testitem "labelled arrays are compared by broadcasting" setup = [Common] begin
+    import DimensionalData as DD
+    f = 1.0:0.5:3.0
+    label(x, f, names) = DD.DimArray(
+        x,
+        (
+            DD.Dim{:frequency}(f),
+            DD.Dim{:channel}(DD.Categorical(names; order = DD.Unordered())),
+        ),
+    )
+    x = ComplexF64[1 + im 2 - im; 3 4im; -1 2; 0.5 -0.5im; 2 1]
+    y = ComplexF64[2 1; 1 - im 3; 2im -1; 1 2; 0.5 1.5im]
+    S = hcat(2 .* f, 4 .* f)
+    order = [:H1, :L1]
+    plain = NoiseMetric(S, step(f))
+    labelled = NoiseMetric(label(S, f, order), step(f))
+    correlated = NoiseMetric(
+        repeat(ComplexF64[2 0.5im; -0.5im 1], 1, 1, length(f)),
+        step(f),
+    )
+    a, b = label(x, f, order), label(y, f, order)
+    swapped, offset = label(y, f, [:L1, :H1]), label(y, f .+ 1, order)
+    product(u, v, m) = dot(u, m, v)
+    for g in (product, inner, matched_filter_snr, residual_squared, log_likelihood_ratio)
+        for metric in (plain, labelled)
+            # Labels do not change the values, and plain partners are matched by position.
+            @test g(a, b, metric) == g(a, y, metric) == g(x, b, metric) == g(x, y, plain)
+            for bad in (swapped, offset)
+                @test_throws DimensionMismatch g(a, bad, metric)
+            end
+        end
+        @test g(a, b, correlated) == g(x, y, correlated)
+        @test_throws DimensionMismatch g(a, swapped, correlated)
+        # One labelled strain is checked against labelled noise only.
+        @test_throws DimensionMismatch g(swapped, swapped, labelled)
+    end
+    @test_throws DimensionMismatch optimal_snr(swapped, labelled)
 end

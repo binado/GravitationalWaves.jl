@@ -83,10 +83,10 @@ end
                     Base.unsafe_convert(Ptr{LW.REAL8TimeSeries}, hp),
                     Base.unsafe_convert(Ptr{LW.REAL8TimeSeries}, hc),
                 )
-                @test start_time(copied) == -1.75
-                @test samplingperiod(copied) == 0.25
+                @test first(copied.t) == -1.75
+                @test step(copied.t) == 0.25
                 plus[1] = 100
-                @test parent(copied) == [1.0 3.0; 2.0 4.0]
+                @test copied.h == [1.0 3.0; 2.0 4.0]
             end
         end
     end
@@ -110,16 +110,15 @@ end
         @test_throws ArgumentError hphc(0.0:dt:1.0, p, g)
         @test_throws ArgumentError hphc(0.0:dt:1.0, prepared, g)
         h = hphc(p, g; dt)
-        @test h isa TimeSeries{Float64}
-        @test channels(h) == (:plus, :cross)
-        @test samplingperiod(h) == dt
-        @test start_time(h) < 0
-        @test size(h, 2) == 2
-        @test all(isfinite, parent(h))
-        @test any(!iszero, parent(h))
-        saved = copy(parent(h))
+        @test h.h isa Matrix{Float64}
+        @test step(h.t) == dt
+        @test first(h.t) < 0
+        @test size(h.h) == (length(h.t), 2)
+        @test all(isfinite, h.h)
+        @test any(!iszero, h.h)
+        saved = copy(h.h)
         GC.gc()
-        @test parent(h) == saved
+        @test h.h == saved
         for input in (p, CBCParameters(p), prepared)
             @test hphc(input, g; dt) == h
         end
@@ -127,19 +126,15 @@ end
         @test domain(transformed) == FrequencyDomain
         spectrum = hphc(0.0:0.25:4096.0, p, transformed; ntimes = 32768)
         @test size(spectrum) == (16385, 2)
-        @test all(isfinite, parent(spectrum))
-        @test any(!iszero, parent(spectrum))
+        @test all(isfinite, spectrum)
+        @test any(!iszero, spectrum)
         fft_dt = 1 / 8192
         source = hphc(p, g; dt = fft_dt)
-        unshifted = TimeSeries(
-            parent(source);
-            sampling_interval = fft_dt,
-            channels = channels(source),
-        )
-        raw = parent(rfft(pad(unshifted; after = 32768 - size(source, 1))))
+        padded = vcat(source.h, zeros(32768 - length(source.t), 2))
+        raw = fft_dt .* rfft(padded, 1)
         freqs = 0.0:0.25:4096.0
-        phase = [f < fmin(g) ? 0.0im : cis(-2π * f * start_time(source)) for f in freqs]
-        @test parent(spectrum) ≈ raw .* phase
+        phase = [f < fmin(g) ? 0.0im : cis(-2π * f * first(source.t)) for f in freqs]
+        @test spectrum ≈ raw .* phase
     end
     g1 = LALWaveformGenerator{TimeDomain}("TaylorT4"; pn_amplitude_order = 2)
     g2 = LALWaveformGenerator{TimeDomain}("TaylorT4"; lal_dict = Dict("ampO" => 2))
@@ -222,5 +217,5 @@ end
     end
     @test td_destroyed[] == 4
     @test td_dict_destroyed[] == 2
-    @test all(isfinite, parent(hphc(p, first(generators); dt)))
+    @test all(isfinite, hphc(p, first(generators); dt).h)
 end

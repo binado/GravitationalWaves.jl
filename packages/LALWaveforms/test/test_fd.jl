@@ -45,10 +45,7 @@ end
         s = LALWaveformGenerator("IMRPhenomD"; fmin = 30.0, fmax = 500.0)
         h = hphc(f, p, s)
         @test h == AbstractWaveforms.polarizations(f, p, s)
-        band = h[161:801, :]
-        @test parent(hphc(frequencies(band), p, s)) == parent(band)
-        @test h[:, 1] isa FrequencySeries{ComplexF64, 1} &&
-            h[:, 2] isa FrequencySeries{ComplexF64, 1}
+        @test hphc(f[161:801], p, s) == h[161:801, :]
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
         @test all(iszero, h[:, 1][out]) && all(iszero, h[:, 2][out])
@@ -98,9 +95,6 @@ end
         fill!(out, complex(NaN, NaN))
         @test AbstractWaveforms.polarizations!(out, f, q, s) === out
         @test out == expected
-        series = FrequencySeries(fill(complex(NaN, NaN), length(f), 2), f, (:plus, :cross))
-        @test hphc!(series, q, s) === series
-        @test parent(series) == expected
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), f, q, s)
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), f, q, s)
     end
@@ -114,11 +108,9 @@ end
         @test_throws ArgumentError hphc(3:2:1025, p, s)
         h32 = hphc(f32, p, s)
         @test eltype(h32) === ComplexF64
-        @test eltype(frequencies(h32)) === Float32
         @test parent(h32) == parent(hphc(f, p, s))
         hi = hphc(0:1:1024, p, s)
         @test eltype(hi) === ComplexF64
-        @test eltype(frequencies(hi)) === Int
         @test parent(hi) == parent(hphc(0.0:1.0:1024.0, p, s))
     end
 

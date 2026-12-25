@@ -14,7 +14,7 @@ struct SignalModel{G, N, F, T}
     start_time::T
 end
 function (m::SignalModel)(θ)
-    pol = parent(hphc(m.frequencies, θ, m.generator))
+    pol = hphc(m.frequencies, θ, m.generator)
     return project(pol, θ, m.network; m.frequencies, m.start_time)
 end
 
@@ -43,7 +43,7 @@ fisher(ℓ, θ; parameters)
 
 The same sample `θ` supplies the source to the waveform and the sky position and time to `project`, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
 
-Arrays are matched by position: supply the data and PSD columns in the same order as the detectors, on the same frequencies and start time. For a `FourierTransformed` time-domain generator, pass the FFT length in the model: `hphc(f, θ, generator; ntimes)`. See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
+Arrays are matched by position: supply the data and PSD columns in the same order as the detectors, on the same frequencies and start time. A time-domain generator wrapped as `FourierTransformed(g; ntimes)` works in the same model. See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
 

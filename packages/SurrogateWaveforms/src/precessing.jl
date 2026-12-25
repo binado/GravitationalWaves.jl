@@ -372,7 +372,7 @@ of sight. For aligned spins `iota = theta_jn` and the modes do not depend on `th
 For precessing spins they do: bilby's spin angles are relative to the total angular momentum and
 the line of sight, so changing `theta_jn` or `phase` changes the Cartesian spins.
 
-Uniform times and the model span `hphc(params, generator; dt)` give a TimeSeries. The matrix form
+`hphc` takes uniform times, or `dt` for the model span.
 `AbstractWaveforms.polarizations(times, params, generator)` accepts irregular times.
 """
 spherical_modes(t::AbstractVector{<:Real}, params, g::PrecessingGenerator) = physical_modes(

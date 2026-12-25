@@ -3,11 +3,9 @@ using TestItems
 @testitem "downstream module dispatch, inference, and ambiguities" begin
     using Test
     using AbstractWaveforms
-    using GWSeries
 
     module DownstreamFixture
     using AbstractWaveforms
-    using GWSeries
 
     struct DirectFD <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.approximant(::DirectFD) = "DirectFD"
@@ -43,12 +41,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params::NamedTuple, g::CountingTD; dt::Real)
         t = range(-0.5, 0.5; step = dt)
-        return TimeSeries(
-            AbstractWaveforms.polarizations(t, params, g);
-            start_time = first(t),
-            sampling_interval = step(t),
-            channels = (:plus, :cross),
-        )
+        return (; t, h = AbstractWaveforms.polarizations(t, params, g))
     end
 
     mutable struct NativeWriteTD <: AbstractWaveformGenerator{TimeDomain}
@@ -241,13 +234,13 @@ using TestItems
         t = -0.25:0.125:0.25
         @test_throws MethodError AbstractWaveforms.polarizations(t, p, iqtd)
         @test_throws MethodError hphc(t, p, iqtd)
-        @test hphc(t, (; a = 2.0), qtd) isa TimeSeries
+        @test hphc(t, (; a = 2.0), qtd) isa Matrix{Float64}
     end
 
     @testset "wrapper inference, accessors, and errors" begin
-        w_fd = @inferred FourierTransformed(ctd)
+        w_fd = @inferred FourierTransformed(ctd; ntimes = 64)
         w_td = @inferred FourierTransformed(dfd)
-        w_taper = @inferred FourierTransformed(ctd; taper = (0.1, 0.2))
+        w_taper = @inferred FourierTransformed(ctd; ntimes = 64, taper = (0.1, 0.2))
 
         @test w_fd isa
             FourierTransformed{FrequencyDomain, DownstreamFixture.CountingTD, Nothing}
@@ -262,14 +255,15 @@ using TestItems
         @test domain(w_td) === TimeDomain
         @test DownstreamFixture.classify_family(w_fd) === :generic
         @test DownstreamFixture.classify_family(FourierTransformed(qfd)) === :generic
-        @test DownstreamFixture.classify_family(FourierTransformed(mtd)) === :generic
+        @test DownstreamFixture.classify_family(FourierTransformed(mtd; ntimes = 64)) ===
+            :generic
         @test DownstreamFixture.classify_domain(w_fd) === :fd
         @test DownstreamFixture.classify_domain(w_td) === :td
 
         @test_throws ArgumentError FourierTransformed(w_fd)
-        @test_throws ArgumentError FourierTransformed(w_td)
+        @test_throws ArgumentError FourierTransformed(w_td; ntimes = 64)
         @test_throws ArgumentError FourierTransformed(dfd; taper = (0.1, 0.0))
-        @test_throws ArgumentError FourierTransformed(ctd; taper = (-0.1, 0.0))
+        @test_throws ArgumentError FourierTransformed(ctd; ntimes = 64, taper = (-0.1, 0.0))
     end
 
     @testset "irregular times, model spans, grid mismatches, and metadata" begin
@@ -281,21 +275,15 @@ using TestItems
 
         span_ctd = hphc(p, ctd; dt = 1 / 16)
         span_mtd = hphc(p, mtd; dt = 1 / 16)
-        @test span_ctd isa TimeSeries
-        @test span_mtd isa TimeSeries
-        @test channels(span_ctd) == (:plus, :cross)
-        @test samplingperiod(span_mtd) == 1 / 16
+        @test step(span_ctd.t) == step(span_mtd.t) == 1 / 16
+        @test size(span_ctd.h) == (length(span_ctd.t), 2)
+        @test size(span_mtd.h) == (length(span_mtd.t), 2)
 
         f = 0.0:10.0:100.0
-        t = -0.5:0.25:0.5
-        @test_throws ArgumentError hphc(TimeGrid(t), p, dfd)
-        @test_throws ArgumentError hphc(SpectralGrid(f), p, ctd)
 
         hs_fd = hphc(f, p, mfd)
-        @test hs_fd isa FrequencySeries
-        @test channels(hs_fd) == (:plus, :cross)
-        @test frequencies(hs_fd) == f
-        @test epoch(hs_fd) == 0
+        @test hs_fd isa Matrix{<:Complex}
+        @test size(hs_fd) == (length(f), 2)
     end
 
     @testset "both write paths, fallback count, native writes, and transform errors" begin
@@ -305,12 +293,9 @@ using TestItems
 
         for (g, grid) in ((dfd, f), (qfd, f), (mfd, f), (qtd, t), (mtd, t))
             expected = hphc(grid, p, g)
-            mat = similar(parent(expected))
+            mat = similar(expected)
             @test hphc!(mat, grid, p, g) === mat
-            @test mat == parent(expected)
-            ser = similar(expected)
-            @test hphc!(ser, p, g) === ser
-            @test parent(ser) == parent(expected)
+            @test mat == expected
         end
 
         ctd.alloc_calls = 0
@@ -325,13 +310,8 @@ using TestItems
         @test ntd.alloc_calls == 0
         @test ntd.inplace_calls == 1
 
-        w_fd = FourierTransformed(ctd)
-        unrecorded = FrequencySeries(
-            zeros(ComplexF64, 17, 2),
-            0.0:1.0:16.0,
-            (:plus, :cross),
-        )
-        @test_throws ArgumentError hphc!(unrecorded, p, w_fd)
+        @test_throws UndefKeywordError FourierTransformed(ctd)
+        w_fd = FourierTransformed(ctd; ntimes = 64)
         @test_throws ArgumentError hphc(p, w_fd; dt = 0.1)
     end
 end

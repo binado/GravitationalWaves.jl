@@ -14,7 +14,6 @@ using TestItems
         frequency_bounds,
         AlignedSpinQuadrupolarWaveformGenerator
     using AbstractWaveformsTests
-    using GWSeries
 
     # The same binary as a named tuple, in the form a backend accepts besides one.
     struct Source{P <: NamedTuple}

@@ -40,7 +40,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params, g::CountedDirect{TimeDomain}; dt)
         t = range(0.0; step = dt, length = 4)
-        return hphc(t, params, g)
+        return (; t, h = hphc(t, params, g))
     end
 
     function AbstractWaveforms.amplitude_phase(
@@ -115,17 +115,16 @@ end
         @test waveform_parameters(g, p) === p
         expected = hphc(X, p, g)
         calls = Any[
-            q -> parent(hphc(X, q, g)),
+            q -> hphc(X, q, g),
             q -> AbstractWaveforms.polarizations(X, q, g),
-            q -> AbstractWaveforms.polarizations!(similar(parent(expected)), X, q, g),
-            q -> hphc!(similar(parent(expected)), X, q, g),
-            q -> parent(hphc!(similar(expected), q, g)),
+            q -> AbstractWaveforms.polarizations!(similar(expected), X, q, g),
+            q -> hphc!(similar(expected), X, q, g),
         ]
         for call in calls
             g.prepared[] = 0
-            @test call(RAW) == parent(expected)
+            @test call(RAW) == expected
             @test g.prepared[] == 1
-            @test call(p) == parent(expected)
+            @test call(p) == expected
             @test g.prepared[] == 1
         end
         if domain(g) == TimeDomain
@@ -150,18 +149,19 @@ end
             CountedQuadrupole(Ref(0)),
             CountedModes{FrequencyDomain}(Ref(0)),
         )
-        w = FourierTransformed(g)
-        kwargs = domain(w) == FrequencyDomain ? (; ntimes = 16) : (;)
+        w = domain(g) == TimeDomain ?
+            FourierTransformed(g; ntimes = 16) :
+            FourierTransformed(g)
         p = waveform_parameters(w, RAW)
         @test p.generator === g
         @test waveform_parameters(w, p) === p
         g.prepared[] = 0
-        h = hphc(X, RAW, w; kwargs...)
+        h = hphc(X, RAW, w)
         @test g.prepared[] == 1
-        @test hphc(X, p, w; kwargs...) == h
-        @test hphc!(similar(parent(h)), X, p, w; kwargs...) == parent(h)
+        @test hphc(X, p, w) == h
+        @test hphc!(similar(h), X, p, w) == h
         @test g.prepared[] == 1
-        @test hphc!(similar(parent(h)), X, RAW, w; kwargs...) == parent(h)
+        @test hphc!(similar(h), X, RAW, w) == h
         @test g.prepared[] == 2
     end
 end

@@ -32,7 +32,7 @@ end
 function enzyme_outputs(x, g)
     p = enzyme_parameters(x, g)
     a, phi = amplitude_phase(ENZYME_GRID, p, g)
-    return parent(hphc(ENZYME_GRID, p, g)), a, phi
+    return hphc(ENZYME_GRID, p, g), a, phi
 end
 
 # Prepares once, inside the differentiated function, and evaluates twice.

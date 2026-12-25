@@ -6,8 +6,9 @@ holds fixed model configuration and can be reused across parameter draws.
 
 ## Shared interface
 
-Pass a uniform range or vector to `hphc`. The generator determines the units and output
-series type (`FrequencySeries` or `TimeSeries`), always with channels `(:plus, :cross)`.
+Pass a uniform range or vector to `hphc`. The result is a `(length(x), 2)`
+matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator
+and real for a time-domain one. Arrays carry no coordinates, so keep `f` or `t` next to them.
 
 ```@example waveforms
 using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms, FFTW
@@ -22,7 +23,7 @@ params = (
 g = IMRPhenomD(; fmin = 20.0, fref = 50.0)
 f = 0.0:0.25:1024.0
 H = hphc(f, params, g)
-hphc!(H, params, g)
+hphc!(H, f, params, g)
 size(H), domain(g)
 ```
 
@@ -52,7 +53,7 @@ H == hphc(f, p, g)
 
 ```@example waveforms
 coarse = hphc(0.0:1.0:512.0, p, g)   # another grid
-hphc!(H, p, g)                       # an existing series
+hphc!(H, f, p, g)                    # an existing matrix
 waveform_parameters(g, p) === p
 ```
 
@@ -74,14 +75,13 @@ model = IMRPhenomT(; fmin = 20.0, fref = 30.0)
 t = -0.5:1/4096:0.05
 ht = hphc(t, params, model)
 
-w = FourierTransformed(model; taper = (0.2, 0.0))
-Hf = hphc(20.0:0.25:1024.0, params, w; ntimes = 8192)
+w = FourierTransformed(model; ntimes = 8192, taper = (0.2, 0.0))
+Hf = hphc(20.0:0.25:1024.0, params, w)
 size(ht), size(Hf)
 ```
 
-Time-to-frequency transforms require an explicit FFT length `ntimes = N` (or one
-recorded in a `SpectralGrid`) because a band alone does not determine `dt`. The model span
-must fit in `N` samples at `dt = 1 / (N * step(f))`.
+A time-domain model needs the FFT length `ntimes = N`, because a band alone does not determine
+`dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`.
 
 Every generator provides `approximant`, `fref`, `fmin`, and
 `fmax`, plus capability queries `domain`, `supports_tides`, `spin_support`,
@@ -153,7 +153,7 @@ both below `1e-10`.
 Preparation throws `ArgumentError` when the minimum or reference frequency of the generator lies
 above the peak frequency of the binary.
 
-Use `hphc(params, g; dt)` for the model's native span, `spherical_modes(t, params, g)` for
+Use `hphc(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregular times.
 
 ## LALWaveforms
@@ -185,7 +185,7 @@ using SurrogateWaveforms
 sur = NRSur7dq4(; fref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
     phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-h = hphc(θ, sur; dt = 1 / 4096)
+(; t, h) = hphc(θ, sur; dt = 1 / 4096)
 ```
 
 - The first call downloads and caches the model data; `path` selects another file. Every call reads

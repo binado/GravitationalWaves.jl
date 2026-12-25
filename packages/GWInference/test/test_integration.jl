@@ -30,7 +30,7 @@ end
         grid::S
     end
     function (m::FDNetworkSignal)(θ)
-        pol = parent(hphc(m.grid, θ, m.generator))
+        pol = hphc(m.grid, θ, m.generator)
         return project(pol, θ, m.network; frequencies = m.grid, start_time = 1126259460.0)
     end
 
@@ -52,7 +52,7 @@ end
     data = model(θ)
     @test data isa Matrix{ComplexF64}
     @test size(data) == (length(grid), 2)
-    pol = parent(hphc(grid, θ, g))
+    pol = hphc(grid, θ, g)
     for (i, d) in enumerate(values(network))
         @test data[:, i] ≈ project(pol, θ, d; frequencies = grid, start_time = 1126259460.0)
     end
@@ -96,13 +96,13 @@ end
         grid::S
     end
     function (m::TDNetworkSignal)(θ)
-        pol = parent(hphc(m.grid, θ, m.generator; ntimes = 2048))
+        pol = hphc(m.grid, θ, m.generator)
         return project(pol, θ, m.network; frequencies = m.grid, start_time = 1126259460.0)
     end
 
     # A 4 s segment at 512 Hz; the band starts above DC.
     grid = 20.0:0.25:256.0
-    g = FourierTransformed(IMRPhenomT(; fref = 30.0))
+    g = FourierTransformed(IMRPhenomT(; fref = 30.0); ntimes = 2048)
     network = (; detectors.H1, detectors.L1)
     model = TDNetworkSignal(g, network, grid)
     θ = (;
@@ -122,7 +122,7 @@ end
     @test data isa Matrix{ComplexF64}
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
-    pol = parent(hphc(grid, θ, g; ntimes = 2048))
+    pol = hphc(grid, θ, g)
     for (i, d) in enumerate(values(network))
         @test data[:, i] ==
             project(pol, θ, d; frequencies = grid, start_time = 1126259460.0)

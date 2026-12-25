@@ -8,12 +8,11 @@ polarizations through inspiral, merger, and ringdown.
 
 `IMRPhenomTHM` includes the $(2, \pm 2)$, $(2, \pm 1)$, $(3, \pm 3)$, $(4, \pm 4)$, and
 $(5, \pm 5)$ harmonics. Evaluating `hphc(t, params, generator)` returns a
-`GWSeries.TimeSeries` whose `times(H)` coordinate is measured relative to the peak at $t = 0$.
+matrix with the plus and cross polarizations as columns, at times relative to the peak at $t = 0$.
 
 ```@example td_waveforms
 using AbstractWaveforms: approximant
 using CairoMakie
-using GWSeries
 using LaTeXStrings
 using TimeDomainWaveforms
 
@@ -36,24 +35,20 @@ H = hphc(t, params, generator)
 (;
     approximant = approximant(generator),
     n_samples = size(H, 1),
-    peak_strain = maximum(abs, parent(H)),
+    peak_strain = maximum(abs, H),
 )
 ```
 
 ## Plotting inspiral, merger, and ringdown
 
-We plot directly against `times(H)` so the merger peak stays centered at $t = 0$ (whereas
-`GWSeries`'s default `lines(H)` recipe shifts the horizontal axis to start at zero). The
-asymmetry and inclination excite odd-$m$ modes, gently modulating the waveform envelope ahead
+The merger peak is at $t = 0$. The asymmetry and inclination excite odd-$m$ modes, gently modulating the waveform envelope ahead
 of the merger.
 
 ```@example td_waveforms
-ts = times(H)
-hp = parent(H)[:, 1]
-hc = parent(H)[:, 2]
+hp, hc = eachcol(H)
 
-full_mask = -0.5 .<= ts .<= 0.03
-zoom_mask = -0.08 .<= ts .<= 0.025
+full_mask = -0.5 .<= t .<= 0.03
+zoom_mask = -0.08 .<= t .<= 0.025
 
 fig = Figure(size = (920, 380))
 
@@ -63,8 +58,8 @@ ax1 = Axis(
     ylabel = L"h(t)",
     title = "IMRPhenomTHM full signal",
 )
-lines!(ax1, ts[full_mask], hp[full_mask]; label = L"h_+")
-lines!(ax1, ts[full_mask], hc[full_mask]; linestyle = :dash, label = L"h_\times")
+lines!(ax1, t[full_mask], hp[full_mask]; label = L"h_+")
+lines!(ax1, t[full_mask], hc[full_mask]; linestyle = :dash, label = L"h_\times")
 
 ax2 = Axis(
     fig[1, 2];
@@ -73,8 +68,8 @@ ax2 = Axis(
     title = "Merger and ringdown",
 )
 vlines!(ax2, [0.0]; color = :gray, linestyle = :dot)
-lines!(ax2, ts[zoom_mask], hp[zoom_mask]; label = L"h_+")
-lines!(ax2, ts[zoom_mask], hc[zoom_mask]; linestyle = :dash, label = L"h_\times")
+lines!(ax2, t[zoom_mask], hp[zoom_mask]; label = L"h_+")
+lines!(ax2, t[zoom_mask], hc[zoom_mask]; linestyle = :dash, label = L"h_\times")
 
 Legend(fig[2, 1:2], ax1; orientation = :horizontal, framevisible = false)
 fig

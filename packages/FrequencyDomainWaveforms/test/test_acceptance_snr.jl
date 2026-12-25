@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_acceptance_snr begin
-    using GWSeries
     using Test
     using FrequencyDomainWaveforms
 
@@ -25,7 +24,7 @@ end
             @testset "$G / $id" begin
                 x, scales = scaled_coordinates(p)
                 adapter = fd_adapter(p, scales)
-                strain(z) = project_strain(parent(hphc(SNR_GRID, adapter(z), generator)))
+                strain(z) = project_strain(hphc(SNR_GRID, adapter(z), generator))
                 for name in PSD_NAMES
                     @testset "$name" begin
                         W = snr_whitening(f, name)

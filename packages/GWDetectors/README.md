@@ -40,7 +40,7 @@ f = 0.0:0.25:512.0
 θ = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
     ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
-pol = parent(hphc(f, θ, IMRPhenomD()))  # reads the source
+pol = hphc(f, θ, IMRPhenomD())  # reads the source
 strain = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
 network = (; detectors.H1, detectors.L1)
 network_strain = project(pol, θ, network; frequencies = f, start_time = 1126259460.0)

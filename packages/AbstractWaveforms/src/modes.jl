@@ -84,10 +84,6 @@ function polarizations(
     params,
     g::HigherModesWaveformGenerator{TimeDomain},
 )
-    t isa Union{TimeSeries, FrequencySeries} &&
-        throw(ArgumentError(
-            "polarizations expects raw time coordinates; pass times(series)",
-        ))
     p = waveform_parameters(g, params)
     return assemble_td(spherical_modes(t, p, g), p, g)
 end
@@ -102,12 +98,8 @@ function hphc(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
     p = waveform_parameters(g, params)
     r = spherical_modes(p, g; dt)
-    return TimeSeries(
-        assemble_td(r, p, g);
-        start_time = first(r.t),
-        sampling_interval = dt,
-        channels = (:plus, :cross),
-    )
+    t = range(first(r.t); step = dt, length = length(r.t))
+    return (; t, h = assemble_td(r, p, g))
 end
 
 function polarizations(

@@ -77,10 +77,10 @@ end
 """
     mismatch(a, b, W, f; maximize = :time_phase, max_shift = 0.05)
 
-`1 - overlap` of two `(frequency, channel)` polarization arrays (or `FrequencySeries`) on the
+`1 - overlap` of two `(frequency, channel)` polarization arrays on the
 uniform grid `f`, with the noise-weighted inner product of GWMatchedFiltering for the whitening
 factor `W` (see `GWNoise.whitening_factor`; `flat_whitening` gives a unit one). Inactive bins
-(`W == 0`) drop out. For `FrequencySeries` arguments, `W` alone is given and `f` comes from `a`.
+(`W == 0`) drop out.
 
 `maximize` selects what is optimized over a common shift of all channels:
 - `:none`: the real part of the overlap; any time or phase offset counts as mismatch.
@@ -120,11 +120,6 @@ function mismatch(
     end
     return max(zero(overlap), 1 - overlap)
 end
-function mismatch(a::FrequencySeries, b::FrequencySeries, W::AbstractArray; kwargs...)
-    GWSeries.check_same_grid(a, b)
-    return mismatch(parent(a), parent(b), W, frequencies(a); kwargs...)
-end
-
 function maximum_shifted_overlap(a, b, W, grid, scale, max_shift)
     f = collect(float.(grid))
     df = step(grid)

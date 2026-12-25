@@ -13,11 +13,17 @@ function check_pointwise(actual, expected; rtol, exact_support = false)
 end
 
 # FD generators are evaluated on `grid` (frequencies); TD generators on a time grid, then
-# `prepare(::TimeSeries)` (window, padding, ...) and the physical rfft bring them to FD.
+# `prepare(h)` (window, padding, ...) and the physical rfft bring them to FD.
 function evaluate_polarizations(g, params, grid, prepare)
     h = hphc(grid, params, g)
-    spectrum = domain(g) == FrequencyDomain ? h : rfft(prepare(h))
-    return parent(spectrum), frequencies(spectrum)
+    domain(g) == FrequencyDomain && return h, grid
+    return physical_spectrum(prepare(h), step(grid))
+end
+
+# `dt * rfft` of the columns of `h`, with its frequencies.
+function physical_spectrum(h, dt)
+    n = size(h, 1)
+    return dt .* rfft(h, 1), range(0.0; step = inv(n * dt), length = n ÷ 2 + 1)
 end
 
 # Intersection of the two generators' supported bands, clipped to the grid.
@@ -190,32 +196,22 @@ function test_td_reference_case(
     max_shift,
 )
     h_ref = hphc(params, reference; dt)
-    skip_first <= nsamples(h_ref) - 2 ||
+    skip_first <= length(h_ref.t) - 2 ||
         throw(ArgumentError("skip_first must leave at least two reference samples"))
     h_span = hphc(params, target; dt)
-    @test abs(start_time(h_span) - start_time(h_ref)) < dt
-    @test abs(nsamples(h_span) - nsamples(h_ref)) <= 1
-    grid = times(h_ref)[(1 + skip_first):end]
-    expected = parent(h_ref)[(1 + skip_first):end, :]
-    h_actual = hphc(grid, params, target)
-    actual = parent(h_actual)
+    @test abs(first(h_span.t) - first(h_ref.t)) < dt
+    @test abs(length(h_span.t) - length(h_ref.t)) <= 1
+    grid = h_ref.t[(1 + skip_first):end]
+    expected = h_ref.h[(1 + skip_first):end, :]
+    actual = hphc(grid, params, target)
     if rtol !== nothing
         check_pointwise(actual, expected; rtol)
     end
-    h_expected = TimeSeries(
-        expected;
-        start_time = first(grid),
-        sampling_interval = step(grid),
-        channels = channels(h_ref),
-    )
-    actual_fd = rfft(h_actual)
-    expected_fd = rfft(h_expected)
-    f = frequencies(expected_fd)
+    actual_fd, _ = physical_spectrum(actual, step(grid))
+    expected_fd, f = physical_spectrum(expected, step(grid))
     @test size(actual_fd) == size(expected_fd)
-    @test all(isfinite, parent(actual_fd)) && all(isfinite, parent(expected_fd))
-    @test collect(frequencies(actual_fd)) ≈ collect(f)
+    @test all(isfinite, actual_fd) && all(isfinite, expected_fd)
     W = resolve_whitening(whitening, f, size(expected_fd, 2), (target, reference))
-    @test mismatch(parent(actual_fd), parent(expected_fd), W, f; maximize, max_shift) <=
-        max_mismatch
+    @test mismatch(actual_fd, expected_fd, W, f; maximize, max_shift) <= max_mismatch
     return nothing
 end

@@ -139,7 +139,7 @@ function test_waveform_jacobian(
     fd_rtol = 1.0e-5,
 )
     function flat(z)
-        h = parent(hphc(grid, adapter(z), generator))
+        h = hphc(grid, adapter(z), generator)
         return vcat(real.(vec(h)), imag.(vec(h)))
     end
     fixed = FixedObjective(flat)
@@ -162,7 +162,7 @@ struct WaveformObjective{G, R, A, T, S}
     scale::S
 end
 function (objective::WaveformObjective)(x)
-    h = parent(hphc(objective.grid, objective.adapter(x), objective.generator))
+    h = hphc(objective.grid, objective.adapter(x), objective.generator)
     return (sum(abs2, h) + sum(real, h .* objective.template)) / objective.scale
 end
 
@@ -212,7 +212,7 @@ function test_waveform_ad(
         for grid in grids
             shifted = copy(x)
             shifted[end] += 0.2
-            template = conj.(parent(hphc(grid, adapter(shifted), g)))
+            template = conj.(hphc(grid, adapter(shifted), g))
             scale = sum(abs2, template)
             @test isfinite(scale) && scale > 0
             loss = FixedObjective(WaveformObjective(g, grid, adapter, template, scale))

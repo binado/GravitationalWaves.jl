@@ -4,7 +4,7 @@ The shared interface for frequency- and time-domain gravitational-wave waveform 
 
 ## Usage
 
-Pass a uniform range or vector to `hphc`. The generator determines the units and output series type, always with channels `(:plus, :cross)`.
+Pass a uniform range or vector to `hphc`. The result is a `(length(x), 2)` matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator and real for a time-domain one.
 
 ```julia
 using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms
@@ -12,22 +12,22 @@ using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms
 g = IMRPhenomD()
 domain(g) == FrequencyDomain
 f = 0.0:0.25:1024.0                     # Hz
-H = hphc(f, params, g)                  # FrequencySeries, referenced to merger
-hphc!(H, params, g)                     # reuse the series and its coordinates
+H = hphc(f, params, g)                  # complex, merger at t = 0
+hphc!(H, f, params, g)                  # overwrite H
 
 model = IMRPhenomT()
 domain(model) == TimeDomain
 t = -0.5:1/4096:0.05                    # seconds relative to peak
-h = hphc(t, params, model)              # TimeSeries
-span = hphc(params, model; dt = 1/4096) # model's native span
+h = hphc(t, params, model)              # real
+span = hphc(params, model; dt = 1/4096) # (; t, h) over the model's native span
 ```
 
-Use `parent(h)` for the underlying matrix, or pass a one-based `(length(x), 2)` matrix to `hphc!(out, x, params, g)`. Frequency destinations require zero start and reference times. Parameters are checked once per call and the grid on every call. To reuse one draw, prepare it with the generator that will evaluate it:
+Arrays carry no coordinates, so keep `f` or `t` next to them. The parameters and the grid are checked on every call. To reuse one draw, prepare it with the generator that will evaluate it:
 
 ```julia
 p = waveform_parameters(g, params)      # checked, specific to g
 hphc(f, p, g)                           # same result as hphc(f, params, g)
-hphc!(H, p, g)
+hphc!(H, f, p, g)
 ```
 
 A prepared value is rejected by any other generator configuration.
@@ -36,18 +36,20 @@ Every generator provides `approximant`, `fref`, `fmin`, and `fmax`, plus capabil
 
 ## Transforming between domains
 
-`FourierTransformed(g)` reverses `domain(g)` using `GWSeries` and a loaded `AbstractFFTs` backend:
+`FourierTransformed(g)` reverses `domain(g)` using a loaded `AbstractFFTs` backend:
 
 ```julia
 using FFTW
 
-w = FourierTransformed(model; taper = (0.2, 0.0))
-H = hphc(20.0:0.25:512.0, params, w; ntimes = 8192)
+w = FourierTransformed(model; ntimes = 8192, taper = (0.2, 0.0))
+H = hphc(20.0:0.25:512.0, params, w)
 long = range(-3.5; step = 1 / 4096, length = 16384)
 h = hphc(long, params, FourierTransformed(g))
 ```
 
-Time-to-frequency transforms require an explicit FFT length `ntimes = N` (or one recorded in a `SpectralGrid`) because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
+A time-domain model needs the FFT length `ntimes = N`, because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
+
+`AbstractWaveforms.planck_window(n, dt; start_width, end_width)` returns the taper as a vector, to apply to other time-domain data as `window .* x`.
 
 ## Implementing a backend
 

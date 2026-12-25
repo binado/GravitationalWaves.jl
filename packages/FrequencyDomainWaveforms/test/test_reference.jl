@@ -38,8 +38,8 @@ using TestItems
         pointwise = false,
         whitening = nothing,
     )
-        actual = parent(hphc(grid, params, g))
-        expected = parent(hphc(grid, params, twin))
+        actual = hphc(grid, params, g)
+        expected = hphc(grid, params, twin)
         W = AbstractWaveformsTests.resolve_whitening(whitening, grid, 2, (g, twin))
         mm = mismatch(actual, expected, W, grid; maximize = :time_phase)
         if pointwise
@@ -437,8 +437,8 @@ end
             report_reference_measurement(tidal, tidal_twin, "$id lambdas=$lambdas", p, grid)
             if lambdas !== nothing && iszero(lambdas.lambda_1)
                 # LAL's tidal approximant excludes this requested upper bin.
-                @test all(iszero, parent(hphc(grid, p, tidal_twin))[end, :])
-                @test any(!iszero, parent(hphc(grid, p, tidal))[end, :])
+                @test all(iszero, hphc(grid, p, tidal_twin)[end, :])
+                @test any(!iszero, hphc(grid, p, tidal)[end, :])
                 interior = flat_whitening(
                     grid;
                     nchannels = 2,

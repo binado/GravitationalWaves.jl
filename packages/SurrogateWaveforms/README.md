@@ -12,7 +12,7 @@ using AbstractWaveforms, SurrogateWaveforms
 g = NRSur7dq4(; fref = 25.0)   # downloads and caches the model data on first use
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
      phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-h = hphc(θ, g; dt = 1 / 4096)
+(; t, h) = hphc(θ, g; dt = 1 / 4096)
 
 p = waveform_parameters(g, θ)   # checked once, reusable with g on any grid
 h = hphc(range(-0.2; step = 1 / 4096, length = 800), p, g)

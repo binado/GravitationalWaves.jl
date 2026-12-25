@@ -22,7 +22,6 @@ AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
 LALWaveforms = {path = "../LALWaveforms"}
 GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 GWNoise = {path = "../GWNoise"}
-GWSeries = {path = "../GWSeries"}
 AbstractWaveforms = {path = "../AbstractWaveforms"}
 GWSourceParameters = {path = "../GWSourceParameters"}
 
@@ -42,7 +41,6 @@ DifferentiationInterface = "0.7"
 FiniteDifferences = "0.12"
 ForwardDiff = "1"
 GWMatchedFiltering = "0.4"
-GWSeries = "0.4"
 GWSourceParameters = "0.3"
 JET = "0.12, 0.13"
 LALWaveforms = "0.7"
@@ -65,10 +63,9 @@ DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
-GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 LALWaveforms = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["AbstractWaveformsTests", "Aqua", "DifferentiationInterface", "Enzyme", "FFTW", "FiniteDifferences", "ForwardDiff", "GWMatchedFiltering", "GWSeries", "JET", "LALWaveforms", "Test", "TestItems", "TestItemRunner", "ADTypes", "GWNoise", "Mooncake"]
+test = ["AbstractWaveformsTests", "Aqua", "DifferentiationInterface", "Enzyme", "FFTW", "FiniteDifferences", "ForwardDiff", "GWMatchedFiltering", "JET", "LALWaveforms", "Test", "TestItems", "TestItemRunner", "ADTypes", "GWNoise", "Mooncake"]

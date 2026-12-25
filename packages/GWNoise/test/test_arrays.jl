@@ -322,7 +322,13 @@ end
         m_single = NoiseMetric((n1,))
         @test size(m_single.W) == (length(Sv), 1)
         @test m_single.W[:, 1] == Wv
+        m_named = NoiseMetric((; H1 = n1, L1 = n2))
+        @test m_named.channels == (:H1, :L1)
+        @test m_named.W == m_pair.W && m_named.df == df
+        @test NoiseMetric((n1, n2); channels = (:H1, :L1)) == m_named
+        @test NoiseMetric(n1; channels = :H1).channels == (:H1,)
         @test_throws ArgumentError NoiseMetric(())
+        @test_throws ArgumentError NoiseMetric((;))
 
         # A tuple with a correlated member equals the sum of the separate metrics, including
         # where the models have different inactive bins.

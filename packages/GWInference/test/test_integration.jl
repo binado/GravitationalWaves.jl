@@ -28,10 +28,26 @@ end
     import FiniteDiff
     import Mooncake
 
+    struct FDNetworkSignal{G, N, S}
+        generator::G
+        network::N
+        grid::S
+    end
+    function (m::FDNetworkSignal)(θ)
+        pol = hphc(parent(m.grid), θ, m.generator; ntimes = ntimes(m.grid))
+        return project(
+            pol,
+            θ,
+            m.network;
+            start_time = start_time(m.grid),
+            reference_time = reference_time(m.grid),
+        )
+    end
+
     grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
     g = TaylorF2(; fmin = 20.0, fmax = 128.0)
-    network = (detectors.H1, detectors.L1)
-    model = DetectorSignal(g, network, grid)
+    network = (; detectors.H1, detectors.L1)
+    model = FDNetworkSignal(g, network, grid)
     θ = (;
         mass_1 = 36.0,
         mass_2 = 29.0,
@@ -44,28 +60,12 @@ end
         geocent_time = 1126259462.25,
     )
     data = model(θ)
+    @test data isa FrequencySeries
+    @test channels(data) == (:H1, :L1)
     @test size(data) == (length(grid), 2)
-    prototype = FrequencySeries(
-        data;
-        frequencies = parent(grid),
-        channels = (:H1, :L1),
-        start_time = start_time(grid),
-        reference_time = reference_time(grid),
-    )
-    @test DetectorSignal(g, network, prototype)(θ) ≈ data
-    band = prototype[21:101, :]
-    @test DetectorSignal(g, network, band)(θ) ≈ data[21:101, :]
-    @test DetectorSignal(
-        g,
-        (detectors.H1,),
-        parent(grid);
-        start_time = start_time(grid),
-        reference_time = reference_time(grid),
-    )(θ) ≈
-        data[:, 1:1]
     pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
-    for (i, d) in pairs(network)
-        @test data[:, i] ≈
+    for (i, d) in enumerate(values(network))
+        @test parent(data)[:, i] ≈
             project(
                 pol,
                 θ,
@@ -76,7 +76,7 @@ end
             )
     end
     W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
-    metric = NoiseMetric(; W, df = step(grid))
+    metric = NoiseMetric(; W, df = step(grid), channels = (:H1, :L1))
     ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
@@ -109,11 +109,27 @@ end
     import FiniteDiff
     using FFTW: FFTW
 
+    struct TDNetworkSignal{G, N, S}
+        generator::G
+        network::N
+        grid::S
+    end
+    function (m::TDNetworkSignal)(θ)
+        pol = hphc(parent(m.grid), θ, m.generator; ntimes = ntimes(m.grid))
+        return project(
+            pol,
+            θ,
+            m.network;
+            start_time = start_time(m.grid),
+            reference_time = reference_time(m.grid),
+        )
+    end
+
     # A 4 s segment at 512 Hz; the band starts above DC and records the segment length.
     grid = SpectralGrid(20.0:0.25:256.0; reference = 1126259460.0, ntimes = 2048)
-    g = FourierTransformed(IMRPhenomT(fref = 30.0))
-    network = (detectors.H1, detectors.L1)
-    model = DetectorSignal(g, network, grid)
+    g = FourierTransformed(IMRPhenomT(; fref = 30.0))
+    network = (; detectors.H1, detectors.L1)
+    model = TDNetworkSignal(g, network, grid)
     θ = (;
         mass_1 = 36.0,
         mass_2 = 29.0,
@@ -128,11 +144,13 @@ end
         geocent_time = 1126259462.25,
     )
     data = model(θ)
+    @test data isa FrequencySeries
+    @test channels(data) == (:H1, :L1)
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
     pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
-    for (i, d) in pairs(network)
-        @test data[:, i] ==
+    for (i, d) in enumerate(values(network))
+        @test parent(data)[:, i] ==
             project(
                 pol,
                 θ,
@@ -142,16 +160,9 @@ end
                 reference_time = reference_time(grid),
             )
     end
-    prototype = FrequencySeries(data, grid, (:H1, :L1))
-    @test DetectorSignal(g, network, prototype)(θ) == data
-    ranged = (; start_time = 0.0, reference_time = reference_time(grid))
-    @test DetectorSignal(g, network, parent(grid); ranged..., ntimes = ntimes(grid))(θ) ==
-        data
-    @test_throws "FFT length" DetectorSignal(g, network, parent(grid); ranged...)(θ)
-    @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)
 
-    metric = NoiseMetric(fill(1.0e-46, length(grid), 2), step(grid))
-    ℓ = GaussianLikelihood(model, prototype, metric)
+    metric = NoiseMetric(fill(1.0e-46, length(grid), 2), step(grid); channels = (:H1, :L1))
+    ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
     @test ForwardDiff.gradient(loss, x) ≈

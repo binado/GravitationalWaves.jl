@@ -2,7 +2,7 @@
 
 These names changed in one breaking release of every package. The old names were removed
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
-Results are unchanged, except for the `NoiseMetric` constructor below.
+Results are unchanged, except for the `NoiseMetric` constructor and `DetectorSignal` below.
 
 ## Noise metric constructor
 
@@ -12,6 +12,14 @@ Results are unchanged, except for the `NoiseMetric` constructor below.
 
 The positional argument is now the one-sided PSD `S`. A real whitening factor passed
 positionally does not throw: it is read as a PSD and gives wrong results.
+
+## Detector signal models
+
+`GWInference.DetectorSignal` was removed. Pass any callable `θ -> strain` instead, for example one
+that calls `project(hphc(f, θ, generator), θ, network; start_time)`; see
+[Inference](inference.md). With a `NamedTuple`
+network the strain is a `FrequencySeries` rather than a plain matrix; use `parent(h)` where you need
+the array.
 
 ## Removed in favour of an existing function
 

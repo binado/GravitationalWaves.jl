@@ -18,7 +18,7 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [GWDetectors](api/gw-detectors.md) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWNoise](api/gw-noise.md) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
 | [GWMatchedFiltering](api/gw-matched-filtering.md) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
-| [GWInference](api/gw-inference.md) | Multi-detector signal models, likelihoods, Turing integration, and Fisher matrices | MIT |
+| [GWInference](api/gw-inference.md) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [GWDistributions](api/gw-distributions.md) | Population distributions for masses, spins, orientations, and redshifts | MIT |
 
 Two additional helper packages live outside the documentation API build:

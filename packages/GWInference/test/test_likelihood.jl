@@ -46,16 +46,39 @@ using TestItems
     )
     bad = GaussianLikelihood(waveform, reshape(data, :, 1), metric)
     @test_throws DimensionMismatch bad(θ)
+    @test_throws DimensionMismatch GWInference.residual(bad, θ)
+    # A one-channel model does not broadcast against a two-channel metric.
+    two_channel = NoiseMetric([4.0 1.0; 4.0 / 9.0 1.0; 0.0 0.0], 0.125)
+    @test_throws DimensionMismatch fisher(waveform, θ, two_channel)
     @test_throws DimensionMismatch GaussianLikelihood(waveform, data[1:2], metric)
 end
 
-@testitem "Joint sample drives waveform, projection and Fisher derivatives" begin
+@testitem "Joint sample drives waveform, network projection and Fisher derivatives" begin
     using FrequencyDomainWaveforms, GWDetectors, GWMatchedFiltering, GWSeries
     using LinearAlgebra
     import DimensionalData as DD
 
-    grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
-    network = (detectors.H1, detectors.L1)
+    struct NetworkModel{G, N, F, S, R}
+        generator::G
+        network::N
+        frequencies::F
+        start_time::S
+        reference_time::R
+    end
+    function (m::NetworkModel)(θ)
+        pol = hphc(m.frequencies, θ, m.generator)
+        return project(
+            pol,
+            θ,
+            m.network;
+            start_time = m.start_time,
+            reference_time = m.reference_time,
+        )
+    end
+
+    f = 20.0:1.0:128.0
+    start_t = 1126259460.0
+    network = (; detectors.H1, detectors.L1)
     source = (;
         chirp_mass = 28.0,
         mass_ratio = 0.8,
@@ -67,136 +90,127 @@ end
     )
     sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
     θ = merge(sky, source)
-    f = parent(grid)
-    epochs = (; start_time = start_time(grid), reference_time = reference_time(grid))
     # The same sample works for every generator, whatever it needs from the source.
     for g in (
             TaylorF2(; fmin = 20.0),
             IMRPhenomD(; fmin = 20.0),
             IMRPhenomXP(; fmin = 20.0),
         )
-        strain = DetectorSignal(g, network, grid)(θ)
+        strain = NetworkModel(g, network, f, start_t, 0.0)(θ)
+        @test strain isa FrequencySeries
+        @test channels(strain) == (:H1, :L1)
         @test all(isfinite, strain) && !iszero(strain)
-        # Reference: the source and the sky position kept apart.
         for params in (source, CBCParameters(source), waveform_parameters(g, θ))
             pol = parent(hphc(f, params, g))
-            for (i, d) in pairs(network)
-                @test strain[:, i] == project(pol, sky, d; frequencies = f, epochs...)
+            for (i, d) in enumerate(values(network))
+                @test parent(strain)[:, i] ==
+                    project(pol, sky, d; frequencies = f, start_time = start_t)
             end
         end
     end
 
     g = IMRPhenomD(; fmin = 20.0)
-    model = DetectorSignal(g, network, grid)
-    S = [x >= 20 ? 1.0e-46 : 0.0 for x in grid, _ in network]
-    metric = NoiseMetric(S, step(grid))
+    model = NetworkModel(g, network, f, start_t, 0.0)
+    # Different PSDs, so that exchanging the detectors changes the result.
+    metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 4.0e-46), f)
     Γ = fisher(model, θ, metric)
     @test DD.val(DD.dims(Γ, :row)) == collect(keys(θ))
     @test all(isfinite, Γ)
     @test all(>(0), diag(parent(Γ)))
-    # The strain scales as the inverse distance, and a delay adds the phase -2πft. The Earth's
-    # rotation changes the antenna factors too, about 1e-6 times slower than the phase.
     h = model(θ)
     entry(name) = Γ[row = DD.At(name), column = DD.At(name)]
     @test entry(:luminosity_distance) ≈
         optimal_snr²(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
-    @test entry(:geocent_time) ≈ optimal_snr²(2π .* f .* h, metric) rtol = 1.0e-5
+    @test entry(:geocent_time) ≈
+        optimal_snr²(2π .* collect(f) .* parent(h), metric) rtol = 1.0e-5
+    single(name) = fisher(
+        NetworkModel(g, NamedTuple{(name,)}(network), f, start_t, 0.0),
+        θ,
+        metric[(name,)],
+    )
+    @test parent(Γ) ≈ parent(single(:H1)) + parent(single(:L1))
+    reversed = NetworkModel(g, (; detectors.L1, detectors.H1), f, start_t, 0.0)
+    @test_throws "do not match NoiseMetric channels" fisher(reversed, θ, metric)
 end
 
-@testitem "DetectorSignal validation and display" begin
-    using GWDetectors, GWSeries, GWMatchedFiltering
-    g = nothing
-    @test_throws ArgumentError DetectorSignal(g, (), SpectralGrid(1.0:1.0:4.0))
-    @test_throws MethodError DetectorSignal(g, [detectors.H1], SpectralGrid(1.0:1.0:4.0))
-    @test_throws MethodError DetectorSignal(
-        g,
-        [detectors.H1],
-        1.0:1.0:4.0;
-        start_time = 0.0,
-    )
-    model = DetectorSignal(g, (detectors.H1,), 1.0:1.0:4.0; start_time = 0.0)
+@testitem "FrequencySeries validation and display" begin
+    using GWSeries, GWMatchedFiltering
+
+    f = 1.0:1.0:4.0
     series = FrequencySeries(
-        ones(4);
-        frequencies = parent(model.grid),
-        start_time = 0,
-        channels = (:H1,),
+        ones(ComplexF64, 4, 2);
+        frequencies = f,
+        start_time = 0.0,
+        channels = (:H1, :L1),
     )
-    metric = NoiseMetric(ones(4), 1.0)
-    @test GaussianLikelihood(model, series, metric).data === parent(series)
-    @test_throws ArgumentError GaussianLikelihood(model, series, NoiseMetric(ones(4), 0.5))
-    shifted = FrequencySeries(ones(4); grid_metadata(series)..., fmin = 2.0)
-    @test_throws ArgumentError GaussianLikelihood(model, shifted, metric)
+    metric = NoiseMetric((; H1 = ones(4), L1 = ones(4)), 1.0)
+    ℓ = GaussianLikelihood(identity, series, metric)
+    @test ℓ.data === series
+    @test ℓ(series) ≈ log_likelihood_ratio(series, series, metric)
+    @test GWInference.residual(ℓ, series) isa FrequencySeries
+    @test all(iszero, GWInference.residual(ℓ, series))
+
+    # Spacing and channel mismatches are caught at construction.
     @test_throws ArgumentError GaussianLikelihood(
-        model,
-        FrequencySeries(ones(4); grid_metadata(series)..., start_time = 1),
+        identity,
+        series,
+        NoiseMetric((; H1 = ones(4), L1 = ones(4)), 0.5),
+    )
+    @test_throws ArgumentError GaussianLikelihood(
+        identity,
+        series[Var = At([:L1, :H1])],
         metric,
     )
-    # GPS-scale references must not absorb a sub-microsecond start offset.
-    gps = 1126259460.0
-    gps_model = DetectorSignal(
-        g,
-        (detectors.H1,),
-        1.0:1.0:4.0;
-        start_time = 1.0e-7,
-        reference_time = gps,
-    )
-    gps_data = FrequencySeries(
-        ones(4);
-        frequencies = parent(gps_model.grid),
-        start_time = 0.0,
-        reference_time = gps,
-        channels = (:H1,),
-    )
-    @test_throws ArgumentError GaussianLikelihood(gps_model, gps_data, metric)
-    # Equal absolute epochs split differently between reference and start are accepted.
-    split_model = DetectorSignal(
-        g,
-        (detectors.H1,),
-        1.0:1.0:4.0;
-        start_time = 0.0,
-        reference_time = gps + 1,
-    )
-    split_data = FrequencySeries(
-        ones(4);
-        frequencies = parent(split_model.grid),
+    # Epoch mismatch between model output and data is caught on evaluation.
+    shifted = FrequencySeries(
+        ones(ComplexF64, 4, 2);
+        grid_metadata(series)...,
         start_time = 1.0,
-        reference_time = gps,
-        channels = (:H1,),
     )
-    @test GaussianLikelihood(split_model, split_data, metric).data === parent(split_data)
-    shown = sprint(show, MIME("text/plain"), model)
-    @test occursin("1 detector(s)", shown) && occursin("4 frequency bins", shown)
-    ℓ = GaussianLikelihood(identity, ComplexF64[1, 2, 3], NoiseMetric([1.0, 1.0, 1.0], 0.5))
-    @test occursin("(3,)", sprint(show, MIME("text/plain"), ℓ))
-    @test !occursin("1.0 + 0.0im", sprint(show, MIME("text/plain"), ℓ))
-end
+    @test_throws ArgumentError ℓ(shifted)
+    # Plain-array model with FrequencySeries data works seamlessly.
+    plain_ℓ = GaussianLikelihood(_ -> ones(ComplexF64, 4, 2), series, metric)
+    @test plain_ℓ((;)) ≈
+        log_likelihood_ratio(ones(ComplexF64, 4, 2), parent(series), metric)
 
-@testitem "DetectorSignal stores one SpectralGrid" begin
-    using GWDetectors, GWSeries
-    g = nothing
-    network = (detectors.H1, detectors.L1)
-    gps = 1126259460.0
-    grid = SpectralGrid(20.0:0.25:256.0; start = 0.5, reference = gps, ntimes = 2048)
-    @test DetectorSignal(g, network, grid).grid === grid
-    # A range records no time length; its epoch comes from the keywords.
-    ranged = DetectorSignal(
-        g,
-        network,
-        parent(grid);
-        start_time = 0.5,
-        reference_time = gps,
-    ).grid
-    @test ranged isa SpectralGrid
-    @test parent(ranged) === parent(grid)
-    @test (start_time(ranged), reference_time(ranged), ntimes(ranged)) ==
-        (0.5, gps, nothing)
-    @test reference_time(DetectorSignal(g, network, parent(grid); start_time = 0.5).grid) ==
-        0.0
-    # A series supplies its whole grid, including the recorded time length, also on a band.
-    series = FrequencySeries(zeros(ComplexF64, length(grid), 2), grid, (:H1, :L1))
-    @test DetectorSignal(g, network, series).grid == grid
-    band = DetectorSignal(g, network, series[21:101, :]).grid
-    @test band == grid[21:101]
-    @test ntimes(band) == 2048
-    @test (start_time(band), reference_time(band)) == (0.5, gps)
+    # The origin, reference time and sub-microsecond epoch offsets are compared as well.
+    relabelled(; kwargs...) = FrequencySeries(
+        ones(ComplexF64, 4, 2);
+        grid_metadata(series)...,
+        kwargs...,
+    )
+    @test_throws "origins differ" ℓ(relabelled(; fmin = 2.0))
+    @test_throws "reference times differ" ℓ(relabelled(; reference_time = 1.0))
+    gps = relabelled(; reference_time = 1126259460.0)
+    gps_ℓ = GaussianLikelihood(identity, gps, metric)
+    @test_throws "epochs differ" gps_ℓ(relabelled(;
+        reference_time = 1126259460.0,
+        start_time = 1.0e-7,
+    ))
+
+    # A labelled model is checked against the metric when the data are a plain array.
+    values = ComplexF64[1 10; 1 10; 1 10; 1 10]
+    named = NoiseMetric((; H1 = ones(4), L1 = fill(4.0, 4)), 1.0)
+    signal = FrequencySeries(values, f, (:H1, :L1))
+    raw_ℓ = GaussianLikelihood(identity, values, named)
+    @test raw_ℓ(signal) == log_likelihood_ratio(values, values, named)
+    @test GWInference.residual(raw_ℓ, signal) == zero(values)
+    mislabelled = signal[Var = At([:L1, :H1])]
+    wide = FrequencySeries(values, 1.0:0.5:2.5, (:H1, :L1))
+    for g in (raw_ℓ, Base.Fix1(GWInference.residual, raw_ℓ))
+        @test_throws "do not match NoiseMetric channels" g(mislabelled)
+        @test_throws "frequency spacings differ" g(wide)
+    end
+
+    shown = sprint(
+        show,
+        MIME("text/plain"),
+        GaussianLikelihood(
+            identity,
+            ComplexF64[1, 2, 3],
+            NoiseMetric([1.0, 1.0, 1.0], 0.5),
+        ),
+    )
+    @test occursin("(3,)", shown)
+    @test !occursin("1.0 + 0.0im", shown)
 end

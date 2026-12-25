@@ -21,12 +21,15 @@ log_likelihood_ratio(h, data, metric)
 
 `NoiseMetric` accepts one-sided PSDs `S` (or callable PSDs + frequency range `f`) and precomputes the whitening factor `W = L⁻¹` (`L L† = S`, zero on inactive bins):
 
-- `NoiseMetric(S, df)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
-- `NoiseMetric((S_h1, S_l1), df)` or `NoiseMetric((psd_h1, psd_l1), f)` for multi-detector networks;
-- `NoiseMetric(noise)` or `NoiseMetric((noise1, noise2))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
-- `NoiseMetric(; W, df)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
+- `NoiseMetric(S, df; channels = nothing)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
+- `NoiseMetric((S_h1, S_l1), df)`, `NoiseMetric((; H1 = psd_h1, L1 = psd_l1), f)`, or `NoiseMetric(S::FrequencySeries)` for multi-detector networks (`NamedTuple` and `FrequencySeries` constructors record channel names);
+- `NoiseMetric(noise)`, `NoiseMetric((noise1, noise2))`, or `NoiseMetric((; H1 = n_h1, L1 = n_l1))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
+- `NoiseMetric(; W, df, channels = nothing)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
-For independent channels, `metric[i]` returns a metric for `(nf,)` data and `metric[is]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
+For independent channels, `metric[i]` or `metric[:H1]` returns a metric for `(nf,)` data, and `metric[is]` or `metric[(:H1, :L1)]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
+
+When `GWSeries` is loaded, methods that take a `NoiseMetric` check each `FrequencySeries` argument against the metric's bin count, spacing, and channel names (if it has them), and check two series against each other for equal grids, epochs, and channel names. A metric does not store its starting frequency, so make sure that the data cover the same band as the PSD. Plain arrays have no labels and are matched by position.
+
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API

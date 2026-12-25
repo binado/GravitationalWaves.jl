@@ -7,7 +7,10 @@ end
 function (s::WhitenedSignal{P})(x) where {P}
     # A tuple whose length is known at compile time keeps reverse-mode Enzyme type-stable.
     θ = merge(s.θ, NamedTuple{P}(ntuple(Base.Fix1(getindex, x), Val(length(P)))))
-    h = vec(whiten(s.model(θ), s.metric))
+    strain = s.model(θ)
+    # Unchecked, a model with fewer channels than the metric would broadcast against it.
+    check_shape(strain, s.metric)
+    h = vec(parent(whiten(strain, s.metric)))
     return vcat(real.(h), imag.(h))
 end
 

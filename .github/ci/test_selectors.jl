@@ -10,7 +10,6 @@ const PACKAGES = (
     "GWMatchedFiltering",
     "GWNoise",
     "GWSourceParameters",
-    "GWSeries",
     "LALWaveforms",
     "SurrogatePyCallWaveforms",
     "SurrogateWaveforms",

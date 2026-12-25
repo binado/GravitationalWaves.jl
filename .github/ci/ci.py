@@ -12,7 +12,6 @@ PACKAGES = (
     "TimeDomainWaveforms",
     "GWDistributions",
     "GWDetectors",
-    "GWSeries",
     "GWNoise",
     "GWMatchedFiltering",
     "GWInference",
@@ -20,7 +19,6 @@ PACKAGES = (
     "AbstractWaveformsTests",
 )
 AFFECTED = {
-    "GWSeries": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWDetectors", "GWSeries", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "LALWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWSourceParameters": {"AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},

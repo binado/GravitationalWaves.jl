@@ -16,7 +16,6 @@ using CairoMakie
 using FFTW
 using GWDetectors
 using GWNoise
-using GWSeries
 using LaTeXStrings
 using Random
 using Statistics
@@ -44,7 +43,8 @@ end
 rms_asd = sqrt.(2 * df .* (power_sum ./ n_draws))
 single_asd = sqrt.(2 * df) .* abs.(n1)
 
-n_td = irfft(FrequencySeries(n1, f, :H1; ntimes))
+dt = 1 / (ntimes * df)
+n_td = irfft(n1, ntimes) ./ dt
 
 active = S .> 0
 ratio = mean(rms_asd[active] ./ sqrt.(S[active]))
@@ -104,7 +104,7 @@ ax_td = Axis(
     ylabel = L"n(t)",
     title = "Time-domain realization (4 s)",
 )
-lines!(ax_td, times(n_td), parent(n_td); color = :steelblue, linewidth = 0.8)
+lines!(ax_td, range(0.0; step = dt, length = ntimes), n_td; color = :steelblue, linewidth = 0.8)
 
 fig
 ```

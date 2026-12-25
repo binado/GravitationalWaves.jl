@@ -32,11 +32,11 @@ function psd_path(name::Symbol)
 end
 psd_path(name::AbstractString) = psd_path(Symbol(name))
 
-function TabulatedPSD(name::Symbol; kind = :psd, interpolation = :linear)
-    return TabulatedPSD(psd_path(name), ' '; kind, interpolation)
+function InterpolatedPSD(name::Symbol; kind = :psd, interpolation = :linear)
+    return InterpolatedPSD(psd_path(name), ' '; kind, interpolation)
 end
-TabulatedPSD(name::AbstractString; kind = :psd, interpolation = :linear) = TabulatedPSD(
-    Symbol(name);
-    kind,
-    interpolation,
-)
+InterpolatedPSD(
+    name::AbstractString;
+    kind = :psd,
+    interpolation = :linear,
+) = InterpolatedPSD(Symbol(name); kind, interpolation)

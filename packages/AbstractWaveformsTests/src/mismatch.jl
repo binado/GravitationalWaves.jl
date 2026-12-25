@@ -26,17 +26,17 @@ const DETECTOR_PSD_CURVES = (; L1 = :AplusDesign, S1 = :ET_COBA_15km)
 
 """
     detector_whitening(f, detector; nchannels = 2, fmin = first(f), fmax = last(f))
-    detector_whitening(f, curve::TabulatedPSD; nchannels = 2, fmin = first(f), fmax = last(f))
+    detector_whitening(f, curve::InterpolatedPSD; nchannels = 2, fmin = first(f), fmax = last(f))
 
 Colored whitening factor `W = 1/√S` on the uniform grid `f`, with shape
 `(length(f), nchannels)` like [`flat_whitening`](@ref), for use as the `W` argument of
 [`mismatch`](@ref) or as a `whitening` callable of [`test_reference`](@ref).
 
 `detector` is `:L1` (LIGO Livingston: GWNoise's A+ design curve) or `:S1` (Einstein
-Telescope L-site: GWNoise's ET COBA 15 km curve); a `GWNoise.TabulatedPSD` curve can
-also be passed directly. Preset curves are interpolated log-log in PSD. The requested band is intersected with the curve's coverage; bins outside the band and
-the first and last bins (DC and Nyquist on a full one-sided grid) are zero, following
-`GWNoise.band_psd`.
+Telescope L-site: GWNoise's ET COBA 15 km curve); a `GWNoise.InterpolatedPSD` curve can
+also be passed directly. Preset curves are interpolated log-log in PSD. The requested band
+is intersected with the curve's coverage; bins outside the band and the first and last bins
+(DC and Nyquist on a full one-sided grid) are zero.
 """
 function detector_whitening(
     f::AbstractRange,
@@ -49,13 +49,13 @@ function detector_whitening(
         throw(ArgumentError(
             "unknown detector `$detector`; expected one of $(keys(DETECTOR_PSD_CURVES))",
         ))
-    curve = TabulatedPSD(DETECTOR_PSD_CURVES[detector]; interpolation = :loglog)
+    curve = InterpolatedPSD(DETECTOR_PSD_CURVES[detector]; interpolation = :loglog)
     return detector_whitening(f, curve; nchannels, fmin, fmax)
 end
 
 function detector_whitening(
     f::AbstractRange,
-    curve::TabulatedPSD;
+    curve::InterpolatedPSD;
     nchannels::Integer = 2,
     fmin = first(f),
     fmax = last(f),
@@ -66,7 +66,11 @@ function detector_whitening(
         throw(ArgumentError(
             "band [$fmin, $fmax] does not overlap PSD coverage [$(first(curve.frequencies)), $(last(curve.frequencies))]",
         ))
-    S = band_psd(curve, f; fmin = low, fmax = high)
+    length(f) >= 2 && first(f) >= 0 ||
+        throw(ArgumentError("need at least two nonnegative frequencies"))
+    S = [low <= x <= high ? Float64(curve(x)) : 0.0 for x in f]
+    S[1] = 0.0
+    S[end] = 0.0
     return repeat(whitening_factor(S), 1, nchannels)
 end
 

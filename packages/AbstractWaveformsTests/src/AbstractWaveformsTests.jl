@@ -12,7 +12,7 @@ using AbstractWaveforms:
     polarizations,
     polarizations!
 using GWSeries
-using GWNoise: TabulatedPSD, band_psd, whitening_factor
+using GWNoise: InterpolatedPSD, whitening_factor
 using GWMatchedFiltering
 using GWMatchedFiltering: NoiseMetric, dot, optimal_snr²
 using ADTypes: AutoFiniteDifferences

@@ -5,17 +5,6 @@ using TestItems
 end
 
 @testitem "Plain-array noise covariance" setup = [Common, Setup_arrays] begin
-    @testset "band_psd" begin
-        curve = TabulatedPSD([0, 64], [2, 2])
-        f = range(0.0; step = 1.0, length = 65)
-        S = band_psd(curve, f; fmin = 10.5, fmax = 30)
-        @test S == [10.5 <= x <= 30 ? 2.0 : 0.0 for x in f]
-        full = band_psd(curve, f)
-        @test full[1] == 0 && full[end] == 0 && all(==(2.0), full[2:(end - 1)])
-        @test_throws ArgumentError band_psd(curve, f; fmax = 65)
-        @test_throws ArgumentError band_psd(curve, f; fmin = 40, fmax = 10)
-    end
-
     @testset "whitening_factor" begin
         S = Float64[0 0; 2 8; 4 2; 0 0]
         W = whitening_factor(S)
@@ -49,8 +38,9 @@ end
     end
 
     @testset "GaussianNoise and sampling" begin
-        curve_end = TabulatedPSD([0, 64], [1, 129])
-        S_end = reshape(band_psd(curve_end, range(0.0; step = 1.0, length = 65)), :, 1)
+        curve_end = InterpolatedPSD([0, 64], [1, 129])
+        f_end = range(0.0; step = 1.0, length = 65)
+        S_end = reshape([0 < x < 64 ? curve_end(x) : 0.0 for x in f_end], :, 1)
         noise_end = GaussianNoise(S_end, 1.0)
         draw_end = rand(Xoshiro(5), noise_end)
         @test size(draw_end) == size(S_end) && eltype(draw_end) == ComplexF64
@@ -59,8 +49,9 @@ end
         @test all(iszero, draw_end[[1, end], :])
 
         df = 0.25
-        curve = TabulatedPSD([0, 1], [1, 2])
-        Sv = band_psd(curve, range(0.0; step = df, length = 5))
+        curve = InterpolatedPSD([0, 1], [1, 2])
+        f_small = range(0.0; step = df, length = 5)
+        Sv = [0 < x < 1 ? curve(x) : 0.0 for x in f_small]
         Sd = hcat(Sv, reverse(Sv) .* [1, 0, 2, 3, 1])
         for S in (Sv, Sd)
             S_copy = copy(S)

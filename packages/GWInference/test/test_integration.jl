@@ -76,7 +76,7 @@ end
             )
     end
     W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
-    metric = NoiseMetric(W, step(grid))
+    metric = NoiseMetric(; W, df = step(grid))
     ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
@@ -150,7 +150,7 @@ end
     @test_throws "FFT length" DetectorSignal(g, network, parent(grid); ranged...)(θ)
     @test_throws ArgumentError DetectorSignal(g.generator, network, grid)(θ)
 
-    metric = NoiseMetric(fill(1.0e23, length(grid), 2), step(grid))
+    metric = NoiseMetric(fill(1.0e-46, length(grid), 2), step(grid))
     ℓ = GaussianLikelihood(model, prototype, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]

@@ -44,16 +44,14 @@ start_time = 1126259460.0
 g = IMRPhenomXAS(; fmin = 20.0, fmax = 512.0)
 
 network = (detectors.H1, detectors.L1)
-S_h1 = InterpolatedPSD(sensitivities.H1).(f)
-S_l1 = InterpolatedPSD(sensitivities.L1).(f)
-W = hcat(whitening_factor(S_h1), whitening_factor(S_l1))
+psds = (InterpolatedPSD(sensitivities.H1), InterpolatedPSD(sensitivities.L1))
 
 model = DetectorSignal(g, network, f; start_time)
-metric = NoiseMetric(W, step(f))
+metric = NoiseMetric(psds, f)
 h = model(θ)
 
-snr_h1 = optimal_snr(h[:, 1], W[:, 1], step(f))
-snr_l1 = optimal_snr(h[:, 2], W[:, 2], step(f))
+snr_h1 = optimal_snr(h[:, 1], metric[1])
+snr_l1 = optimal_snr(h[:, 2], metric[2])
 snr_net = optimal_snr(h, metric)
 
 Γ = fisher(model, θ, metric; parameters = params)
@@ -63,8 +61,7 @@ R = Σ ./ (σ * σ')
 
 # Also compare against H1 alone when it is positive definite.
 model_h1 = DetectorSignal(g, (detectors.H1,), f; start_time)
-metric_h1 = NoiseMetric(W[:, 1:1], step(f))
-Γ_h1 = Matrix(parent(fisher(model_h1, θ, metric_h1; parameters = params)))
+Γ_h1 = Matrix(parent(fisher(model_h1, θ, metric[1:1]; parameters = params)))
 Σ_h1 = isposdef(Symmetric(Γ_h1)) ? inv(Γ_h1) : nothing
 
 (;

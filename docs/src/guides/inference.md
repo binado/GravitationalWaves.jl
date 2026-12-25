@@ -3,13 +3,15 @@
 ## Noise metrics and inner products
 
 `GWMatchedFiltering` operates on plain `(frequency, channel)` complex arrays (or vectors
-for one channel) using a whitening factor `W = L⁻¹` (`L L† = S`) with zeros on inactive
-bins:
+for one channel). `NoiseMetric` accepts one-sided PSDs `S` (or callable PSDs on a frequency
+range `f`, or a `GaussianNoise` model) and precomputes the whitening factor `W = L⁻¹`
+(`L L† = S`) with zeros on inactive bins:
 
 - `(nf, nc)` real (`1 / √S`) for independent channels (`DiagonalFilter()`).
 - `(nc, nc, nf)` lower triangular for correlated channels (`BlockFilter()`).
 
-The inner product is `⟨a, b⟩ = 4Δf Σₖ (W aₖ)† (W bₖ)`, conjugating the first argument.
+`dot(a, metric, b)` computes the complex inner product `⟨a, b⟩ = 4Δf Σₖ (W aₖ)† (W bₖ)`,
+conjugating the first argument; `metric(a, b)` (or `inner(a, b, metric)`) returns its real part.
 
 ## Detector signals, likelihoods, and Fisher forecasts
 
@@ -28,8 +30,8 @@ model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
     geocent_time = 1126259462.25,
 )
 
-W = [f >= 20 ? 1.0e23 : 0.0 for f in grid, _ in 1:2]
-metric = NoiseMetric(W, step(grid))
+S = [f >= 20 ? 1.0e-46 : 0.0 for f in grid, _ in 1:2]
+metric = NoiseMetric(S, step(grid))
 data = model(θ)
 ℓ = GaussianLikelihood(model, data, metric)
 Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))

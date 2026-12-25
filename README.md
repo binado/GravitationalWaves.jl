@@ -41,9 +41,8 @@ sky = (; ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 pol = parent(hphc(f, p, g))
 h = project(pol, sky, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
-S = InterpolatedPSD(sensitivities.H1).(f)
-noise = GaussianNoise(S, step(f))
-metric = NoiseMetric(whitening_factor(noise), step(f))
+noise = GaussianNoise(InterpolatedPSD(sensitivities.H1), f)
+metric = NoiseMetric(noise)
 data = h + rand(Xoshiro(42), noise)
 
 dot(h, metric, data)              # complex noise-weighted inner product

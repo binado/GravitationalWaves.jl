@@ -43,12 +43,11 @@ g = IMRPhenomD(; fmin = 20.0)
 pol = parent(hphc(f, θ, g))
 h = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
 
-S = InterpolatedPSD(sensitivities.H1).(f)
-noise = GaussianNoise(S, step(f))
-metric = NoiseMetric(whitening_factor(noise), step(f))
+noise = GaussianNoise(InterpolatedPSD(sensitivities.H1), f)
+metric = NoiseMetric(noise)
 data = h + rand(Xoshiro(42), noise)
 
-(; inner = dot(h, metric, data), logL = log_likelihood_ratio(h, data, metric))
+(; inner = metric(h, data), logL = log_likelihood_ratio(h, data, metric))
 ```
 
 ## Where to go next

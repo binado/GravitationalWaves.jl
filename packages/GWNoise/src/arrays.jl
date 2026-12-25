@@ -48,13 +48,25 @@ end
 
 """
     GaussianNoise(S, df)
+    GaussianNoise(psd, f::AbstractRange)
+    GaussianNoise(psds::Tuple, f::AbstractRange)
 
 Prepare a stationary, one-sided frequency-domain Gaussian noise model with covariance
 `E[n n†] = S / (2df)` in `rfft(strain) * dt` units. `df` is the finite, positive bin spacing
-in Hz. `S` is a real `(nf,)` vector for one channel, a real `(nf, nc)` matrix for independent
-channels, or a Hermitian `(nc, nc, nf)` array for correlated channels. `S` may cover only
-the analysis band. Zeros mark inactive bins; on a full even-length `rfft` grid, set DC and
-Nyquist to zero before synthesizing real time-domain noise.
+in Hz (accessible via `step(noise)`). `S` is a real `(nf,)` vector for one channel, a real
+`(nf, nc)` matrix for independent channels, or a Hermitian `(nc, nc, nf)` array for
+correlated channels. Alternatively pass a callable PSD (such as an [`InterpolatedPSD`](@ref))
+or a non-empty tuple of callable PSDs together with a uniform frequency range `f`. Callables
+are evaluated at every point of `f`, so an `InterpolatedPSD` must cover the whole range.
+`S` may cover only the analysis band. Zeros mark inactive bins; on a full even-length `rfft`
+grid, set DC and Nyquist to zero before synthesizing real time-domain noise.
+
+Combine independent noise models defined on the same frequency bins using
+`hcat(noise1, noise2, ...)` (without recomputing square roots or Cholesky factors). Only the
+bin count and spacing are checked: a model does not store its frequencies, so the caller must
+ensure that the bands agree. Inactive bins may differ between models. If any model is
+correlated, the result is a correlated model with block-diagonal factors.
+`hcat(noise)` promotes a single-channel vector noise model to an `(nf, 1)` matrix model.
 
 Preparation validates `S` and caches the scales or Cholesky factors needed for repeated
 draws. `size(noise)`, `length(noise)`, and `eltype(noise)` describe a single draw so buffers
@@ -62,26 +74,117 @@ can be preallocated with `Array{eltype(noise)}(undef, size(noise))`. `rand([rng]
 returns a `ComplexF64` vector for a vector PSD and an `(nf, nc)` matrix otherwise. Use
 `rand!([rng], noise, out)` to fill a complex array of the same shape. Draws consume random
 numbers for every bin, including inactive bins. Use [`whitening_factor`](@ref) to compute
-the corresponding whitening factor.
+the corresponding whitening factor, or pass `noise` directly to `NoiseMetric(noise)` when
+`GWMatchedFiltering` is loaded.
 """
-struct GaussianNoise{Factors, Scale}
+struct GaussianNoise{Factors, Scale, DF <: Real}
     factors::Factors
     scale::Scale
+    df::DF
 
     function GaussianNoise(S::AbstractVecOrMat{<:Real}, df::Real)
         check_df(df)
         check_diagonal_spectrum(S)
         factors = sqrt.(float.(S))
         scale = sqrt.(S ./ df) ./ 2
-        return new{typeof(factors), typeof(scale)}(factors, scale)
+        return new{typeof(factors), typeof(scale), typeof(df)}(factors, scale, df)
     end
 
     function GaussianNoise(S::AbstractArray{<:Number, 3}, df::Real)
         check_df(df)
         factors = cholesky_factors(S)
         scale = inv(2 * sqrt(df))
-        return new{typeof(factors), typeof(scale)}(factors, scale)
+        return new{typeof(factors), typeof(scale), typeof(df)}(factors, scale, df)
     end
+
+    function GaussianNoise(
+        factors::Factors,
+        scale::Scale,
+        df::DF,
+        ::Val{:prepared},
+    ) where {Factors, Scale, DF <: Real}
+        return new{Factors, Scale, DF}(factors, scale, df)
+    end
+end
+
+_eval_noise_psd(curve, f) = float.(curve.(f))
+
+function GaussianNoise(curve, f::AbstractRange{<:Real})
+    return GaussianNoise(_eval_noise_psd(curve, f), step(f))
+end
+
+function GaussianNoise(
+    ::Union{AbstractArray, Tuple{AbstractArray, Vararg{AbstractArray}}},
+    ::AbstractRange{<:Real},
+)
+    throw(ArgumentError(
+        "sampled PSD arrays take the bin spacing: pass `step(f)` instead of `f`",
+    ))
+end
+
+function GaussianNoise(curves::Tuple, f::AbstractRange{<:Real})
+    isempty(curves) && throw(ArgumentError("need at least one PSD curve"))
+    columns = map(Base.Fix2(_eval_noise_psd, f), curves)
+    return GaussianNoise(reduce(hcat, columns), step(f))
+end
+
+Base.step(noise::GaussianNoise) = noise.df
+
+_noise_nbins(noise::GaussianNoise) = first(size(noise))
+_noise_nchannels(noise::GaussianNoise{<:AbstractVector}) = 1
+_noise_nchannels(noise::GaussianNoise{<:AbstractMatrix}) = size(noise.factors, 2)
+_noise_nchannels(noise::GaussianNoise{<:AbstractArray{<:Any, 3}}) = size(noise.factors, 1)
+_is_diagonal_noise(noise::GaussianNoise) = noise.factors isa AbstractVecOrMat
+
+function Base.hcat(noise::GaussianNoise)
+    if noise.factors isa AbstractVector
+        factors = reshape(noise.factors, :, 1)
+        scale = reshape(noise.scale, :, 1)
+        return GaussianNoise(factors, scale, noise.df, Val(:prepared))
+    end
+    return noise
+end
+
+function Base.hcat(
+    first_noise::GaussianNoise,
+    second_noise::GaussianNoise,
+    rest::GaussianNoise...,
+)
+    noises = (first_noise, second_noise, rest...)
+    nf = _noise_nbins(first_noise)
+    df = first_noise.df
+    for noise in (second_noise, rest...)
+        _noise_nbins(noise) == nf ||
+            throw(DimensionMismatch(
+                "noise bin counts differ: $(_noise_nbins(noise)) vs $nf",
+            ))
+        noise.df == df ||
+            throw(ArgumentError("noise frequency spacings differ: $(noise.df) vs $df"))
+    end
+    if all(_is_diagonal_noise, noises)
+        factors = reduce(hcat, getfield.(noises, :factors))
+        scale = reduce(hcat, getfield.(noises, :scale))
+        return GaussianNoise(factors, scale, df, Val(:prepared))
+    end
+    nc_total = sum(_noise_nchannels, noises)
+    T = promote_type(map(eltype, getfield.(noises, :factors))...)
+    L = zeros(T, nc_total, nc_total, nf)
+    offset = 0
+    for noise in noises
+        nc = _noise_nchannels(noise)
+        if noise.factors isa AbstractVector
+            L[offset + 1, offset + 1, :] .= noise.factors
+        elseif noise.factors isa AbstractMatrix
+            for c in axes(noise.factors, 2)
+                L[offset + c, offset + c, :] .= view(noise.factors, :, c)
+            end
+        else
+            L[(offset + 1):(offset + nc), (offset + 1):(offset + nc), :] .= noise.factors
+        end
+        offset += nc
+    end
+    scale = inv(2 * sqrt(float(df)))
+    return GaussianNoise(L, scale, df, Val(:prepared))
 end
 
 inverse_scale(x) = iszero(x) ? zero(x) : inv(x)
@@ -111,9 +214,11 @@ whitening_factor(
 function inverse_cholesky_factors(L)
     W = zero(L)
     for k in axes(L, 3)
-        block = view(L, :, :, k)
-        iszero(block) && continue
-        W[:, :, k] = inv(LowerTriangular(block))
+        # A zero diagonal marks a channel that is inactive in this bin: its row and column are
+        # zero. `hcat` of models with different inactive bins gives partially active blocks.
+        active = [c for c in axes(L, 1) if !iszero(L[c, c, k])]
+        isempty(active) && continue
+        W[active, active, k] = inv(LowerTriangular(L[active, active, k]))
     end
     return W
 end

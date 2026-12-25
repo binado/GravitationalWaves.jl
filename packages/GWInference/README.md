@@ -16,9 +16,9 @@ model = DetectorSignal(g, (detectors.H1, detectors.L1), grid)
     geocent_time = 1126259462.25,
 )
 
-# Flat ASD of 1e-23 above 20 Hz
-W = [f >= 20 ? 1.0e23 : 0.0 for f in grid, _ in 1:2]
-metric = NoiseMetric(W, step(grid))
+# Flat PSD of 1e-46 above 20 Hz
+S = [f >= 20 ? 1.0e-46 : 0.0 for f in grid, _ in 1:2]
+metric = NoiseMetric(S, step(grid))
 parameters = (:mass_1, :phase)
 Γ = fisher(model, θ, metric; parameters)
 
@@ -32,7 +32,7 @@ fisher(ℓ, θ; parameters)
 
 The same sample `θ` supplies the source to the waveform and the sky position and time to the projection, so it stays unchanged when you switch generators. A misspelled optional source key, such as `chi1`, is ignored like any other key.
 
-`DetectorSignal` projects into every detector in tuple order; supply data and whitening columns in the same order. For a `FourierTransformed` time-domain model, pass `ntimes` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
+`DetectorSignal` projects into every detector in tuple order; supply data and PSD columns in the same order. For a `FourierTransformed` time-domain model, pass `ntimes` (either on the `SpectralGrid` / `FrequencySeries` prototype or as a keyword). See [GWMatchedFiltering](../GWMatchedFiltering) for whitening conventions.
 
 ## Turing
 

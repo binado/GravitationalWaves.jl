@@ -2,14 +2,23 @@
 
 These names changed in one breaking release of every package. The old names were removed
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
-Results are unchanged.
+Results are unchanged, except for the `NoiseMetric` constructor below.
+
+## Noise metric constructor
+
+| Before | After |
+|---|---|
+| `NoiseMetric(W, df)` | `NoiseMetric(; W, df)`, or `NoiseMetric(S, df)` from the PSD |
+
+The positional argument is now the one-sided PSD `S`. A real whitening factor passed
+positionally does not throw: it is read as a PSD and gives wrong results.
 
 ## Removed in favour of an existing function
 
 | Before | After |
 |---|---|
 | `complex_inner_product(a, b, metric)` | `dot(a, metric, b)` |
-| `complex_inner_product(a, b, W, df)` | `dot(a, NoiseMetric(W, df), b)` |
+| `complex_inner_product(a, b, W, df)` | `dot(a, NoiseMetric(; W, df), b)` |
 | `sampling_interval(x)` | `step(x)` or `samplingperiod(x)` |
 | `sampling_frequency(x)` | `samplingrate(x)` |
 | `frequency_spacing(h)` | `step(h)` |

@@ -8,30 +8,32 @@ Whitened frequency-domain inner products, SNRs, and fixed-PSD Gaussian log-likel
 using GWMatchedFiltering, GWNoise, LinearAlgebra
 
 f = 20.0:0.25:512.0
-S = InterpolatedPSD(:AplusDesign).(f)
-W = whitening_factor(S)
+metric = NoiseMetric(InterpolatedPSD(:AplusDesign), f)
 h = ones(ComplexF64, length(f))
 data = copy(h)
 
-metric = NoiseMetric(W, step(f))
 dot(h, metric, data)                  # complex inner product: 4Δf Σₖ (W aₖ)† (W bₖ)
+metric(h, data)                       # real noise-weighted inner product: Re⟨h, data⟩
 log_likelihood_ratio(h, data, metric)
 ```
 
-## Whitening factor
+## NoiseMetric and whitening factor
 
-Build `W = L⁻¹` (with `L L† = S` per bin and zero on inactive bins) using `GWNoise.whitening_factor`:
+`NoiseMetric` accepts one-sided PSDs `S` (or callable PSDs + frequency range `f`) and precomputes the whitening factor `W = L⁻¹` (`L L† = S`, zero on inactive bins):
 
-- `(nf, nc)` real (`1 / √S`) for independent channels, or a vector for one channel;
-- `(nc, nc, nf)` lower triangular for correlated channels.
+- `NoiseMetric(S, df)` for `(nf,)` / `(nf, nc)` real PSDs or `(nc, nc, nf)` Hermitian correlated PSDs;
+- `NoiseMetric((S_h1, S_l1), df)` or `NoiseMetric((psd_h1, psd_l1), f)` for multi-detector networks;
+- `NoiseMetric(noise)` or `NoiseMetric((noise1, noise2))` (when `GWNoise` is loaded) to build `W` from the factors cached in `GaussianNoise` models;
+- `NoiseMetric(; W, df)` to wrap a precomputed whitening factor `W` by reference. A `W` passed positionally is read as a PSD without an error.
 
+For independent channels, `metric[i]` returns a metric for `(nf,)` data and `metric[is]` one for `(nf, length(is))` data. Correlated metrics cannot be sliced.
 `filter_structure(W)` dispatches between `DiagonalFilter()` and `BlockFilter()` inside `whiten` and `whiten!`.
 
 ## API
 
-All statistics accept either `(W, df)` or a `NoiseMetric(W, df)`:
+All statistics accept either a `NoiseMetric` or raw `(W, df)`:
 
-- `dot(a, metric, b)` (complex) and `inner(a, b, metric)`, its real part
+- `dot(a, metric, b)` (complex), `inner(a, b, metric)` (real part), and `metric(a, b)` (real part, with shape checks)
 - `optimal_snr²(h, metric)` and `optimal_snr(h, metric)`
 - `matched_filter_snr(template, data, metric)` — call `check_template(template, metric)` on the host first
 - `residual_squared(data, template, metric)`, `likelihood_statistics`, and `log_likelihood_ratio`

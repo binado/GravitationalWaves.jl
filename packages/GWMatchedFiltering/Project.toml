@@ -7,9 +7,9 @@ authors = ["binado <bernardopveronese@gmail.com>"]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [compat]
+DimensionalData = "0.30"
 TestItems = "1"
 TestItemRunner = "1"
-GWSeries = "0.4"
 AbstractWaveforms = "0.7"
 DifferentiationInterface = "0.7"
 GWDetectors = "0.4"
@@ -25,16 +25,10 @@ Random = "1"
 Test = "1"
 julia = "1.12"
 
-[weakdeps]
-GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
-
-[extensions]
-GWMatchedFilteringGWSeriesExt = "GWSeries"
-
 [extras]
+DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
-GWSeries = "c6f5b3e8-0a6d-4d75-a48c-df33b132a8df"
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 GWDetectors = "925a6270-1375-4f25-9f91-47b2a6fb8ffd"
@@ -49,10 +43,9 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "ForwardDiff", "JET", "JSON", "Random", "Test", "TestItems", "TestItemRunner", "GWSeries", "AbstractWaveforms", "DifferentiationInterface", "GWDetectors", "GWNoise", "FrequencyDomainWaveforms", "Mooncake"]
+test = ["Aqua", "DimensionalData", "ForwardDiff", "JET", "JSON", "Random", "Test", "TestItems", "TestItemRunner", "AbstractWaveforms", "DifferentiationInterface", "GWDetectors", "GWNoise", "FrequencyDomainWaveforms", "Mooncake"]
 
 [sources]
-GWSeries = {path = "../GWSeries"}
 AbstractWaveforms = {path = "../AbstractWaveforms"}
 GWDetectors = {path = "../GWDetectors"}
 GWNoise = {path = "../GWNoise"}

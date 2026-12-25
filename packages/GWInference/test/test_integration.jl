@@ -19,11 +19,7 @@ using TestItems
 end
 
 @testitem "TaylorF2 network with correlated noise" tags = [:integration] begin
-    using AbstractWaveforms,
-        GWDetectors,
-        GWSeries,
-        FrequencyDomainWaveforms,
-        GWMatchedFiltering
+    using AbstractWaveforms, GWDetectors, FrequencyDomainWaveforms, GWMatchedFiltering
     using DifferentiationInterface, ForwardDiff, LinearAlgebra
     import FiniteDiff
     import Mooncake
@@ -34,17 +30,11 @@ end
         grid::S
     end
     function (m::FDNetworkSignal)(θ)
-        pol = hphc(parent(m.grid), θ, m.generator; ntimes = ntimes(m.grid))
-        return project(
-            pol,
-            θ,
-            m.network;
-            start_time = start_time(m.grid),
-            reference_time = reference_time(m.grid),
-        )
+        pol = parent(hphc(m.grid, θ, m.generator))
+        return project(pol, θ, m.network; frequencies = m.grid, start_time = 1126259460.0)
     end
 
-    grid = SpectralGrid(1.0, 129, 1126259460.0, nothing)
+    grid = 0.0:1.0:128.0
     g = TaylorF2(; fmin = 20.0, fmax = 128.0)
     network = (; detectors.H1, detectors.L1)
     model = FDNetworkSignal(g, network, grid)
@@ -60,23 +50,14 @@ end
         geocent_time = 1126259462.25,
     )
     data = model(θ)
-    @test data isa FrequencySeries
-    @test channels(data) == (:H1, :L1)
+    @test data isa Matrix{ComplexF64}
     @test size(data) == (length(grid), 2)
-    pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
+    pol = parent(hphc(grid, θ, g))
     for (i, d) in enumerate(values(network))
-        @test parent(data)[:, i] ≈
-            project(
-                pol,
-                θ,
-                d;
-                frequencies = parent(grid),
-                start_time = start_time(grid),
-                reference_time = reference_time(grid),
-            )
+        @test data[:, i] ≈ project(pol, θ, d; frequencies = grid, start_time = 1126259460.0)
     end
     W = repeat(1.0e23 .* ComplexF64[1 0; 0.2im 0.7], 1, 1, length(grid))
-    metric = NoiseMetric(; W, df = step(grid), channels = (:H1, :L1))
+    metric = NoiseMetric(; W, df = step(grid))
     ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]
@@ -88,7 +69,7 @@ end
     # Every coordinate of the joint sample. Rescale to a unit diagonal, because the arrival time
     # would otherwise hide errors in the other entries.
     names = keys(θ)
-    joint = parent(fisher(ℓ, θ))
+    joint = fisher(ℓ, θ)
     scale = Diagonal(inv.(sqrt.(diag(joint))))
     joint_loss(x) = ℓ(NamedTuple{names}(Tuple(x)))
     hessian = ForwardDiff.hessian(joint_loss, collect(values(θ)))
@@ -98,13 +79,13 @@ end
     kept = [name in parameters for name in names]
     # Forward differences lose too many digits in the masses, whose phase varies fast.
     backend = AutoFiniteDiff(; fdjtype = Val(:central))
-    differences = parent(fisher(ℓ, θ; parameters, backend))
+    differences = fisher(ℓ, θ; parameters, backend)
     @test scale[kept, kept] * differences * scale[kept, kept] ≈
         scale[kept, kept] * joint[kept, kept] * scale[kept, kept] rtol = 1.0e-5
 end
 
 @testitem "Wrapped PhenomT network" tags = [:integration] begin
-    using AbstractWaveforms, GWDetectors, GWSeries, TimeDomainWaveforms, GWMatchedFiltering
+    using AbstractWaveforms, GWDetectors, TimeDomainWaveforms, GWMatchedFiltering
     using ForwardDiff, LinearAlgebra
     import FiniteDiff
     using FFTW: FFTW
@@ -115,18 +96,12 @@ end
         grid::S
     end
     function (m::TDNetworkSignal)(θ)
-        pol = hphc(parent(m.grid), θ, m.generator; ntimes = ntimes(m.grid))
-        return project(
-            pol,
-            θ,
-            m.network;
-            start_time = start_time(m.grid),
-            reference_time = reference_time(m.grid),
-        )
+        pol = parent(hphc(m.grid, θ, m.generator; ntimes = 2048))
+        return project(pol, θ, m.network; frequencies = m.grid, start_time = 1126259460.0)
     end
 
-    # A 4 s segment at 512 Hz; the band starts above DC and records the segment length.
-    grid = SpectralGrid(20.0:0.25:256.0; reference = 1126259460.0, ntimes = 2048)
+    # A 4 s segment at 512 Hz; the band starts above DC.
+    grid = 20.0:0.25:256.0
     g = FourierTransformed(IMRPhenomT(; fref = 30.0))
     network = (; detectors.H1, detectors.L1)
     model = TDNetworkSignal(g, network, grid)
@@ -144,24 +119,16 @@ end
         geocent_time = 1126259462.25,
     )
     data = model(θ)
-    @test data isa FrequencySeries
-    @test channels(data) == (:H1, :L1)
+    @test data isa Matrix{ComplexF64}
     @test size(data) == (length(grid), 2)
     @test all(isfinite, data) && !iszero(data)
-    pol = parent(hphc(parent(grid), θ, g; ntimes = ntimes(grid)))
+    pol = parent(hphc(grid, θ, g; ntimes = 2048))
     for (i, d) in enumerate(values(network))
-        @test parent(data)[:, i] ==
-            project(
-                pol,
-                θ,
-                d;
-                frequencies = parent(grid),
-                start_time = start_time(grid),
-                reference_time = reference_time(grid),
-            )
+        @test data[:, i] ==
+            project(pol, θ, d; frequencies = grid, start_time = 1126259460.0)
     end
 
-    metric = NoiseMetric(fill(1.0e-46, length(grid), 2), step(grid); channels = (:H1, :L1))
+    metric = NoiseMetric(fill(1.0e-46, length(grid), 2), step(grid))
     ℓ = GaussianLikelihood(model, data, metric)
     loss(x) = ℓ(merge(θ, (; mass_1 = x[1], phase = x[2])))
     x = [35.8, 1.2]

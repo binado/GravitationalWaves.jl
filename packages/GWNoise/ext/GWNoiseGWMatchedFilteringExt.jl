@@ -4,23 +4,13 @@ import GWMatchedFiltering
 using GWMatchedFiltering: NoiseMetric
 using GWNoise: GaussianNoise, whitening_factor
 
-function GWMatchedFiltering.NoiseMetric(noise::GaussianNoise; channels = nothing)
-    return NoiseMetric(; W = whitening_factor(noise), df = step(noise), channels)
+function GWMatchedFiltering.NoiseMetric(noise::GaussianNoise)
+    return NoiseMetric(; W = whitening_factor(noise), df = step(noise))
 end
 
-function GWMatchedFiltering.NoiseMetric(
-    noises::Tuple{Vararg{GaussianNoise}};
-    channels = nothing,
-)
+function GWMatchedFiltering.NoiseMetric(noises::Tuple{Vararg{GaussianNoise}})
     isempty(noises) && throw(ArgumentError("need at least one GaussianNoise model"))
-    return NoiseMetric(hcat(noises...); channels)
-end
-
-function GWMatchedFiltering.NoiseMetric(
-    noises::NamedTuple{K, <:Tuple{Vararg{GaussianNoise}}},
-) where {K}
-    isempty(noises) && throw(ArgumentError("need at least one GaussianNoise model"))
-    return NoiseMetric(hcat(values(noises)...); channels = K)
+    return NoiseMetric(hcat(noises...))
 end
 
 end

@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_reference begin
-    include("prototypes.jl")
     using JSON
     include("detector_fixtures.jl")
 end

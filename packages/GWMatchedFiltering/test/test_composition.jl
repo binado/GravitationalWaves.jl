@@ -4,7 +4,6 @@ using TestItems
     using FrequencyDomainWaveforms
     using GWDetectors
     using GWNoise
-    using GWSeries
 
     f = 0.0:0.25:512.0
     g = IMRPhenomD(; fmin = 20.0)

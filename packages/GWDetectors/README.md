@@ -31,28 +31,28 @@ value = curve(100.0)
 
 ## Waveform projection
 
-`project` composes directly with `FrequencySeries` polarizations from any `AbstractWaveforms` backend:
+`project` takes the plus and cross polarizations of any `AbstractWaveforms` backend as a two-column matrix or a `(; plus, cross)` named tuple of vectors, sampled at `frequencies`:
 
 ```julia
-using FrequencyDomainWaveforms, GWDetectors, GWSeries
+using FrequencyDomainWaveforms, GWDetectors
 
 f = 0.0:0.25:512.0
 θ = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,
     ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
 
-polarizations = hphc(f, θ, IMRPhenomD())  # reads the source
-strain = project(polarizations, θ, detectors.H1; start_time = 1126259460.0, channel = :H1)
-network_strain = project(polarizations, θ, (; detectors.H1, detectors.L1); start_time = 1126259460.0)
+pol = parent(hphc(f, θ, IMRPhenomD()))  # reads the source
+strain = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
+network = (; detectors.H1, detectors.L1)
+network_strain = project(pol, θ, network; frequencies = f, start_time = 1126259460.0)
 ```
 
-Pass a network to project onto several detectors at once. With `FrequencySeries` polarizations, a `NamedTuple` such as `(; detectors.H1, detectors.L1)` labels the output channels from its keys, and a `Tuple` needs the `channels` keyword. With plain arrays, both return a `(frequency, detector)` matrix in network order. One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
+One detector gives a vector. A network, a `NamedTuple` or `Tuple` of detectors, gives a `(frequency, detector)` matrix with columns in network order; use the same order for the PSDs. One joint sample serves both calls: the waveform ignores the sky position and time, and the projection ignores the source.
 
-For repeated evaluations, project plain polarization matrices in place with `project!`:
+For repeated evaluations, write into an existing array with `project!`:
 
 ```julia
-pol = parent(polarizations)
-h = project(pol, θ, detectors.H1; frequencies = f, start_time = 1126259460.0)
-project!(h, pol, θ, detectors.L1; frequencies = f, start_time = 1126259460.0)
+project!(strain, pol, θ, detectors.L1; frequencies = f, start_time = 1126259460.0)
+project!(network_strain, pol, θ, network; frequencies = f, start_time = 1126259460.0)
 ```
 
 The destination start is `reference_time + start_time` (`reference_time` defaults to `0.0`). Large destination epochs are subtracted before adding arrival delays and source offsets to retain sub-microsecond precision. Pass `gmst_time` to override the time used for antenna factors (defaults to `sky.geocent_time`).

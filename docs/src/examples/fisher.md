@@ -18,7 +18,6 @@ using GWDetectors
 using GWInference
 using GWMatchedFiltering
 using GWNoise
-using GWSeries
 using LaTeXStrings
 using LinearAlgebra
 
@@ -44,7 +43,8 @@ start_time = 1126259460.0
 g = IMRPhenomXAS(; fmin = 20.0, fmax = 512.0)
 
 network = (; detectors.H1, detectors.L1)
-psds = (; H1 = InterpolatedPSD(sensitivities.H1), L1 = InterpolatedPSD(sensitivities.L1))
+# One PSD per detector, in network order.
+psds = map(InterpolatedPSD, (sensitivities.H1, sensitivities.L1))
 metric = NoiseMetric(psds, f)
 
 # A small callable struct avoids capturing non-const globals in scripts and notebooks.
@@ -55,24 +55,25 @@ struct SignalModel{G, N, F, T}
     start_time::T
 end
 function (m::SignalModel)(θ)
-    return project(hphc(m.frequencies, θ, m.generator), θ, m.network; m.start_time)
+    pol = parent(hphc(m.frequencies, θ, m.generator))
+    return project(pol, θ, m.network; m.frequencies, m.start_time)
 end
 
 model = SignalModel(g, network, f, start_time)
 h = model(θ)
 
-snr_h1 = optimal_snr(h[Var = At(:H1)], metric[:H1])
-snr_l1 = optimal_snr(h[Var = At(:L1)], metric[:L1])
+snr_h1 = optimal_snr(h[:, 1], metric[1])
+snr_l1 = optimal_snr(h[:, 2], metric[2])
 snr_net = optimal_snr(h, metric)
 
 Γ = fisher(model, θ, metric; parameters = params)
-Σ = inv(Matrix(parent(Γ)))
+Σ = inv(Matrix(Γ))
 σ = sqrt.(diag(Σ))
 R = Σ ./ (σ * σ')
 
 # Also compare against H1 alone when it is positive definite.
 model_h1 = SignalModel(g, (; detectors.H1), f, start_time)
-Γ_h1 = Matrix(parent(fisher(model_h1, θ, metric[(:H1,)]; parameters = params)))
+Γ_h1 = Matrix(fisher(model_h1, θ, metric[1:1]; parameters = params))
 Σ_h1 = isposdef(Symmetric(Γ_h1)) ? inv(Γ_h1) : nothing
 
 (;

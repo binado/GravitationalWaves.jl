@@ -3,12 +3,14 @@
 ## Noise metrics and inner products
 
 `GWMatchedFiltering` operates on plain `(frequency, channel)` complex arrays (or vectors
-for one channel). When `GWSeries` is loaded it also accepts `FrequencySeries`, and checks their
-spacing and channel names against the metric and their grids and epochs against each other.
+for one channel). Arrays are matched by position: the caller ensures that strains and PSDs share
+their frequencies, channel order and start time. Labelled arrays such as
+`DimensionalData.DimArray` work too, and their own broadcasting throws a `DimensionMismatch` when
+two labelled operands have different frequencies or channels.
 
 `NoiseMetric` accepts sampled one-sided PSDs `S` with a spacing `df`, callable PSDs with a
-frequency range `f`, a `FrequencySeries` of PSDs, or `GaussianNoise` models. A `NamedTuple` of
-PSDs or noise models also names the channels. The metric stores the whitening factor
+frequency range `f`, or `GaussianNoise` models. A `Tuple` of PSDs or noise models gives one
+channel each. The metric stores the whitening factor
 `W = L⁻¹` (`L L† = S`) with zeros on inactive bins:
 
 - `(nf, nc)` real (`1 / √S`) for independent channels (`DiagonalFilter()`).
@@ -19,13 +21,13 @@ conjugating the first argument; `metric(a, b)` (or `inner(a, b, metric)`) return
 
 ## Signal models, likelihoods, and Fisher forecasts
 
-`GWInference` works with any callable `model(θ)` returning a complex strain vector, a
-`(frequency, channel)` matrix, or a `GWSeries.FrequencySeries`. Wrapping your generator,
+`GWInference` works with any callable `model(θ)` returning a complex strain vector or a
+`(frequency, channel)` matrix. Wrapping your generator,
 network, and grid in a small callable struct keeps top-level scripts free of non-`const`
 global captures and lets you customize the forward model directly:
 
 ```@example inference
-using GWInference, GWMatchedFiltering, GWDetectors, GWSeries, FrequencyDomainWaveforms
+using GWInference, GWMatchedFiltering, GWDetectors, FrequencyDomainWaveforms
 
 struct SignalModel{G, N, F, T}
     generator::G
@@ -34,7 +36,8 @@ struct SignalModel{G, N, F, T}
     start_time::T
 end
 function (m::SignalModel)(θ)
-    return project(hphc(m.frequencies, θ, m.generator), θ, m.network; m.start_time)
+    pol = parent(hphc(m.frequencies, θ, m.generator))
+    return project(pol, θ, m.network; m.frequencies, m.start_time)
 end
 
 f = 20.0:1.0:128.0
@@ -47,15 +50,14 @@ model = SignalModel(g, network, f, 1126259460.0)
     geocent_time = 1126259462.25,
 )
 
-metric = NoiseMetric((; H1 = _ -> 1.0e-46, L1 = _ -> 1.0e-46), f)
+metric = NoiseMetric((_ -> 1.0e-46, _ -> 1.0e-46), f)
 data = model(θ)
 ℓ = GaussianLikelihood(model, data, metric)
 Γ = fisher(ℓ, θ; parameters = (:mass_1, :phase))
-(; logL = ℓ(θ), fisher_matrix = parent(Γ))
+(; logL = ℓ(θ), fisher_matrix = Γ)
 ```
 
-`fisher` returns a `DimArray` wrapping a `Symmetric` matrix with `:row` and `:column`
-labelled by `parameters`. ForwardDiff is the default; for generators without dual-number
+`fisher` returns a `Symmetric` matrix whose rows and columns follow `parameters`. ForwardDiff is the default; for generators without dual-number
 support, load `FiniteDiff` and `DifferentiationInterface` and pass `backend = AutoFiniteDiff()`.
 
 ## Sampling with Turing

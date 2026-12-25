@@ -96,9 +96,9 @@ end
         @test size(strain) == (length(f), 2)
         @test all(isfinite, strain) && !iszero(strain)
         for params in (source, CBCParameters(source), waveform_parameters(g, θ))
-            pol = parent(hphc(f, params, g))
+            pol = hphc(f, params, g)
             for (i, d) in enumerate(values(network))
-                @test parent(strain)[:, i] ==
+                @test strain[:, i] ==
                     project(pol, sky, d; frequencies = f, start_time = start_t)
             end
         end
@@ -110,13 +110,12 @@ end
     metric = NoiseMetric((_ -> 1.0e-46, _ -> 4.0e-46), f)
     Γ = fisher(model, θ, metric)
     @test all(isfinite, Γ)
-    @test all(>(0), diag(parent(Γ)))
+    @test all(>(0), diag(Γ))
     h = model(θ)
     entry(name) = (i = findfirst(==(name), keys(θ)); Γ[i, i])
     @test entry(:luminosity_distance) ≈
         optimal_snr²(h, metric) / θ.luminosity_distance^2 rtol = 1.0e-10
-    @test entry(:geocent_time) ≈
-        optimal_snr²(2π .* collect(f) .* parent(h), metric) rtol = 1.0e-5
+    @test entry(:geocent_time) ≈ optimal_snr²(2π .* collect(f) .* h, metric) rtol = 1.0e-5
     single(i) = fisher(NetworkModel(g, (network[i],), f, start_t, 0.0), θ, metric[[i]])
     @test Γ ≈ single(1) + single(2)
 end

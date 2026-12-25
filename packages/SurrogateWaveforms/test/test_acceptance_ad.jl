@@ -2,7 +2,6 @@
 using TestItems
 
 @testsnippet Setup_acceptance_ad begin
-    using GWSeries
     using Test
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad
@@ -171,12 +170,11 @@ end
                             theta_jn = p[7],
                             phase = p[8],
                         )
-                        out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024)
-                        n = length(out[Var = At(:plus)])
-                        acc = zero(eltype(out[Var = At(:plus)]))
+                        out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024).h
+                        n = size(out, 1)
+                        acc = zero(eltype(out))
                         for k in 1:n
-                            acc += out[Var = At(:plus)][k] * (1 + (k - 1) / (n - 1)) +
-                                2 * out[Var = At(:cross)][k]
+                            acc += out[k, 1] * (1 + (k - 1) / (n - 1)) + 2 * out[k, 2]
                         end
                         1.0e21 * acc
                     end,

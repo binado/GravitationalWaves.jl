@@ -1,20 +1,20 @@
 # TimeDomainWaveforms
 
-Native Julia implementations of `IMRPhenomT` and `IMRPhenomTHM` for quasi-circular binary black holes with aligned or anti-aligned spins, implementing [AbstractWaveforms](../AbstractWaveforms) with [GWSeries](../GWSeries).
+Native Julia implementations of `IMRPhenomT` and `IMRPhenomTHM` for quasi-circular binary black holes with aligned or anti-aligned spins, implementing [AbstractWaveforms](../AbstractWaveforms).
 
 ## Usage
 
 ```julia
-using TimeDomainWaveforms, GWSeries
+using TimeDomainWaveforms
 
 g = IMRPhenomT(; fmin = 20.0, fref = 30.0)
 p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 t = -0.5:1/4096:0.05
 
-h = hphc(t, p, g)                        # TimeSeries (:plus, :cross)
-hphc!(h, p, g)                           # overwrite buffer in place
-span = hphc(p, g; dt = 1 / 4096)         # model's native duration
+h = hphc(t, p, g)                        # (time, polarization) matrix
+hphc!(h, t, p, g)                        # overwrite h
+span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the model's native span
 r = spherical_modes(t, p, g)             # complex (2,2) and (2,-2)
 
 prepared = waveform_parameters(g, p)     # check the source and compute the model once
@@ -27,13 +27,13 @@ For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p
 
 ## Frequency-domain output
 
-Wrap the generator in `FourierTransformed` with an FFT backend such as `FFTW`. The FFT length `ntimes = N` is required (as a keyword or recorded in a `SpectralGrid`) and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
+Wrap the generator in `FourierTransformed` with an FFT backend such as `FFTW`. The FFT length `ntimes = N` is required, and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
 
 ```julia
 using FFTW
 
-w = FourierTransformed(g; taper = (0.2, 0.0))
-H = hphc(20.0:0.25:1024.0, p, w; ntimes = 8192)
+w = FourierTransformed(g; ntimes = 8192, taper = (0.2, 0.0))
+H = hphc(20.0:0.25:1024.0, p, w)
 ```
 
 ## Conventions and differences from LAL

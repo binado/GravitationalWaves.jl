@@ -3,11 +3,10 @@ using TestItems
 # Evaluated afresh in each test item, including mutable fixtures and dummy types.
 @testsnippet Common begin
     using Test
-    using GWSeries
     using TimeDomainWaveforms
     using AbstractWaveforms
     # fatou-ignore unused-import: registers the FFT backend used below
-    using FFTW: FFTW
+    using FFTW: FFTW, rfft
 end
 
 @testsnippet Setup_contract begin
@@ -33,24 +32,20 @@ end
     # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
     const SPECTRAL = 16.0:0.25:1024.0
 
-    # TD → FD spelled out with GWSeries: model span, optional Planck taper, zero padding,
+    # TD → FD spelled out: model span, optional Planck taper, zero padding,
     # physical rfft, band slice, phases referenced to merger and zeros outside the support.
     function explicit_band(w, grid, params)
         f, n = grid, 8192
-        ht = hphc(params, w.generator; dt = inv(n * step(f)))
+        dt = inv(n * step(f))
+        (; t, h) = hphc(params, w.generator; dt)
         if w.taper !== nothing
-            ht = taper(
-                PlanckWindow(ht; start_width = w.taper[1], end_width = w.taper[2]),
-                ht,
-            )
+            (start_width, end_width) = w.taper
+            h = AbstractWaveforms.planck_window(length(t), dt; start_width, end_width) .* h
         end
-        spectrum = rfft(pad(ht; after = n - nsamples(ht)))
+        spectrum = dt .* rfft(vcat(h, zeros(n - length(t), 2)), 1)
         rows = round(Int, first(f) / step(f)) .+ eachindex(f)
-        @test frequencies(spectrum)[rows] ≈ f
         lo, hi = AbstractWaveforms.frequency_bounds(w, f)
-        return parent(spectrum)[rows, :] .*
-            cis.(-2π .* f .* start_time(ht)) .*
-            (lo .<= f .<= hi)
+        return spectrum[rows, :] .* cis.(-2π .* f .* first(t)) .* (lo .<= f .<= hi)
     end
 end
 
@@ -146,38 +141,23 @@ end
     function td_measurement(g, twin, params; dt = DT, skip_first = 1, max_shift = 0.05)
         h_ref = hphc(params, twin; dt)
         h_span = hphc(params, g; dt)
-        grid = times(h_ref)[(1 + skip_first):end]
-        expected = parent(h_ref)[(1 + skip_first):end, :]
-        h_actual = hphc(grid, params, g)
-        actual = parent(h_actual)
+        grid = h_ref.t[(1 + skip_first):end]
+        expected = h_ref.h[(1 + skip_first):end, :]
+        actual = hphc(grid, params, g)
         peak = maximum(abs, expected)
         pointwise = iszero(peak) ? zero(peak) : maximum(abs, actual .- expected) / peak
-        h_expected = TimeSeries(
-            expected;
-            start_time = first(grid),
-            sampling_interval = step(grid),
-            channels = channels(h_ref),
-        )
-        actual_fd = rfft(h_actual)
-        expected_fd = rfft(h_expected)
-        f = frequencies(expected_fd)
+        actual_fd, _ = AbstractWaveformsTests.physical_spectrum(actual, step(grid))
+        expected_fd, f = AbstractWaveformsTests.physical_spectrum(expected, step(grid))
         low = max(first(f), maximum(fmin, (g, twin)))
         highs = filter(!isnothing, map(fmax, (g, twin)))
         high = isempty(highs) ? last(f) : min(last(f), highs...)
         W = AbstractWaveformsTests.flat_whitening(f; nchannels = 2, fmin = low, fmax = high)
-        mm = mismatch(
-            parent(actual_fd),
-            parent(expected_fd),
-            W,
-            f;
-            maximize = :time_phase,
-            max_shift,
-        )
+        mm = mismatch(actual_fd, expected_fd, W, f; maximize = :time_phase, max_shift)
         return (
             mismatch = mm,
             pointwise,
-            start_offset = abs(start_time(h_span) - start_time(h_ref)),
-            sample_difference = abs(nsamples(h_span) - nsamples(h_ref)),
+            start_offset = abs(first(h_span.t) - first(h_ref.t)),
+            sample_difference = abs(length(h_span.t) - length(h_ref.t)),
         )
     end
 end

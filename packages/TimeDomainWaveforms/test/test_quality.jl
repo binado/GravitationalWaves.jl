@@ -52,7 +52,7 @@ end
         tilt_2 = Float64(π),
     )
     for generator in (IMRPhenomT(), IMRPhenomTHM())
-        @test (@inferred hphc(grid, params, generator)) isa TimeSeries{Float64}
+        @test (@inferred hphc(grid, params, generator)) isa Matrix{Float64}
         @test (@inferred spherical_modes(grid, params, generator)) isa NamedTuple
     end
 end

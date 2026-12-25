@@ -1,7 +1,6 @@
 using TestItems
 
 @testsnippet Setup_acceptance_ad begin
-    using GWSeries
     using Test
     using FrequencyDomainWaveforms
     using AbstractWaveformsTests
@@ -61,7 +60,7 @@ end
                 theta_jn = 0.4,
                 phase = 0.2,
             )
-            h = parent(hphc(AD_GRID, p, generator))
+            h = hphc(AD_GRID, p, generator)
             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
         end
         # Cross spline segments, waveform regions and cutoff bins.

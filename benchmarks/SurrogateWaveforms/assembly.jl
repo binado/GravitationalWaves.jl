@@ -98,9 +98,9 @@ for model in (:NRSur7dq4, :NRSur7dq4v2)
     p = waveform_parameters(g, θ)
     old = () -> previous_strain(g, cartesian; dt = 1 / 4096)
     shared = () -> hphc(p, g; dt = 1 / 4096)
-    # Columns of the plus/cross TimeSeries.
-    @assert old().hplus ≈ parent(shared())[:, 1]
-    @assert old().hcross ≈ parent(shared())[:, 2]
+    # Columns of the plus/cross matrix.
+    @assert old().hplus ≈ shared().h[:, 1]
+    @assert old().hcross ≈ shared().h[:, 2]
     println((;
         model,
         previous = measure(old),

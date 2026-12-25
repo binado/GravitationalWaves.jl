@@ -20,7 +20,7 @@ using TestItems
         geocent_time = 1126259462.25,
     )
     t0 = 1126259460.0
-    pol = parent(hphc(f, θ, g))
+    pol = hphc(f, θ, g)
     h = project(pol, θ, detectors.H1; frequencies = f, start_time = t0)
 
     curve = InterpolatedPSD(sensitivities.H1)

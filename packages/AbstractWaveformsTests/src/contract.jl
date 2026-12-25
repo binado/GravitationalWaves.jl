@@ -37,32 +37,21 @@ function test_prepared_grids(
     @testset "prepared value on several grids" begin
         shorter = x[begin:(end - 2)]
         @test compare(
-            parent(hphc(shorter, prepared, g; kwargs...)),
-            parent(hphc(shorter, params, g; kwargs...)),
+            hphc(shorter, prepared, g; kwargs...),
+            hphc(shorter, params, g; kwargs...),
         )
         uneven = collect(float(x))
         uneven[2] = (uneven[1] + uneven[2]) / 2
-        other_domain = domain(g) == FrequencyDomain ?
-            TimeGrid(0.0:1.0:4.0) :
-            SpectralGrid(0.0:1.0:4.0)
         out = similar(expected)
-        for grid in (uneven, other_domain)
-            @test_throws ArgumentError hphc(grid, prepared, g; kwargs...)
-            @test_throws ArgumentError hphc!(
-                similar(expected, length(grid), 2),
-                grid,
-                prepared,
-                g;
-                kwargs...,
-            )
-        end
+        @test_throws ArgumentError hphc(uneven, prepared, g; kwargs...)
+        @test_throws ArgumentError hphc!(out, uneven, prepared, g; kwargs...)
         if domain(g) == FrequencyDomain
             negative = range(-step(x); step = step(x), length = length(x))
             @test_throws ArgumentError hphc(negative, prepared, g; kwargs...)
             @test_throws ArgumentError hphc!(out, negative, prepared, g; kwargs...)
         end
         @test_throws DimensionMismatch hphc!(out, shorter, prepared, g; kwargs...)
-        @test compare(parent(hphc(x, prepared, g; kwargs...)), expected)
+        @test compare(hphc(x, prepared, g; kwargs...), expected)
     end
     return nothing
 end
@@ -127,7 +116,7 @@ end
 function test_frequency_output(g, params, source, other, f)
     inputs = test_preparation(g, params, source, other)
     h = test_frequency_grid(g, params, inputs, f)
-    test_prepared_grids(==, parent(h), f, params, inputs.prepared, g)
+    test_prepared_grids(==, h, f, params, inputs.prepared, g)
     if eltype(f) !== Float32
         f32 = range(Float32(first(f)); step = Float32(step(f)), length = length(f))
         f32_as_f64 = range(
@@ -136,7 +125,7 @@ function test_frequency_output(g, params, source, other, f)
             length = length(f32),
         )
         h32 = test_frequency_grid(g, params, inputs, f32)
-        @test parent(h32) ≈ parent(hphc(f32_as_f64, params, g))
+        @test h32 ≈ hphc(f32_as_f64, params, g)
     end
     return h
 end
@@ -144,19 +133,14 @@ end
 function test_frequency_grid(g, params, inputs, f)
     h = hphc(f, params, g)
     @test domain(g) == FrequencyDomain
-    @test h isa FrequencySeries
+    @test h isa AbstractMatrix{<:Complex}
     @test size(h) == (length(f), 2)
     @test eltype(h) <: Complex
-    @test channels(h) == (:plus, :cross)
-    @test frequencies(h) == f
-    @test eltype(frequencies(h)) === eltype(f)
-    @test epoch(h) == 0
     for p in (params, inputs...)
         @test hphc(f, p, g) == h
         @test hphc(collect(f), p, g) ≈ h
-        test_polarizations(parent(h), f, p, g)
-        test_hphc_matrix!(==, parent(h), f, p, g)
-        test_hphc_series!(==, parent(h), similar(h), p, g)
+        test_polarizations(h, f, p, g)
+        test_hphc_matrix!(==, h, f, p, g)
     end
     return h
 end
@@ -174,27 +158,12 @@ end
 unwritten(::Type{T}) where {T <: Real} = T(NaN)
 unwritten(::Type{Complex{T}}) where {T <: Real} = Complex{T}(NaN, NaN)
 
-# `hphc!` into a NaN-prefilled matrix destination, evaluated on the coordinates `x`, or
-# into a NaN-prefilled series destination `out`: it returns that destination, and `compare`
+# `hphc!` into a NaN-prefilled matrix destination, evaluated on the coordinates `x`: it returns that destination, and `compare`
 # (`==` or `isapprox`) relates every written row to the allocating result `expected`.
 function test_hphc_matrix!(compare, expected::AbstractMatrix, x, params, g; kwargs...)
     out = fill!(similar(expected), unwritten(eltype(expected)))
     @test hphc!(out, x, params, g; kwargs...) === out
     @test compare(out, expected)
-    return out
-end
-
-function test_hphc_series!(
-    compare,
-    expected::AbstractMatrix,
-    out::Union{TimeSeries, FrequencySeries},
-    params,
-    g;
-    kwargs...,
-)
-    fill!(parent(out), unwritten(eltype(parent(out))))
-    @test hphc!(out, params, g; kwargs...) === out
-    @test compare(parent(out), expected)
     return out
 end
 
@@ -324,12 +293,11 @@ function test_modes_td_contract(
             (t, h_t)
         else
             span = hphc(params, g; kwargs...)
-            @test span isa TimeSeries
-            @test channels(span) == (:plus, :cross)
+            @test keys(span) == (:t, :h)
             for p in inputs
                 @test hphc(p, g; kwargs...) == span
             end
-            (times(span), parent(span))
+            (span.t, span.h)
         end
         @test out isa AbstractMatrix{<:Real}
         @test size(out) == (length(t), 2)
@@ -341,30 +309,20 @@ function test_modes_td_contract(
                 (t[2:(end - 1)], out[2:(end - 1), :]) :
                 (t, out)
             explicit = hphc(sub, params, g; call_kwargs...)
-            @test explicit isa TimeSeries
-            @test parent(explicit) ≈ expected
-            @test channels(explicit) == (:plus, :cross)
-            @test times(explicit) == sub
+            @test explicit isa AbstractMatrix{<:Real}
+            @test explicit ≈ expected
             for p in (params, inputs...)
                 @test hphc(sub, p, g; call_kwargs...) == explicit
                 if length(sub) >= 2
                     @test hphc(collect(sub), p, g; call_kwargs...) ≈ explicit
                 end
-                test_polarizations(parent(explicit), sub, p, g; call_kwargs...)
-                test_hphc_matrix!(==, parent(explicit), sub, p, g; call_kwargs...)
-                test_hphc_series!(
-                    ==,
-                    parent(explicit),
-                    similar(explicit),
-                    p,
-                    g;
-                    call_kwargs...,
-                )
+                test_polarizations(explicit, sub, p, g; call_kwargs...)
+                test_hphc_matrix!(==, explicit, sub, p, g; call_kwargs...)
             end
             if length(sub) >= 5
                 test_prepared_grids(
                     ==,
-                    parent(explicit),
+                    explicit,
                     sub,
                     params,
                     inputs.prepared,
@@ -431,15 +389,14 @@ function test_modes_fd_contract(
 end
 
 """
-    test_fourier_transformed_contract(w; params, source, other, grid, kwargs...)
+    test_fourier_transformed_contract(w; params, source, other, grid)
 
 Check the output of a `FourierTransformed` wrapper on uniform coordinates and both destination
 forms. `params` and `source` are those of [`test_generator_contract`](@ref). `other` is a wrapper
 around the inner generator with one setting changed: prepared values belong to the inner
-generator, so changing only the taper is not enough. Extra keywords, such as `ntimes`, go to
-`hphc`.
+generator, so changing only the taper or FFT length is not enough.
 """
-function test_fourier_transformed_contract(w; params, source, other, grid, kwargs...)
+function test_fourier_transformed_contract(w; params, source, other, grid)
     return @testset "Fourier-transformed contract: $(sprint(show, w))" begin
         @test approximant(w) isa String
         @test occursin(approximant(w), sprint(show, w))
@@ -448,37 +405,24 @@ function test_fourier_transformed_contract(w; params, source, other, grid, kwarg
         inputs = test_preparation(w, params, source, other)
         # The wrapper prepares for the generator it wraps.
         @test waveform_parameters(w.generator, inputs.prepared) === inputs.prepared
-        h = hphc(grid, params, w; kwargs...)
+        h = hphc(grid, params, w)
         @test size(h) == (length(grid), 2)
-        @test channels(h) == (:plus, :cross)
         @test all(isfinite, h)
         @test any(!iszero, h)
         if domain(w) == FrequencyDomain
-            @test h isa FrequencySeries
+            @test h isa AbstractMatrix{<:Complex}
             @test eltype(h) <: Complex
-            @test frequencies(h) == grid
-            @test epoch(h) == 0
             lo, hi = frequency_bounds(w, grid)
             outside = [!(lo <= fi <= hi) for fi in grid]
-            @test all(iszero, parent(h)[outside, :])
+            @test all(iszero, h[outside, :])
         else
-            @test h isa TimeSeries
+            @test h isa AbstractMatrix{<:Real}
             @test eltype(h) <: Real
-            @test times(h) == grid
         end
         for p in (params, inputs...)
-            @test hphc(grid, p, w; kwargs...) ≈ h
-            test_hphc_matrix!(isapprox, parent(h), grid, p, w; kwargs...)
-            test_hphc_series!(isapprox, parent(h), similar(h), p, w)
+            @test hphc(grid, p, w) ≈ h
+            test_hphc_matrix!(isapprox, h, grid, p, w)
         end
-        test_prepared_grids(
-            isapprox,
-            parent(h),
-            grid,
-            params,
-            inputs.prepared,
-            w;
-            kwargs...,
-        )
+        test_prepared_grids(isapprox, h, grid, params, inputs.prepared, w)
     end
 end

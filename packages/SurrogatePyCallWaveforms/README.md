@@ -26,7 +26,7 @@ path = SurrogateWaveforms.data_path(:NRSur7dq4)
 g = PyCallGenerator("NRSur7dq4"; path, fref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
      phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-h = hphc(θ, g; dt = 1 / 4096)
+(; t, h) = hphc(θ, g; dt = 1 / 4096)
 ```
 
 Generators take the same parameters as [SurrogateWaveforms](../SurrogateWaveforms): a named tuple with bilby's names, a `CBCParameters` from [GWSourceParameters](../GWSourceParameters), or the value prepared by `waveform_parameters(g, θ)`. Modes are summed at `(iota, π/2 - phase)`. Evaluation is not differentiable.

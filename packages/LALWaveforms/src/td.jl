@@ -122,10 +122,5 @@ function copy_td_series(hp::Ptr{REAL8TimeSeries}, hc::Ptr{REAL8TimeSeries})
         hcat(copy(unsafe_wrap(Array, pseq.data, n)), copy(unsafe_wrap(Array, cseq.data, n)))
     end
     epoch = plus.epoch.gpsSeconds + plus.epoch.gpsNanoSeconds * 1.0e-9
-    return TimeSeries(
-        data;
-        start_time = epoch,
-        sampling_interval = plus.deltaT,
-        channels = (:plus, :cross),
-    )
+    return (; t = range(epoch; step = plus.deltaT, length = n), h = data)
 end

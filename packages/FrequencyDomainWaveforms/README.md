@@ -25,8 +25,8 @@ params = (
     a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),
 )
 
-h = hphc(f, params, generator)             # FrequencySeries (:plus, :cross)
-hphc!(h, params, generator)                # in place
+h = hphc(f, params, generator)             # (frequency, polarization) matrix
+hphc!(h, f, params, generator)             # in place
 (; amplitude, phase) = amplitude_phase(f, params, generator)
 ```
 
@@ -39,7 +39,7 @@ Every call checks the source, the grid and the destination, and throws before wr
 ```julia
 p = waveform_parameters(generator, params)  # checks the source, computes the model coefficients
 h = hphc(f, p, generator)                   # checks only the grid and the cutoff
-hphc!(h, p, generator)
+hphc!(h, f, p, generator)
 ```
 
 A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
@@ -54,7 +54,7 @@ For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `fre
 precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
 g = IMRPhenomXPHM(; fref = 50.0)
 h = hphc(f, precessing, g)
-hphc!(h, CBCParameters(precessing), g)
+hphc!(h, f, CBCParameters(precessing), g)
 ```
 
 ### Time-domain output
@@ -65,7 +65,7 @@ Wrap any generator in `FourierTransformed` with an FFT backend loaded:
 using FFTW
 
 t = range(-3.5; step = 1 / 2048, length = 8192)
-ht = hphc(t, params, FourierTransformed(generator))  # TimeSeries, merger at t = 0
+ht = hphc(t, params, FourierTransformed(generator))  # merger at t = 0
 ```
 
 ### Typed parameters

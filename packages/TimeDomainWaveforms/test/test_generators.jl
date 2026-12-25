@@ -27,16 +27,19 @@ using TestItems
             geocent_time = 1126259462.25,
         )
         f = 0.0:0.25:1024.0
-        grid = SpectralGrid(f; ntimes = 8192)
+        evaluate(θ, g) = hphc(f, θ, g)
         band = (; fmin = 20.0, fref = 30.0)
-        # Not `taper`, which GWSeries exports.
         widths = (0.1, 0.005)
         surrogate = SurrogateWaveforms.NRSur7dq4(; fref = 30.0, ℓmax = 2)
         lal = LALWaveformGenerator{FrequencyDomain}("IMRPhenomXAS"; band...)
         generators = (;
             frequency_domain = IMRPhenomXAS(; band...),
-            time_domain = FourierTransformed(IMRPhenomT(; band...); taper = widths),
-            surrogate = FourierTransformed(surrogate; taper = widths),
+            time_domain = FourierTransformed(
+                IMRPhenomT(; band...);
+                ntimes = 8192,
+                taper = widths,
+            ),
+            surrogate = FourierTransformed(surrogate; ntimes = 8192, taper = widths),
         )
         W = AbstractWaveformsTests.flat_whitening(
             f;
@@ -44,10 +47,10 @@ using TestItems
             fmin = 35.0,
             fmax = 200.0,
         )
-        reference = parent(hphc(grid, θ, lal))
+        reference = evaluate(θ, lal)
         norm = optimal_snr²(reference, W, step(f))
         @testset "$name" for (name, g) in pairs(generators)
-            h = parent(hphc(grid, θ, g))
+            h = evaluate(θ, g)
             # The models agree to about 5e-5. Swapped spins give 0.26, and a ratio of 0.9 instead
             # of 0.5 gives 6e-3.
             @test mismatch(h, reference, W, f) < 2.0e-4
@@ -57,9 +60,9 @@ using TestItems
         source = source_parameters(θ)
         @test source isa CBCParameters
         @testset "input forms, $(nameof(typeof(g)))" for g in (generators..., lal)
-            h = hphc(grid, θ, g)
-            @test hphc(grid, source, g) == h
-            @test hphc(grid, waveform_parameters(g, θ), g) == h
+            h = evaluate(θ, g)
+            @test evaluate(source, g) == h
+            @test evaluate(waveform_parameters(g, θ), g) == h
         end
     end
 end

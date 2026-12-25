@@ -8,7 +8,7 @@ using TestItems
         for coords in (f, collect(f))
             out = fill(complex(NaN, NaN), length(f), 2)
             @test hphc!(out, coords, params, g) === out
-            @test out == parent(hphc(coords, params, g))
+            @test out == hphc(coords, params, g)
         end
     end
 
@@ -18,41 +18,8 @@ using TestItems
     for coords in (t, collect(t))
         out = fill(NaN, length(t), 2)
         @test hphc!(out, coords, q, g; scale = 3.0) === out
-        @test out == parent(hphc(coords, q, g; scale = 3.0))
+        @test out == hphc(coords, q, g; scale = 3.0)
     end
-end
-
-@testitem "hphc! matches hphc on series destinations" setup = [Common] begin
-    p = (; a = 1.5)
-    fd = FrequencySeries(
-        fill(complex(NaN, NaN), 9, 2);
-        frequency_spacing = 0.5,
-        fmin = 1.0,
-        ntimes = 64,
-        channels = (:plus, :cross),
-    )
-    g = Counting(FrequencyDomain)
-    storage = parent(fd)
-    @test hphc!(fd, p, g) === fd
-    @test g.calls[] == 1
-    @test parent(fd) === storage
-    @test fd == hphc(frequencies(fd), p, g; ntimes = 64)
-    @test epoch(fd) == 0.0 && ntimes(fd) == 64
-
-    td = TimeSeries(
-        fill(NaN, 9, 2);
-        start_time = -1.0,
-        reference_time = 1.0e9,
-        sampling_interval = 0.25,
-        channels = (:plus, :cross),
-    )
-    g = Counting(TimeDomain)
-    storage = parent(td)
-    @test hphc!(td, p, g; scale = 2.0) === td
-    @test g.calls[] == 1
-    @test parent(td) === storage
-    @test parent(td) == parent(hphc(times(td), p, g; scale = 2.0))
-    @test start_time(td) == -1.0 && reference_time(td) == 1.0e9
 end
 
 @testitem "hphc! evaluates the backend once" setup = [Common] begin
@@ -99,43 +66,7 @@ end
     @test_throws MethodError hphc!(zeros(ComplexF64, 2n), f, p, fd)
     out = permutedims(fill(complex(NaN, NaN), n, 2))'
     @test hphc!(out, f, p, fd) === out
-    @test out == parent(hphc(f, p, fd))
-end
-
-@testitem "hphc! series destination metadata" setup = [Common] begin
-    fd = Counting(FrequencyDomain)
-    td = Counting(TimeDomain)
-    p = (; a = 1.5)
-    f = 0:0.5:2
-    bad_channels = FrequencySeries(
-        zeros(ComplexF64, 5, 2);
-        frequency_spacing = 0.5,
-        channels = (:cross, :plus),
-    )
-    @test_throws "(:plus, :cross)" hphc!(bad_channels, p, fd)
-    started = FrequencySeries(
-        zeros(ComplexF64, 5, 2);
-        start_time = 2.0,
-        frequency_spacing = 0.5,
-        channels = (:plus, :cross),
-    )
-    @test_throws "start_time = 0" hphc!(started, p, fd)
-    referenced = FrequencySeries(
-        zeros(ComplexF64, 5, 2);
-        reference_time = 1.0e9,
-        frequency_spacing = 0.5,
-        channels = (:plus, :cross),
-    )
-    @test_throws ArgumentError hphc!(referenced, p, fd)
-    @test_throws "expected a time-domain destination" hphc!(referenced, p, td)
-    @test_throws ArgumentError hphc!(started, f, p, fd)
-
-    timeseries = TimeSeries(zeros(5, 2); sampling_interval = 0.5, channels = (:h1, :l1))
-    @test_throws "(:plus, :cross)" hphc!(timeseries, p, td)
-    @test_throws "expected a frequency-domain destination" hphc!(timeseries, p, fd)
-    univariate = TimeSeries(zeros(5); sampling_interval = 0.5, channel = :plus)
-    @test_throws ArgumentError hphc!(univariate, p, td)
-    @test fd.calls[] == td.calls[] == 0
+    @test out == hphc(f, p, fd)
 end
 
 @testitem "hphc! errors propagate" setup = [Common] begin
@@ -251,23 +182,14 @@ end
         Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace},
     ) !=
         fallback
-    expected = parent(hphc(f, p, g))
+    expected = hphc(f, p, g)
     @test g.allocating[] == 1 && g.native[] == 1
 
     out = fill(complex(NaN, NaN), n, 2)
     @test hphc!(out, f, p, g) === out
     @test out == expected
-    series = FrequencySeries(
-        fill(complex(NaN, NaN), n, 2);
-        frequency_spacing = 0.5,
-        channels = (:plus, :cross),
-    )
-    storage = parent(series)
-    @test hphc!(series, p, g) === series
-    @test parent(series) === storage
-    @test parent(series) == expected
     @test g.allocating[] == 1
-    @test g.native[] == 3
+    @test g.native[] == 2
     @test_throws DimensionMismatch hphc!(zeros(ComplexF64, n + 1, 2), f, p, g)
-    @test g.native[] == 3
+    @test g.native[] == 2
 end

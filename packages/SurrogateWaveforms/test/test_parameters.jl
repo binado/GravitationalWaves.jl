@@ -132,9 +132,7 @@ end
 @testitem "rejected parameters" setup = [Common, CartesianReference, Setup_parameters] begin
     t = range(-0.1; step = DT, length = 16)
     f = 0.0:0.5:256.0
-    w = FourierTransformed(GENERATOR)
-    series = hphc(t, ALIGNED, GENERATOR)
-    spectrum = hphc(f, ALIGNED, w; ntimes = 4096)
+    w = FourierTransformed(GENERATOR; ntimes = 4096)
     entries = (
         p -> waveform_parameters(GENERATOR, p),
         p -> waveform_parameters(w, p),
@@ -147,10 +145,8 @@ end
         p -> hphc(p, GENERATOR; dt = DT),
         p -> hphc(t, p, GENERATOR),
         p -> hphc!(zeros(length(t), 2), t, p, GENERATOR),
-        p -> hphc!(similar(series), p, GENERATOR),
-        p -> hphc(f, p, w; ntimes = 4096),
-        p -> hphc!(zeros(ComplexF64, length(f), 2), f, p, w; ntimes = 4096),
-        p -> hphc!(similar(spectrum), p, w),
+        p -> hphc(f, p, w),
+        p -> hphc!(zeros(ComplexF64, length(f), 2), f, p, w),
     )
     legacy = (;
         spin_1 = (0.0, 0.0, 0.4),
@@ -254,16 +250,16 @@ end
 
     t = range(-0.1; step = DT, length = 32)
     @test_throws "extrapolate = true" hphc(t, first(untrained), GENERATOR)
-    @test all(isfinite, parent(hphc(t, first(untrained), extrapolating)))
+    @test all(isfinite, hphc(t, first(untrained), extrapolating))
     # Derivatives exist on the edge of the trained range.
     loss(x) = 1.0e42 *
         sum(
             abs2,
-            parent(hphc(
+            hphc(
                 t,
                 merge(ALIGNED, (; mass_1 = x[1], mass_2 = 15.0, chi_1 = x[2])),
                 GENERATOR,
-            )),
+            ),
         )
     @test all(isfinite, ForwardDiff.gradient(loss, [60.0, 0.8]))
 end
@@ -281,12 +277,11 @@ end
             times = range(-0.2; step = DT, length = 64),
         )
         test_fourier_transformed_contract(
-            FourierTransformed(GENERATOR; taper = (0.1, 0.005));
+            FourierTransformed(GENERATOR; ntimes = 4096, taper = (0.1, 0.005));
             params,
             source,
-            other = FourierTransformed(other; taper = (0.1, 0.005)),
+            other = FourierTransformed(other; ntimes = 4096, taper = (0.1, 0.005)),
             grid = 0.0:0.5:512.0,
-            ntimes = 4096,
         )
     end
 end
@@ -297,7 +292,7 @@ end
     Setup_parameters,
 ] begin
     t = range(-0.1; step = DT, length = 32)
-    loss(params, g) = 1.0e21 * sum(abs2, 1.0e21 .* parent(hphc(t, params, g)))
+    loss(params, g) = 1.0e21 * sum(abs2, 1.0e21 .* hphc(t, params, g))
     equal = merge(ALIGNED, (; mass_1 = 30.0, mass_2 = 30.0))
     aligned(x) = loss(merge(equal, (; mass_1 = x[1], chi_1 = x[2], chi_2 = x[3])), AT_START)
     @test all(isfinite, ForwardDiff.gradient(aligned, [30.0, 0.0, 0.0]))

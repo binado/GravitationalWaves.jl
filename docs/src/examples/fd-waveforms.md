@@ -6,14 +6,12 @@ plus and cross polarizations.
 
 ## Generating the polarizations
 
-`hphc` returns a `GWSeries.FrequencySeries` with channels `(:plus, :cross)`. Slice it with
-interval indexing (`𝑓 = 20 .. 512`) to restrict attention to the active frequency band while
-retaining the frequency metadata.
+`hphc` returns a complex matrix with the plus and cross polarizations as columns, one row per
+frequency in `f`. Select the active band with a mask on `f`.
 
 ```@example fd_waveforms
 using CairoMakie
 using FrequencyDomainWaveforms
-using GWSeries
 using LaTeXStrings
 
 CairoMakie.activate!(type = "png") # hide
@@ -32,13 +30,13 @@ generator = IMRPhenomXAS(; fmin = 20.0, fmax = 1024.0)
 f = 0.0:0.25:1024.0
 H = hphc(f, params, generator)
 
-band = H[𝑓 = 20 .. 512]
-zoom = H[𝑓 = 20 .. 100]
+band = 20 .<= f .<= 512
+zoom = 20 .<= f .<= 100
 
 (;
     approximant = approximant(generator),
     n_bins = size(H, 1),
-    peak_strain = maximum(abs, parent(band)),
+    peak_strain = maximum(abs, H[band, :]),
 )
 ```
 
@@ -49,15 +47,13 @@ and decaying exponentially in the ringdown. The zoomed real part shows the chirp
 and the $\pi/2$ phase offset between $\tilde{h}_+$ and $\tilde{h}_\times$.
 
 ```@example fd_waveforms
-f_band = frequencies(band)
-hp_mag = abs.(parent(band)[:, 1])
-hc_mag = abs.(parent(band)[:, 2])
+f_band = f[band]
+hp_mag, hc_mag = eachcol(abs.(H[band, :]))
 mask_p = hp_mag .> 0
 mask_c = hc_mag .> 0
 
-f_zoom = frequencies(zoom)
-hp_re = real.(parent(zoom)[:, 1])
-hc_re = real.(parent(zoom)[:, 2])
+f_zoom = f[zoom]
+hp_re, hc_re = eachcol(real.(H[zoom, :]))
 
 fig = Figure(size = (920, 380))
 
@@ -84,7 +80,3 @@ lines!(ax2, f_zoom, hc_re; linestyle = :dash, label = L"h_\times")
 Legend(fig[2, 1:2], ax1; orientation = :horizontal, framevisible = false)
 fig
 ```
-
-For quick interactive inspection, `GWSeries` also extends `Makie.lines` directly:
-`lines(band; representation = :magnitude)` and `lines(zoom; representation = :real)` plot
-both channels with automatic labels and legends.

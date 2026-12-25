@@ -3,7 +3,6 @@ using TestItems
 
 # Evaluated afresh in each test item, including mutable fixtures and dummy types.
 @testsnippet Common begin
-    using GWSeries
     using Test
     using Aqua
     using JET
@@ -152,12 +151,7 @@ using TestItems
         scale = 1.0,
     )
         t = range(-1.0; step = dt, length = 5)
-        return TimeSeries(
-            AbstractWaveforms.polarizations(t, params, g; scale);
-            start_time = first(t),
-            sampling_interval = dt,
-            channels = (:plus, :cross),
-        )
+        return (; t, h = AbstractWaveforms.polarizations(t, params, g; scale))
     end
 
     # Time-domain only, through the allocating hook.

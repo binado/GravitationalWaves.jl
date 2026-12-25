@@ -37,14 +37,13 @@ end
 
 @testitem "Fourier-transformed contract" setup = [Common, Setup_contract] begin
     test_fourier_transformed_contract(
-        FourierTransformed(LALWaveformGenerator{TimeDomain}("IMRPhenomT"));
+        FourierTransformed(LALWaveformGenerator{TimeDomain}("IMRPhenomT"); ntimes = 16384);
         params = PARAMS,
         source = CBCParameters(PARAMS),
-        other = FourierTransformed(LALWaveformGenerator{TimeDomain}(
-            "IMRPhenomT";
-            fref = 30.0,
-        )),
+        other = FourierTransformed(
+            LALWaveformGenerator{TimeDomain}("IMRPhenomT"; fref = 30.0);
+            ntimes = 16384,
+        ),
         grid = 0.0:0.25:2048.0,
-        ntimes = 16384,
     )
 end

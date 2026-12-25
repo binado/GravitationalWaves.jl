@@ -27,7 +27,7 @@ end
 # the overlap of the cross polarisation with a fixed template. Rescaled to order one.
 function ad_loss(generator, template)
     return function (x)
-        h = parent(hphc(AD_GRID, ad_params(x), generator))
+        h = hphc(AD_GRID, ad_params(x), generator)
         scale = 1.0e22
         return scale^2 * (sum(abs2, h[:, 1]) + sum(real, h[:, 2] .* conj(template)))
     end
@@ -42,8 +42,7 @@ function test_waveform_gradients(
         for G in generators
             @testset "$G" begin
                 generator = G(; fmin = 25.0)
-                template = 1.0e22 .*
-                    parent(hphc(AD_GRID, ad_params(x_template), generator))[:, 2]
+                template = 1.0e22 .* hphc(AD_GRID, ad_params(x_template), generator)[:, 2]
                 loss(x) = ad_loss(generator, template)(x)
                 fd = central_fdm(5, 1)
                 g_fd = grad(fd, loss, AD_X0)[1]
@@ -103,7 +102,7 @@ function test_waveform_gradients(
                                 theta_jn = 0.4,
                                 phase = 0.2,
                             )
-                            h = parent(hphc(AD_GRID, p, generator))
+                            h = hphc(AD_GRID, p, generator)
                             return 1.0e22 * (sum(real, h[:, 1]) + sum(imag, h[:, 2]))
                         end
                         # Central differences cross the equal-mass boundary, where the

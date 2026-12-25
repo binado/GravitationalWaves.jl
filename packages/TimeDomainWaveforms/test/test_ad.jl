@@ -79,10 +79,10 @@ end
     Setup_ad,
 ] begin
     x = collect(values(AD_PARAMS))
-    band = SpectralGrid(20.0:0.25:256.0; ntimes = 4096)
+    band = 20.0:0.25:256.0
     backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
     for taper in (nothing, (0.2, 0.0))
-        w = FourierTransformed(PHENOM_T; taper)
+        w = FourierTransformed(PHENOM_T; ntimes = 4096, taper)
         test_waveform_jacobian(
             w,
             x,

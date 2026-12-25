@@ -10,7 +10,6 @@ CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters"
 class SelectionTests(unittest.TestCase):
     def test_package_dependencies(self):
         cases = {
-            "GWSeries": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWDetectors", "GWSeries", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "GWDistributions": ["GWDistributions"],
             "TimeDomainWaveforms": ["TimeDomainWaveforms"],
             "GWDetectors": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],

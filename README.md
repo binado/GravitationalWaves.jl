@@ -18,7 +18,6 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [GWSourceParameters](packages/GWSourceParameters) | Lightweight mass, spin, and frame conversions | MIT |
 | [GWDetectors](packages/GWDetectors) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWDistributions](packages/GWDistributions) | Population distributions for masses, spins, orientations, and redshifts | MIT |
-| [GWSeries](packages/GWSeries) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
 | [GWNoise](packages/GWNoise) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
 | [GWMatchedFiltering](packages/GWMatchedFiltering) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
 | [GWInference](packages/GWInference) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
@@ -63,7 +62,6 @@ Pkg.add([
     PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
     PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
-    PackageSpec(url = repo, subdir = "packages/GWSeries"),
     PackageSpec(url = repo, subdir = "packages/GWDetectors"),
 ])
 ```

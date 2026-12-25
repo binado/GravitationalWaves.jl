@@ -15,7 +15,6 @@ Pkg.add([
     PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
     PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
-    PackageSpec(url = repo, subdir = "packages/GWSeries"),
     PackageSpec(url = repo, subdir = "packages/GWDetectors"),
 ])
 ```
@@ -51,6 +50,6 @@ For visual walkthroughs, see the executable examples for [frequency-domain wavef
 - **Masses**: detector-frame solar masses, ordered `mass_1 ≥ mass_2`, with `mass_ratio = mass_2 / mass_1 ≤ 1`.
 - **Distances and angles**: luminosity distance in Mpc; angles in radians; sky coordinates following bilby (`ra`, `dec`, `psi`, `geocent_time`).
 - **Samples**: one `NamedTuple` with bilby's names can hold source, sky and time coordinates. Each function reads the keys it needs and ignores the others, including misspelled optional ones (see [Samples to sources](guides/parameters.md#Samples-to-sources)).
-- **Times and frequencies**: sample times relative to a `reference_time` (absolute time is `reference_time + start_time`) in GPS seconds; frequencies in Hz.
-- **Array layout**: `(sample, channel)` for `GWSeries`, waveforms, and plain multi-channel strain arrays (a vector is a single channel). Correlated PSD/whitening blocks use `(channel, channel, frequency)`.
+- **Times and frequencies**: waveform times relative to merger; the GPS start of a projected segment is `reference_time + start_time`; frequencies in Hz.
+- **Array layout**: `(sample, channel)` for waveforms and multi-channel strain arrays (a vector is a single channel). Correlated PSD/whitening blocks use `(channel, channel, frequency)`.
 - **Fourier normalization**: physical one-sided transforms `dt * rfft(x, 1)` with inner product `4Δf Σₖ (W aₖ)† (W bₖ)`.

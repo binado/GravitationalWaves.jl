@@ -9,7 +9,6 @@ projects = [
     "packages/GWMatchedFiltering",
     "packages/GWInference",
     "packages/GWNoise",
-    "packages/GWSeries",
     "packages/GWSourceParameters",
     "packages/LALWaveforms",
     "packages/SurrogateWaveforms",

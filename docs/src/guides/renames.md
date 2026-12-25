@@ -2,7 +2,25 @@
 
 These names changed in one breaking release of every package. The old names were removed
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
-Results are unchanged, except for the `NoiseMetric` constructor and `DetectorSignal` below.
+Results are unchanged, except for the array types, the `NoiseMetric` constructor and `DetectorSignal` below.
+
+## Plain arrays instead of series
+
+`GWSeries` was removed. Every function takes and returns plain arrays; see
+[Arrays and FFTs](arrays.md) for layouts and conventions.
+
+| Before | After |
+|---|---|
+| `parent(hphc(x, θ, g))` | `hphc(x, θ, g)` |
+| `hphc!(series, θ, g)` | `hphc!(matrix, x, θ, g)` |
+| `h = hphc(θ, g; dt)` | `(; t, h) = hphc(θ, g; dt)` |
+| `hphc(f, θ, FourierTransformed(g); ntimes)` | `hphc(f, θ, FourierTransformed(g; ntimes))` |
+| `project(series, θ, network; start_time)` | `project(matrix, θ, network; frequencies, start_time)` |
+| `NoiseMetric((; H1 = S₁, L1 = S₂), df)` | `NoiseMetric((S₁, S₂), df)` |
+| `metric[:H1]` | `metric[1]` |
+| `fisher(...)[row = At(:mass_1), column = At(:phase)]` | Position in `parameters`, such as `Γ[1, 2]` |
+| `rfft(series)`, `irfft(series)` | `dt .* rfft(x, 1)`, `irfft(h, n, 1) ./ dt` |
+| `taper(PlanckWindow(x; start_width, end_width), x)` | `AbstractWaveforms.planck_window(n, dt; start_width, end_width) .* x` |
 
 ## Noise metric constructor
 
@@ -16,10 +34,8 @@ positionally does not throw: it is read as a PSD and gives wrong results.
 ## Detector signal models
 
 `GWInference.DetectorSignal` was removed. Pass any callable `θ -> strain` instead, for example one
-that calls `project(hphc(f, θ, generator), θ, network; start_time)`; see
-[Inference](inference.md). With a `NamedTuple`
-network the strain is a `FrequencySeries` rather than a plain matrix; use `parent(h)` where you need
-the array.
+that calls `project(hphc(f, θ, generator), θ, network; frequencies = f, start_time)`; see
+[Inference](inference.md).
 
 ## Removed in favour of an existing function
 
@@ -27,15 +43,9 @@ the array.
 |---|---|
 | `complex_inner_product(a, b, metric)` | `dot(a, metric, b)` |
 | `complex_inner_product(a, b, W, df)` | `dot(a, NoiseMetric(; W, df), b)` |
-| `sampling_interval(x)` | `step(x)` or `samplingperiod(x)` |
-| `sampling_frequency(x)` | `samplingrate(x)` |
-| `frequency_spacing(h)` | `step(h)` |
 | `time_delay_from_geocenter(sky, d)` | `time_delay(sky, d)` |
 | `load_surrogate`, `load_dynamics`, `load_coorbital` | `PrecessingSurrogate`, `DynamicsSurrogate`, `CoorbitalSurrogate` |
 | `year_to_second(t)`, `second_to_year(t)` | `t * JULIAN_YEAR_SEC`, `t / JULIAN_YEAR_SEC` |
-
-The series constructors still take the keywords `sampling_interval`, `sampling_frequency` and
-`frequency_spacing`.
 
 ## Functions, fields and keywords
 
@@ -53,7 +63,6 @@ The series constructors still take the keywords `sampling_interval`, `sampling_f
 | `optimal_snr_squared` | `optimal_snr²` |
 | `greenwich_mean_sidereal_time` | `gmst` |
 | `project_fd`, `project_fd!` | `project`, `project!` |
-| `apply_window`, `apply_window!` | `taper`, `taper!` |
 | `is_differentiable`, `is_aligned` | `isdifferentiable`, `isaligned` |
 | `wigner_D`, `wigner_D_element` | `wignerD`, `wignerD_element` |
 | `source_to_detector_mass(m, z)` | `detector_mass(m, z)` |

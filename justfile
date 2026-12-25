@@ -10,7 +10,7 @@ resolve:
 
 # Run Pkg.test() for every workspace member.
 test:
-    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/GWDistributions packages/GWDetectors packages/GWSeries packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
+    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/GWDistributions packages/GWDetectors packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
 
 # Run Pkg.test() for a single workspace member, e.g. `just test-pkg LALWaveforms`.
 test-pkg pkg:
@@ -57,7 +57,7 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-series test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates
+test-integration: test-integration-assembly test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates
 
 # FrequencyDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
 test-reference-waveforms:
@@ -98,13 +98,9 @@ benchmark-inference:
     {{ julia }} --startup-file=no --project=benchmarks/GWMatchedFiltering -e 'using Pkg; Pkg.instantiate()'
     {{ julia }} --startup-file=no --threads=1 --project=benchmarks/GWMatchedFiltering benchmarks/GWMatchedFiltering/layouts.jl
 
-# Shared harmonic assembly gradients, including finite pole derivatives.
+# Harmonic assembly gradients, including finite pole derivatives, and Fourier AD against explicit DFTs.
 test-integration-assembly:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/AbstractWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
-
-# Physical Fourier AD against explicit DFTs (ForwardDiff and Mooncake).
-test-integration-series:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/GWSeries -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # Native surrogates against upstream gwsurrogate (PyCall reference generator); local only.
 test-reference-surrogates:

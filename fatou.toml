@@ -10,7 +10,6 @@ extend-entry-points = [
   "packages/GWInference/src/GWInference.jl",
   "packages/GWMatchedFiltering/src/GWMatchedFiltering.jl",
   "packages/GWNoise/src/GWNoise.jl",
-  "packages/GWSeries/src/GWSeries.jl",
   "packages/GWSourceParameters/src/GWSourceParameters.jl",
   "packages/LALWaveforms/src/LALWaveforms.jl",
   "packages/SurrogatePyCallWaveforms/src/SurrogatePyCallWaveforms.jl",

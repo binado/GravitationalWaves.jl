@@ -13,7 +13,6 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [TimeDomainWaveforms](api/time-domain-waveforms.md) | Native differentiable IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
 | [LALWaveforms](api/lal-waveforms.md) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](api/surrogate-waveforms.md) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
-| [GWSeries](api/gw-series.md) | DimensionalData-backed time/frequency series and physical AbstractFFTs plans | MIT |
 | [GWSourceParameters](api/gw-source-parameters.md) | Lightweight source conventions, checked binaries, and mass, spin, and frame conversions | MIT |
 | [GWDetectors](api/gw-detectors.md) | Differentiable detector geometry, antenna patterns, timing, and FD projection | MIT |
 | [GWNoise](api/gw-noise.md) | PSD/ASD table loading and stationary Gaussian noise sampling | MIT |
@@ -54,6 +53,6 @@ data = h + rand(Xoshiro(42), noise)
 
 - [Getting Started](getting-started.md) covers subdirectory installation, LAL setup, and shared conventions.
 - Examples plot [Frequency-domain waveforms](examples/fd-waveforms.md), [Time-domain waveforms](examples/td-waveforms.md), [Populations](examples/population.md), [Detector PSDs and noise](examples/noise-and-psd.md), and a GW150914-like [Fisher matrix](examples/fisher.md).
-- Guides walk through [Waveforms](guides/waveforms.md), [Series and FFTs](guides/series.md), [Parameters and Coordinates](guides/parameters.md), [Detectors and Noise](guides/detectors-and-noise.md), [Matched Filtering and Inference](guides/inference.md), and [Populations](guides/populations.md).
+- Guides walk through [Waveforms](guides/waveforms.md), [Arrays and FFTs](guides/arrays.md), [Parameters and Coordinates](guides/parameters.md), [Detectors and Noise](guides/detectors-and-noise.md), [Matched Filtering and Inference](guides/inference.md), and [Populations](guides/populations.md).
 - The [API Reference](api/abstract-waveforms.md) collects public docstrings per package.
 - The [Developer Guide](developer.md) documents workspace commands, test tags, reference fixtures, and General registration order.

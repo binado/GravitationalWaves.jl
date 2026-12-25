@@ -2,7 +2,7 @@
 
 One-sided PSD/ASD interpolators and stationary Gaussian noise sampling on plain arrays.
 
-- Keep numerical APIs on plain arrays with no `GWSeries` dependency.
+- Keep numerical APIs on plain arrays.
 - Keep `InterpolatedPSD` callable (`curve(f; outside = :error)`), immutable, and broadcastable as a scalar.
 - Callers control the frequency band via `f` (or zero inactive bins, DC, and Nyquist on full-length FFT grids).
 - Square ASD before interpolation; reject out-of-coverage evaluation unless explicit fill (`:zero` or `:inf`) is requested.

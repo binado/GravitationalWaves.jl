@@ -4,6 +4,7 @@
 extend-entry-points = [
   "packages/AbstractWaveforms/src/AbstractWaveforms.jl",
   "packages/AbstractWaveformsTests/src/AbstractWaveformsTests.jl",
+  "packages/EOBWaveforms/src/EOBWaveforms.jl",
   "packages/FrequencyDomainWaveforms/src/FrequencyDomainWaveforms.jl",
   "packages/GWDetectors/src/GWDetectors.jl",
   "packages/GWDistributions/src/GWDistributions.jl",
@@ -12,6 +13,7 @@ extend-entry-points = [
   "packages/GWNoise/src/GWNoise.jl",
   "packages/GWSourceParameters/src/GWSourceParameters.jl",
   "packages/LALWaveforms/src/LALWaveforms.jl",
+  "packages/PythonWaveforms/src/PythonWaveforms.jl",
   "packages/SurrogatePyCallWaveforms/src/SurrogatePyCallWaveforms.jl",
   "packages/SurrogateWaveforms/src/SurrogateWaveforms.jl",
   "packages/TimeDomainWaveforms/src/TimeDomainWaveforms.jl",

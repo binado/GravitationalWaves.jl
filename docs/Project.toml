@@ -36,7 +36,7 @@ GWInference = {path = "../packages/GWInference"}
 GWMatchedFiltering = {path = "../packages/GWMatchedFiltering"}
 GWNoise = {path = "../packages/GWNoise"}
 GWSourceParameters = {path = "../packages/GWSourceParameters"}
-Hubble = {url = "https://github.com/binado/Hubble.jl", rev = "dd23f61bdd4a8d4a0c1c4c864215aacb9f592e68"}
+Hubble = {url = "https://github.com/binado/Hubble.jl", rev = "f6d87b9286bb71d76f8fdc8fc6283a8e227ecacf"}
 LALWaveforms = {path = "../packages/LALWaveforms"}
 SurrogateWaveforms = {path = "../packages/SurrogateWaveforms"}
 TimeDomainWaveforms = {path = "../packages/TimeDomainWaveforms"}
@@ -50,7 +50,7 @@ DocumenterVitepress = "0.3"
 DynamicQuantities = "1.14"
 FFTW = "1"
 ForwardDiff = "1"
-Hubble = "0.7"
+Hubble = "0.8"
 InverseFunctions = "0.1"
 LaTeXStrings = "1"
 QuasiMonteCarlo = "0.5.1"

@@ -3,7 +3,7 @@
 ## Workspace and commands
 
 The repository root is a Julia workspace whose `Project.toml` lists all member packages
-(excluding `SurrogatePyCallWaveforms` and `docs/`). Run recipes from the repository root
+(excluding `PythonWaveforms`, `SurrogatePyCallWaveforms` and `docs/`). Run recipes from the repository root
 (set `JULIA='julia +1.12'` to select a Julia version):
 
 ```sh
@@ -44,14 +44,14 @@ prerequisite stages are available in General:
 | Stage | Packages | Runtime prerequisites from this repository |
 |---|---|---|
 | 1 | `AbstractWaveforms`, `GWDetectors`, `GWSourceParameters`, `GWNoise`, `GWMatchedFiltering` | None |
-| 2 | `TimeDomainWaveforms`, `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
+| 2 | `TimeDomainWaveforms`, `EOBWaveforms`, `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 | 2 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWNoise` |
 | 2 | `GWInference` | `GWMatchedFiltering` |
 | 2 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 
 `GWDistributions` can be registered independently once General has a compatible `Hubble`
-`0.7.x` release. `SurrogatePyCallWaveforms` is a local reference adapter outside the
-workspace and registration plan.
+`0.7.x` release. `PythonWaveforms` and `SurrogatePyCallWaveforms` are local reference
+adapters outside the workspace and registration plan.
 
 ## Building docs locally
 

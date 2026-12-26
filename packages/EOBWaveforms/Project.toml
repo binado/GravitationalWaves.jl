@@ -1,0 +1,73 @@
+name = "EOBWaveforms"
+uuid = "76d46f2e-dde5-4dff-b081-9fbed7a723c4"
+version = "0.1.0"
+authors = ["binado <bernardopveronese@gmail.com>"]
+
+[deps]
+AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
+DataInterpolations = "82cc6244-b520-54b8-b5a6-8a565e85f1d0"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+NonlinearSolve = "8913a72c-1f9b-4ce2-8d82-65094dcecaec"
+OrdinaryDiffEqVerner = "79d7bb75-1356-48c1-b8c0-6832512096c2"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[weakdeps]
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+
+[sources]
+AbstractWaveforms = {path = "../AbstractWaveforms"}
+GWSourceParameters = {path = "../GWSourceParameters"}
+
+[extensions]
+EOBWaveformsMooncakeExt = ["ChainRulesCore", "Mooncake"]
+
+[compat]
+ADTypes = "1"
+AbstractWaveforms = "0.7"
+AbstractWaveformsTests = "0.5"
+Aqua = "0.8"
+ChainRulesCore = "1"
+DataInterpolations = "10"
+FFTW = "1"
+ForwardDiff = "1"
+GWMatchedFiltering = "0.4"
+GWNoise = "0.3"
+GWSourceParameters = "0.3"
+JET = "0.12, 0.13"
+LinearAlgebra = "1"
+Mooncake = "0.5"
+NonlinearSolve = "4"
+OrdinaryDiffEqVerner = "2"
+PrecompileTools = "1"
+SciMLBase = "3"
+SpecialFunctions = "2"
+StaticArrays = "1"
+TOML = "1"
+Test = "1"
+TestItemRunner = "1"
+TestItems = "1"
+julia = "1.12"
+
+[extras]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
+AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
+GWNoise = "364a1f13-170e-48c9-a1df-e80dad50e028"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
+TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
+
+[targets]
+test = ["ADTypes", "AbstractWaveformsTests", "Aqua", "ChainRulesCore", "FFTW", "GWMatchedFiltering", "GWNoise", "JET", "Mooncake", "TOML", "Test", "TestItemRunner", "TestItems"]

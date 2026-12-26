@@ -2,6 +2,7 @@ using Documenter
 using DocumenterVitepress
 
 import AbstractWaveforms
+import EOBWaveforms
 import FrequencyDomainWaveforms
 import GWDetectors
 import GWDistributions
@@ -23,6 +24,7 @@ makedocs(;
         AbstractWaveforms,
         FrequencyDomainWaveforms,
         TimeDomainWaveforms,
+        EOBWaveforms,
         LALWaveforms,
         SurrogateWaveforms,
         GWSourceParameters,
@@ -62,6 +64,7 @@ makedocs(;
             "AbstractWaveforms" => "api/abstract-waveforms.md",
             "FrequencyDomainWaveforms" => "api/frequency-domain-waveforms.md",
             "TimeDomainWaveforms" => "api/time-domain-waveforms.md",
+            "EOBWaveforms" => "api/eob-waveforms.md",
             "LALWaveforms" => "api/lal-waveforms.md",
             "SurrogateWaveforms" => "api/surrogate-waveforms.md",
             "GWSourceParameters" => "api/gw-source-parameters.md",

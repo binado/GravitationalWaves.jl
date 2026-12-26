@@ -1,0 +1,17 @@
+# Attribution and modifications
+
+EOBWaveforms is GPL-3.0-or-later, following pySEOBNR; see [LICENSE](LICENSE). The other packages of this repository keep their own licenses.
+
+The Hamiltonian, waveform and flux coefficients, calibrated input-value and merger fits, equations for the nonquasicircular corrections, and radiation reaction are derived from **pySEOBNR 0.3.7**, by Serguei Ossokine, Lorenzo Pompili, Deyan Mihaylov, Antoni Ramos Buades, Michael Puerrer, Hector Estelles, Raffi Enficiaud, and contributors ([source](https://git.ligo.org/waveforms/software/pyseobnr), [archive](https://pypi.org/project/pyseobnr/0.3.7/), SHA-256 `a3125f4b7ba680bb0f0c64f6fc644e1ccb663805d78052b40803f30fd6bbb581`). The remnant fits originate in LALInference's `nrutils`, as pySEOBNR's `nr_utils.py` states.
+
+`src/qnm_data.jl` holds piecewise cubic coefficients exported from **qnm 0.4.4** by Leo C. Stein, licensed under MIT; see [qnm-LICENSE](qnm-LICENSE).
+
+## Modifications
+
+- The equations were translated from Python and Cython to generic Julia. The flux coefficients of a binary are computed once.
+- OrdinaryDiffEqVerner replaces the GSL integrator, and NonlinearSolve the root finders. Derivatives of the Hamiltonian come from ForwardDiff.
+- The nonquasicircular corrections use derivatives of the continuous solution at the attachment time, instead of splines through samples 0.1 M apart. Time zero is that attachment time.
+- The mass difference is multiplied through in the odd-`m` factorized modes, so that they stay smooth at equal masses.
+- The orbit is integrated from the start. Upstream by default uses a postadiabatic approximation of the early inspiral.
+
+Please cite the SEOBNRv5HM papers listed by pySEOBNR and Stein, [JOSS 4(42), 1683 (2019)](https://doi.org/10.21105/joss.01683).

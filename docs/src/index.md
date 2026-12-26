@@ -11,6 +11,7 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [AbstractWaveforms](api/abstract-waveforms.md) | Shared waveform-generator interface and harmonic assembly | MIT |
 | [FrequencyDomainWaveforms](api/frequency-domain-waveforms.md) | Native differentiable TaylorF2, IMRPhenomD, IMRPhenomX, and NRTidalv3 waveforms | GPL-2.0-or-later |
 | [TimeDomainWaveforms](api/time-domain-waveforms.md) | Native differentiable IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
+| [EOBWaveforms](api/eob-waveforms.md) | Native differentiable SEOBNRv5HM (2, ±2) waveforms | GPL-3.0-or-later |
 | [LALWaveforms](api/lal-waveforms.md) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](api/surrogate-waveforms.md) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
 | [GWSourceParameters](api/gw-source-parameters.md) | Lightweight source conventions, checked binaries, and mass, spin, and frame conversions | MIT |
@@ -20,8 +21,9 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [GWInference](api/gw-inference.md) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [GWDistributions](api/gw-distributions.md) | Population distributions for masses, spins, orientations, and redshifts | MIT |
 
-Two additional helper packages live outside the documentation API build:
-`AbstractWaveformsTests` (shared contract, reference, and gradient test suites) and
+Three additional helper packages live outside the documentation API build:
+`AbstractWaveformsTests` (shared contract, reference, and gradient test suites),
+`PythonWaveforms` (local-only PythonCall adapter around upstream `pyseobnr`) and
 `SurrogatePyCallWaveforms` (local-only PyCall adapter around upstream `gwsurrogate`).
 
 ## Quickstart

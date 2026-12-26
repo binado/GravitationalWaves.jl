@@ -4,7 +4,7 @@ EOBWaveforms is GPL-3.0-or-later, following pySEOBNR; see [LICENSE](LICENSE). Th
 
 The Hamiltonian, waveform and flux coefficients, calibrated input-value and merger fits, equations for the nonquasicircular corrections, and radiation reaction are derived from **pySEOBNR 0.3.7**, by Serguei Ossokine, Lorenzo Pompili, Deyan Mihaylov, Antoni Ramos Buades, Michael Puerrer, Hector Estelles, Raffi Enficiaud, and contributors ([source](https://git.ligo.org/waveforms/software/pyseobnr), [archive](https://pypi.org/project/pyseobnr/0.3.7/), SHA-256 `a3125f4b7ba680bb0f0c64f6fc644e1ccb663805d78052b40803f30fd6bbb581`). The remnant fits originate in LALInference's `nrutils`, as pySEOBNR's `nr_utils.py` states.
 
-`src/qnm_data.jl` holds piecewise cubic coefficients exported from **qnm 0.4.4** by Leo C. Stein, licensed under MIT; see [qnm-LICENSE](qnm-LICENSE).
+`src/qnm_data.jl` holds quasinormal-mode frequencies computed by `scripts/kerr_qnm.jl`. Its radial equation follows **qnm 0.4.4** by Leo C. Stein, licensed under MIT; see [qnm-LICENSE](qnm-LICENSE). The tests compare the frequencies with those of qnm.
 
 ## Modifications
 

@@ -10,6 +10,7 @@ module EOBWaveforms
 Base.Experimental.@compiler_options optimize = 1
 
 using DataInterpolations: CubicSpline, ExtrapolationType
+using FastChebInterp: chebinterp
 using ForwardDiff: ForwardDiff
 using GWSourceParameters:
     AlignedSpins,

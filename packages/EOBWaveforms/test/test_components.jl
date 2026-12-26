@@ -45,8 +45,22 @@ using TestItems
             end
         end
     end
+end
+
+@testitem "Quasinormal modes" setup = [Common] begin
+    using TOML: TOML
+
+    const E = EOBWaveforms
+    include(joinpath((@__DIR__), "..", "scripts", "kerr_qnm.jl"))
+    # Spins between the Chebyshev points of the table.
+    for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
+        @test E.qnm_220(a) ≈ kerr_qnm(a) rtol = 1.0e-9
+    end
+    # The cubic spline of qnm is off by 1e-7 at the highest spins.
+    reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
     for c in reference["qnm"]
-        @test E.qnm_220(c["spin"]) ≈ complex(c["frequency"]...) rtol = 1.0e-10
+        @test E.qnm_220(c["spin"]) ≈ complex(c["frequency"]...) rtol = 2.0e-7
     end
     @test_throws ArgumentError E.qnm_220(1.1)
+    @test_throws ArgumentError E.qnm_220(NaN)
 end

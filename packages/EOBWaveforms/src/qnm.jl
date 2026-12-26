@@ -1,22 +1,14 @@
-# Piecewise cubic with highest power first in each row of `coeffs`. The original knots are kept:
-# resampling them loses up to 1e-5 at high spin.
-function qnm_cubic(a, knots, coeffs)
-    a <= last(knots) ||
-        throw(ArgumentError("remnant spin $a exceeds the tabulated maximum $(last(knots))"))
-    i = clamp(searchsortedlast(knots, a), firstindex(knots), lastindex(knots) - 1)
-    return evalpoly(a - knots[i], (coeffs[i, 4], coeffs[i, 3], coeffs[i, 2], coeffs[i, 1]))
-end
+# The frequency is steep in the spin a near a = 1 and smooth in (1 - a)^(1/4). Negative spins are the
+# retrograde branch, which continues the prograde one.
+const QNM_220 = chebinterp(
+    QNM_220_FREQUENCIES,
+    (1 - last(QNM_SPINS))^(1 / 4),
+    (1 - first(QNM_SPINS))^(1 / 4),
+)
 
-# Complex (2,2,0) frequency times the remnant mass. Negative spins use the retrograde branch.
+# Complex (2,2,0) frequency times the remnant mass.
 function qnm_220(a)
-    if a > 0
-        return complex(
-            qnm_cubic(a, QNM_POSITIVE_REAL_KNOTS, QNM_POSITIVE_REAL_COEFFS),
-            qnm_cubic(a, QNM_POSITIVE_IMAG_KNOTS, QNM_POSITIVE_IMAG_COEFFS),
-        )
-    end
-    return complex(
-        qnm_cubic(-a, QNM_NEGATIVE_REAL_KNOTS, QNM_NEGATIVE_REAL_COEFFS),
-        qnm_cubic(-a, QNM_NEGATIVE_IMAG_KNOTS, QNM_NEGATIVE_IMAG_COEFFS),
-    )
+    first(QNM_SPINS) < a < last(QNM_SPINS) ||
+        throw(ArgumentError("remnant spin $a is outside the tabulated range $QNM_SPINS"))
+    return QNM_220(sqrt(sqrt(1 - a)))
 end

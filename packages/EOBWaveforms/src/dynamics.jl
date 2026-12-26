@@ -117,9 +117,6 @@ function plunge_end(p)
     return zero(p.H.nu) + t[end]
 end
 
-# Derivatives do not steer the solver, so waveforms are the same with and without them.
-state_norm(u, t) = norm(primal.(u)) / sqrt(length(u))
-
 """
     evolve(m1, m2, chi1, chi2, g::SEOBNRv5HM)
 
@@ -151,7 +148,6 @@ function evolve(m1, m2, chi1, chi2, g)
         reltol = g.reltol,
         abstol = g.abstol,
         callback = stop,
-        internalnorm = state_norm,
         maxiters = 10^7,
     )
     solution.retcode == SciMLBase.ReturnCode.Terminated ||

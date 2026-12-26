@@ -51,5 +51,8 @@ end
         "bbh_high_spin",
         "bbh_high_ratio",
     )
+    # The solver also controls the error of the derivatives, so it takes other steps with them and
+    # values change by a few parts in 1e8.
+    const ATOL = 1.0e-7
     binary_parameters(x) = NamedTuple{keys(PARAMS)}(Tuple(x))
 end

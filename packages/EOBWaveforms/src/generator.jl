@@ -1,12 +1,13 @@
 """
-    SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1e-9, abstol = 1e-10)
+    SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1e-10, abstol = 1e-11)
 
 Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. All multipoles up to
 ℓ = 8 enter the energy flux, but only the (2, ±2) modes are returned.
 
 `fmin` is the (2,2) frequency in Hz where the waveform starts, and `fref` the one where the orbital
 phase is defined. Binaries that would start inside `r = 10 M` start there instead, at a lower
-frequency. `reltol` and `abstol` are the tolerances of the orbital evolution.
+frequency. `reltol` and `abstol` are the tolerances of the orbital evolution. The defaults are tighter than the
+waveform needs, for the sake of its derivatives.
 
 Evaluate it with `hphc(t, params, g)` at increasing times `t` in seconds from the amplitude peak, or
 with `hphc(params, g; dt)` over the whole waveform. The orbit is integrated once by
@@ -19,7 +20,7 @@ struct SEOBNRv5HM <: HigherModesWaveformGenerator{TimeDomain}
     reltol::Float64
     abstol::Float64
 
-    function SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1.0e-9, abstol = 1.0e-10)
+    function SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1.0e-10, abstol = 1.0e-11)
         0 < fmin <= fref || throw(ArgumentError("expected 0 < fmin ≤ fref"))
         reltol > 0 && abstol > 0 || throw(ArgumentError("tolerances must be positive"))
         return new(fmin, fref, reltol, abstol)

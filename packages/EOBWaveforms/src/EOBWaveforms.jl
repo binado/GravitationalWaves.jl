@@ -21,7 +21,7 @@ using GWSourceParameters:
     QuasiCircular,
     require,
     source_parameters
-using LinearAlgebra: dot, norm
+using LinearAlgebra: dot
 using NonlinearSolve: ITP, IntervalNonlinearProblem, NewtonRaphson, NonlinearProblem
 using OrdinaryDiffEqVerner: DiscreteCallback, ODEProblem, Vern7, solve, terminate!
 using PrecompileTools: @compile_workload

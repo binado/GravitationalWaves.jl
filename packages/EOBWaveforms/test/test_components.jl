@@ -26,7 +26,7 @@ using TestItems
             @test E.attachment_delay(H) ≈ c["attachment_delay"] rtol = 1.0e-9
             @test H(r, pr, L) ≈ c["energy"] rtol = 1.0e-9
             @test E.metric(H, r).xi ≈ c["xi"] rtol = 1.0e-9
-            @test E.gradient(E.GRADIENT, H, SVector(r, pr, L)) ≈ c["gradient"] rtol = 1.0e-9
+            @test E.hamiltonian_gradient(H, SVector(r, pr, L)) ≈ c["gradient"] rtol = 1.0e-9
             circular = E.circular_frequency(H, r, L)
             @test circular ≈ c["circular_frequency"] rtol = 1.0e-9
 
@@ -44,6 +44,27 @@ using TestItems
                 @test getfield(E, name)(H) ≈ c[String(name)] rtol = 1.0e-9
             end
         end
+    end
+end
+
+@testitem "Generated gradient of the Hamiltonian" setup = [Common] begin
+    using ForwardDiff: ForwardDiff
+    using StaticArrays: SVector
+
+    const E = EOBWaveforms
+    for (q, chi_1, chi_2) in (
+            (1.0, 0.0, 0.0),
+            (1.0, 0.5, -0.3),
+            (8.0, -0.99, 0.6),
+            (100.0, 0.99, 0.99),
+        ), u in (
+            SVector(20.0, -1.0e-4, 4.9),
+            SVector(5.0, -0.05, 3.4),
+            SVector(2.5, 0.0, 3.0),
+        )
+        H = E.AlignedHamiltonian(q, 1.0, chi_1, chi_2)
+        reference = ForwardDiff.gradient(Base.splat(H), u)
+        @test E.hamiltonian_gradient(H, u) ≈ reference rtol = 1.0e-11
     end
 end
 

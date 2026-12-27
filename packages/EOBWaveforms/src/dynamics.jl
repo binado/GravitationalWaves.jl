@@ -5,7 +5,7 @@
 function equations_of_motion(u, p, t)
     r, _, pr, L = u
     (; H, modes) = p
-    dHdr, dHdpr, omega = gradient(GRADIENT, H, SVector(r, pr, L))
+    dHdr, dHdpr, omega = hamiltonian_gradient(H, SVector(r, pr, L))
     omega_circular = circular_frequency(H, r, L)
     energy = H.nu * H(r, pr, L)
     Fr, Fphi = radiation_reaction(modes, H.nu, pr, L, omega, omega_circular, energy)
@@ -17,7 +17,7 @@ end
 function circular_residual(u, p)
     r, L = u
     H = AlignedHamiltonian(p[1], p[2], p[3], p[4])
-    dHdr, _, omega = gradient(GRADIENT, H, SVector(r, zero(r), L))
+    dHdr, _, omega = hamiltonian_gradient(H, SVector(r, zero(r), L))
     return SVector(omega - p[5], dHdr)
 end
 

@@ -8,13 +8,9 @@ ForwardDiff.:≺(::Type{Level{M}}, ::Type{Level{N}}) where {M, N} = M < N
 ForwardDiff.:≺(::Type{<:ForwardDiff.Tag}, ::Type{<:Level}) = true
 ForwardDiff.:≺(::Type{<:Level}, ::Type{<:ForwardDiff.Tag}) = false
 
-# In order of nesting: binary parameters, time or root, second time derivative, motion along the orbit
-# and gradient of the Hamiltonian.
-const PARAMETERS, OUTER, INNER, ORBIT, GRADIENT = Level{1},
-    Level{2},
-    Level{3},
-    Level{4},
-    Level{5}
+# In order of nesting: binary parameters, time or root, second time derivative and motion along
+# the orbit.
+const PARAMETERS, OUTER, INNER, ORBIT = Level{1}, Level{2}, Level{3}, Level{4}
 
 # Independent variables of an `N`-dimensional derivative at `x`.
 function seed(::Type{L}, x::SVector{N, V}) where {L <: Level, N, V <: Real}
@@ -25,11 +21,6 @@ partial(::Type{L}, y::Real, i) where {L} = ForwardDiff.partials(L, y, i)
 
 function derivative(::Type{L}, f, x::Real) where {L <: Level}
     return partial.(L, f(only(seed(L, SVector(float(x))))), 1)
-end
-
-function gradient(::Type{L}, f, x::SVector{N}) where {L <: Level, N}
-    y = f(seed(L, x)...)
-    return SVector(ntuple(i -> partial(L, y, i), Val(N)))
 end
 
 # The value of a number without its derivatives.

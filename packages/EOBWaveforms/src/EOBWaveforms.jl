@@ -29,6 +29,7 @@ using PrecompileTools: @compile_workload
 using SciMLBase: SciMLBase
 using SpecialFunctions: digamma, loggamma, polygamma
 using StaticArrays: @SMatrix, SMatrix, SVector
+using Symbolics: Symbolics
 using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
@@ -48,6 +49,7 @@ export spherical_modes, hphc, hphc!, FourierTransformed, waveform_parameters
 
 include("derivatives.jl")
 include("hamiltonian.jl")
+include("hamiltonian_gradient.jl")
 include("multipole_coefficients.jl")
 include("multipoles.jl")
 include("mode_fits.jl")

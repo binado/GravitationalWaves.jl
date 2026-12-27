@@ -946,24 +946,3 @@ function (H::AlignedHamiltonian)(r, prst, L)
     )
     return sqrt(1 + 2 * nu * (Heven + Hodd - 1)) / nu
 end
-
-# The orbital frequency is dH/dL. The circular one is taken at the same r and L with pr = 0.
-orbital_frequency(H::AlignedHamiltonian, r, pr, L) = gradient(
-    GRADIENT,
-    H,
-    SVector(r, pr, L),
-)[3]
-circular_frequency(H::AlignedHamiltonian, r, L) = orbital_frequency(H, r, zero(r), L)
-
-# Rate of change of the gradient (dH/dr, dH/dpr, dH/dL) as `q = (r, pr, L)` moves with velocity `dq`.
-struct GradientAlong{T, Q, V}
-    H::AlignedHamiltonian{T}
-    q::Q
-    dq::V
-end
-(g::GradientAlong)(s) = gradient(GRADIENT, g.H, g.q + s * g.dq)
-gradient_rate(H::AlignedHamiltonian, q, dq) = derivative(
-    ORBIT,
-    GradientAlong(H, q, dq),
-    0.0,
-)

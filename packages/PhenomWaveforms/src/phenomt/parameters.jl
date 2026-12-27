@@ -9,7 +9,7 @@ end
     waveform_parameters(generator::Union{IMRPhenomT, IMRPhenomTHM}, params)
 
 Check `params` and compute every model value that does not depend on the time grid. `params` is a
-`NamedTuple` with bilby's names and units, from which `GWSourceParameters.source_parameters` selects
+`NamedTuple` with bilby's names and units, from which `CBCParameters(Bilby(), params)` selects
 the source keys, or a `CBCParameters`.
 
 Throws `ArgumentError` for in-plane spins, nonzero tides or eccentricity, and when the generator's
@@ -17,7 +17,7 @@ minimum or reference frequency lies above the peak frequency of the binary. Time
 checked at evaluation.
 """
 function waveform_parameters(g::PhenomTGenerator, params::NamedTuple)
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
 function waveform_parameters(g::PhenomTGenerator, source::CBCParameters)

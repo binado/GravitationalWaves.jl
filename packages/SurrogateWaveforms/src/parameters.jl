@@ -13,7 +13,7 @@ function waveform_parameters(g::PrecessingGenerator, params::NamedTuple)
                 "`$name` is not a surrogate parameter; use the CBC names (`theta_jn`, `phase`, and `chi_1`, `chi_2` or `a_1`, `a_2`, `tilt_1`, `tilt_2`, `phi_12`, `phi_jl`)",
             ))
     end
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
 # Upstream's limits with its tolerances: trained up to a mass ratio of 4 and spin magnitudes of 0.8,

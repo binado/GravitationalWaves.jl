@@ -1,8 +1,8 @@
 """
     Bilby()
 
-The default [`source_parameters`](@ref) convention: a named tuple with bilby's names and units,
-as accepted by [`CBCParameters`](@ref).
+The convention of samples with bilby's names and units, which waveform generators apply to every
+named tuple.
 """
 struct Bilby end
 
@@ -43,10 +43,10 @@ Other spin, tide and eccentricity columns have their bilby names.
 struct Catalog end
 
 """
-    source_parameters(θ::NamedTuple) -> CBCParameters
-    source_parameters(convention, θ::NamedTuple) -> CBCParameters
+    CBCParameters(convention, θ::NamedTuple)
 
-Convert a sample to a checked compact binary, by default in the [`Bilby`](@ref) convention.
+Convert a sample to a checked compact binary. The convention, such as [`Bilby`](@ref)`()`,
+[`Symbolic`](@ref)`()` or [`Catalog`](@ref)`()`, says how to read its keys.
 
 [`Bilby`](@ref) selects the source keys from a joint sample and ignores the others, such as sky position
 and arrival time. Misspelled optional keys are ignored too; call the strict
@@ -60,7 +60,7 @@ cosmology:
 ```julia
 struct LogDistance end
 
-function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
+function GWSourceParameters.CBCParameters(::LogDistance, θ::NamedTuple)
     return CBCParameters(;
         chirp_mass = θ.Mc, mass_ratio = θ.q,
         luminosity_distance = exp(θ.log_distance),
@@ -70,7 +70,7 @@ function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
 end
 ```
 """
-source_parameters(θ::NamedTuple) = source_parameters(Bilby(), θ)
+CBCParameters(::Any, ::NamedTuple)
 
 # The symbols of `Symbolic` and the bilby names they stand for.
 const BILBY_NAMES = (;
@@ -168,13 +168,13 @@ convert_parameters(convention::Union{Bilby, Symbolic}) = Base.Fix1(
     return nothing
 end
 
-function source_parameters(::Bilby, θ::NamedTuple)
+function CBCParameters(::Bilby, θ::NamedTuple)
     _check_symbols(θ)
     names = filter(in(CBC_KEYS), keys(θ))
     return CBCParameters(NamedTuple{names}(θ))
 end
 
-source_parameters(::Symbolic, θ::NamedTuple) = source_parameters(
+CBCParameters(::Symbolic, θ::NamedTuple) = CBCParameters(
     Bilby(),
     convert_parameters(Bilby(), θ),
 )
@@ -190,7 +190,7 @@ function _catalog_masses(θ::NamedTuple)
     return θ.mass_1, θ.mass_2
 end
 
-function source_parameters(::Catalog, θ::NamedTuple)
+function CBCParameters(::Catalog, θ::NamedTuple)
     mass_1, mass_2 = _catalog_masses(θ)
     names = filter(in(DEFAULTED_KEYS), keys(θ))
     params = (;
@@ -214,5 +214,5 @@ function source_parameters(::Catalog, θ::NamedTuple)
             merge(params, (; a_2 = abs(spin), tilt_2 = spin < 0 ? Float64(π) : 0.0)) :
             merge(params, (; chi_2 = spin))
     end
-    return source_parameters(Bilby(), params)
+    return CBCParameters(Bilby(), params)
 end

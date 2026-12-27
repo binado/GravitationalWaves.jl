@@ -13,13 +13,13 @@ using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
 import AbstractWaveforms: mode_angles, spherical_modes
 using GWSourceParameters:
     AlignedSpins,
+    Bilby,
     CBCParameters,
     NoTides,
     PrecessingSpins,
     QuasiCircular,
     isaligned,
     require,
-    source_parameters,
     spins_to_lal_frame
 
 export PyCallGenerator, spherical_modes

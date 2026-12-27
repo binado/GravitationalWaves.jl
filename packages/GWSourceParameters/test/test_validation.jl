@@ -63,7 +63,12 @@ end
     )
     for (field, values) in pairs(invalid), value in values
         p = merge(VALID, NamedTuple{(field,)}((value,)))
-        for construct in (positional, keyword, CBCParameters, source_parameters)
+        for construct in (
+                positional,
+                keyword,
+                CBCParameters,
+                Base.Fix1(CBCParameters, Bilby()),
+            )
             @test names_field(field, construct, p)
         end
     end
@@ -112,7 +117,7 @@ end
             @test names_field(field, C{Float64}, θ...)
             @test names_field(field, replace_component, name, C, θ)
             sample = merge(VALID, NamedTuple{(field,)}((value,)))
-            for construct in (keyword, CBCParameters, source_parameters)
+            for construct in (keyword, CBCParameters, Base.Fix1(CBCParameters, Bilby()))
                 @test names_field(field, construct, sample)
             end
         end
@@ -227,17 +232,20 @@ end
     end
 
     function components(x)
-        p = source_parameters((;
-            mass_1 = x[1],
-            mass_2 = x[2],
-            chi_1 = x[3],
-            chi_2 = x[4],
-            lambda_1 = x[5],
-            eccentricity = x[6],
-            luminosity_distance = 400.0,
-            theta_jn = 0.3,
-            phase = 1.0,
-        ))
+        p = CBCParameters(
+            Bilby(),
+            (;
+                mass_1 = x[1],
+                mass_2 = x[2],
+                chi_1 = x[3],
+                chi_2 = x[4],
+                lambda_1 = x[5],
+                eccentricity = x[6],
+                luminosity_distance = 400.0,
+                theta_jn = 0.3,
+                phase = 1.0,
+            ),
+        )
         return [
             p.mass_1,
             p.mass_2,
@@ -268,7 +276,7 @@ end
                 NamedTuple{names}(Tuple(x)),
                 (; luminosity_distance = 400.0, theta_jn = 0.3, phase = 1.0),
             )
-            p = source_parameters(θ)
+            p = CBCParameters(Bilby(), θ)
             return [p.mass_1, p.mass_2]
         end
         @test all(isfinite, ForwardDiff.jacobian(masses, collect(equal[names])))

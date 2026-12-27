@@ -44,7 +44,7 @@ mode_angles(p, ::PySEOBNRGenerator) = (p.theta_jn, π / 2 - p.phase)
 
 # The checked source.
 function waveform_parameters(g::PySEOBNRGenerator, params::NamedTuple)
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 function waveform_parameters(g::PySEOBNRGenerator, source::CBCParameters)
     # These constructors throw unless the components they drop are zero.

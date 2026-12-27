@@ -6,11 +6,7 @@ Reference waveforms evaluated by upstream Python packages through PythonCall, be
 """
 module PythonWaveforms
 
-using AbstractWaveforms:
-    AbstractPreparedParameters,
-    HigherModesWaveformGenerator,
-    TimeDomain,
-    hphc
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
 import AbstractWaveforms:
     approximant,
     fmax,
@@ -19,8 +15,7 @@ import AbstractWaveforms:
     isdifferentiable,
     mode_angles,
     spherical_modes,
-    spin_support,
-    waveform_parameters
+    spin_support
 using GWSourceParameters:
     AlignedSpins,
     CBCParameters,
@@ -29,7 +24,7 @@ using GWSourceParameters:
     source_parameters
 using PythonCall: Py, pyconvert, pydict, pyimport, pylist
 
-export PySEOBNRGenerator, hphc, spherical_modes, waveform_parameters
+export PySEOBNRGenerator, hphc, spherical_modes
 
 include("seobnr.jl")
 

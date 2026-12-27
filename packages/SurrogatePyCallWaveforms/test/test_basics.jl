@@ -50,20 +50,14 @@ end
     ModelFixture,
 ] begin
     if READY
-        other = PyCallGenerator(
-            "NRSur7dq4";
-            path = data_path(:NRSur7dq4),
-            ℓmax = 4,
-            fref = 30.0,
-        )
         aligned = bilby_parameters(
             merge(cartesian, (; spin_1 = (0.0, 0.0, 0.4), spin_2 = (0.0, 0.0, -0.3))),
             25.0,
         )
         for p in (params, aligned)
             source = CBCParameters(p)
-            test_modes_td_contract(g; params = p, source, other, times)
-            test_modes_td_contract(g; params = p, source, other, dt = 1 / 2048)
+            test_modes_td_contract(g; params = p, source, times)
+            test_modes_td_contract(g; params = p, source, dt = 1 / 2048)
         end
     else
         @test_skip READY

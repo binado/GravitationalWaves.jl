@@ -95,7 +95,7 @@ end
         strain = NetworkModel(g, network, f, start_t, 0.0)(θ)
         @test size(strain) == (length(f), 2)
         @test all(isfinite, strain) && !iszero(strain)
-        for params in (source, CBCParameters(source), waveform_parameters(g, θ))
+        for params in (source, CBCParameters(source))
             pol = hphc(f, params, g)
             for (i, d) in enumerate(values(network))
                 @test strain[:, i] ==

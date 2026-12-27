@@ -29,7 +29,7 @@ g = PyCallGenerator("NRSur7dq4"; path, fref = 25.0)
 (; t, h) = hphc(θ, g; dt = 1 / 4096)
 ```
 
-Generators take the same parameters as [SurrogateWaveforms](../SurrogateWaveforms): a named tuple with bilby's names, a `CBCParameters` from [GWSourceParameters](../GWSourceParameters), or the value prepared by `waveform_parameters(g, θ)`. Modes are summed at `(iota, π/2 - phase)`. Evaluation is not differentiable.
+Generators take the same parameters as [SurrogateWaveforms](../SurrogateWaveforms): a named tuple with bilby's names or a `CBCParameters` from [GWSourceParameters](../GWSourceParameters). Modes are summed at `(iota, π/2 - phase)`. Evaluation is not differentiable.
 
 - `mass_ratio` is `mass_2 / mass_1 ≤ 1`. The adapter passes `mass_1 / mass_2` to `gwsurrogate`.
 - Spins are defined at `fref`. Precessing spins need `fref > 0`. Aligned spins also work with `fref = 0`, the start of the model.

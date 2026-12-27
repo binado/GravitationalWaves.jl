@@ -10,7 +10,6 @@ end
         DummyQuadrupole();
         params = p,
         source = Source(p),
-        other = DummyQuadrupole(40.0),
         f = 0:0.5:100,
     )
     p32 = (; theta_jn = 0.4f0)
@@ -18,18 +17,11 @@ end
         DummyQuadrupole();
         params = p32,
         source = Source(p32),
-        other = DummyQuadrupole(40.0),
         f = 0.0f0:0.5f0:100.0f0,
     )
     masses = (mass_1 = 30.0, mass_2 = 30.0)
-    for (g, other) in ((Dummy(nothing), Dummy(60.0)), (Dummy(60.0), Dummy(nothing)))
-        test_generator_contract(
-            g;
-            params = masses,
-            source = Source(masses),
-            other,
-            f = 0:0.5:100,
-        )
+    for g in (Dummy(nothing), Dummy(60.0))
+        test_generator_contract(g; params = masses, source = Source(masses), f = 0:0.5:100)
     end
 end
 
@@ -38,7 +30,6 @@ end
         FourierTransformed(Shifted(0.0, 0.0));
         params = (;),
         source = Source((;)),
-        other = FourierTransformed(Shifted(0.1, 0.0)),
         grid = -1.0:0.001:1.0,
     )
 end
@@ -248,7 +239,6 @@ end
         h = ifelse.(f .>= fmin(g), v, zero(eltype(v)))
         return hcat(h, 0.5 .* h)
     end
-    AbstractWaveforms.waveform_parameters(::Parametrized, p::NamedTuple) = p
     grid = 0.0:2.0:200.0
     test_waveform_jacobian(
         Parametrized(),
@@ -289,8 +279,6 @@ end
         return hcat(h, 0.5 .* h)
     end
 
-    AbstractWaveforms.waveform_parameters(::MockWaveform, p::NamedTuple) = p
-
     # Divergent finite gradients expose accidental pairwise comparisons. The captured
     # inputs also prove overrides are applied before coordinates are built.
     struct ProbeBackend <: AbstractADType
@@ -321,7 +309,6 @@ end
             MockWaveform{FrequencyDomain}(:aligned, false),
         )
     end
-    AbstractWaveforms.waveform_parameters(::EqualMassOnly, p::NamedTuple) = p
     cases = default_cases()
     @test cases["bns"].lambda_1 == 400 && cases["bns"].lambda_2 == 300
     @test cases["bns_aligned"].lambda_1 == 500 && cases["bns_aligned"].lambda_2 == 400

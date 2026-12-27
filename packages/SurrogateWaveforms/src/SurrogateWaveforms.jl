@@ -21,12 +21,8 @@ using OrdinaryDiffEqAdamsBashforthMoulton: ODEProblem, VCABM4, solve
 using PrecompileTools: @compile_workload
 using StaticArrays: SVector
 import AbstractWaveforms
-using AbstractWaveforms:
-    AbstractPreparedParameters,
-    HigherModesWaveformGenerator,
-    TimeDomain,
-    hphc
-import AbstractWaveforms: spherical_modes, waveform_parameters
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
+import AbstractWaveforms: spherical_modes
 using GWSourceParameters:
     AlignedSpins,
     CBCParameters,

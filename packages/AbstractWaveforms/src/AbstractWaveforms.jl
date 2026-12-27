@@ -14,12 +14,7 @@ using AbstractFFTs: AbstractFFTs, irfft, rfft
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, spherical_modes
 export domain, AbstractDomain, TimeDomain, FrequencyDomain
-export hphc,
-    hphc!,
-    FourierTransformed,
-    amplitude_phase,
-    amplitude_phase!,
-    waveform_parameters
+export hphc, hphc!, FourierTransformed, amplitude_phase, amplitude_phase!
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 
@@ -48,7 +43,6 @@ generator once and reuse its fixed configuration across parameter draws. Callers
 Every generator subtypes `AbstractWaveformGenerator{D}` (or one of its subfamilies with `{D}`),
 which fixes [`domain`](@ref) to `D`, and defines
 
-- [`waveform_parameters`](@ref), which checks and converts the parameters. There is no fallback;
 - [`approximant`](@ref), [`fref`](@ref), [`fmin`](@ref),
   [`fmax`](@ref) and [`spin_support`](@ref);
 - the polarization matrix in its domain, by one of these routes:
@@ -67,11 +61,10 @@ where `polarizations` has the domain-appropriate signature:
 These methods take raw coordinates and return a plain `(length(x), 2)` plus/cross matrix. They
 never transform between domains.
 
-Inherited assembly calls `waveform_parameters` once and passes the prepared value to
-`spherical_modes`, `amplitude_phase` and [`mode_angles`](@ref).
-It reads no field of that value, so a generator whose prepared type has no `theta_jn` property
-defines `mode_angles`. Every method a backend implements accepts raw and prepared parameters and
-prepares raw ones itself. The grid is checked at evaluation, never during preparation.
+Every method takes the parameters as the caller gave them, and checks and converts them itself.
+How it does so is private to the backend. Inherited assembly calls `spherical_modes` or
+`amplitude_phase` once, and [`mode_angles`](@ref) for the viewing angles, so expensive work that
+does not depend on the grid belongs in the former.
 
 A generator may override an inherited method, for example to avoid temporaries. The result must
 equal the inherited assembly up to rounding. Modes or amplitude and phase may also accompany a
@@ -86,8 +79,8 @@ Optional methods:
   [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
 - [`supports_tides`](@ref) and [`isdifferentiable`](@ref).
 
-Unsupported parameter types should be a `MethodError`, so restrict the parameter argument of
-`waveform_parameters`.
+Invalid values and unsupported physics are an `ArgumentError`, and unsupported parameter types a
+`MethodError`.
 """
 abstract type AbstractWaveformGenerator{D <: AbstractDomain} end
 
@@ -198,40 +191,9 @@ function polarizations(
     params,
     g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
 )
-    p = waveform_parameters(g, params)
-    a = amplitude_phase(f, p, g)
-    theta_jn, _ = mode_angles(p, g)
+    a = amplitude_phase(f, params, g)
+    theta_jn, _ = mode_angles(params, g)
     return assemble_hphc(a.amplitude, a.phase, theta_jn)
-end
-
-"""
-    waveform_parameters(generator, params)
-
-Check `params` and convert them to the values `generator` evaluates. Pass the result to
-[`hphc`](@ref), [`hphc!`](@ref), [`amplitude_phase`](@ref) or [`spherical_modes`](@ref) in place of
-`params` to skip repeated parameter checks. Both forms give the same waveform.
-
-A prepared value belongs to the generator that made it: preparing it again with the same generator
-returns it unchanged, and any other generator configuration is an `ArgumentError`. It holds no
-grid, so one value serves many grids, each checked at evaluation. Its type and fields are private
-to the backend.
-
-Invalid values and unsupported physics are an `ArgumentError`. Every generator defines this
-function for its source parameters; there is no fallback. A [`FourierTransformed`](@ref) wrapper
-prepares for its inner generator.
-"""
-function waveform_parameters end
-
-# Internal supertype of the prepared values of the backends in this repository. A subtype has a field
-# `generator` with the generator that made it, which the method below checks.
-abstract type AbstractPreparedParameters end
-
-function waveform_parameters(g::AbstractWaveformGenerator, p::AbstractPreparedParameters)
-    p.generator === g ||
-        throw(ArgumentError(
-            "parameters were prepared for another generator; prepare them again from the source",
-        ))
-    return p
 end
 
 """
@@ -393,8 +355,7 @@ holds the times `t` and the matrix `h`. Extra keywords go to the backend.
 `lambda_1` and `lambda_2` (default 0); other generators reject nonzero values. Backends may also
 accept `GWSourceParameters.CBCParameters`. Backends document any other parameter names.
 
-`params` may also be the result of [`waveform_parameters`](@ref) for the same generator. Other
-inputs are prepared, and so checked, once per call. The grid is checked on every call.
+Every call checks the parameters and the grid.
 
 # Matrix form
 

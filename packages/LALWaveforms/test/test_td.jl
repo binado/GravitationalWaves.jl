@@ -102,13 +102,10 @@ end
     for (name, native) in (("IMRPhenomT", true), ("TaylorF2", false))
         g = LALWaveformGenerator{TimeDomain}(name)
         @test g.native_domain == native
-        prepared = waveform_parameters(g, p)
         for bad in (0.0, -1.0, Inf, NaN, big"1e1000", big"1e-1000")
             @test_throws ArgumentError hphc(p, g; dt = bad)
-            @test_throws ArgumentError hphc(prepared, g; dt = bad)
         end
         @test_throws ArgumentError hphc(0.0:dt:1.0, p, g)
-        @test_throws ArgumentError hphc(0.0:dt:1.0, prepared, g)
         h = hphc(p, g; dt)
         @test h.h isa Matrix{Float64}
         @test step(h.t) == dt
@@ -119,7 +116,7 @@ end
         saved = copy(h.h)
         GC.gc()
         @test h.h == saved
-        for input in (p, CBCParameters(p), prepared)
+        for input in (p, CBCParameters(p))
             @test hphc(input, g; dt) == h
         end
         transformed = FourierTransformed(g; ntimes = 32768)

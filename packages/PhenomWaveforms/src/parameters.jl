@@ -4,24 +4,13 @@ const FrequencyDomainGenerator = Union{AlignedGenerator, XPGenerator}
 # What a generator evaluates from one checked source. `T` is the element type of the source, which
 # sets that of the output. `values` holds the source in the kernel precision, at least `Float64`,
 # and `model` the derived values that do not depend on the frequency grid.
-struct PreparedParameters{
-    T,
-    G <: AbstractWaveformGenerator{FrequencyDomain},
-    P <: NamedTuple,
-    M <: NamedTuple,
-} <:
-    AbstractPreparedParameters
-    generator::G
+struct PreparedParameters{T, P <: NamedTuple, M <: NamedTuple}
     values::P
     model::M
 
-    function PreparedParameters{T}(generator::G, values::P, model::M) where {
-        T,
-        G <: AbstractWaveformGenerator{FrequencyDomain},
-        P <: NamedTuple,
-        M <: NamedTuple,
-    }
-        return new{T, G, P, M}(generator, values, model)
+    function PreparedParameters{T}(values::P, model::M) where {T, P <: NamedTuple, M <:
+        NamedTuple}
+        return new{T, P, M}(values, model)
     end
 end
 
@@ -38,8 +27,7 @@ angular momentum. Exactly aligned `PrecessingSpins`, zero `Tides` and zero `Ecce
 narrowed where the model drops them. Other values throw `ArgumentError`, as do sources outside the
 range of the model. `IMRPhenomXAS_NRTidalv3` keeps the tides and reads absent ones as zero.
 
-A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
-for any other. Frequency grids and cutoffs are checked when the waveform is evaluated: before any
+Frequency grids and cutoffs are checked when the waveform is evaluated: before any
 sample is written, a grid, a `fmax` or a model cutoff that does not exceed the
 starting frequency throws `ArgumentError`. A valid grid above the cutoff or `fmax`
 gives zeros.
@@ -52,11 +40,7 @@ function waveform_parameters(g::AlignedGenerator, source::CBCParameters)
     check_generator(g)
     T, p = promote_parameters(aligned_values(g, source))
     values = promote_kernel_parameters(p)
-    return PreparedParameters{T}(g, values, prepare_model(values, g))
-end
-
-function mode_angles(p::PreparedParameters, ::AlignedGenerator)
-    return (p.values.theta_jn, zero(p.values.theta_jn))
+    return PreparedParameters{T}(values, prepare_model(values, g))
 end
 
 # The coefficients are fixed at the reference frequency, or at the starting frequency instead.

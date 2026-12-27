@@ -3,7 +3,7 @@ using TestItems
 @testsnippet Setup_acceptance_reference begin
     using Test
     using FFTW
-    using AbstractWaveforms: planck_window, waveform_parameters
+    using AbstractWaveforms: planck_window
     import SurrogateWaveforms
     import SurrogatePyCallWaveforms
     using AbstractWaveformsTests
@@ -55,8 +55,10 @@ end
             for (id, case) in cases
                 cartesian = AbstractWaveformsTests.surrogate_parameters(case)
                 source = CBCParameters(bilby_parameters(cartesian, F_REF))
-                @testset "prepared components: $id" for g in (native, reference)
-                    p = waveform_parameters(g, source).values
+                @testset "prepared components: $id" for p in (
+                        SurrogateWaveforms.waveform_parameters(native, source),
+                        SurrogatePyCallWaveforms.waveform_parameters(reference, source),
+                    )
                     @test p.mass_ratio ≈ cartesian.mass_ratio
                     @test p.inclination ≈ cartesian.inclination
                     @test collect(p.spin_1) ≈ collect(cartesian.spin_1) atol = 1.0e-14

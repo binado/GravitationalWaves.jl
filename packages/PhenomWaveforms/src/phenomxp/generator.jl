@@ -11,9 +11,7 @@ dimensionless spin magnitudes `a_1` and `a_2` (at most 1), the tilts `tilt_1` an
 the azimuths `phi_jl` and `phi_12`, all defined at the reference frequency. Aligned spins
 (tilts of 0 or π) are accepted.
 
-Every call checks its input and throws `ArgumentError` for an invalid source. Use
-[`waveform_parameters`](@ref) to check and convert the source once and reuse the result on several
-grids.
+Every call checks its input and throws `ArgumentError` for an invalid source.
 
 `AbstractWaveforms.polarizations(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
 complex matrix. The strain is zero outside `[fmin, min(fmax, cutoff)]`,
@@ -116,7 +114,7 @@ function waveform_parameters(g::XPGenerator, source::CBCParameters)
         lal_frame(source.spins, narrowed, f_ref)...,
     ))
     values = promote_kernel_parameters(p)
-    return PreparedParameters{T}(g, values, xp_model(values, f_ref, g))
+    return PreparedParameters{T}(values, xp_model(values, f_ref, g))
 end
 
 # Inclination and Cartesian spins in the LAL source frame. Signed aligned spins need no conversion.

@@ -32,7 +32,6 @@ using GWSourceParameters:
     Tides
 using AbstractWaveforms:
     AbstractDomain,
-    AbstractPreparedParameters,
     AbstractWaveformGenerator,
     FourierTransformed,
     check_frequency_grid,
@@ -48,14 +47,13 @@ import AbstractWaveforms:
     isdifferentiable,
     polarizations,
     spin_support,
-    supports_tides,
-    waveform_parameters
+    supports_tides
 using Libdl
 using Preferences
 
 export domain, TimeDomain, FrequencyDomain
 export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
-export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed, waveform_parameters
+export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 export CBCParameters,

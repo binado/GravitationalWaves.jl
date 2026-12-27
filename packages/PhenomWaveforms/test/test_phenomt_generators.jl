@@ -55,13 +55,12 @@ using TestItems
             @test mismatch(h, reference, W, f) < 2.0e-4
             @test optimal_snr²(h, W, step(f)) ≈ norm rtol = 0.02
         end
-        # The physical binary and the prepared value replace the sample in every generator.
+        # The physical binary replaces the sample in every generator.
         source = source_parameters(θ)
         @test source isa CBCParameters
         @testset "input forms, $(nameof(typeof(g)))" for g in (generators..., lal)
             h = evaluate(θ, g)
             @test evaluate(source, g) == h
-            @test evaluate(waveform_parameters(g, θ), g) == h
         end
     end
 end

@@ -141,13 +141,7 @@ end
     g = DummyQuadrupole()
     p = (; theta_jn = 0.4)
     f = 0:0.5:100
-    test_generator_contract(
-        g;
-        params = p,
-        source = Source(p),
-        other = DummyQuadrupole(40.0),
-        f,
-    )
+    test_generator_contract(g; params = p, source = Source(p), f)
     @test domain(g) == FrequencyDomain
     @test hphc(f, p, g) == AbstractWaveforms.polarizations(f, p, g)
     @inferred hphc(f, p, g)
@@ -159,10 +153,9 @@ end
         Dummy(nothing);
         params = (mass_1 = 30.0, mass_2 = 30.0),
         source = Source((mass_1 = 30.0, mass_2 = 30.0)),
-        other = Dummy(60.0),
         f = 0:0.5:100,
     )
-    @test_throws "unknown parameter" waveform_parameters(Dummy(nothing), (; unknown = 1))
+    @test_throws "unknown parameter" hphc(0:0.5:100, (; unknown = 1), Dummy(nothing))
 end
 
 @testitem "bounded generator contract" setup = [Common] begin
@@ -170,7 +163,6 @@ end
         Dummy(60.0);
         params = (mass_1 = 30.0, mass_2 = 30.0),
         source = Source((mass_1 = 30.0, mass_2 = 30.0)),
-        other = Dummy(nothing),
         f = 0:0.5:100,
     )
 end

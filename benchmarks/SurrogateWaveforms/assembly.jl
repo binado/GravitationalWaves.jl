@@ -1,6 +1,6 @@
 # Run with --project=packages/SurrogateWaveforms. Model data is needed only for generation timings.
 using SurrogateWaveforms
-using AbstractWaveforms: hphc, mode_sum, spherical_modes, waveform_parameters
+using AbstractWaveforms: hphc, mode_sum, spherical_modes
 using GWSourceParameters: CBCParameters, spins_to_lal_frame
 
 function previous_sum(modes, ℓmax, theta, ϕref)
@@ -87,18 +87,17 @@ for model in (:NRSur7dq4, :NRSur7dq4v2)
         phase = 0.3,
     )
     cartesian = cartesian_parameters(g, θ)
-    # The previous path takes converted inputs, so compare it with prepared parameters.
-    p = waveform_parameters(g, θ)
+    # The previous path takes converted inputs; `strain` includes `preparation`.
     old = () -> previous_strain(g, cartesian; dt = 1 / 4096)
-    shared = () -> hphc(p, g; dt = 1 / 4096)
+    shared = () -> hphc(θ, g; dt = 1 / 4096)
     # Columns of the plus/cross matrix.
     @assert old().hplus ≈ shared().h[:, 1]
     @assert old().hcross ≈ shared().h[:, 2]
     println((;
         model,
         previous = measure(old),
-        preparation = measure(() -> waveform_parameters(g, θ)),
-        modes = measure(() -> spherical_modes(p, g; dt = 1 / 4096)),
+        preparation = measure(() -> SurrogateWaveforms.waveform_parameters(g, θ)),
+        modes = measure(() -> spherical_modes(θ, g; dt = 1 / 4096)),
         strain = measure(shared),
     ))
 end

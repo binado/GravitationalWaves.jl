@@ -162,6 +162,6 @@ Angles are not wrapped.
 ### Traced calls
 
 Calls traced by Reactant skip these physical checks, because traced values are unknown while
-compiling. Check concrete values on the host before compiling and calling, for example with
-`CBCParameters(θ)` or `waveform_parameters(g, θ)`. ForwardDiff duals carry concrete values and
-are checked.
+compiling. Check concrete values on the host before compiling and calling: `CBCParameters(θ)`
+checks the binary, and an ordinary `hphc(f, θ, g)` also checks what the model supports.
+ForwardDiff duals carry concrete values and are checked.

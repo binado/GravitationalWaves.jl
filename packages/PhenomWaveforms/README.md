@@ -36,17 +36,9 @@ hphc!(h, f, params, generator)             # in place
 
 All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly.
 
-### Prepared parameters
+### Checks
 
-Every call checks the source, the grid and the destination, and throws before writing samples. To check and convert a source once, prepare it:
-
-```julia
-p = waveform_parameters(generator, params)  # checks the source, computes the model coefficients
-h = hphc(f, p, generator)                   # checks only the grid and the cutoff
-hphc!(h, f, p, generator)
-```
-
-A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
+Every call checks the source, the grid and the destination, and throws before writing samples. Keys of `params` that do not describe the source, such as sky position, are ignored.
 
 The intrinsic cutoff of every frequency-domain model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
 
@@ -96,12 +88,9 @@ h = hphc(t, p, g)                        # (time, polarization) matrix
 hphc!(h, t, p, g)                        # overwrite h
 span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the model's native span
 r = spherical_modes(t, p, g)             # complex (2,2) and (2,-2)
-
-prepared = waveform_parameters(g, p)     # check the source and compute the model once
-hphc(t, prepared, g)                     # same waveform on any valid grid
 ```
 
-In-plane spins, nonzero tides or eccentricity, and minimum or reference frequencies above the peak frequency of the binary throw `ArgumentError` during preparation. Time grids and `dt` are checked on every evaluation.
+In-plane spins, nonzero tides or eccentricity, and minimum or reference frequencies above the peak frequency of the binary throw `ArgumentError`.
 
 For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p, g)`. Substitute `IMRPhenomTHM` with the same keywords to add `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics.
 
@@ -124,7 +113,7 @@ Conventions and differences from LAL:
 
 ## Automatic differentiation
 
-All models support **ForwardDiff**. `IMRPhenomT` and `IMRPhenomTHM` also support **Mooncake**. The four aligned frequency-domain models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function, and call `waveform_parameters` inside it: a value prepared outside is a constant.
+All models support **ForwardDiff**. `IMRPhenomT` and `IMRPhenomTHM` also support **Mooncake**. The four aligned frequency-domain models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function.
 
 ```julia
 using ForwardDiff
@@ -148,7 +137,7 @@ input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
 compiled = @allowscalar @compile derivative(input)
 ```
 
-Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with `waveform_parameters` on the host before compiling and calling. GPU execution is untested.
+Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with an ordinary `hphc` call on the host before compiling and calling. GPU execution is untested.
 
 ## Scope and fidelity of the frequency-domain models
 

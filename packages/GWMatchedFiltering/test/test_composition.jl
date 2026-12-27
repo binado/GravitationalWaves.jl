@@ -38,7 +38,7 @@ using TestItems
 
     fill!(pol, ComplexF64(NaN, NaN))
     out = fill(ComplexF64(NaN, NaN), size(h))
-    @test hphc!(pol, f, waveform_parameters(g, θ), g) === pol
+    @test hphc!(pol, f, θ, g) === pol
     project!(out, pol, θ, detectors.H1; frequencies = f, start_time = t0)
     @test out == h
     noise_buf = fill(ComplexF64(NaN, NaN), size(noise))

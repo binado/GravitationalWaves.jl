@@ -1,10 +1,6 @@
-# Everything an evaluation takes from the source: the viewing angles, and the calibrated model with
-# its start time and reference phase. `harmonics` holds the coefficients of the subdominant modes.
-struct PhenomTParameters{G <: PhenomTGenerator, T <: Number, M <: NamedTuple, H <: Tuple} <:
-    AbstractPreparedParameters
-    generator::G
-    theta_jn::T
-    phase::T
+# Everything the modes take from the source: the calibrated model with its start time and reference
+# phase. `harmonics` holds the coefficients of the subdominant modes.
+struct PhenomTParameters{M <: NamedTuple, H <: Tuple}
     model::M
     harmonics::H
 end
@@ -19,9 +15,6 @@ the source keys, or a `CBCParameters`.
 Throws `ArgumentError` for in-plane spins, nonzero tides or eccentricity, and when the generator's
 minimum or reference frequency lies above the peak frequency of the binary. Time grids and `dt` are
 checked at evaluation.
-
-A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
-for any other.
 """
 function waveform_parameters(g::PhenomTGenerator, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
@@ -32,7 +25,7 @@ function waveform_parameters(g::PhenomTGenerator, source::CBCParameters)
     NoTides(source.tides)
     QuasiCircular(source.orbit)
     m = phenomt_model(source, AlignedSpins(source.spins), g)
-    return PhenomTParameters(g, source.theta_jn, source.phase, m, harmonic_models(m, g))
+    return PhenomTParameters(m, harmonic_models(m, g))
 end
 
 function phenomt_model(source, spins, g)

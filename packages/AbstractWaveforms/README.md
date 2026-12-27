@@ -22,15 +22,7 @@ h = hphc(t, params, model)              # real
 span = hphc(params, model; dt = 1/4096) # (; t, h) over the model's native span
 ```
 
-Arrays carry no coordinates, so keep `f` or `t` next to them. The parameters and the grid are checked on every call. To reuse one draw, prepare it with the generator that will evaluate it:
-
-```julia
-p = waveform_parameters(g, params)      # checked, specific to g
-hphc(f, p, g)                           # same result as hphc(f, params, g)
-hphc!(H, f, p, g)
-```
-
-A prepared value is rejected by any other generator configuration.
+Arrays carry no coordinates, so keep `f` or `t` next to them. The parameters and the grid are checked on every call.
 
 Every generator provides `approximant`, `fref`, `fmin`, and `fmax`, plus capability queries `domain`, `supports_tides`, `spin_support` (`:none`, `:aligned`, or `:precessing`), and `isdifferentiable`.
 
@@ -53,7 +45,7 @@ A time-domain model needs the FFT length `ntimes = N`, because a band alone does
 
 ## Implementing a backend
 
-The `AbstractWaveformGenerator` docstring defines the full contract. Subtype `AbstractWaveformGenerator{D}` (with `D` = `FrequencyDomain` or `TimeDomain`) to derive `domain`, implement `waveform_parameters(g, params)` (there is no fallback), and choose one of three paths:
+The `AbstractWaveformGenerator` docstring defines the full contract. Subtype `AbstractWaveformGenerator{D}` (with `D` = `FrequencyDomain` or `TimeDomain`) to derive `domain`, and choose one of three paths:
 
 - **Direct polarizations**: implement `AbstractWaveforms.polarizations(x, params, g)` returning a plain `(length(x), 2)` plus/cross matrix (and optionally `polarizations!` for in-place writes).
 - **FD aligned-spin quadrupole**: subtype `AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}` and implement `amplitude_phase(f, params, g) -> (; amplitude, phase)` (plus optionally `amplitude_phase!`). The inherited `polarizations` applies `(1 + cos(theta_jn)^2) / 2` and `-im * cos(theta_jn)`, with `theta_jn` from `mode_angles`.
@@ -61,7 +53,7 @@ The `AbstractWaveformGenerator` docstring defines the full contract. Subtype `Ab
   - Time domain: `spherical_modes(t, params, g)` and `spherical_modes(params, g; dt)` returning `(; t, mode_indices, modes)`.
   - Frequency domain: `spherical_modes(f, params, g)` returning `(; mode_indices, positive, negative)` with both `+f` and `-f` branches.
 
-Modes are spin-weight −2 harmonics in a fixed frame, normalized by distance and excluding observer inclination, stored as `(sample, mode)` with unique ordered `(l, m)` labels (`2 ≤ l ≤ 5`). Inherited assembly prepares once and passes the prepared value to `spherical_modes`, `amplitude_phase` and `mode_angles`. Override `mode_angles(params, g)` if the viewing convention differs from `(params.theta_jn, 0)` or the prepared value has no `theta_jn`. Public helpers `mode_angles`, `mode_sum`, and `sylm_m2` support finite pole derivatives and promoted numeric types.
+Modes are spin-weight −2 harmonics in a fixed frame, normalized by distance and excluding observer inclination, stored as `(sample, mode)` with unique ordered `(l, m)` labels (`2 ≤ l ≤ 5`). Every method receives the parameters as the caller gave them, and checks and converts them itself. Inherited assembly calls `spherical_modes` or `amplitude_phase` once, then `mode_angles`, so keep expensive work out of the latter. Override `mode_angles(params, g)` if the viewing convention differs from `(params.theta_jn, 0)`. Public helpers `mode_angles`, `mode_sum`, and `sylm_m2` support finite pole derivatives and promoted numeric types.
 
 Shared contract checks live in [AbstractWaveformsTests](../AbstractWaveformsTests) (`test_generator_contract`, `test_amplitude_phase_contract`, `test_modes_td_contract`, `test_modes_fd_contract`).
 

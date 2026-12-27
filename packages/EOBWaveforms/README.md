@@ -16,10 +16,9 @@ p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
 span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the whole waveform
 h = hphc(-0.5:1/4096:0.05, p, g)         # (time, polarization) matrix
 r = spherical_modes(span.t, p, g)        # complex (2,2) and (2,-2)
-
-prepared = waveform_parameters(g, p)     # integrate the orbit once
-hphc(-0.5:1/4096:0.05, prepared, g)      # evaluate it on any grid
 ```
+
+Each call integrates the orbit once.
 
 Wrap the generator in `FourierTransformed` with an FFT backend for frequency-domain polarizations:
 

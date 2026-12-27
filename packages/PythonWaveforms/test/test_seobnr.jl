@@ -15,9 +15,7 @@ end
     @test size(r.modes) == (length(r.t), 2)
     @test r.modes[:, 2] ≈ conj.(r.modes[:, 1])
     @test abs(r.t[argmax(abs.(r.modes[:, 1]))]) <= DT
-    for input in (CBCParameters(PARAMS), waveform_parameters(g, PARAMS))
-        @test spherical_modes(input, g; dt = DT) == r
-    end
+    @test spherical_modes(CBCParameters(PARAMS), g; dt = DT) == r
     @test size(hphc(PARAMS, g; dt = DT).h) == (length(r.t), 2)
     higher = PySEOBNRGenerator(fref = 30.0, modes = ((2, 2), (3, 3)))
     @test spherical_modes(PARAMS, higher; dt = DT).mode_indices ==
@@ -30,10 +28,17 @@ end
     ) !=
         r
 
-    @test_throws ArgumentError waveform_parameters(higher, waveform_parameters(g, PARAMS))
     @test_throws ArgumentError spherical_modes(PARAMS, g; dt = 0.0)
-    @test_throws ArgumentError waveform_parameters(g, merge(PARAMS, (; lambda_1 = 1.0)))
-    @test_throws ArgumentError waveform_parameters(g, merge(PARAMS, (; eccentricity = 0.1)))
+    @test_throws ArgumentError spherical_modes(
+        merge(PARAMS, (; lambda_1 = 1.0)),
+        g;
+        dt = DT,
+    )
+    @test_throws ArgumentError spherical_modes(
+        merge(PARAMS, (; eccentricity = 0.1)),
+        g;
+        dt = DT,
+    )
     @test_throws ArgumentError PySEOBNRGenerator(fmin = 20.0, fref = 10.0)
 end
 

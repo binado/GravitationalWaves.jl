@@ -48,7 +48,7 @@ end
 
 @testitem "prepared components" setup = [Common, CartesianReference, Setup_parameters] begin
     @testset "aligned" begin
-        p = waveform_parameters(AT_START, ALIGNED).values
+        p = waveform_parameters(AT_START, ALIGNED)
         @test p.total_mass == 60
         @test p.mass_ratio == 2
         @test p.spin_1 === (0.0, 0.0, 0.4)
@@ -59,12 +59,12 @@ end
         spins = PrecessingSpins(0.4, 0.3, 0.0, π, 0.7, 1.1)
         source = CBCParameters(CBCParameters(ALIGNED); spins)
         for g in (AT_START, GENERATOR)
-            @test waveform_parameters(g, source).values == p
+            @test waveform_parameters(g, source) == p
         end
     end
 
     @testset "precessing" begin
-        p = waveform_parameters(GENERATOR, PRECESSING).values
+        p = waveform_parameters(GENERATOR, PRECESSING)
         @test p.mass_ratio == 2
         @test p.inclination ≈ LAL_FRAME.inclination atol = 1.0e-12
         @test collect(p.spin_1) ≈ LAL_FRAME.spin_1 atol = 1.0e-12
@@ -76,13 +76,11 @@ end
             source = CBCParameters(params)
             prepared = waveform_parameters(GENERATOR, params)
             @test waveform_parameters(GENERATOR, source) == prepared
-            @test waveform_parameters(GENERATOR, prepared) === prepared
-            @test_throws ArgumentError waveform_parameters(generator(30.0), prepared)
             joint = merge(params, (; ra = 1.2, dec = 0.4))
             @test waveform_parameters(GENERATOR, joint) == prepared
-            for p in (params, source, prepared)
+            for p in (params, source)
                 @test mode_angles(p, GENERATOR) ==
-                    (prepared.values.inclination, π / 2 - params.phase)
+                    (prepared.inclination, π / 2 - params.phase)
             end
         end
     end
@@ -95,11 +93,7 @@ end
         nothing,
     )
     tscale = 60 * 4.925491025543576e-6
-    for p in (
-            PRECESSING,
-            CBCParameters(PRECESSING),
-            waveform_parameters(GENERATOR, PRECESSING),
-        )
+    for p in (PRECESSING, CBCParameters(PRECESSING))
         r = spherical_modes(p, GENERATOR; dt = 1 / 2048)
         # PyCall converts the recorded call to a tuple of arguments and keywords.
         (q, spin_1, spin_2), kwargs = MODEL.call_args
@@ -134,13 +128,13 @@ end
         merge(PRECESSING, (; a_2 = 1.0)),
     )
     for params in accepted
-        @test waveform_parameters(GENERATOR, params).values ==
-            waveform_parameters(extrapolating, params).values
+        @test waveform_parameters(GENERATOR, params) ==
+            waveform_parameters(extrapolating, params)
     end
     for params in untrained, p in (params, CBCParameters(params))
         @test_throws ArgumentError waveform_parameters(GENERATOR, p)
         @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
-        @test waveform_parameters(extrapolating, p).generator === extrapolating
+        @test waveform_parameters(extrapolating, p).mass_ratio >= 1
     end
     for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
         @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))
@@ -155,7 +149,6 @@ end
         fref = 25.0,
     )
     entries(g) = (
-        p -> waveform_parameters(g, p),
         p -> mode_angles(p, g),
         p -> spherical_modes(p, g),
         p -> spherical_modes(t, p, g),

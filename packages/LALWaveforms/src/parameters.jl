@@ -1,8 +1,7 @@
 # Everything a LAL call takes from the source, in the order and units of the `ccall` signatures:
 # masses in kilograms, distance in metres, spins as Cartesian components in the LAL frame at the
 # generator's reference frequency.
-struct PreparedParameters{G <: LALWaveformGenerator} <: AbstractPreparedParameters
-    generator::G
+struct PreparedParameters
     mass_1::Float64
     mass_2::Float64
     s1x::Float64
@@ -32,9 +31,6 @@ Throws `ArgumentError` before any waveform or spin-frame call for masses or a di
 not finite and positive as `Float64`, for in-plane spins when [`spin_support`](@ref) is
 `:aligned`, and for any spin when it is `:none`. LAL itself decides on tides and eccentricity when
 the waveform is evaluated, and on the precessing spin frame here, with a [`LALError`](@ref).
-
-A prepared value is returned unchanged by the generator that made it and is an `ArgumentError`
-for any other.
 """
 function waveform_parameters(g::LALWaveformGenerator, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
@@ -52,7 +48,6 @@ function waveform_parameters(g::LALWaveformGenerator, source::CBCParameters)
     check_spin_support(g, p)
     spins = bilby_to_lalsimulation_spins(p, g.fref)
     return PreparedParameters(
-        g,
         mass_1,
         mass_2,
         spins.s1x,

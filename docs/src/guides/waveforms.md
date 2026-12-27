@@ -29,41 +29,13 @@ size(H), domain(g)
 
 ### Parameters
 
-Every generator accepts the same three forms of parameters and gives the same waveform for each:
+Every generator accepts a `NamedTuple` with bilby's names or a `CBCParameters`, and gives the same
+waveform for both. A `NamedTuple` may be a joint sample: keys that do not describe the source, such
+as `ra` or `geocent_time`, are ignored. So are misspelled optional keys; `CBCParameters(θ)` detects
+them. See [Samples to sources](parameters.md#Samples-to-sources) for this and for other coordinates.
 
-| Input | What a call does |
-|---|---|
-| `NamedTuple` with bilby's names | Selects the source keys, checks the binary, prepares it |
-| `CBCParameters` | Prepares it |
-| Result of `waveform_parameters(g, params)` | Uses it as it is |
-
-A `NamedTuple` may be a joint sample: keys that do not describe the source, such as `ra` or
-`geocent_time`, are ignored. So are misspelled optional keys; `CBCParameters(θ)` detects them.
-See [Samples to sources](parameters.md#Samples-to-sources) for this and for other coordinates.
-
-### Prepare once and reuse
-
-Each call with a `NamedTuple` or `CBCParameters` checks the source and computes the model values
-that do not depend on the grid. To evaluate one binary several times, do this once:
-
-```@example waveforms
-p = waveform_parameters(g, params)
-H == hphc(f, p, g)
-```
-
-```@example waveforms
-coarse = hphc(0.0:1.0:512.0, p, g)   # another grid
-hphc!(H, f, p, g)                    # an existing matrix
-waveform_parameters(g, p) === p
-```
-
-A prepared value belongs to the generator configuration that made it, because the reference
-frequency can change the physical spins. Any other configuration throws `ArgumentError`. Prepare
-again from the source for another generator or another draw.
-
-Preparation throws `ArgumentError` for values the model does not support, such as in-plane spins
-in an aligned-spin model. Grids, time steps and destinations are checked at every evaluation,
-also for prepared values.
+Every call checks the source, the grid and the destination. It throws `ArgumentError` for values
+the model does not support, such as in-plane spins in an aligned-spin model.
 
 ### Transform between domains
 
@@ -108,8 +80,7 @@ configured `fmax` or the model cutoff does not exceed the starting frequency. Th
 cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff
 or `fmax` gives zeros.
 
-All six support ForwardDiff. Call `waveform_parameters` inside the differentiated function
-if you use it, because a value prepared outside is a constant:
+All six support ForwardDiff:
 
 ```@example waveforms
 using ForwardDiff
@@ -142,8 +113,8 @@ compiled = @allowscalar @compile derivative(input)
 
 Compiled Reactant functions bake in the grid, generator, and untracked constants. Traced calls
 skip the physical checks, because traced values are unknown while compiling: out-of-range inputs
-can return `NaN`/`Inf` instead of throwing. Check concrete values with
-`waveform_parameters(g, params)` on the host before compiling and calling.
+can return `NaN`/`Inf` instead of throwing. Check concrete values with an ordinary
+`hphc(f, params, g)` on the host before compiling and calling.
 
 ### Time-domain models
 
@@ -152,7 +123,7 @@ black holes. `IMRPhenomTHM` adds `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±
 odd-`m` modes are skipped when normalized mass difference and absolute spin difference are
 both below `1e-10`.
 
-Preparation throws `ArgumentError` when the minimum or reference frequency of the generator lies
+Evaluation throws `ArgumentError` when the minimum or reference frequency of the generator lies
 above the peak frequency of the binary.
 
 Use `hphc(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
@@ -161,8 +132,7 @@ individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregul
 ## EOBWaveforms
 
 Native Julia port of the effective-one-body waveform `SEOBNRv5HM` from `pyseobnr`, for aligned-spin
-binary black holes. It returns the `(2, ±2)` modes only. `waveform_parameters(g, params)` integrates
-the orbit, so prepare the parameters to evaluate one binary on several grids.
+binary black holes. It returns the `(2, ±2)` modes only. Each call integrates the orbit once.
 
 ```julia
 using EOBWaveforms
@@ -228,15 +198,14 @@ package README lists the differences and the mismatches. Model data come from Ze
 [10.5281/zenodo.22257361](https://doi.org/10.5281/zenodo.22257361) (CC-BY-4.0); cite the
 record and Field et al., [JOSS 10(107), 7073](https://joss.theoj.org/papers/10.21105/joss.07073).
 
-## Migrating to prepared parameters
+## Migrating from older versions
 
 `GWParameterConversion` is now `GWSourceParameters`; replace `using GWParameterConversion` with
 `using GWSourceParameters`. There is no compatibility package.
 
 ### From `validate_parameters`
 
-`validate_parameters` is removed, because every call checks its input. Drop the call, or prepare
-the parameters if you evaluate them more than once:
+`validate_parameters` is removed, because every call checks its input. Drop the call:
 
 ```julia
 # Before
@@ -245,15 +214,24 @@ h = hphc(f, params, g)
 
 # After
 h = hphc(f, params, g)
-
-# After, for repeated evaluation
-p = waveform_parameters(g, params)
-h = hphc(f, p, g)
 ```
 
-`waveform_parameters` does not see the grid, so an invalid grid or `dt` now fails at evaluation.
 Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`. The surrogates also reject
 binaries outside their trained range unless the generator has `extrapolate = true`.
+
+### From `waveform_parameters`
+
+`waveform_parameters` is no longer public, and generators accept only a `NamedTuple` or a
+`CBCParameters`. Pass the source itself: each call prepares it once.
+
+```julia
+# Before
+p = waveform_parameters(g, params)
+h = hphc(f, p, g)
+
+# After
+h = hphc(f, params, g)
+```
 
 ### Surrogate constructors
 

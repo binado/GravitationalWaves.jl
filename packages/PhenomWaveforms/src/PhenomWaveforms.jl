@@ -21,19 +21,13 @@ module PhenomWaveforms
 using StaticArrays: @SMatrix, SMatrix, SVector
 using LinearAlgebra: dot, lu
 
-using GWSourceParameters:
-    MRSUN_SI,
-    MSUN_SI,
-    MTSUN_SI,
-    PC_SI,
-    require,
-    source_parameters,
-    spins_to_lal_frame
+using GWSourceParameters: MRSUN_SI, MSUN_SI, MTSUN_SI, PC_SI, require, spins_to_lal_frame
 using GWSourceParameters:
     AbstractOrbit,
     AbstractSpins,
     AbstractTides,
     AlignedSpins,
+    Bilby,
     CBCParameters,
     Eccentric,
     NoTides,

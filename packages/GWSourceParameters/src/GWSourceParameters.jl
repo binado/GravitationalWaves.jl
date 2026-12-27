@@ -29,7 +29,7 @@ export effective_spin,
     transform_precessing_initial_conditions,
     spins_to_lal_frame
 export convert_parameters, InconsistentParametersError
-export Bilby, Symbolic, source_parameters
+export Bilby, Catalog, Symbolic
 public require
 export CBCParameters,
     AbstractSpins,

@@ -47,12 +47,12 @@ inverse(f)(y)                                # recovers x
 
 ## Samples to sources
 
-`source_parameters` turns a sample into a checked `CBCParameters`. The default `Bilby()` convention selects the source keys and ignores the rest, so a joint sample can be passed as is:
+`CBCParameters(convention, θ)` turns a sample into a checked binary. The `Bilby()` convention selects the source keys and ignores the rest, so a joint sample can be passed as is:
 
 ```julia
 θ = (; chirp_mass = 28.0, mass_ratio = 0.8, chi_1 = 0.2, luminosity_distance = 400.0,
     theta_jn = 0.3, phase = 0.0, ra = 1.2, dec = 0.4)
-source = source_parameters(θ)
+source = CBCParameters(Bilby(), θ)
 ```
 
 Misspelled optional keys are ignored too. Use the strict `CBCParameters(θ)` on source-only inputs to detect them.
@@ -65,7 +65,9 @@ Misspelled optional keys are ignored too. Use the strict `CBCParameters(θ)` on 
 convert_parameters(Bilby(), θ_symbols)
 ```
 
-`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `source_parameters(Symbolic(), θ_symbols)` builds the source directly.
+`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `CBCParameters(Symbolic(), θ_symbols)` builds the source directly.
+
+`CBCParameters(Catalog(), event)` reads the columns of event catalogs, such as `source_frame_mass_1`, `redshift` and `spin_1z`; its docstring lists them.
 
 Models need the whole sample converted, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself. `convert_parameters(Bilby())` returns the conversion as a function, so `model ∘ convert_parameters(Bilby())` takes symbolic samples, and `fisher` of it labels its result with the symbols.
 
@@ -76,7 +78,7 @@ To use other coordinates, define a method on a type you own:
 ```julia
 struct LogDistance end
 
-function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
+function GWSourceParameters.CBCParameters(::LogDistance, θ::NamedTuple)
     return CBCParameters(;
         chirp_mass = θ.Mc, mass_ratio = θ.q,
         luminosity_distance = exp(θ.log_distance),

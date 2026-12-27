@@ -6,7 +6,7 @@ using TestItems
     Setup_phenomt_reference,
 ] begin
     using GWMatchedFiltering: optimal_snr²
-    using GWSourceParameters: CBCParameters, source_parameters
+    using GWSourceParameters: Bilby, CBCParameters
     using SurrogateWaveforms: SurrogateWaveforms
 
     if lal_configured()
@@ -56,7 +56,7 @@ using TestItems
             @test optimal_snr²(h, W, step(f)) ≈ norm rtol = 0.02
         end
         # The physical binary replaces the sample in every generator.
-        source = source_parameters(θ)
+        source = CBCParameters(Bilby(), θ)
         @test source isa CBCParameters
         @testset "input forms, $(nameof(typeof(g)))" for g in (generators..., lal)
             h = evaluate(θ, g)

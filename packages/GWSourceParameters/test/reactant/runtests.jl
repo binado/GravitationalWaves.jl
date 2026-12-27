@@ -6,13 +6,13 @@ using Test
 Reactant.set_default_backend("cpu")
 
 function components(θ)
-    p = source_parameters(θ)
+    p = CBCParameters(Bilby(), θ)
     return (p.mass_1, p.mass_2, p.luminosity_distance, p.spins.chi_1, p.spins.chi_2)
 end
 
 # Narrow precessing coordinates with exactly aligned spins inside compiled code.
 function narrowed(θ)
-    p = source_parameters(θ)
+    p = CBCParameters(Bilby(), θ)
     spins = AlignedSpins(p.spins)
     NoTides(p.tides)
     QuasiCircular(p.orbit)

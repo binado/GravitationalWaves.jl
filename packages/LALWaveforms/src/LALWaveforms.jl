@@ -12,18 +12,13 @@ The LAL shared libraries are not bundled: point the package at them with the
 """
 module LALWaveforms
 
-using GWSourceParameters:
-    MSUN_SI,
-    PC_SI,
-    aligned_spins_to_lal_frame,
-    isaligned,
-    require,
-    source_parameters
+using GWSourceParameters: MSUN_SI, PC_SI, aligned_spins_to_lal_frame, isaligned, require
 using GWSourceParameters:
     AbstractOrbit,
     AbstractSpins,
     AbstractTides,
     AlignedSpins,
+    Bilby,
     CBCParameters,
     Eccentric,
     NoTides,

@@ -1,8 +1,8 @@
 """
     Bilby()
 
-The default [`source_parameters`](@ref) convention: a named tuple with bilby's names and units,
-as accepted by [`CBCParameters`](@ref).
+The convention of samples with bilby's names and units, which waveform generators apply to every
+named tuple.
 """
 struct Bilby end
 
@@ -25,10 +25,28 @@ Units and definitions are those of [`Bilby`](@ref); only the names differ.
 struct Symbolic end
 
 """
-    source_parameters(θ::NamedTuple) -> CBCParameters
-    source_parameters(convention, θ::NamedTuple) -> CBCParameters
+    Catalog()
 
-Convert a sample to a checked compact binary, by default in the [`Bilby`](@ref) convention.
+The convention of event catalogs, such as draws of a GWDistributions `Population`. Units are those
+of [`Bilby`](@ref) and other columns, such as the sky position, are ignored.
+
+- Masses come from the first pair present among `detector_frame_mass_1/2`,
+  `source_frame_mass_1/2` with `redshift`, and detector-frame `mass_1/2`.
+- `spin_1z` and `spin_2z` are the aligned spins `chi_1` and `chi_2`. With a precessing spin column
+  present they set that component's magnitude and tilt instead. They take precedence over the
+  bilby columns.
+- `theta_jn` falls back to `inclination`, then to face-on (`0`).
+- `phase` is `coa_phase` if present and defaults to `0`.
+
+Other spin, tide and eccentricity columns have their bilby names.
+"""
+struct Catalog end
+
+"""
+    CBCParameters(convention, θ::NamedTuple)
+
+Convert a sample to a checked compact binary. The convention, such as [`Bilby`](@ref)`()`,
+[`Symbolic`](@ref)`()` or [`Catalog`](@ref)`()`, says how to read its keys.
 
 [`Bilby`](@ref) selects the source keys from a joint sample and ignores the others, such as sky position
 and arrival time. Misspelled optional keys are ignored too; call the strict
@@ -42,7 +60,7 @@ cosmology:
 ```julia
 struct LogDistance end
 
-function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
+function GWSourceParameters.CBCParameters(::LogDistance, θ::NamedTuple)
     return CBCParameters(;
         chirp_mass = θ.Mc, mass_ratio = θ.q,
         luminosity_distance = exp(θ.log_distance),
@@ -52,7 +70,7 @@ function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
 end
 ```
 """
-source_parameters(θ::NamedTuple) = source_parameters(Bilby(), θ)
+CBCParameters(::Any, ::NamedTuple)
 
 # The symbols of `Symbolic` and the bilby names they stand for.
 const BILBY_NAMES = (;
@@ -150,13 +168,51 @@ convert_parameters(convention::Union{Bilby, Symbolic}) = Base.Fix1(
     return nothing
 end
 
-function source_parameters(::Bilby, θ::NamedTuple)
+function CBCParameters(::Bilby, θ::NamedTuple)
     _check_symbols(θ)
     names = filter(in(CBC_KEYS), keys(θ))
     return CBCParameters(NamedTuple{names}(θ))
 end
 
-source_parameters(::Symbolic, θ::NamedTuple) = source_parameters(
+CBCParameters(::Symbolic, θ::NamedTuple) = CBCParameters(
     Bilby(),
     convert_parameters(Bilby(), θ),
 )
+
+function _catalog_masses(θ::NamedTuple)
+    if haskey(θ, :detector_frame_mass_1)
+        return θ.detector_frame_mass_1, θ.detector_frame_mass_2
+    elseif haskey(θ, :source_frame_mass_1)
+        z = θ.redshift
+        return detector_mass(θ.source_frame_mass_1, z),
+            detector_mass(θ.source_frame_mass_2, z)
+    end
+    return θ.mass_1, θ.mass_2
+end
+
+function CBCParameters(::Catalog, θ::NamedTuple)
+    mass_1, mass_2 = _catalog_masses(θ)
+    names = filter(in(DEFAULTED_KEYS), keys(θ))
+    params = (;
+        mass_1,
+        mass_2,
+        luminosity_distance = θ.luminosity_distance,
+        theta_jn = get(θ, :theta_jn, get(θ, :inclination, 0.0)),
+        phase = get(θ, :coa_phase, get(θ, :phase, 0.0)),
+        NamedTuple{names}(θ)...,
+    )
+    precessing = any(in(PRECESSING_SPIN_KEYS), names)
+    if haskey(θ, :spin_1z)
+        spin = θ.spin_1z
+        params = precessing ?
+            merge(params, (; a_1 = abs(spin), tilt_1 = spin < 0 ? Float64(π) : 0.0)) :
+            merge(params, (; chi_1 = spin))
+    end
+    if haskey(θ, :spin_2z)
+        spin = θ.spin_2z
+        params = precessing ?
+            merge(params, (; a_2 = abs(spin), tilt_2 = spin < 0 ? Float64(π) : 0.0)) :
+            merge(params, (; chi_2 = spin))
+    end
+    return CBCParameters(Bilby(), params)
+end

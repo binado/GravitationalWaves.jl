@@ -42,21 +42,21 @@ fields, so it intentionally has no Jacobian method.
 
 ## Samples to sources
 
-`source_parameters` turns a sample into a `CBCParameters`, a checked compact binary. The
-default `Bilby()` convention selects the source keys and ignores the rest, so a joint sample
+`CBCParameters(convention, θ)` turns a sample into a checked compact binary. The
+`Bilby()` convention selects the source keys and ignores the rest, so a joint sample
 with a sky position and arrival time can be passed as it is:
 
 ```@example params
 θ = (; chirp_mass = 28.0, mass_ratio = 0.8, chi_1 = 0.2, luminosity_distance = 400.0,
     theta_jn = 0.3, phase = 0.0, ra = 1.2, dec = 0.4)
-source_parameters(θ)
+CBCParameters(Bilby(), θ)
 ```
 
 Waveform generators apply the same rule to every `NamedTuple`, so calling
-`source_parameters` yourself is optional.
+`CBCParameters` yourself is optional.
 
 !!! warning "Misspelled optional keys are ignored"
-    The default convention cannot tell a misspelled optional key from an unrelated one. A
+    The `Bilby()` convention cannot tell a misspelled optional key from an unrelated one. A
     sample with `chi1 = 0.2` gives a binary without spin, because absent spins, tides and
     eccentricity default to zero. The strict constructor `CBCParameters(θ)` rejects every
     unknown key, so use it on source-only inputs to detect typos.
@@ -64,7 +64,7 @@ Waveform generators apply the same rule to every `NamedTuple`, so calling
 ```@example params
 typo = (; mass_1 = 36.0, mass_2 = 29.0, chi1 = 0.2, luminosity_distance = 400.0,
     theta_jn = 0.3, phase = 0.0)
-source_parameters(typo).spins
+CBCParameters(Bilby(), typo).spins
 ```
 
 ```@example params
@@ -85,7 +85,9 @@ end
 convert_parameters(Bilby(), θ_symbols)
 ```
 
-`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `source_parameters(Symbolic(), θ_symbols)` builds the source directly.
+`q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `CBCParameters(Symbolic(), θ_symbols)` builds the source directly.
+
+`CBCParameters(Catalog(), event)` reads the columns of event catalogs, such as `source_frame_mass_1`, `redshift` and `spin_1z`; its docstring lists them.
 
 Models need the whole sample converted, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself. `convert_parameters(Bilby())` returns the conversion as a function, so `model ∘ convert_parameters(Bilby())` takes symbolic samples, and `fisher` of it labels its result with the symbols.
 
@@ -93,13 +95,13 @@ A symbolic spin, tide or eccentricity key passed without conversion throws, beca
 
 ### Custom conventions
 
-To use other coordinates, define a method of `source_parameters` on a type you own. The type
+To use other coordinates, define a `CBCParameters` method on a type you own. The type
 can hold context such as a cosmology:
 
 ```@example params
 struct LogDistance end
 
-function GWSourceParameters.source_parameters(::LogDistance, θ::NamedTuple)
+function GWSourceParameters.CBCParameters(::LogDistance, θ::NamedTuple)
     return CBCParameters(;
         chirp_mass = θ.Mc, mass_ratio = θ.q,
         luminosity_distance = exp(θ.log_distance),
@@ -110,7 +112,7 @@ end
 
 sample = (; Mc = 28.0, q = 0.8, log_distance = 6.0, cos_inclination = 0.9, phase = 0.0,
     χ₁ = 0.2, χ₂ = 0.0, ra = 1.2, dec = -0.4, psi = 0.7, geocent_time = 1126259462.25)
-source = source_parameters(LogDistance(), sample)
+source = CBCParameters(LogDistance(), sample)
 ```
 
 Every generator accepts `source`. The sample itself is unchanged and still supplies the sky
@@ -120,7 +122,7 @@ position for detector projection.
 your own coordinates, add the source in bilby's names and compose:
 
 ```@example params
-add_source(θ) = merge(θ, NamedTuple(source_parameters(LogDistance(), θ)))
+add_source(θ) = merge(θ, NamedTuple(CBCParameters(LogDistance(), θ)))
 add_source(sample)
 ```
 

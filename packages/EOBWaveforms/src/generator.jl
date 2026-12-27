@@ -103,13 +103,13 @@ end
     waveform_parameters(generator::SEOBNRv5HM, params)
 
 Check `params` and integrate the orbit. `params` is a `NamedTuple` with bilby's names and units, from
-which `GWSourceParameters.source_parameters` selects the source keys, or a `CBCParameters`.
+which `CBCParameters(Bilby(), params)` selects the source keys, or a `CBCParameters`.
 
 Throws `ArgumentError` for in-plane spins, nonzero tides or eccentricity, mass ratios above 100, and a
 reference frequency above the frequency at merger.
 """
 function waveform_parameters(g::SEOBNRv5HM, params::NamedTuple)
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
 function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)

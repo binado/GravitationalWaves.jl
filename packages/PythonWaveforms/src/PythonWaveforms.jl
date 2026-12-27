@@ -16,12 +16,7 @@ import AbstractWaveforms:
     mode_angles,
     spherical_modes,
     spin_support
-using GWSourceParameters:
-    AlignedSpins,
-    CBCParameters,
-    NoTides,
-    QuasiCircular,
-    source_parameters
+using GWSourceParameters: AlignedSpins, Bilby, CBCParameters, NoTides, QuasiCircular
 using PythonCall: Py, pyconvert, pydict, pyimport, pylist
 
 export PySEOBNRGenerator, hphc, spherical_modes

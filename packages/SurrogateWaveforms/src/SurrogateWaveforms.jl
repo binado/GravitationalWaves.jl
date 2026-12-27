@@ -25,13 +25,13 @@ using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
 import AbstractWaveforms: spherical_modes
 using GWSourceParameters:
     AlignedSpins,
+    Bilby,
     CBCParameters,
     NoTides,
     PrecessingSpins,
     QuasiCircular,
     isaligned,
     require,
-    source_parameters,
     spins_to_lal_frame
 
 export NRSur7dq4, NRSur7dq4v2

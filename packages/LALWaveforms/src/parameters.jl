@@ -23,7 +23,7 @@ end
 
 Check `params` and convert them to the `Float64` arguments of the LAL calls, including the spin
 frame at the generator's reference frequency. `params` is a `NamedTuple` with bilby's names and
-units, from which `GWSourceParameters.source_parameters` selects the source keys, or a
+units, from which `CBCParameters(Bilby(), params)` selects the source keys, or a
 `CBCParameters`. `AlignedSpins` are widened to bilby's magnitudes and tilts (`a = |chi|`,
 `tilt = π` for negative `chi`).
 
@@ -33,7 +33,7 @@ not finite and positive as `Float64`, for in-plane spins when [`spin_support`](@
 the waveform is evaluated, and on the precessing spin frame here, with a [`LALError`](@ref).
 """
 function waveform_parameters(g::LALWaveformGenerator, params::NamedTuple)
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
 function waveform_parameters(g::LALWaveformGenerator, source::CBCParameters)

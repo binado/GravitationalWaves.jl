@@ -15,14 +15,14 @@ using FastChebInterp: chebinterp
 using ForwardDiff: ForwardDiff
 using GWSourceParameters:
     AlignedSpins,
+    Bilby,
     CBCParameters,
     MRSUN_SI,
     MTSUN_SI,
     NoTides,
     PC_SI,
     QuasiCircular,
-    require,
-    source_parameters
+    require
 using LinearAlgebra: dot
 using NonlinearSolve: ITP, IntervalNonlinearProblem, NewtonRaphson, NonlinearProblem
 using OrdinaryDiffEqVerner: ContinuousCallback, ODEProblem, Vern7, solve, terminate!

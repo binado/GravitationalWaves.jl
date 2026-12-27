@@ -19,7 +19,7 @@ end
 
 Check `params` and compute the coefficients of the generator that do not depend on the frequency
 grid. `params` is a `NamedTuple` with bilby's names and units, from which
-`GWSourceParameters.source_parameters` selects the source keys, or a `CBCParameters`.
+`CBCParameters(Bilby(), params)` selects the source keys, or a `CBCParameters`.
 
 All models need a circular orbit. `IMRPhenomXP` and `IMRPhenomXPHM` take aligned or precessing
 spins, which they convert at the reference frequency; the others need spins along the orbital
@@ -33,7 +33,7 @@ starting frequency throws `ArgumentError`. A valid grid above the cutoff or `fma
 gives zeros.
 """
 function waveform_parameters(g::FrequencyDomainGenerator, params::NamedTuple)
-    return waveform_parameters(g, source_parameters(params))
+    return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
 function waveform_parameters(g::AlignedGenerator, source::CBCParameters)

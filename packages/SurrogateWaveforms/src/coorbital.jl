@@ -43,9 +43,8 @@ end
 # First to last nonzero entry of `mask` (empty if it is all zero). Outside this range the subdomain
 # contributes exactly zero.
 function mask_support(mask::AbstractVector)
-    first_nonzero = findfirst(!iszero, mask)
-    first_nonzero === nothing && return 1:0
-    return first_nonzero:findlast(!iszero, mask)
+    nonzero = findall(!iszero, mask)
+    return isempty(nonzero) ? (1:0) : first(nonzero):last(nonzero)
 end
 
 n_subdomains(s::CoorbitalSurrogate) = size(s.masks, 2)

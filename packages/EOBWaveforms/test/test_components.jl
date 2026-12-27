@@ -47,7 +47,7 @@ using TestItems
     end
 end
 
-@testitem "Generated gradient of the Hamiltonian" setup = [Common] begin
+@testitem "Generated derivatives of the Hamiltonian" setup = [Common] begin
     using ForwardDiff: ForwardDiff
     using StaticArrays: SVector
 
@@ -65,6 +65,9 @@ end
         H = E.AlignedHamiltonian(q, 1.0, chi_1, chi_2)
         reference = ForwardDiff.gradient(Base.splat(H), u)
         @test E.hamiltonian_gradient(H, u) ≈ reference rtol = 1.0e-11
+        du = SVector(-0.3, 0.02, -0.1)
+        hessian = ForwardDiff.hessian(Base.splat(H), u)
+        @test E.gradient_rate(H, u, du) ≈ hessian * du rtol = 1.0e-11
     end
 end
 

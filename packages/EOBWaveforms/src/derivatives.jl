@@ -8,9 +8,8 @@ ForwardDiff.:≺(::Type{Level{M}}, ::Type{Level{N}}) where {M, N} = M < N
 ForwardDiff.:≺(::Type{<:ForwardDiff.Tag}, ::Type{<:Level}) = true
 ForwardDiff.:≺(::Type{<:Level}, ::Type{<:ForwardDiff.Tag}) = false
 
-# In order of nesting: binary parameters, time or root, second time derivative and motion along
-# the orbit.
-const PARAMETERS, OUTER, INNER, ORBIT = Level{1}, Level{2}, Level{3}, Level{4}
+# In order of nesting: binary parameters, time or root, and second time derivative.
+const PARAMETERS, OUTER, INNER = Level{1}, Level{2}, Level{3}
 
 # Independent variables of an `N`-dimensional derivative at `x`.
 function seed(::Type{L}, x::SVector{N, V}) where {L <: Level, N, V <: Real}

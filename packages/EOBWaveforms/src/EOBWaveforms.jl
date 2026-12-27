@@ -55,7 +55,7 @@ export spherical_modes, hphc, hphc!, FourierTransformed, waveform_parameters
 
 include("derivatives.jl")
 include("hamiltonian.jl")
-include("hamiltonian_gradient.jl")
+include("hamiltonian_derivatives.jl")
 include("multipole_coefficients.jl")
 include("multipoles.jl")
 include("mode_fits.jl")

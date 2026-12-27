@@ -38,7 +38,7 @@ H = hphc(20.0:0.25:1024.0, p, w)
 
 ## Differentiation
 
-ForwardDiff works directly, and Mooncake through an extension that also needs `ChainRulesCore`. Both take the derivatives of the orbital evolution from one forward pass over the masses and spins. Only first derivatives are available. Precompilation takes a few minutes because it includes these derivatives and generates the gradient of the Hamiltonian with Symbolics.
+ForwardDiff works directly, and Mooncake through an extension that also needs `ChainRulesCore`. Both take the derivatives of the orbital evolution from one forward pass over the masses and spins. Only first derivatives are available. Precompilation takes a few minutes because it includes these derivatives and generates the first and second derivatives of the Hamiltonian with Symbolics.
 
 ## Agreement with pySEOBNR
 

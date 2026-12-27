@@ -110,7 +110,7 @@ Every package uses TestItems and accepts a single optional `test_args` tag selec
 | `["reference"]` | All items tagged `:reference` |
 | `["all"]` | Every item in the package |
 
-Missing reference fixtures warn locally and fail when `CI=true`. On Linux, Julia loads `libopenlibm` globally, so LAL's math calls differ at the ulp level from glibc (up to ~1e-6 for `IMRPhenomT`). Prefix Julia with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` when comparing against Python references on Linux.
+Missing reference fixtures warn locally and fail when `CI=true`. On Linux, Julia loads `libopenlibm` globally, so LAL's math calls differ at the ulp level from glibc. The reference bounds allow for this, so no `LD_PRELOAD` is needed.
 
 ## License
 

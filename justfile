@@ -57,16 +57,11 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-phenom-waveforms test-integration-eob-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-phenom-waveforms test-reference-phenomt test-reference-surrogates test-reference-seobnr
+test-integration: test-integration-assembly test-integration-phenom-waveforms test-integration-eob-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-phenom-waveforms test-reference-surrogates test-reference-seobnr
 
 # PhenomWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
 test-reference-phenom-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/PhenomWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
-
-# IMRPhenomT against LALWaveforms; needs LALWAVEFORMS_LIBDIR. On Linux, also set
-# LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6 for this recipe only.
-test-reference-phenomt:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/PhenomWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference-td"])'
 
 # SEOBNRv5HM derivatives with ForwardDiff and Mooncake.
 test-integration-eob-waveforms:

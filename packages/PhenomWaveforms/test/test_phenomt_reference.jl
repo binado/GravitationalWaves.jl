@@ -1,6 +1,6 @@
 using TestItems
 
-@testitem "IMRPhenomT: comparison with LAL" tags = [:reference, :glibc] setup = [
+@testitem "IMRPhenomT: comparison with LAL" tags = [:reference] setup = [
     PhenomT,
     Setup_phenomt_reference,
 ] begin
@@ -9,8 +9,6 @@ using TestItems
             twin = lal_twin(g)
             @testset "$(approximant(g))" begin
                 higher = g isa IMRPhenomTHM
-                inclinations = higher ? THM_INCLINATIONS : nothing
-                phases = higher ? THM_PHASES : nothing
                 overall_mismatch = 0.0
                 overall_pointwise = 0.0
                 overall_start = 0.0
@@ -23,24 +21,19 @@ using TestItems
                             push!(angular, merge(params, (; theta_jn = inclination, phase)))
                         end
                     end
-                    test_td_reference(
-                        g,
-                        twin,
-                        [(id, case)];
-                        dt = DT,
-                        max_mismatch = MAX_MISMATCH,
-                        skip_first = 1,
-                        rtol = POINTWISE_RTOL,
-                        max_shift = 0.05,
-                        inclinations,
-                        phases,
-                    )
                     case_mismatch = 0.0
                     case_pointwise = 0.0
                     case_start = 0.0
+                    case_phase = 0.0
                     case_samples = 0
                     for p in angular
                         measurement = td_measurement(g, twin, p)
+                        @test measurement.start_offset < DT
+                        @test measurement.sample_difference <= 1
+                        @test abs(measurement.phase_offset) <= MAX_PHASE_OFFSET
+                        @test measurement.pointwise <= POINTWISE_RTOL
+                        @test measurement.mismatch <= MAX_MISMATCH
+                        case_phase = max(case_phase, abs(measurement.phase_offset))
                         case_mismatch = max(case_mismatch, measurement.mismatch)
                         case_pointwise = max(case_pointwise, measurement.pointwise)
                         case_start = max(case_start, measurement.start_offset)
@@ -52,7 +45,7 @@ using TestItems
                     overall_samples = max(overall_samples, case_samples)
                     @info "TD LAL reference measurement" model = approximant(
                         g,
-                    ) case = id mismatch_max = case_mismatch mismatch_bound = MAX_MISMATCH pointwise_max = case_pointwise pointwise_rtol = POINTWISE_RTOL start_offset_max = case_start dt = DT sample_difference_max = case_samples
+                    ) case = id mismatch_max = case_mismatch mismatch_bound = MAX_MISMATCH pointwise_max = case_pointwise pointwise_rtol = POINTWISE_RTOL phase_offset_max = case_phase start_offset_max = case_start dt = DT sample_difference_max = case_samples
                 end
                 @info "TD LAL reference summary" model = approximant(
                     g,

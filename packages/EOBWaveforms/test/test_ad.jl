@@ -43,3 +43,22 @@ end
         fd_rtol = 1.0e-4,
     )
 end
+
+# The attachment time then takes its derivative from the event that stops the solver.
+@testitem "Attachment at the end of the plunge" tags = [:ad] setup = [Common] begin
+    using StaticArrays: SVector
+
+    const E = EOBWaveforms
+    g = SEOBNRv5HM(; reltol = 1.0e-12, abstol = 1.0e-13)
+    attachment(m1) = E.evolve(m1, 8.3, 0.27, -0.755, g).t_attach
+    e = E.evolve(50.0, 8.3, 0.27, -0.755, g)
+    @test e.t_attach ≈ last(e.solution.t)
+    h = 1.0e-3
+    difference = (
+        8 * (attachment(50 + h) - attachment(50 - h)) -
+            (attachment(50 + 2 * h) - attachment(50 - 2 * h))
+    ) /
+        (12 * h)
+    dual = E.evolve(E.seed(E.PARAMETERS, SVector(50.0, 8.3, 0.27, -0.755))..., g)
+    @test E.partial(E.PARAMETERS, dual.t_attach, 1) ≈ difference rtol = 1.0e-7
+end

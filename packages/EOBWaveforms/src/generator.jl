@@ -74,7 +74,7 @@ end
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}
     e = evolve(m1, m2, chi1, chi2, g)
     nqc = nonquasicircular_corrections(e)
-    t = refine(vcat(e.solution.t[begin:(end - 1)], primal(e.t_end)), REFINEMENT)
+    t = refine(primal.(e.solution.t), REFINEMENT)
     h = [corrected_mode(e, nqc, s) for s in t]
     # The phase in the corotating frame is slow, so its increments never wrap.
     orbital = [e.solution(s)[2] for s in t]

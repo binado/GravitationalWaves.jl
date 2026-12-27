@@ -21,6 +21,7 @@ function circular_residual(u, p)
     return SVector(omega - p[5], dHdr)
 end
 
+# Solved after the circular orbit: together, some Newton steps leave the physical range.
 # Radial velocity minus the one that follows the circular orbits as the angular momentum is lost.
 function inspiral_residual(pr, p)
     r, L = p[6], p[7]
@@ -60,33 +61,18 @@ function initial_state(m1, m2, chi1, chi2, omega)
     return SVector(r, zero(r), pr, L)
 end
 
-# Rates that change sign where the plunge ends: the growth of the orbital frequency and of |pr|.
-function frequency_rate(t, p)
-    u = p.solution(t)
-    return frequency_rate(u, equations_of_motion(u, p, t), p.H)
-end
-function frequency_rate(u, du, H)
+# Positive during the inspiral and plunge. The evolution ends at the first zero below r = 6: at `r_stop`,
+# at a maximum of the orbital frequency or of |pr|, or where the orbit turns around.
+function plunge_margin(u, p)
+    (; H, r_stop) = p
     r, _, pr, L = u
-    return gradient_rate(H, SVector(r, pr, L), du[SVector(1, 3, 4)])[3]
+    r > 6 && return one(r)
+    du = equations_of_motion(u, p, 0.0)
+    omega_rate = gradient_rate(H, SVector(r, pr, L), du[SVector(1, 3, 4)])[3]
+    margin = min(r - r_stop, omega_rate, -du[1], -du[3])
+    return r < 3 ? min(margin, 1 - circular_frequency(H, r, L)) : margin
 end
-momentum_rate(t, p) = equations_of_motion(p.solution(t), p, t)[3]
-
-# The evolution stops below r = 6 at the first step past `r_stop`, past a maximum of the orbital
-# frequency or of |pr|, or where the orbit turns around.
-struct PlungeEnd{T}
-    r_stop::T
-end
-function (stop::PlungeEnd)(u, t, integrator)
-    r, _, _, L = u
-    r > 6 && return false
-    r <= stop.r_stop && return true
-    H = integrator.p.H
-    du = equations_of_motion(u, integrator.p, t)
-    return du[1] > 0 ||
-        du[3] > 0 ||
-        frequency_rate(u, du, H) <= 0 ||
-        (r < 3 && circular_frequency(H, r, L) > 1)
-end
+plunge_margin(u, t, integrator) = plunge_margin(u, integrator.p)
 
 # Root in time of `f(t, p)`, bracketed by `span`. The search uses plain values. The final Newton step
 # leaves the root in place and gives it the derivatives of `p`.
@@ -97,24 +83,16 @@ end
 
 function crossing_time(f, span, p)
     solution = solve(IntervalNonlinearProblem(Primal(f), span, p), ITP())
-    t = solution.u
-    return t - f(t, p) / derivative(OUTER, Base.Fix2(f, p), t)
+    return newton_step(f, solution.u, p)
 end
+newton_step(f, t, p) = t - f(t, p) / derivative(OUTER, Base.Fix2(f, p), t)
+
+remaining_margin(t, p) = plunge_margin(p.solution(t), p)
 
 radius_excess(t, p) = p.solution(t)[1] - p.r
 function frequency_excess(t, p)
     r, _, pr, L = p.solution(t)
     return orbital_frequency(p.H, r, pr, L) - p.omega
-end
-
-# The last step overshoots the maximum that stopped the evolution. Upstream ends exactly there.
-function plunge_end(p)
-    t = p.solution.t
-    span = (t[end - 1], t[end])
-    crosses(f) = f(span[1], p) * f(span[2], p) < 0
-    crosses(frequency_rate) && return crossing_time(frequency_rate, span, p)
-    crosses(momentum_rate) && return crossing_time(momentum_rate, span, p)
-    return zero(p.H.nu) + t[end]
 end
 
 """
@@ -135,26 +113,30 @@ function evolve(m1, m2, chi1, chi2, g)
 
     r_isco = isco_radius(final_spin(H))
     delay = attachment_delay(H)
-    stop = DiscreteCallback(
-        PlungeEnd(delay > 0 ? 0.98 * r_isco : oftype(r_isco, 1.4)),
-        terminate!;
-        save_positions = (false, false),
-    )
+    r_stop = delay > 0 ? 0.98 * r_isco : oftype(r_isco, 1.4)
     # Twice the Newtonian time to coalescence.
     duration = 10 / 256 / primal(H.nu) * primal(omega_start)^(-8 / 3)
     solution = solve(
-        ODEProblem{false}(equations_of_motion, u0, (0.0, duration), (; H, modes)),
+        ODEProblem{false}(equations_of_motion, u0, (0.0, duration), (; H, modes, r_stop)),
         Vern7();
         reltol = g.reltol,
         abstol = g.abstol,
-        callback = stop,
+        callback = ContinuousCallback(plunge_margin, terminate!;
+            # Look for a sign change only between the ends of a step.
+            interp_points = 0,
+            save_positions = (false, false),
+        ),
         maxiters = 10^7,
     )
     solution.retcode == SciMLBase.ReturnCode.Terminated ||
         error("EOB evolution did not reach the plunge: $(solution.retcode)")
 
-    p = (; solution, H, modes)
-    t_end = plunge_end(p)
+    # The derivatives of the time found by the callback are only good to about 1e-5.
+    t_end = newton_step(
+        remaining_margin,
+        primal(solution.t[end]),
+        (; solution, H, modes, r_stop),
+    )
     # Like upstream, fall back to the end where the evolution stops before the remnant's ISCO or
     # before the attachment.
     t_isco = radius_excess(primal(t_end), (; solution, r = r_isco)) < 0 ?
@@ -170,5 +152,5 @@ function evolve(m1, m2, chi1, chi2, g)
     else
         zero(r_isco)
     end
-    return (; H, modes, solution, t_attach, t_end, phi_ref)
+    return (; H, modes, solution, t_attach, phi_ref)
 end

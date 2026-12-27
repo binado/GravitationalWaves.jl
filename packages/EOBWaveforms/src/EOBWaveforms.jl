@@ -24,7 +24,7 @@ using GWSourceParameters:
     source_parameters
 using LinearAlgebra: dot
 using NonlinearSolve: ITP, IntervalNonlinearProblem, NewtonRaphson, NonlinearProblem
-using OrdinaryDiffEqVerner: DiscreteCallback, ODEProblem, Vern7, solve, terminate!
+using OrdinaryDiffEqVerner: ContinuousCallback, ODEProblem, Vern7, solve, terminate!
 using PrecompileTools: @compile_workload
 using SciMLBase: SciMLBase
 using SpecialFunctions: digamma, loggamma, polygamma

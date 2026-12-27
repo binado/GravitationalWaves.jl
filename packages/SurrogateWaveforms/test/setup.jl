@@ -111,7 +111,7 @@ end
         times = range(first_time, last_time; step = 1 / 4096 / seconds)
         polarizations = map(((t, modes), (t_expected, expected))) do (t, modes)
             h = SurrogateWaveforms.mode_sum(
-                SurrogateWaveforms.spline_columns(times, t, modes),
+                SurrogateWaveforms.spline_columns(collect(times), t, modes),
                 ℓmax,
                 0.7,
                 0.3,

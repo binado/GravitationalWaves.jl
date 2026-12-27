@@ -379,3 +379,20 @@ end
         end
     end
 end
+
+@testitem "natural splines" begin
+    using SurrogateWaveforms: spline_columns, spline_root
+
+    t = [0.0, 0.3, 0.9, 1.4, 2.2, 3.0]
+    line = @. 2t - 1
+    # A line is its own natural spline, also beyond the knots.
+    @test spline_columns([-0.5, 1.1, 3.4], t, [line im * line]) ≈
+        [-2.0 -2.0im; 1.2 1.2im; 5.8 5.8im]
+    @test spline_columns(t, t, [sin.(t) cos.(t)]) ≈ [sin.(t) cos.(t)]
+
+    increasing = @. t + 0.1t^2
+    root = spline_root(t, increasing, 1.5)
+    @test only(spline_columns([root], t, reshape(increasing, :, 1))) ≈ 1.5
+    @test_throws ArgumentError spline_root(t, increasing, 10.0)
+    @test_throws ArgumentError spline_root(t, increasing, -1.0)
+end

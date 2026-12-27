@@ -8,12 +8,14 @@ Differentiable Julia ports of the NRSur7dq4 family of numerical-relativity surro
 data (HDF5) from a cache, which is filled from Zenodo on first use unless `GWSURROGATES_DATA_DIR`
 points at a local copy.
 
-The kernels (natural cubic splines, Wigner-D rotations, guarded norms) are written
+The kernels (mode fits, Wigner-D rotations, guarded norms) are written
 for ForwardDiff and Mooncake: no `try`/`catch`, no `Dict`, and branches only through
-`ifelse` on values. The orbit is evolved by OrdinaryDiffEq, which Mooncake sees through a rule.
+`ifelse` on values. OrdinaryDiffEq evolves the orbit and FastInterpolations resamples it; Mooncake sees
+both through rules.
 """
 module SurrogateWaveforms
 
+using FastInterpolations: DerivOp, ExtendExtrap, Series, ZeroCurvBC, cubic_interp
 using ForwardDiff: ForwardDiff
 using OrdinaryDiffEqAdamsBashforthMoulton: ODEProblem, VCABM4, solve
 using StaticArrays: SVector
@@ -32,7 +34,7 @@ using GWSourceParameters:
     spins_to_lal_frame
 
 export NRSur7dq4, NRSur7dq4v2
-public NaturalCubicSpline, guarded_sqrt, rescale_to_norm
+public guarded_sqrt, rescale_to_norm
 public FitSettings, FitSet, fit_powers!, fit_params, NRSur7dq4Params, NRSur7dq4v2Params
 public CoorbitalSurrogate, coorbital_modes, data_path
 public DynamicsSurrogate, dynamics, output_times, t_ref_from_omega

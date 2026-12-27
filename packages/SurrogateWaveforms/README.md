@@ -43,13 +43,13 @@ Set `GWSURROGATES_DATA_DIR` to a directory containing `NRSur7dq4.h5` / `NRSur7dq
 | `PrecessingSurrogate`, `inertial_modes` | Full pipeline: dynamics, coorbital modes, Wigner-D rotation, resampling, `₋₂Y_ℓm` sum |
 | `CoorbitalSurrogate`, `coorbital_modes` | Coorbital-frame modes from node fits and EIM basis (v2 blends two subdomains) |
 | `DynamicsSurrogate`, `dynamics` | 11-variable precession ODE, solved by `VCABM4` of OrdinaryDiffEq with steps at the nodes of the model |
-| `NaturalCubicSpline` | Natural cubic spline for real or complex data, called as `spline(x)` |
+| `spline_columns`, `spline_root` | Natural cubic splines from FastInterpolations: resampling and the reference time |
 | `guarded_sqrt`, `rescale_to_norm` | Norm and rescaling with finite AD gradients at zero spin |
 | `t_ref_from_omega` | Reference time from orbital frequency, with continuous first derivatives |
 
 ## Differentiation
 
-ForwardDiff and Mooncake differentiate the kernels, coorbital surrogate, dynamics integration, and full strain for both models (Enzyme and Reactant are out of scope), also through the reference time set by `fref`. Mooncake gets the derivatives of the orbit from one forward pass, through a package extension. Zero-spin magnitudes use `guarded_sqrt` (zero gradient at exact zero spin).
+ForwardDiff and Mooncake differentiate the kernels, coorbital surrogate, dynamics integration, and full strain for both models (Enzyme and Reactant are out of scope), also through the reference time set by `fref`. For Mooncake, a package extension supplies the derivatives of the orbit from one forward pass and those of the splines from their transpose. Zero-spin magnitudes use `guarded_sqrt` (zero gradient at exact zero spin).
 
 ## Differences from gwsurrogate
 

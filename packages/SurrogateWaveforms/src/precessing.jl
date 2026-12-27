@@ -247,7 +247,7 @@ function inertial_modes(
     t_low === nothing ||
         t_out[1] >= t_low ||
         throw(ArgumentError("times start before the f_low start time"))
-    return (t = t_out, modes = spline_columns(t_out, t_coorb, h))
+    return (t = t_out, modes = spline_columns(collect(t_out), t_coorb, h))
 end
 
 # ₋₂Y_ℓm(θ, ϕ) = sqrt((2ℓ+1)/4π) d^ℓ_{m,2}(θ) e^{imϕ}, matching `gwtools.harmonics.sYlm`.

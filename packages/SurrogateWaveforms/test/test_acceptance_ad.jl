@@ -35,15 +35,27 @@ end
 ] begin
     t = [0.0, 0.3, 0.9, 1.4, 2.2, 3.0, 3.1, 4.5]
     u0 = @. sin(2t) + 0.1t^2
-    @testset "spline, data" begin
-        check_gradients(u -> G.NaturalCubicSpline(t, u)(1.234), u0)
+    weights = [1.0, -2.0, 0.5]
+    points = [-0.1, 0.31, 4.6]
+    @testset "spline, real data" begin
+        check_gradients(u -> sum(weights .* G.spline_columns(points, t, [u 2u])), u0)
     end
-    @testset "spline, evaluation point" begin
-        spline = G.NaturalCubicSpline(t, u0)
-        check_gradients(x -> spline(x[1]), [1.234])
+    @testset "spline, complex data" begin
+        check_gradients(
+            u -> sum(
+                abs2,
+                weights .* G.spline_columns(points, t, complex.([u 2u], [2u u])),
+            ),
+            u0,
+        )
     end
-    @testset "spline, knots" begin
-        check_gradients(tt -> G.NaturalCubicSpline(tt, u0)(1.234), t)
+    @testset "spline, evaluation points" begin
+        data = complex.([u0 2u0], [2u0 u0])
+        check_gradients(x -> sum(abs2, weights .* G.spline_columns(x, t, data)), points)
+    end
+    @testset "spline root" begin
+        increasing = @. t + 0.1t^2
+        check_gradients(x -> G.spline_root(t, x[1:8], x[9])^2, [increasing; 2.7])
     end
     @testset "mode rotation" begin
         # Modes up to ell = 3, at the unit rotor of four numbers.

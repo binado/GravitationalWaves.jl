@@ -320,17 +320,7 @@ function t_ref_from_omega(
     omega = [s.fits(9 * (i - 1) + 3, powers) for i in eachindex(s.t)]
     omega_ref >= omega[1] ||
         throw(ArgumentError("omega_ref = $omega_ref is below omega_0 = $(omega[1])"))
-    i = findfirst(>(omega_ref), omega)
-    i === nothing && throw(ArgumentError("the orbit does not reach omega_ref = $omega_ref"))
-    # Newton steps from the linear interpolation between the nodes around the crossing. Their number is
-    # fixed so that the last ones carry the derivatives of the root.
-    spline = NaturalCubicSpline(s.t, omega)
-    slope = (omega[i] - omega[i - 1]) / (s.t[i] - s.t[i - 1])
-    t = s.t[i - 1] + (omega_ref - omega[i - 1]) / slope
-    for _ in 1:6
-        t -= (spline(t) - omega_ref) / derivative(spline, t)
-    end
-    return t
+    return spline_root(s.t, omega, omega_ref)
 end
 
 # One explicit midpoint step of size `h` from the time `t`.

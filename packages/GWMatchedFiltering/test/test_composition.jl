@@ -1,7 +1,7 @@
 using TestItems
 
 @testitem "Single-detector injection with prepared noise" setup = [Common] begin
-    using FrequencyDomainWaveforms
+    using PhenomWaveforms
     using GWDetectors
     using GWNoise
 

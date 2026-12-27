@@ -1,0 +1,182 @@
+# PhenomWaveforms
+
+Pure-Julia, differentiable phenomenological compact-binary waveforms implementing [AbstractWaveforms](../AbstractWaveforms) with [bilby](https://bilby-dev.github.io/bilby/)'s parameter names, units, and conventions. No LAL installation is required. `TaylorF2` is included because `IMRPhenomD` and NRTidalv3 build on its phasing.
+
+| Generator | Model |
+|---|---|
+| **Frequency domain** | |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, aligned spins, optional SPA amplitude corrections |
+| `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
+| `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
+| `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
+| `IMRPhenomXPHM()` | Precessing binary black hole with (2,1), (2,2), (3,2), (3,3), and (4,4) modes |
+| `IMRPhenomXAS_NRTidalv3()` | PhenomXAS with NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
+| **Time domain** | |
+| `IMRPhenomT()` | Aligned-spin binary black hole with (2, ±2) modes ([Estellés et al. 2020](https://arxiv.org/abs/2012.11923)) |
+| `IMRPhenomTHM()` | `IMRPhenomT` with the additional (2, ±1), (3, ±3), (4, ±4), and (5, ±5) modes |
+
+## Frequency-domain models
+
+```julia
+using PhenomWaveforms
+
+generator = IMRPhenomD(; fref = 50.0, fmin = 20.0)
+f = range(0, 1024; step = 0.25)
+params = (
+    chirp_mass = 28.0, mass_ratio = 0.8,   # or mass_1, mass_2 (detector-frame solar masses)
+    luminosity_distance = 500.0,           # Mpc
+    theta_jn = 0.4, phase = 1.3,
+    a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),
+)
+
+h = hphc(f, params, generator)             # (frequency, polarization) matrix
+hphc!(h, f, params, generator)             # in place
+(; amplitude, phase) = amplitude_phase(f, params, generator)
+```
+
+All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly.
+
+### Prepared parameters
+
+Every call checks the source, the grid and the destination, and throws before writing samples. To check and convert a source once, prepare it:
+
+```julia
+p = waveform_parameters(generator, params)  # checks the source, computes the model coefficients
+h = hphc(f, p, generator)                   # checks only the grid and the cutoff
+hphc!(h, f, p, generator)
+```
+
+A prepared value is trusted and holds no grid, so it serves any number of grids. It belongs to the generator that made it; another generator throws. Keys of `params` that do not describe the source, such as sky position, are ignored.
+
+The intrinsic cutoff of every frequency-domain model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
+
+### Precessing binaries
+
+For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `fref` (`0` selects `fmin`). Only `hphc` / `hphc!` are defined (no single `amplitude_phase`).
+
+```julia
+precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
+g = IMRPhenomXPHM(; fref = 50.0)
+h = hphc(f, precessing, g)
+hphc!(h, f, CBCParameters(precessing), g)
+```
+
+### Time-domain output
+
+Wrap a generator in `FourierTransformed` with an FFT backend loaded:
+
+```julia
+using FFTW
+
+t = range(-3.5; step = 1 / 2048, length = 8192)
+ht = hphc(t, params, FourierTransformed(generator))  # merger at t = 0
+```
+
+### Typed parameters
+
+Typed `CBCParameters` (re-exported from [GWSourceParameters](../GWSourceParameters)) are also accepted. Black-hole models take `AlignedSpins` (or `PrecessingSpins` for XP/XPHM) with `NoTides` and `QuasiCircular`; `IMRPhenomXAS_NRTidalv3` also accepts `Tides`. Components a model does not use are dropped when they are exactly zero and rejected otherwise.
+
+```julia
+p = CBCParameters(params)
+p = CBCParameters(p; spins = AlignedSpins(p.spins))  # checks tilts are 0 or π
+h = hphc(f, p, generator)
+```
+
+## Time-domain models
+
+```julia
+using PhenomWaveforms
+
+g = IMRPhenomT(; fmin = 20.0, fref = 30.0)
+p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
+    luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
+t = -0.5:1/4096:0.05
+
+h = hphc(t, p, g)                        # (time, polarization) matrix
+hphc!(h, t, p, g)                        # overwrite h
+span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the model's native span
+r = spherical_modes(t, p, g)             # complex (2,2) and (2,-2)
+
+prepared = waveform_parameters(g, p)     # check the source and compute the model once
+hphc(t, prepared, g)                     # same waveform on any valid grid
+```
+
+In-plane spins, nonzero tides or eccentricity, and minimum or reference frequencies above the peak frequency of the binary throw `ArgumentError` during preparation. Time grids and `dt` are checked on every evaluation.
+
+For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p, g)`. Substitute `IMRPhenomTHM` with the same keywords to add `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics.
+
+Wrap the generator in `FourierTransformed` for its spectrum. The FFT length `ntimes = N` is required, and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
+
+```julia
+using FFTW
+
+w = FourierTransformed(g; ntimes = 8192, taper = (0.2, 0.0))
+H = hphc(20.0:0.25:1024.0, p, w)
+```
+
+Conventions and differences from LAL:
+
+- Detector-frame masses in solar masses, distance in Mpc, angles in radians, and peak-relative times in seconds. Signed spins and bilby magnitudes with aligned tilts are accepted.
+- Modes exclude viewing angles; polarizations use spin-weight −2 harmonics at `(theta_jn, π/2 - phase)` with `h = hplus - im * hcross`.
+- Odd-`m` modes in `IMRPhenomTHM` are skipped when normalized mass difference and absolute spin difference are both below `1e-10` (gradients across that switch are unsupported).
+- Follows the three-region reconstruction of [LALSimulation](https://git.ligo.org/lscsoft/lalsuite/-/tree/master/lalsimulation/lib) and [IMRPhenomT](https://arxiv.org/abs/2012.11923), using continuous matching times and a unified time coordinate during frequency inversion (early start times and reference phases can differ slightly from LAL while remaining continuous).
+- For AD, use fixed times away from moving support boundaries. ForwardDiff and Mooncake match finite differences on `FourierTransformed` spectra.
+
+## Automatic differentiation
+
+All models support **ForwardDiff**. `IMRPhenomT` and `IMRPhenomTHM` also support **Mooncake**. The four aligned frequency-domain models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function, and call `waveform_parameters` inside it: a value prepared outside is a constant.
+
+```julia
+using ForwardDiff
+
+loss(x) = sum(abs2, hphc(f, merge(params, (; chirp_mass = x[1], mass_ratio = x[2])), generator)[:, 1])
+ForwardDiff.gradient(loss, [28.0, 0.8])
+```
+
+Loading `Enzyme` activates a reverse rule for the PhenomXAS collocation solves. Loading `Reactant` activates traced broadcast replacements:
+
+```julia
+using Enzyme, Reactant
+Reactant.set_default_backend("cpu")
+
+parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], a_1 = x[3], a_2 = x[4],
+    luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
+loss(x) = 1.0e44 * sum(abs2, hphc(f, parameters(x), generator))
+derivative(x) = Enzyme.gradient(Enzyme.Reverse, loss, x)[1]
+
+input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
+compiled = @allowscalar @compile derivative(input)
+```
+
+Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with `waveform_parameters` on the host before compiling and calling. GPU execution is untested.
+
+## Scope and fidelity of the frequency-domain models
+
+- **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `fmax` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
+- **Aligned models**: `amplitude_phase` returns nonnegative amplitude and unwrapped phase with zero outside support (TaylorF2 absorbs its sign into a π phase shift). `IMRPhenomXAS_NRTidalv3` adds NRTidalv3 phase, NRTidalv2 amplitude, and spin-tidal terms following Ripple (including its grid-dependent alignment).
+- **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
+- **Fidelity**: `TaylorF2` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
+
+## Tests
+
+Run from the repository root:
+
+```sh
+just test-pkg PhenomWaveforms            # default suite (LAL comparisons are skipped without LAL)
+just test-integration-phenom-waveforms   # ForwardDiff, Mooncake, and Enzyme acceptance
+just test-reference-phenom-waveforms     # live LALSimulation comparisons (needs LALWAVEFORMS_LIBDIR)
+just test-reference-phenomt              # the same for IMRPhenomT and IMRPhenomTHM
+just test-reactant-phenom-waveforms      # optional isolated Reactant CPU suite
+```
+
+One reference test also compares both domains with a surrogate. It downloads the surrogate data (17 MB) on first use, unless `GWSURROGATES_DATA_DIR` points to a copy.
+
+On Linux, prefix `just test-reference-phenomt` with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL uses glibc's `libm` instead of Julia's globally loaded `libopenlibm`. Leave it unset for the frequency-domain comparison, which only passes without it.
+
+See [Development and tests](../../README.md#development-and-tests) for LAL fixture setup.
+
+## License
+
+GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation.
+
+The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts LALSuite code. The MIT notice for code originating in Ripple is kept in [`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and upstream LALSuite copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite) (Geraint Pratten, Marta Colleoni, Cecilio García Quirós, and Katerina Chatziioannou / Sebastian Khan). See [Ripple's source notices](https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md).

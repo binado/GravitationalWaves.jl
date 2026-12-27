@@ -13,7 +13,7 @@ parameters and coalescence time: $(\mathcal{M}, q, \chi_1, d_L, t_c)$.
 
 ```@example fisher
 using CairoMakie
-using FrequencyDomainWaveforms
+using PhenomWaveforms
 using GWDetectors
 using GWInference
 using GWMatchedFiltering

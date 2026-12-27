@@ -34,7 +34,8 @@ Heavy acceptance tests run locally via `just test-integration-*` and `just test-
 
 On Linux, Julia loads `libopenlibm` globally, so LAL math calls differ at the ulp level
 from glibc (up to ~1e-6 for `IMRPhenomT`). Prefix Julia with
-`LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` when running live LAL reference checks on Linux.
+`LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` for `just test-reference-phenomt` on Linux, and only there:
+the frequency-domain comparison passes without it.
 
 ## General registration order
 
@@ -44,7 +45,7 @@ prerequisite stages are available in General:
 | Stage | Packages | Runtime prerequisites from this repository |
 |---|---|---|
 | 1 | `AbstractWaveforms`, `GWDetectors`, `GWSourceParameters`, `GWNoise`, `GWMatchedFiltering` | None |
-| 2 | `TimeDomainWaveforms`, `EOBWaveforms`, `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
+| 2 | `EOBWaveforms`, `PhenomWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 | 2 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWNoise` |
 | 2 | `GWInference` | `GWMatchedFiltering` |
 | 2 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |

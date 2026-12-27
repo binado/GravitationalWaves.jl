@@ -78,7 +78,7 @@ jobs:
           uv run --project python/surrogates python python/generate_surrogates.py --data-dir "$RUNNER_TEMP/surrogate-data" --download
           echo "GWSURROGATES_DATA_DIR=$RUNNER_TEMP/surrogate-data" >> "$GITHUB_ENV"
       - name: Locate LAL libraries
-        if: matrix.package == 'LALWaveforms' || matrix.package == 'FrequencyDomainWaveforms' || matrix.package == 'TimeDomainWaveforms'
+        if: matrix.package == 'LALWaveforms' || matrix.package == 'PhenomWaveforms'
         run: |
           libdir="$(uv run --project python --locked python python/libdir.py)"
           test -d "$libdir"
@@ -87,19 +87,26 @@ jobs:
         with:
           version: ${{ matrix.julia }}
       - name: Test reference selectors
-        if: matrix.package == 'FrequencyDomainWaveforms' || matrix.package == 'TimeDomainWaveforms'
+        if: matrix.package == 'PhenomWaveforms'
         run: julia --startup-file=no .github/ci/test_selectors.jl
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
         with:
           project: packages/${{ matrix.package }}
-      - name: Use glibc libm for time-domain LAL references
-        if: matrix.package == 'TimeDomainWaveforms'
-        run: echo "LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6" >> "$GITHUB_ENV"
       - uses: julia-actions/julia-runtest@v1
         with:
           project: packages/${{ matrix.package }}
           coverage: 'false'
+      - name: Use glibc libm for time-domain LAL references
+        if: matrix.package == 'PhenomWaveforms'
+        run: echo "LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6" >> "$GITHUB_ENV"
+      - name: Compare IMRPhenomT with LAL
+        if: matrix.package == 'PhenomWaveforms'
+        uses: julia-actions/julia-runtest@v1
+        with:
+          project: packages/${{ matrix.package }}
+          coverage: 'false'
+          test_args: 'reference-td'
 
   fatou:
     runs-on: ubuntu-latest

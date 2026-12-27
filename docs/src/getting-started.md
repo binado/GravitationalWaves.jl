@@ -14,12 +14,12 @@ repo = "https://github.com/binado/GravitationalWaves.jl"
 Pkg.add([
     PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
-    PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
+    PackageSpec(url = repo, subdir = "packages/PhenomWaveforms"),
     PackageSpec(url = repo, subdir = "packages/GWDetectors"),
 ])
 ```
 
-For `LALWaveforms`, substitute `packages/LALWaveforms` for `packages/FrequencyDomainWaveforms`.
+For `LALWaveforms`, substitute `packages/LALWaveforms` for `packages/PhenomWaveforms`.
 For population distributions:
 
 ```julia

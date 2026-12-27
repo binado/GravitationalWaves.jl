@@ -7,7 +7,7 @@ The shared interface for frequency- and time-domain gravitational-wave waveform 
 Pass a uniform range or vector to `hphc`. The result is a `(length(x), 2)` matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator and real for a time-domain one.
 
 ```julia
-using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms
+using AbstractWaveforms, PhenomWaveforms
 
 g = IMRPhenomD()
 domain(g) == FrequencyDomain

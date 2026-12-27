@@ -3,7 +3,6 @@ using DocumenterVitepress
 
 import AbstractWaveforms
 import EOBWaveforms
-import FrequencyDomainWaveforms
 import GWDetectors
 import GWDistributions
 import GWInference
@@ -11,8 +10,8 @@ import GWMatchedFiltering
 import GWNoise
 import GWSourceParameters
 import LALWaveforms
+import PhenomWaveforms
 import SurrogateWaveforms
-import TimeDomainWaveforms
 
 const REPO = "github.com/binado/GravitationalWaves.jl"
 const DEVBRANCH = "main"
@@ -22,8 +21,7 @@ makedocs(;
     sitename = "GravitationalWaves.jl",
     modules = [
         AbstractWaveforms,
-        FrequencyDomainWaveforms,
-        TimeDomainWaveforms,
+        PhenomWaveforms,
         EOBWaveforms,
         LALWaveforms,
         SurrogateWaveforms,
@@ -62,8 +60,7 @@ makedocs(;
         ],
         "API Reference" => [
             "AbstractWaveforms" => "api/abstract-waveforms.md",
-            "FrequencyDomainWaveforms" => "api/frequency-domain-waveforms.md",
-            "TimeDomainWaveforms" => "api/time-domain-waveforms.md",
+            "PhenomWaveforms" => "api/phenom-waveforms.md",
             "EOBWaveforms" => "api/eob-waveforms.md",
             "LALWaveforms" => "api/lal-waveforms.md",
             "SurrogateWaveforms" => "api/surrogate-waveforms.md",

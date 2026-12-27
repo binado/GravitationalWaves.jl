@@ -34,7 +34,7 @@ value = curve(100.0)
 `project` takes the plus and cross polarizations of any `AbstractWaveforms` backend as a two-column matrix or a `(; plus, cross)` named tuple of vectors, sampled at `frequencies`:
 
 ```julia
-using FrequencyDomainWaveforms, GWDetectors
+using PhenomWaveforms, GWDetectors
 
 f = 0.0:0.25:512.0
 θ = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3,

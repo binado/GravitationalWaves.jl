@@ -42,19 +42,31 @@ Set `GWSURROGATES_DATA_DIR` to a directory containing `NRSur7dq4.h5` / `NRSur7dq
 | `NRSur7dq4`, `NRSur7dq4v2`, `PrecessingGenerator` | Shared TD higher-mode interface in SI strain (modes summed at `(iota, π/2 - phase)`) |
 | `PrecessingSurrogate`, `inertial_modes` | Full pipeline: dynamics, coorbital modes, Wigner-D rotation, resampling, `₋₂Y_ℓm` sum |
 | `CoorbitalSurrogate`, `coorbital_modes` | Coorbital-frame modes from node fits and EIM basis (v2 blends two subdomains) |
-| `DynamicsSurrogate`, `dynamics` | 11-variable precession ODE (RK4 + variable-step AB4, ~0.5 ms/trajectory) |
+| `DynamicsSurrogate`, `dynamics` | 11-variable precession ODE, solved by `VCABM4` of OrdinaryDiffEq with steps at the nodes of the model |
 | `NaturalCubicSpline` | Natural cubic spline for real or complex data, called as `spline(x)` |
-| `wignerD`, `wignerD_element` | Closed-form Wigner-D for `l ≤ 5` from spinor entries |
 | `guarded_sqrt`, `rescale_to_norm` | Norm and rescaling with finite AD gradients at zero spin |
-| `t_ref_from_omega` | Reference time from orbital frequency (only C⁰; fix `t_ref` for gradients) |
+| `t_ref_from_omega` | Reference time from orbital frequency, with continuous first derivatives |
 
 ## Differentiation
 
-ForwardDiff and Mooncake differentiate the kernels, coorbital surrogate, dynamics integration, and full strain for both models (Enzyme and Reactant are out of scope). Zero-spin magnitudes use `guarded_sqrt` (zero gradient at exact zero spin), and `t_ref` should be held fixed for gradient-based sampling.
+ForwardDiff and Mooncake differentiate the kernels, coorbital surrogate, dynamics integration, and full strain for both models (Enzyme and Reactant are out of scope), also through the reference time set by `fref`. Mooncake gets the derivatives of the orbit from one forward pass, through a package extension. Zero-spin magnitudes use `guarded_sqrt` (zero gradient at exact zero spin).
 
 ## Differences from gwsurrogate
 
-`gwsurrogate`'s C++ spline (`_spline_interp.cpp`, `hunt`) selects the wrong interval for an isolated point in the final interval of a short knot window. This package intentionally uses the corrected natural spline there, so results agree to ~1e-14 everywhere except the final ~2 M of the dynamics grid (or final ~0.2 M of output resampling, up to ~1e-6 of peak amplitude).
+The target is a small mismatch in ET and CE noise, not equality sample by sample.
+
+- **Integrator.** `gwsurrogate` steps with a fourth-order Adams–Bashforth scheme and restores the spin magnitudes after each step. This package adds a corrector on the same nodes (`VCABM4`) and removes the part of the fitted derivatives that changes the magnitudes.
+- **Reference time.** `gwsurrogate` interpolates the orbital frequency linearly between nodes and moves to the nearest node with an Euler step. This package uses a cubic spline and a midpoint step.
+- **Final interval.** The C++ spline of `gwsurrogate` (`_spline_interp.cpp`, `hunt`) selects the wrong interval for an isolated point in the final interval of a short knot window. This package uses the correct one.
+
+Largest mismatches, maximized over time and phase, for 60 random precessing binaries at 75 and 300 solar masses and four reference frequencies. The converged solution solves the same equations with small adaptive steps:
+
+| | `gwsurrogate` scheme and this package | `gwsurrogate` scheme and converged | This package and converged |
+|---|---|---|---|
+| Trained range (`q ≤ 4`, spins up to 0.8) | 3e-4 (median 1e-5) | 3e-4 | 2e-5 |
+| Extrapolated (`q ≤ 6`, spins up to 1) | 3e-3 (median 6e-5) | 1.5e-3 (`NRSur7dq4` only) | 7e-5 (`NRSur7dq4` only) |
+
+The nodes are too coarse to integrate from the ringdown back through the merger. This only affects `dynamics` and `inertial_modes` called with a `t_ref` after the merger, which `fref` never selects.
 
 ## Tests
 

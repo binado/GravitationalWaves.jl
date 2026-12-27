@@ -45,12 +45,13 @@ end
     @testset "spline, knots" begin
         check_gradients(tt -> G.NaturalCubicSpline(tt, u0)(1.234), t)
     end
-    @testset "Wigner-D" begin
+    @testset "mode rotation" begin
+        # Modes up to ell = 3, at the unit rotor of four numbers.
+        h = [complex(sin(k), cos(2k)) for _ in 1:1, k in 1:12]
         check_gradients(
             q -> begin
-                n = sqrt(sum(abs2, q))
-                D = G.wignerD(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
-                sum(real, D) + sum(imag, D .* (1:7))
+                D = G.rotate_modes(h, reshape(q ./ sqrt(sum(abs2, q)), 1, 4), 3)
+                sum(real, D) + sum(imag, D .* (1:12)')
             end,
             [0.3, -0.2, 0.7, 0.4],
         )

@@ -78,3 +78,46 @@ end
         return (; t = r.t .* seconds, modes = r.modes .* (metres / distance))
     end
 end
+
+# Agreement with gwsurrogate. Its integrator makes larger errors than the one here, so waveforms are
+# compared by their mismatch in third-generation noise instead of sample by sample. Nothing is
+# maximized: a shift in time or phase counts as a difference.
+@testsnippet DetectorMismatch begin
+    using AbstractWaveforms: planck_window
+    using AbstractWaveformsTests: detector_whitening, mismatch
+    using FFTW: rfft
+    using GWNoise: InterpolatedPSD
+
+    const MAX_MISMATCH = 1.0e-4
+
+    # `h` has one column per polarization, on a uniform time grid of step `dt` (s).
+    function test_mismatch(actual, expected, dt)
+        n = size(expected, 1)
+        window = planck_window(n, dt; start_width = 0.1 * n * dt, end_width = 0.005)
+        f = range(0.0; step = inv(n * dt), length = n ÷ 2 + 1)
+        a, b = rfft(window .* actual, 1), rfft(window .* expected, 1)
+        @testset "$name" for name in (:ET_COBA_15km, :cosmic_explorer_strain)
+            curve = InterpolatedPSD(name; interpolation = :loglog)
+            W = detector_whitening(f, curve; fmin = 5.0, fmax = 2048.0)
+            @test mismatch(a, b, W, f; maximize = :none) <= MAX_MISMATCH
+        end
+    end
+
+    # The same for dimensionless modes, each at its own times, for a binary of 100 solar masses.
+    function test_mode_mismatch((t, modes), (t_expected, expected), ℓmax)
+        seconds = 100 * SurrogateWaveforms.MSUN_IN_SECONDS
+        first_time = max(t[1], t_expected[1])
+        last_time = min(t[end], t_expected[end])
+        times = range(first_time, last_time; step = 1 / 4096 / seconds)
+        polarizations = map(((t, modes), (t_expected, expected))) do (t, modes)
+            h = SurrogateWaveforms.mode_sum(
+                SurrogateWaveforms.spline_columns(times, t, modes),
+                ℓmax,
+                0.7,
+                0.3,
+            )
+            [real.(h) -imag.(h)]
+        end
+        return test_mismatch(polarizations..., 1 / 4096)
+    end
+end

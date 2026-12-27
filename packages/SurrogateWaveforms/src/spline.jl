@@ -79,6 +79,16 @@ function (s::NaturalCubicSpline)(x)
     return a * u[i] + b * u[i + 1] + ((a^3 - a) * m[i] + (b^3 - b) * m[i + 1]) * (h^2 / 6)
 end
 
+# First derivative of `s` at `x`.
+function derivative(s::NaturalCubicSpline, x)
+    (; t, u, m) = s
+    i = clamp(searchsortedlast(t, x), 1, length(t) - 1)
+    h = t[i + 1] - t[i]
+    a = (t[i + 1] - x) / h
+    b = (x - t[i]) / h
+    return (u[i + 1] - u[i]) / h + ((3b^2 - 1) * m[i + 1] - (3a^2 - 1) * m[i]) * (h / 6)
+end
+
 """
     spline_columns(t_out, t_in, Y) -> Matrix
 

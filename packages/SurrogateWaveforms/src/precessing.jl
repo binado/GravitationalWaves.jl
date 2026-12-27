@@ -186,7 +186,7 @@ function inertial_modes(
     # Interpolate to the coorbital time grid, where the coorbital spins oscillate faster than the
     # coprecessing ones, and rebuild the frame quantities. All columns share the knots, so they go
     # through one call: spins A and B, orbital phase, quaternion.
-    resampled = spline_columns(t_coorb, dyn.tds, hcat(d.chiA, d.chiB, d.orbphase, d.quat))
+    resampled = spline_columns(t_coorb, d.t, hcat(d.chiA, d.chiB, d.orbphase, d.quat))
     chiA_copr = view(resampled, :, 1:3)
     chiB_copr = view(resampled, :, 4:6)
     orbphase = view(resampled, :, 7)

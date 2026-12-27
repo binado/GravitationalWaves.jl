@@ -32,6 +32,7 @@ using GWSourceParameters:
     Tides
 using AbstractWaveforms:
     AbstractDomain,
+    AbstractPreparedParameters,
     AbstractWaveformGenerator,
     FourierTransformed,
     check_frequency_grid,

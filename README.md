@@ -13,6 +13,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [AbstractWaveforms](packages/AbstractWaveforms) | Shared waveform-generator interface and harmonic assembly | MIT |
 | [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms) | Native differentiable TaylorF2, IMRPhenomD, IMRPhenomX, and NRTidalv3 waveforms | GPL-2.0-or-later |
 | [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native differentiable IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
+| [EOBWaveforms](packages/EOBWaveforms) | Native differentiable SEOBNRv5HM (2, ±2) waveforms | GPL-3.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](packages/SurrogateWaveforms) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
 | [GWSourceParameters](packages/GWSourceParameters) | Lightweight mass, spin, and frame conversions | MIT |
@@ -22,6 +23,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [GWMatchedFiltering](packages/GWMatchedFiltering) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
 | [GWInference](packages/GWInference) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [AbstractWaveformsTests](packages/AbstractWaveformsTests) | Shared contract, reference, and gradient test suites for waveform backends | MIT |
+| [PythonWaveforms](packages/PythonWaveforms) | Local-only PythonCall adapter around upstream `pyseobnr` | MIT |
 | [SurrogatePyCallWaveforms](packages/SurrogatePyCallWaveforms) | Local-only PyCall adapter around upstream `gwsurrogate` | MIT |
 
 ## Quickstart
@@ -113,4 +115,4 @@ Missing reference fixtures warn locally and fail when `CI=true`. On Linux, Julia
 
 ## License
 
-The root [LICENSE](LICENSE) is GPL-2.0-or-later. Individual packages use either MIT or GPL-2.0-or-later as listed in the [Packages](#packages) table above; see each package's own `LICENSE` file for details.
+The root [LICENSE](LICENSE) is GPL-2.0-or-later. Individual packages use MIT, GPL-2.0-or-later or GPL-3.0-or-later as listed in the [Packages](#packages) table above; see each package's own `LICENSE` file for details.

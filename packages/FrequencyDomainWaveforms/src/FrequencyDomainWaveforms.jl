@@ -38,6 +38,7 @@ using GWSourceParameters:
     Tides
 
 using AbstractWaveforms:
+    AbstractPreparedParameters,
     AbstractWaveformGenerator,
     AlignedSpinQuadrupolarWaveformGenerator,
     FourierTransformed,

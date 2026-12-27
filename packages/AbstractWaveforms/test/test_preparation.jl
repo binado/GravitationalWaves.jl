@@ -18,7 +18,6 @@ using TestItems
         g.prepared[] += 1
         return Prepared(g, params)
     end
-    AbstractWaveforms.waveform_parameters(g::Counted, p::Prepared) = reuse(g, p)
     AbstractWaveforms.fmin(::Counted) = 0.0
     AbstractWaveforms.fmax(::Counted) = nothing
 

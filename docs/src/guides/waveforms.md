@@ -156,6 +156,22 @@ above the peak frequency of the binary.
 Use `hphc(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregular times.
 
+## EOBWaveforms
+
+Native Julia port of the effective-one-body waveform `SEOBNRv5HM` from `pyseobnr`, for aligned-spin
+binary black holes. It returns the `(2, ±2)` modes only. `waveform_parameters(g, params)` integrates
+the orbit, so prepare the parameters to evaluate one binary on several grids.
+
+```julia
+using EOBWaveforms
+
+g = SEOBNRv5HM(; fmin = 20.0)
+(; t, h) = hphc(params, g; dt = 1 / 4096)
+```
+
+ForwardDiff and Mooncake (with `ChainRulesCore` loaded) give first derivatives. Higher ones are not
+available. The package is GPL-3.0-or-later, like `pyseobnr`.
+
 ## LALWaveforms
 
 Direct `ccall` bindings to LALSimulation sharing the same interface. See

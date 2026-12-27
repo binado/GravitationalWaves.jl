@@ -10,7 +10,7 @@ resolve:
 
 # Run Pkg.test() for every workspace member.
 test:
-    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/GWDistributions packages/GWDetectors packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
+    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/EOBWaveforms packages/GWDistributions packages/GWDetectors packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
 
 # Run Pkg.test() for a single workspace member, e.g. `just test-pkg LALWaveforms`.
 test-pkg pkg:
@@ -57,7 +57,7 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-td-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates
+test-integration: test-integration-assembly test-integration-td-waveforms test-integration-eob-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates test-reference-seobnr
 
 # FrequencyDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
 test-reference-waveforms:
@@ -70,6 +70,10 @@ test-reference-td-waveforms:
 # Native TD waveform derivatives.
 test-integration-td-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
+
+# SEOBNRv5HM derivatives with ForwardDiff and Mooncake.
+test-integration-eob-waveforms:
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/EOBWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # ForwardDiff, Mooncake and native Enzyme waveform gradients against finite differences.
 test-integration-waveforms:
@@ -107,3 +111,9 @@ test-reference-surrogates:
     uv sync --project python/surrogates --locked
     PYTHON=$(uv run --project python/surrogates python -c 'import sys; print(sys.executable)') {{ julia }} --startup-file=no --project=packages/SurrogatePyCallWaveforms -e 'using Pkg; Pkg.instantiate(); Pkg.build("PyCall")'
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/SurrogatePyCallWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
+
+# Native SEOBNRv5HM against upstream pySEOBNR (PythonCall reference generator); local only. Needs GSL and SWIG.
+test-reference-seobnr $JULIA_CONDAPKG_BACKEND="Null" $JULIA_PYTHONCALL_EXE=(justfile_directory() / "python/seobnr/.venv/bin/python"):
+    CFLAGS=-DPyInt_FromLong=PyLong_FromLong uv sync --project python/seobnr --locked
+    {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.instantiate()'
+    {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.test(; test_args = ["all"])'

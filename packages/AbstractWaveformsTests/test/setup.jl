@@ -21,7 +21,8 @@ using TestItems
     end
 
     # Prepared parameters bound to a generator, read only through `values`.
-    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple}
+    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple} <:
+        AbstractWaveforms.AbstractPreparedParameters
         generator::G
         values::P
     end
@@ -33,11 +34,6 @@ using TestItems
         return Prepared(g, params)
     end
     prepare(g, source::Source, names) = prepare(g, source.values, names)
-    function prepare(g, p::Prepared, names)
-        p.generator === g ||
-            throw(ArgumentError("parameters were prepared for another generator"))
-        return p
-    end
 
     # Smooth band-limited spectrum and its exact time/phase-shifted copies.
     spectrum(f) = exp(-((f - 100.0) / 30.0)^2 / 2) * cis(0.01 * f)
@@ -59,7 +55,10 @@ using TestItems
         h = [lo <= fi <= hi ? shifted(fi, g.time, g.phase) : 0.0im for fi in f]
         return hcat(h, 0.5 .* h)
     end
-    AbstractWaveforms.waveform_parameters(g::Shifted, params) = prepare(g, params, ())
+    AbstractWaveforms.waveform_parameters(
+        g::Shifted,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, ())
 
     struct Pulse <: AbstractWaveformGenerator{TimeDomain}
         shift::Float64
@@ -99,11 +98,10 @@ using TestItems
         h = [f_min <= fi <= f_max ? complex(1.0, fi) : 0.0im for fi in f]
         return hcat(h, h)
     end
-    AbstractWaveforms.waveform_parameters(g::Dummy, params) = prepare(
-        g,
-        params,
-        (:mass_1, :mass_2),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::Dummy,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:mass_1, :mass_2))
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
@@ -139,11 +137,10 @@ using TestItems
         copyto!(phase, a.phase)
         return (; amplitude, phase)
     end
-    AbstractWaveforms.waveform_parameters(g::DummyQuadrupole, params) = prepare(
-        g,
-        params,
-        (:theta_jn,),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::DummyQuadrupole,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:theta_jn,))
     AbstractWaveforms.mode_angles(p::Prepared, ::DummyQuadrupole) = (
         p.values.theta_jn,
         zero(p.values.theta_jn),

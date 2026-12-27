@@ -9,7 +9,10 @@ module SurrogatePyCallWaveforms
 
 using PyCall
 import AbstractWaveforms
-using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    HigherModesWaveformGenerator,
+    TimeDomain
 import AbstractWaveforms: mode_angles, spherical_modes, waveform_parameters
 using GWSourceParameters:
     AlignedSpins,

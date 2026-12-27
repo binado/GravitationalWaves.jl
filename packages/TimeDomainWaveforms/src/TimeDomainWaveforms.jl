@@ -12,7 +12,12 @@ using GWSourceParameters:
     QuasiCircular,
     require,
     source_parameters
-using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    FourierTransformed,
+    HigherModesWaveformGenerator,
+    hphc,
+    hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,

@@ -18,9 +18,10 @@ module SurrogateWaveforms
 using FastInterpolations: DerivOp, ExtendExtrap, Series, ZeroCurvBC, cubic_interp
 using ForwardDiff: ForwardDiff
 using OrdinaryDiffEqAdamsBashforthMoulton: ODEProblem, VCABM4, solve
+using PrecompileTools: @compile_workload
 using StaticArrays: SVector
 import AbstractWaveforms
-using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
 import AbstractWaveforms: spherical_modes, waveform_parameters
 using GWSourceParameters:
     AlignedSpins,
@@ -48,5 +49,6 @@ include("dynamics.jl")
 include("precessing.jl")
 include("parameters.jl")
 include("data.jl")
+include("precompile.jl")
 
 end

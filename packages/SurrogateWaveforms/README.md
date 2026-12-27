@@ -35,6 +35,8 @@ dyn = SurrogateWaveforms.DynamicsSurrogate(:NRSur7dq4)
 out = SurrogateWaveforms.dynamics(dyn, q, chiA0, chiB0; t_ref = -100.0)
 ```
 
+Precompilation runs a small artificial model, so the first waveform of a session does not wait for the solver and the splines to compile. When editing the package, you can turn this off with `PrecompileTools`: set its preference `precompile_workload` to `false` for `SurrogateWaveforms`.
+
 Set `GWSURROGATES_DATA_DIR` to a directory containing `NRSur7dq4.h5` / `NRSur7dq4v2.h5` to skip downloading.
 
 | Component | Notes |

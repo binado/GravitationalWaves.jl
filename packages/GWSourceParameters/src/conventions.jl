@@ -25,6 +25,24 @@ Units and definitions are those of [`Bilby`](@ref); only the names differ.
 struct Symbolic end
 
 """
+    Catalog()
+
+The convention of event catalogs, such as draws of a GWDistributions `Population`. Units are those
+of [`Bilby`](@ref) and other columns, such as the sky position, are ignored.
+
+- Masses come from the first pair present among `detector_frame_mass_1/2`,
+  `source_frame_mass_1/2` with `redshift`, and detector-frame `mass_1/2`.
+- `spin_1z` and `spin_2z` are the aligned spins `chi_1` and `chi_2`. With a precessing spin column
+  present they set that component's magnitude and tilt instead. They take precedence over the
+  bilby columns.
+- `theta_jn` falls back to `inclination`, then to face-on (`0`).
+- `phase` is `coa_phase` if present and defaults to `0`.
+
+Other spin, tide and eccentricity columns have their bilby names.
+"""
+struct Catalog end
+
+"""
     source_parameters(θ::NamedTuple) -> CBCParameters
     source_parameters(convention, θ::NamedTuple) -> CBCParameters
 
@@ -160,3 +178,41 @@ source_parameters(::Symbolic, θ::NamedTuple) = source_parameters(
     Bilby(),
     convert_parameters(Bilby(), θ),
 )
+
+function _catalog_masses(θ::NamedTuple)
+    if haskey(θ, :detector_frame_mass_1)
+        return θ.detector_frame_mass_1, θ.detector_frame_mass_2
+    elseif haskey(θ, :source_frame_mass_1)
+        z = θ.redshift
+        return detector_mass(θ.source_frame_mass_1, z),
+            detector_mass(θ.source_frame_mass_2, z)
+    end
+    return θ.mass_1, θ.mass_2
+end
+
+function source_parameters(::Catalog, θ::NamedTuple)
+    mass_1, mass_2 = _catalog_masses(θ)
+    names = filter(in(DEFAULTED_KEYS), keys(θ))
+    params = (;
+        mass_1,
+        mass_2,
+        luminosity_distance = θ.luminosity_distance,
+        theta_jn = get(θ, :theta_jn, get(θ, :inclination, 0.0)),
+        phase = get(θ, :coa_phase, get(θ, :phase, 0.0)),
+        NamedTuple{names}(θ)...,
+    )
+    precessing = any(in(PRECESSING_SPIN_KEYS), names)
+    if haskey(θ, :spin_1z)
+        spin = θ.spin_1z
+        params = precessing ?
+            merge(params, (; a_1 = abs(spin), tilt_1 = spin < 0 ? Float64(π) : 0.0)) :
+            merge(params, (; chi_1 = spin))
+    end
+    if haskey(θ, :spin_2z)
+        spin = θ.spin_2z
+        params = precessing ?
+            merge(params, (; a_2 = abs(spin), tilt_2 = spin < 0 ? Float64(π) : 0.0)) :
+            merge(params, (; chi_2 = spin))
+    end
+    return source_parameters(Bilby(), params)
+end

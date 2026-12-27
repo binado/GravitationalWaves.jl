@@ -67,6 +67,8 @@ convert_parameters(Bilby(), θ_symbols)
 
 `q` is `m₂ / m₁ ≤ 1`, as everywhere outside the surrogate kernels. The docstring of `Symbolic` lists all symbols. `source_parameters(Symbolic(), θ_symbols)` builds the source directly.
 
+`source_parameters(Catalog(), event)` reads the columns of event catalogs, such as `source_frame_mass_1`, `redshift` and `spin_1z`; its docstring lists them.
+
 Models need the whole sample converted, because detector projection takes `ra`, `dec`, `psi` and `geocent_time` from the sample itself. `convert_parameters(Bilby())` returns the conversion as a function, so `model ∘ convert_parameters(Bilby())` takes symbolic samples, and `fisher` of it labels its result with the symbols.
 
 A symbolic spin, tide or eccentricity key passed without conversion throws, because those parameters default to zero and the key would otherwise be ignored.

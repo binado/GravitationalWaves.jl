@@ -144,3 +144,60 @@ end
     @test_throws "same parameter" convert_parameters(Symbolic(), (; χ₁ = 0.1, chi_1 = 0.1))
     @test_throws "use `ϕ_c`" convert_parameters(Bilby(), (; φ_c = 0.1))
 end
+
+@testitem "Catalog names" setup = [Common] begin
+    base = (; mass_1 = 36.0, mass_2 = 29.0, luminosity_distance = 400.0)
+    expected = (; base..., theta_jn = 0.0, phase = 0.0)
+    catalog(; columns...) = source_parameters(Catalog(), merge(base, values(columns)))
+
+    @testset "defaults and ignored columns" begin
+        @test CBCParameters(expected) === @inferred source_parameters(Catalog(), base)
+        @test catalog(; right_ascension = 1.2, arrival_time = 3.0) ===
+            CBCParameters(expected)
+        @test_throws "luminosity_distance" source_parameters(
+            Catalog(),
+            Base.structdiff(base, (; luminosity_distance = 0)),
+        )
+    end
+
+    @testset "masses" begin
+        masses = (; source_frame_mass_1 = 30.0, source_frame_mass_2 = 25.0, redshift = 0.2)
+        θ = (; masses..., luminosity_distance = 400.0)
+        p = @inferred source_parameters(Catalog(), θ)
+        @test (p.mass_1, p.mass_2) == (36.0, 30.0)
+        # Source-frame masses win over `mass_1/2`, and detector-frame masses over both.
+        @test catalog(; masses...) === p
+        detector = (; detector_frame_mass_1 = 50.0, detector_frame_mass_2 = 40.0)
+        q = catalog(; masses..., detector...)
+        @test (q.mass_1, q.mass_2) == (50.0, 40.0)
+    end
+
+    @testset "angles" begin
+        @test catalog(; inclination = 0.7).theta_jn == 0.7
+        @test catalog(; inclination = 0.7, theta_jn = 0.3).theta_jn == 0.3
+        @test catalog(; phase = 0.2).phase == 0.2
+        @test catalog(; phase = 0.2, coa_phase = 0.4).phase == 0.4
+    end
+
+    @testset "spins, tides and eccentricity" begin
+        θ = merge(base, (; spin_1z = -0.3, spin_2z = 0.1, chi_1 = 0.5))
+        p = @inferred source_parameters(Catalog(), θ)
+        @test p.spins === AlignedSpins(-0.3, 0.1)
+        precessing = (; a_1 = 0.5, a_2 = 0.2, tilt_1 = 0.4, tilt_2 = 0.6)
+        @test catalog(; precessing..., spin_1z = -0.3).spins ===
+            CBCParameters(;
+                expected...,
+                precessing...,
+                a_1 = 0.3,
+                tilt_1 = Float64(π),
+            ).spins
+        @test catalog(; lambda_1 = 400.0, lambda_2 = 600.0, eccentricity = 0.1) ===
+            CBCParameters(;
+                expected...,
+                lambda_1 = 400.0,
+                lambda_2 = 600.0,
+                eccentricity = 0.1,
+            )
+        @test_throws ArgumentError catalog(; spin_1z = 1.1)
+    end
+end

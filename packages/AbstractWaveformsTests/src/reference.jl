@@ -48,7 +48,7 @@ end
         rtol = nothing, exact_support = false)
 
 Compare a `target` generator with a trusted `reference` generator (for example `LALWaveforms` or the
-PyCall `gwsurrogate` adapter) on every case, requiring `mismatch <= max_mismatch`.
+`PythonWaveforms` adapter) on every case, requiring `mismatch <= max_mismatch`.
 
 `cases` are `(id, case)` pairs and `parameters` maps a case to the generators' parameter `NamedTuple`.
 `grid` is the frequency grid for FD generators, or the time grid (a uniform range) for TD generators;

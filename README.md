@@ -22,8 +22,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | [GWMatchedFiltering](packages/GWMatchedFiltering) | Whitened FD inner products, SNRs, and Gaussian log-likelihood ratios | MIT |
 | [GWInference](packages/GWInference) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [AbstractWaveformsTests](packages/AbstractWaveformsTests) | Shared contract, reference, and gradient test suites for waveform backends | MIT |
-| [PythonWaveforms](packages/PythonWaveforms) | Local-only PythonCall adapter around upstream `pyseobnr` | MIT |
-| [SurrogatePyCallWaveforms](packages/SurrogatePyCallWaveforms) | Local-only PyCall adapter around upstream `gwsurrogate` | MIT |
+| [PythonWaveforms](packages/PythonWaveforms) | Local-only PythonCall adapters around upstream `gwsurrogate` and `pyseobnr` | MIT |
 
 ## Quickstart
 

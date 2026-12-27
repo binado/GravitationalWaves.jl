@@ -3,10 +3,13 @@ using TestItems
 @testsnippet Setup_parameters begin
     using AbstractWaveforms: hphc, hphc!, mode_angles, polarizations, polarizations!
     using GWSourceParameters: PrecessingSpins
+    using PythonCall: Py, pyconvert, pydict, pyimport, pylist
+    using PythonWaveforms: waveform_parameters
+    using SurrogateWaveforms: SurrogateWaveforms
 
     # Adapters around stand-ins for the models: preparation needs neither gwsurrogate nor data.
     const MODEL = pyimport("unittest.mock").MagicMock()
-    generator(f_ref; extrapolate = false) = PyCallGenerator(
+    generator(f_ref; extrapolate = false) = PyGWSurrogateGenerator(
         MODEL,
         "NRSur7dq4",
         2,
@@ -46,7 +49,11 @@ using TestItems
     )
 end
 
-@testitem "prepared components" setup = [Common, CartesianReference, Setup_parameters] begin
+@testitem "prepared components" tags = [:gwsurrogate] setup = [
+    Common,
+    CartesianReference,
+    Setup_parameters,
+] begin
     @testset "aligned" begin
         p = waveform_parameters(AT_START, ALIGNED)
         @test p.total_mass == 60
@@ -86,32 +93,42 @@ end
     end
 end
 
-@testitem "upstream arguments" setup = [Common, CartesianReference, Setup_parameters] begin
-    MODEL.return_value = (
-        [0.0, 1.0],
-        Dict((2, m) => ComplexF64[1, 2im] for m in -2:2),
+@testitem "upstream arguments" tags = [:gwsurrogate] setup = [
+    Common,
+    CartesianReference,
+    Setup_parameters,
+] begin
+    MODEL.return_value = Py((
+        pylist([0.0, 1.0]),
+        pydict((2, m) => pylist(ComplexF64[1, 2im]) for m in -2:2),
         nothing,
-    )
+    ))
     tscale = 60 * 4.925491025543576e-6
     for p in (PRECESSING, CBCParameters(PRECESSING))
         r = spherical_modes(p, GENERATOR; dt = 1 / 2048)
-        # PyCall converts the recorded call to a tuple of arguments and keywords.
-        (q, spin_1, spin_2), kwargs = MODEL.call_args
-        @test q == 2
-        @test spin_1 ≈ LAL_FRAME.spin_1 atol = 1.0e-12
-        @test spin_2 ≈ LAL_FRAME.spin_2 atol = 1.0e-12
+        arguments, keywords = MODEL.call_args
+        kwargs = pyconvert(Dict{String, Any}, keywords)
+        @test pyconvert(Float64, arguments[0]) == 2
+        @test pyconvert(Vector{Float64}, arguments[1]) ≈ LAL_FRAME.spin_1 atol = 1.0e-12
+        @test pyconvert(Vector{Float64}, arguments[2]) ≈ LAL_FRAME.spin_2 atol = 1.0e-12
         @test kwargs["f_ref"] ≈ 25 * tscale
         @test kwargs["f_low"] == 0
         @test kwargs["dt"] ≈ 1 / 2048 / tscale
+        @test isnothing(kwargs["times"])
         # The initial frame is upstream's default.
-        @test kwargs["precessing_opts"] == Dict("init_orbphase" => 0.0)
+        @test pyconvert(Dict{String, Float64}, keywords["precessing_opts"]) ==
+            Dict("init_orbphase" => 0.0)
         @test r.t ≈ [0, tscale]
         @test r.modes[:, 1] ≈
             [1, 2im] .* (tscale * 299792458.0 / (500.0e6 * 3.085677581491367e16))
     end
 end
 
-@testitem "trained range" setup = [Common, CartesianReference, Setup_parameters] begin
+@testitem "trained range" tags = [:gwsurrogate] setup = [
+    Common,
+    CartesianReference,
+    Setup_parameters,
+] begin
     extrapolating = generator(25.0; extrapolate = true)
     ratio(params, q) = merge(params, (; mass_1 = 10.0 * q, mass_2 = 10.0))
     accepted = (
@@ -142,7 +159,11 @@ end
     end
 end
 
-@testitem "rejected parameters" setup = [Common, CartesianReference, Setup_parameters] begin
+@testitem "rejected parameters" tags = [:gwsurrogate] setup = [
+    Common,
+    CartesianReference,
+    Setup_parameters,
+] begin
     t = range(-0.1; step = 1 / 2048, length = 16)
     native = SurrogateWaveforms.PrecessingGenerator(
         SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4);

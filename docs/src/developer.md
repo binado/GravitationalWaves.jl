@@ -3,7 +3,7 @@
 ## Workspace and commands
 
 The repository root is a Julia workspace whose `Project.toml` lists all member packages
-(excluding `PythonWaveforms`, `SurrogatePyCallWaveforms` and `docs/`). Run recipes from the repository root
+(excluding `PythonWaveforms` and `docs/`). Run recipes from the repository root
 (set `JULIA='julia +1.12'` to select a Julia version):
 
 ```sh
@@ -49,7 +49,7 @@ prerequisite stages are available in General:
 | 2 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 
 `GWDistributions` can be registered independently once General has a compatible `Hubble`
-`0.7.x` release. `PythonWaveforms` and `SurrogatePyCallWaveforms` are local reference
+`0.7.x` release. `PythonWaveforms` holds local reference
 adapters outside the workspace and registration plan.
 
 ## Building docs locally

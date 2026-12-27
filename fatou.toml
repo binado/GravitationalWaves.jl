@@ -14,6 +14,5 @@ extend-entry-points = [
   "packages/LALWaveforms/src/LALWaveforms.jl",
   "packages/PhenomWaveforms/src/PhenomWaveforms.jl",
   "packages/PythonWaveforms/src/PythonWaveforms.jl",
-  "packages/SurrogatePyCallWaveforms/src/SurrogatePyCallWaveforms.jl",
   "packages/SurrogateWaveforms/src/SurrogateWaveforms.jl",
 ]

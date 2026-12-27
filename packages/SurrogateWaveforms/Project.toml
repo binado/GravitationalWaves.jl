@@ -1,6 +1,6 @@
 name = "SurrogateWaveforms"
 uuid = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
-version = "0.5.0"
+version = "0.6.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]

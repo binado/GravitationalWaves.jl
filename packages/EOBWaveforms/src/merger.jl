@@ -2,14 +2,14 @@
 # (2,2) mode, nonquasicircular corrections and merger-ringdown ansatz of pySEOBNR 0.3.7;
 # see ../NOTICE.md. Matching uses derivatives of the continuous solution instead of sampled splines.
 
-# Factorized (2,2) mode along the trajectory, at time `t` in units of the total mass.
-function inspiral_mode(e, t)
+# Logarithm of the factorized (2,2) mode along the trajectory, at time `t` in units of the total mass.
+function log_inspiral_mode(e, t)
     r, phi, pr, L = e.solution(t)
     H = e.H
     omega = orbital_frequency(H, r, pr, L)
     omega_circular = circular_frequency(H, r, L)
     energy = H.nu * H(r, pr, L)
-    return factorized_mode(
+    return log_factorized_mode(
         e.modes[1, 2],
         H.nu,
         phi - e.phi_ref,
@@ -35,22 +35,20 @@ Derivative(::Type{L}, f::F) where {L <: Level, F} = Derivative{L, F}(f)
 (d::Derivative{L})(t) where {L} = derivative(L, d.f, t)
 jet(f, t) = (f(t), derivative(OUTER, f, t), derivative(OUTER, Derivative(INNER, f), t))
 
-# Amplitude, its products with the first three basis functions, phase relative to `h0`, and the last
-# two basis functions.
-struct MatchingFunctions{E, T}
+# Amplitude, its products with the first three basis functions, phase, and the last two basis functions.
+struct MatchingFunctions{E}
     e::E
-    h0::Complex{T}
 end
 function (f::MatchingFunctions)(t)
-    h = inspiral_mode(f.e, t)
+    h = log_inspiral_mode(f.e, t)
     n = nonquasicircular_basis(f.e, t)
-    amplitude = abs(h)
+    amplitude = exp(real(h))
     return SVector(
         amplitude,
         amplitude * n[1],
         amplitude * n[2],
         amplitude * n[3],
-        angle(h * conj(f.h0)),
+        imag(h),
         n[4],
         n[5],
     )
@@ -60,7 +58,7 @@ end
 # The amplitude has a maximum there, so this time is also the peak of the waveform.
 function nonquasicircular_corrections(e)
     t, H = e.t_attach, e.H
-    y0, y1, y2 = jet(MatchingFunctions(e, inspiral_mode(e, t)), t)
+    y0, y1, y2 = jet(MatchingFunctions(e), t)
     amplitudes = hcat(y0, y1, y2)'
     target = H.nu * SVector(iv_habs(H), 0, iv_hdotdot(H))
     a = SMatrix{3, 3}(amplitudes[:, SVector(2, 3, 4)]) \ (target - amplitudes[:, 1])
@@ -71,10 +69,12 @@ function nonquasicircular_corrections(e)
     return (; a, b)
 end
 
-function corrected_mode(e, nqc, t)
+function log_corrected_mode(e, nqc, t)
     n = nonquasicircular_basis(e, t)
-    correction = (1 + dot(nqc.a, n[SVector(1, 2, 3)])) * cis(dot(nqc.b, n[SVector(4, 5)]))
-    return inspiral_mode(e, t) * correction
+    # The amplitude factor may become negative after the attachment, hence the complex logarithm.
+    return log_inspiral_mode(e, t) +
+        log(complex(1 + dot(nqc.a, n[SVector(1, 2, 3)]))) +
+        im * dot(nqc.b, n[SVector(4, 5)])
 end
 
 # Merger-ringdown ansatz for the time `t` after attachment, where amplitude and frequency continue
@@ -116,12 +116,13 @@ function Ringdown(H::AlignedHamiltonian, phase0)
     )...)
 end
 
-function log_amplitude(m::Ringdown, t)
+# Logarithm of the mode in the ringdown.
+function (m::Ringdown)(t)
     envelope = m.amplitude_scale * tanh(m.amplitude_rate * t + m.amplitude_shift) +
         m.amplitude_offset
-    return log(envelope) - m.decay * t
-end
-function phase(m::Ringdown, t)
     drift = log((1 + m.phase_shift * exp(-m.phase_rate * t)) / (1 + m.phase_shift))
-    return m.phase0 - m.phase_scale * drift - m.frequency * t
+    return complex(
+        log(envelope) - m.decay * t,
+        m.phase0 - m.phase_scale * drift - m.frequency * t,
+    )
 end

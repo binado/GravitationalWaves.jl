@@ -33,8 +33,8 @@ using TestItems
             omega, energy = E.orbital_frequency(H, r, pr, L), H.nu * H(r, pr, L)
             @test E.radiation_flux(modes, H.nu, L, omega, circular, energy) ≈
                 c["flux"] rtol = 1.0e-9
-            mode = E.factorized_mode(modes[1, 2], H.nu, phi, L, omega, circular, energy)
-            @test mode ≈ complex(c["mode"]...) rtol = 1.0e-9
+            mode = E.log_factorized_mode(modes[1, 2], H.nu, phi, L, omega, circular, energy)
+            @test exp(mode) ≈ complex(c["mode"]...) rtol = 1.0e-9
 
             state = E.initial_state(H.X_1, H.X_2, H.chi_1, H.chi_2, c["initial_frequency"])
             @test state[SVector(1, 4, 3)] ≈ c["initial_conditions"] rtol = 1.0e-9

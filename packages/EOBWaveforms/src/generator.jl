@@ -74,18 +74,13 @@ end
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}
     e = evolve(m1, m2, chi1, chi2, g)
     nqc = nonquasicircular_corrections(e)
-    t = refine(primal.(e.solution.t), REFINEMENT)
-    h = [corrected_mode(e, nqc, s) for s in t]
-    # The phase in the corotating frame is slow, so its increments never wrap.
-    orbital = [e.solution(s)[2] for s in t]
-    corotating = h .* cis.(2 .* orbital)
-    increments = angle.(corotating[(begin + 1):end] .* conj.(corotating[begin:(end - 1)]))
-    phases = angle(first(corotating)) .+ cumsum(vcat(zero(eltype(increments)), increments))
-    # Whole turns do not matter, so the ringdown takes its phase from the mode itself.
-    ringdown = Ringdown(e.H, angle(corrected_mode(e, nqc, e.t_attach)))
+    steps = primal.(e.solution.t)
+    t = LinearInterpolation(steps, eachindex(steps))(1:(1 / REFINEMENT):length(steps))
+    h = [log_corrected_mode(e, nqc, s) for s in t]
+    ringdown = Ringdown(e.H, imag(log_corrected_mode(e, nqc, e.t_attach)))
     y = vcat(
-        log.(abs.(h)),
-        phases .- 2 .* orbital,
+        real.(h),
+        imag.(h),
         e.t_attach,
         [getfield(ringdown, i) for i in 1:fieldcount(Ringdown)],
     )
@@ -94,25 +89,17 @@ function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real
 end
 
 const REFINEMENT = 4
-refine(t, n) = vcat(
-    [
-        t[i] + (t[i + 1] - t[i]) * j / n
-        for j in 0:(n - 1), i in eachindex(t)[begin:(end - 1)]
-    ][:],
-    last(t),
-)
 
 # Everything an evaluation takes from the source. Times are in seconds and `scale` includes the sign
 # between upstream's modes and the LAL convention.
-struct PreparedParameters{T <: Real, A, P, R <: Ringdown}
+struct PreparedParameters{T <: Real, I, R <: Ringdown} <: AbstractPreparedParameters
     generator::SEOBNRv5HM
     theta_jn::T
     phase::T
     seconds::T
     scale::T
     t_attach::T
-    log_amplitude::A
-    mode_phase::P
+    inspiral::I # logarithm of the mode
     ringdown::R
 end
 
@@ -128,14 +115,6 @@ generator that made it and is an `ArgumentError` for any other.
 """
 function waveform_parameters(g::SEOBNRv5HM, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
-end
-
-function waveform_parameters(g::SEOBNRv5HM, p::PreparedParameters)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 
 function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
@@ -155,7 +134,6 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
         -mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI),
         y[2 * n + 1],
     )
-    extrapolation = ExtrapolationType.Extension
     return PreparedParameters(
         g,
         theta_jn,
@@ -163,8 +141,11 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
         seconds,
         scale,
         t_attach,
-        CubicSpline(y[1:n], t; extrapolation),
-        CubicSpline(y[(n + 1):(2 * n)], t; extrapolation),
+        CubicSpline(
+            complex.(y[1:n], y[(n + 1):(2 * n)]),
+            t;
+            extrapolation = ExtrapolationType.Extension,
+        ),
         Ringdown(y[(2 * n + 2):(2 * n + 1 + fieldcount(Ringdown))]...),
     )
 end
@@ -200,10 +181,5 @@ function mode_22(t, p::PreparedParameters)
     (-p.t_attach * p.seconds <= t && s <= ringdown_end(p)) || return zero(complex(
         p.scale * s,
     ))
-    if s <= 0
-        amplitude, phase_ = p.log_amplitude(s + p.t_attach), p.mode_phase(s + p.t_attach)
-    else
-        amplitude, phase_ = log_amplitude(p.ringdown, s), phase(p.ringdown, s)
-    end
-    return p.scale * exp(amplitude) * cis(phase_)
+    return p.scale * exp(s <= 0 ? p.inspiral(s + p.t_attach) : p.ringdown(s))
 end

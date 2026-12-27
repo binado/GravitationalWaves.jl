@@ -17,7 +17,8 @@ using TestItems
     end
 
     # Prepared parameters bound to a generator. No `theta_jn` property, as backends may choose.
-    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple}
+    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple} <:
+        AbstractWaveforms.AbstractPreparedParameters
         generator::G
         values::P
     end
@@ -29,11 +30,6 @@ using TestItems
         return Prepared(g, params)
     end
     prepare(g, source::Source, names) = prepare(g, source.values, names)
-    function reuse(g, p::Prepared)
-        p.generator === g ||
-            throw(ArgumentError("parameters were prepared for another generator"))
-        return p
-    end
 
     struct Dummy <: AbstractWaveformGenerator{FrequencyDomain}
         maximum::Union{Nothing, Float64}
@@ -56,7 +52,6 @@ using TestItems
         g::Dummy,
         params::Union{NamedTuple, Source},
     ) = prepare(g, params, (:mass_1, :mass_2))
-    AbstractWaveforms.waveform_parameters(g::Dummy, p::Prepared) = reuse(g, p)
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
@@ -86,7 +81,6 @@ using TestItems
         g::DummyQuadrupole,
         params::Union{NamedTuple, Source},
     ) = prepare(g, params, (:theta_jn, :phase))
-    AbstractWaveforms.waveform_parameters(g::DummyQuadrupole, p::Prepared) = reuse(g, p)
     AbstractWaveforms.mode_angles(p::Prepared, ::DummyQuadrupole) = (
         p.values.theta_jn,
         zero(p.values.theta_jn),

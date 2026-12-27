@@ -9,7 +9,8 @@ module EOBWaveforms
 # Halves the compile time of the nested derivatives. The run time stays the same.
 Base.Experimental.@compiler_options optimize = 1
 
-using DataInterpolations: CubicSpline, ExtrapolationType
+using Base.MathConstants: eulergamma
+using DataInterpolations: CubicSpline, ExtrapolationType, LinearInterpolation
 using FastChebInterp: chebinterp
 using ForwardDiff: ForwardDiff
 using GWSourceParameters:
@@ -30,7 +31,12 @@ using SciMLBase: SciMLBase
 using SpecialFunctions: digamma, loggamma, polygamma
 using StaticArrays: @SMatrix, SMatrix, SVector
 using Symbolics: Symbolics
-using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    FourierTransformed,
+    HigherModesWaveformGenerator,
+    hphc,
+    hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,

@@ -16,7 +16,6 @@ using TestItems
         g,
         s.values,
     )
-    AbstractWaveforms.waveform_parameters(g::SyntheticModes, p::Prepared) = reuse(g, p)
     function AbstractWaveforms.spherical_modes(p, g::SyntheticModes{TimeDomain}; dt)
         g.calls[] += 1
         return g.data
@@ -47,7 +46,6 @@ using TestItems
         g::QuadrupoleModes,
         params::Union{NamedTuple, Source},
     ) = prepare(g, params, (:theta_jn, :phase))
-    AbstractWaveforms.waveform_parameters(g::QuadrupoleModes, p::Prepared) = reuse(g, p)
     AbstractWaveforms.mode_angles(p::Prepared, ::QuadrupoleModes) = (
         p.values.theta_jn,
         zero(p.values.theta_jn),

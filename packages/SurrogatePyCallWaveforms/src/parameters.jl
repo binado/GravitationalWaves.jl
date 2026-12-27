@@ -6,17 +6,10 @@
 const LEGACY_KEYS = (:spin_1, :spin_2, :inclination, :phi_ref, :init_quat, :init_orbphase)
 
 # Upstream inputs of one binary, valid only for the generator they were computed for.
-struct PreparedParameters{G <: PyCallGenerator, P <: NamedTuple}
+struct PreparedParameters{G <: PyCallGenerator, P <: NamedTuple} <:
+    AbstractPreparedParameters
     generator::G
     values::P
-end
-
-function waveform_parameters(g::PyCallGenerator, p::PreparedParameters)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 
 function waveform_parameters(g::PyCallGenerator, params::NamedTuple)

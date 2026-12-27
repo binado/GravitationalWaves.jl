@@ -3,17 +3,12 @@
 
 const LMAX = 8
 
-# Scalar harmonics Y_{L,-m}(π/2, 0) at [m, L], with upstream's signs.
-const EQUATORIAL_HARMONICS = @SMatrix [
-    0.3454941494713355 0.0 -0.3231801841141506 0.0 0.32028164857621516 0.0 -0.31937046138540076 0.0
-    0.0 0.3862742020231896 0.0 -0.33452327177864466 0.0 0.32569524293385776 0.0 -0.32254835519288305
-    0.0 0.0 0.4172238236327842 0.0 -0.34594371914684025 0.0 0.331899519333737 0.0
-    0.0 0.0 0.0 0.4425326924449826 0.0 -0.3567812628539981 0.0 0.3382915688890245
-    0.0 0.0 0.0 0.0 0.46413220344085826 0.0 -0.3669287245764378 0.0
-    0.0 0.0 0.0 0.0 0.0 0.48308411358006625 0.0 -0.3764161087284946
-    0.0 0.0 0.0 0.0 0.0 0.0 0.5000395635705508 0.0
-    0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.5154289843972844
-]
+# Scalar harmonic Y_{L,-m}(π/2, 0) with upstream's signs, for even L + m.
+function equatorial_harmonic(L, m)
+    ratio = prod((k - 1) / k for n in (L - m, L + m) for k in 2:2:n; init = (2 * L + 1) /
+        4π)
+    return (-1)^((L - m) ÷ 2) * sqrt(ratio)
+end
 
 # Everything one factorized multipole needs apart from the dynamics. The tuples hold polynomial
 # coefficients in v (or in v_h = (H Ω)^(1/3) for `delta_h`), lowest power first.
@@ -113,13 +108,13 @@ function newtonian_prefactor(X_1, X_2, l, m)
     else
         n *= sqrt((l + 1) * (l + 2) / (l * (l - 1)))
     end
-    return n * X_1 * X_2 * c * EQUATORIAL_HARMONICS[m, l - odd]
+    return n * X_1 * X_2 * c * equatorial_harmonic(l - odd, m)
 end
 
 # Factorized residual amplitude f_ℓm. For odd m it includes the mass difference that upstream keeps
 # in the Newtonian prefactor.
 function residual_amplitude(c::Multipole, v, vh)
-    logarithm = EULER_GAMMA + log(2 * c.m * v)
+    logarithm = eulergamma + log(2 * c.m * v)
     rho = evalpoly(v, c.rho) + evalpoly(v, c.rho_log) * logarithm
     amplitude = c.weight * rho^c.l + evalpoly(v, c.f)
     return complex(amplitude, c.f_h * vh^6)
@@ -180,24 +175,25 @@ function gamma_derivative(k, z::Complex{ForwardDiff.Dual{Tag, V, N}}) where {Tag
     )
 end
 
-# Resummed leading logarithms of the tail, with the scale r₀ = 2/√e.
-function tail_factor(c::Multipole, omega, energy)
+# Logarithm of the resummed leading logarithms of the tail, with the scale r₀ = 2/√e.
+function log_tail_factor(c::Multipole, omega, energy)
     k = c.m * omega
     khat = energy * k
     z = complex(c.l + 1 + zero(khat), -2 * khat)
-    return exp(gamma_derivative(-1, z) + π * khat + 2im * khat * (log(4 * k) - 0.5)) /
-        factorial(c.l)
+    return gamma_derivative(-1, z) +
+        π * khat +
+        2im * khat * (log(4 * k) - 0.5) -
+        log(factorial(c.l))
 end
 
-# Factorized inspiral mode h_ℓm / (total mass), without nonquasicircular corrections.
-function factorized_mode(c::Multipole, nu, phi, L, omega, omega_circular, energy)
+# Logarithm of the factorized inspiral mode h_ℓm / (total mass), without nonquasicircular corrections.
+# Its imaginary part is the phase of the mode, continuous in time.
+function log_factorized_mode(c::Multipole, nu, phi, L, omega, omega_circular, energy)
     s = source_terms(nu, L, omega, omega_circular, energy)
     delta = evalpoly(s.v, c.delta) + evalpoly(s.vh, c.delta_h)
-    newtonian = c.newtonian * s.v_phi^(c.l + parity(c))
     source = parity(c) ? s.odd : s.even
-    return newtonian *
-        source *
-        tail_factor(c, omega, energy) *
-        residual_amplitude(c, s.v, s.vh) *
-        cis(delta - c.m * phi)
+    return log(c.newtonian * source * residual_amplitude(c, s.v, s.vh)) +
+        (c.l + parity(c)) * log(s.v_phi) +
+        log_tail_factor(c, omega, energy) +
+        im * (delta - c.m * phi)
 end

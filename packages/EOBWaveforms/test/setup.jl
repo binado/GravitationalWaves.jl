@@ -51,8 +51,8 @@ end
         "bbh_high_spin",
         "bbh_high_ratio",
     )
-    # The solver also controls the error of the derivatives, so it takes other steps with them and
-    # values change by a few parts in 1e8.
-    const ATOL = 1.0e-7
+    # At the default tolerances the solver's steps add noise to finite differences, up to 1e-4 of the
+    # gradient at high spin.
+    const PRECISE = SEOBNRv5HM(fmin = 20.0, fref = 30.0, reltol = 1.0e-12, abstol = 1.0e-13)
     binary_parameters(x) = NamedTuple{keys(PARAMS)}(Tuple(x))
 end

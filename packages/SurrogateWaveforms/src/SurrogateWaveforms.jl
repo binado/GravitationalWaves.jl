@@ -16,7 +16,10 @@ module SurrogateWaveforms
 
 using StaticArrays: SVector
 import AbstractWaveforms
-using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    HigherModesWaveformGenerator,
+    TimeDomain
 import AbstractWaveforms: spherical_modes, waveform_parameters
 using GWSourceParameters:
     AlignedSpins,

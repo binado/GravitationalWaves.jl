@@ -43,20 +43,14 @@ isdifferentiable(::PySEOBNRGenerator) = false
 mode_angles(p, ::PySEOBNRGenerator) = (p.source.theta_jn, π / 2 - p.source.phase)
 
 # A checked source, valid only for the generator it was checked for.
-struct PreparedSource{G <: PySEOBNRGenerator, C <: CBCParameters}
+struct PreparedSource{G <: PySEOBNRGenerator, C <: CBCParameters} <:
+    AbstractPreparedParameters
     generator::G
     source::C
 end
 
 function waveform_parameters(g::PySEOBNRGenerator, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
-end
-function waveform_parameters(g::PySEOBNRGenerator, p::PreparedSource)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 function waveform_parameters(g::PySEOBNRGenerator, source::CBCParameters)
     # These constructors throw unless the components they drop are zero.

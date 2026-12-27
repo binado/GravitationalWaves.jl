@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Derived from pySEOBNR 0.3.7; see ../NOTICE.md.
 
-const EULER_GAMMA = 0.5772156649015329
-
 # Resummed amplitude coefficients of every multipole, indexed as [ℓ + 1, m + 1, n + 1] for the power
 # vⁿ. For odd m, upstream factors the mass difference dm out of the Newtonian amplitude, so its f
 # coefficients contain 1/dm. Here they are multiplied by dm, which keeps them smooth at equal masses.

@@ -1,14 +1,8 @@
 using TestItems
 
 @testitem "Shared waveform AD matrix" tags = [:ad] setup = [Common, Setup_ad] begin
-    cases = applicable_cases(GENERATOR; ids = BBH_IDS)
-    test_waveform_ad(
-        GENERATOR,
-        cases;
-        grids = (GRID,),
-        backends = (AutoForwardDiff(),),
-        atol = ATOL,
-    )
+    cases = applicable_cases(PRECISE; ids = BBH_IDS)
+    test_waveform_ad(PRECISE, cases; grids = (GRID,), backends = (AutoForwardDiff(),))
 end
 
 @testitem "Equal masses with unequal spins" tags = [:ad] setup = [Common, Setup_ad] begin
@@ -28,8 +22,8 @@ end
     Setup_ad,
 ] begin
     backends = (AutoForwardDiff(), AutoMooncake(; config = nothing))
-    cases = applicable_cases(GENERATOR; ids = BBH_IDS)
-    test_waveform_ad(GENERATOR, cases; grids = (GRID,), backends, atol = ATOL)
+    cases = applicable_cases(PRECISE; ids = BBH_IDS)
+    test_waveform_ad(PRECISE, cases; grids = (GRID,), backends)
 end
 
 @testitem "Transformed Jacobian" tags = [:integration, :ad] setup = [Common, Setup_ad] begin

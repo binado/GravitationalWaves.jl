@@ -6,7 +6,11 @@ Reference waveforms evaluated by upstream Python packages through PythonCall, be
 """
 module PythonWaveforms
 
-using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    HigherModesWaveformGenerator,
+    TimeDomain,
+    hphc
 import AbstractWaveforms:
     approximant,
     fmax,
@@ -22,7 +26,6 @@ using GWSourceParameters:
     CBCParameters,
     NoTides,
     QuasiCircular,
-    require,
     source_parameters
 using PythonCall: Py, pyconvert, pydict, pyimport, pylist
 

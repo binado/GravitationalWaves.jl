@@ -32,6 +32,12 @@ output_times(s::DynamicsSurrogate) = s.t
 
 const State = SVector{11}
 
+# Indices of the parts of the state.
+const QUATERNION = SVector(1, 2, 3, 4)
+const ORBITAL_PHASE = SVector(5)
+const SPIN_A = SVector(6, 7, 8)
+const SPIN_B = SVector(9, 10, 11)
+
 # Common element type of a tuple or array. `eltype` of a tuple mixing, say, dual numbers and plain
 # floats is an abstract union, which would make the state type abstract and slow by orders of
 # magnitude, so promote the element types instead.
@@ -143,18 +149,8 @@ nearest nodes (all evaluated at `y`) interpolated with a natural cubic spline, a
 """
 function time_derivative(s::DynamicsSurrogate, t, q, y, powers)
     tn = s.t
-    n = length(tn)
-    i0 = 1
-    best = abs(tn[1] - t)
-    for i in 2:n
-        d = abs(tn[i] - t)
-        if d < best
-            best = d
-            i0 = i
-        end
-    end
-    imin = ifelse(t > tn[i0], i0 - 1, i0 - 2)
-    imin = min(max(1, imin), n - 3)
+    # The four nodes are centered on the interval that contains `t`, except at the ends of the grid.
+    imin = clamp(searchsortedfirst(tn, t) - 2, firstindex(tn), lastindex(tn) - 3)
     d1 = node_derivative(s, imin - 1, q, y, powers)
     d2 = node_derivative(s, imin, q, y, powers)
     d3 = node_derivative(s, imin + 1, q, y, powers)
@@ -169,21 +165,12 @@ Renormalize the quaternion to unit length and the spin vectors to the magnitudes
 `normB` of the initial spins. Zero spins are left unchanged ([`rescale_to_norm`](@ref)).
 """
 @inline function normalize_state(y, normA, normB)
-    quat_norm = sqrt(y[1] * y[1] + y[2] * y[2] + y[3] * y[3] + y[4] * y[4])
-    cA = rescale_to_norm((y[6], y[7], y[8]), normA)
-    cB = rescale_to_norm((y[9], y[10], y[11]), normB)
-    return State(
-        y[1] / quat_norm,
-        y[2] / quat_norm,
-        y[3] / quat_norm,
-        y[4] / quat_norm,
-        y[5],
-        cA[1],
-        cA[2],
-        cA[3],
-        cB[1],
-        cB[2],
-        cB[3],
+    quat = y[QUATERNION]
+    return vcat(
+        quat / sqrt(sum(abs2, quat)),
+        y[ORBITAL_PHASE],
+        rescale_to_norm(y[SPIN_A], normA),
+        rescale_to_norm(y[SPIN_B], normB),
     )
 end
 
@@ -193,15 +180,15 @@ end
     return v - axis * (sum(v .* axis) / ifelse(s > zero(s), s, one(s)))
 end
 
-const SPIN_A = SVector(6, 7, 8)
-const SPIN_B = SVector(9, 10, 11)
-
 # The fitted spin derivatives do not conserve the spin magnitudes. Without the component along the
 # spins they do, which the fits need: they are only trained for the magnitudes of the binary.
 @inline function conserve_spins(dy, y)
-    dA = reject(dy[SPIN_A], y[SPIN_A])
-    dB = reject(dy[SPIN_B], y[SPIN_B])
-    return State(dy[1], dy[2], dy[3], dy[4], dy[5], dA..., dB...)
+    return vcat(
+        dy[QUATERNION],
+        dy[ORBITAL_PHASE],
+        reject(dy[SPIN_A], y[SPIN_A]),
+        reject(dy[SPIN_B], y[SPIN_B]),
+    )
 end
 
 # Right-hand side for the solver. At a node, the fits of that node are the derivative.

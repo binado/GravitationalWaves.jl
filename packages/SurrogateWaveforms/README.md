@@ -75,7 +75,7 @@ From the repository root (model data downloads to Scratch or comes from `GWSURRO
 ```sh
 just test-pkg SurrogateWaveforms
 just test-integration-surrogates   # ForwardDiff/Mooncake acceptance (no Python needed)
-just test-reference-surrogates     # live comparison via SurrogatePyCallWaveforms
+just test-reference-surrogates     # live comparison via PythonWaveforms
 ```
 
 ## Data

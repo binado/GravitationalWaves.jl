@@ -1,16 +1,16 @@
 using TestItems
 
-@testsnippet Setup_acceptance_reference begin
+@testsnippet Setup_gwsurrogate_reference begin
     using Test
     using FFTW
     using AbstractWaveforms: planck_window
     import SurrogateWaveforms
-    import SurrogatePyCallWaveforms
+    import PythonWaveforms
     using AbstractWaveformsTests
 
-    # The native surrogates against upstream gwsurrogate (through PyCall) as the reference generator.
+    # The native surrogates against upstream gwsurrogate as the reference generator.
     # Local only: needs the pinned Python environment and the model data, see
-    # packages/SurrogatePyCallWaveforms/README.md and `just test-reference-surrogates`.
+    # packages/PythonWaveforms/README.md and `just test-reference-surrogates`.
     const F_REF = 25.0
     # Rows inside the surrogates' calibrated range (mass ratio <= 4, stellar-mass BBH).
     const IDS = (
@@ -35,14 +35,14 @@ end
 @testitem "SurrogateWaveforms against gwsurrogate" tags = [
     :integration,
     :reference,
-    :python,
+    :gwsurrogate,
     :slow,
-] setup = [Setup_acceptance_reference, CartesianReference] begin
+] setup = [Setup_gwsurrogate_reference, CartesianReference] begin
     for (model, ℓmax) in ((:NRSur7dq4, 4), (:NRSur7dq4v2, 5))
         @testset "$model" begin
             surrogate = SurrogateWaveforms.PrecessingSurrogate(model)
             native = SurrogateWaveforms.PrecessingGenerator(surrogate; ℓmax, fref = F_REF)
-            reference = SurrogatePyCallWaveforms.PyCallGenerator(
+            reference = PythonWaveforms.PyGWSurrogateGenerator(
                 model;
                 path = SurrogateWaveforms.data_path(model),
                 ℓmax,
@@ -57,7 +57,7 @@ end
                 source = CBCParameters(bilby_parameters(cartesian, F_REF))
                 @testset "prepared components: $id" for p in (
                         SurrogateWaveforms.waveform_parameters(native, source),
-                        SurrogatePyCallWaveforms.waveform_parameters(reference, source),
+                        PythonWaveforms.waveform_parameters(reference, source),
                     )
                     @test p.mass_ratio ≈ cartesian.mass_ratio
                     @test p.inclination ≈ cartesian.inclination
@@ -94,7 +94,7 @@ end
                 opts = (; ℓmax, fref = F_REF, extrapolate = true)
                 wide = (
                     SurrogateWaveforms.PrecessingGenerator(surrogate; opts...),
-                    SurrogatePyCallWaveforms.PyCallGenerator(model; path, opts...),
+                    PythonWaveforms.PyGWSurrogateGenerator(model; path, opts...),
                 )
                 source = CBCParameters((;
                     mass_1 = 75.0,

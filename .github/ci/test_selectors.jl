@@ -13,7 +13,6 @@ const PACKAGES = (
     "LALWaveforms",
     "PhenomWaveforms",
     "PythonWaveforms",
-    "SurrogatePyCallWaveforms",
     "SurrogateWaveforms",
 )
 

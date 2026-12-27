@@ -103,9 +103,9 @@ class SelectionTests(unittest.TestCase):
         )
 
     def test_local_only_paths_select_nothing(self):
-        for path in ("packages/SurrogatePyCallWaveforms/src/SurrogatePyCallWaveforms.jl",
-                     "packages/SurrogatePyCallWaveforms/Project.toml",
-                     "packages/SurrogatePyCallWaveforms/test/test_acceptance_reference.jl",
+        for path in ("packages/PythonWaveforms/src/gwsurrogate.jl",
+                     "packages/PythonWaveforms/Project.toml",
+                     "packages/PythonWaveforms/test/test_gwsurrogate_reference.jl",
                      "packages/PythonWaveforms/src/seobnr.jl",
                      "python/seobnr/uv.lock"):
             self.assertEqual(select_packages([path]), [])

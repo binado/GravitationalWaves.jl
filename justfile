@@ -98,14 +98,14 @@ benchmark-inference:
 test-integration-assembly:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/AbstractWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
-# Native surrogates against upstream gwsurrogate (PyCall reference generator); local only.
-test-reference-surrogates:
+# Native surrogates against upstream gwsurrogate (PythonCall reference generator); local only.
+test-reference-surrogates $JULIA_CONDAPKG_BACKEND="Null" $JULIA_PYTHONCALL_EXE=(justfile_directory() / "python/surrogates/.venv/bin/python"):
     uv sync --project python/surrogates --locked
-    PYTHON=$(uv run --project python/surrogates python -c 'import sys; print(sys.executable)') {{ julia }} --startup-file=no --project=packages/SurrogatePyCallWaveforms -e 'using Pkg; Pkg.instantiate(); Pkg.build("PyCall")'
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/SurrogatePyCallWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
+    {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.instantiate()'
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/PythonWaveforms -e 'using Pkg; Pkg.test(; test_args = ["all", "gwsurrogate"])'
 
 # Native SEOBNRv5HM against upstream pySEOBNR (PythonCall reference generator); local only. Needs GSL and SWIG.
 test-reference-seobnr $JULIA_CONDAPKG_BACKEND="Null" $JULIA_PYTHONCALL_EXE=(justfile_directory() / "python/seobnr/.venv/bin/python"):
     CFLAGS=-DPyInt_FromLong=PyLong_FromLong uv sync --project python/seobnr --locked
     {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.instantiate()'
-    {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.test(; test_args = ["all"])'
+    {{ julia }} --startup-file=no --project=packages/PythonWaveforms -e 'using Pkg; Pkg.test(; test_args = ["all", "seobnr"])'

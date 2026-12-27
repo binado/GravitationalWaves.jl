@@ -5,7 +5,7 @@ Reusable contract, reference-generator, and gradient test suites for any backend
 ## Suites
 
 - **Contract** (`Pkg.test()`-friendly): `test_generator_contract`, `test_amplitude_phase_contract`, `test_modes_td_contract`, `test_modes_fd_contract`, and `test_fourier_transformed_contract`. See [Contract inputs](#contract-inputs).
-- **Reference**: `test_reference(target, reference, cases; grid, max_mismatch, ...)` compares a target generator against a reference (`LALWaveforms`, `SurrogatePyCallWaveforms`, etc.) via `1 - overlap`. `mismatch(a, b, metric; maximize)` maximizes over `:time_phase` (default), `:phase`, or `:none`. `flat_whitening` gives a unit PSD and `detector_whitening(f, :L1)` / `detector_whitening(f, :S1)` use bundled `GWNoise` curves. Load an FFT backend such as `FFTW` for TD references.
+- **Reference**: `test_reference(target, reference, cases; grid, max_mismatch, ...)` compares a target generator against a reference (`LALWaveforms`, `PythonWaveforms`, etc.) via `1 - overlap`. `mismatch(a, b, metric; maximize)` maximizes over `:time_phase` (default), `:phase`, or `:none`. `flat_whitening` gives a unit PSD and `detector_whitening(f, :L1)` / `detector_whitening(f, :S1)` use bundled `GWNoise` curves. Load an FFT backend such as `FFTW` for TD references.
 - **Gradients**: `test_gradients`, `test_snr_gradients`, `test_phase_gradients`, and `test_waveform_jacobian` compare AD backends against each other and `FiniteDifferences` through `DifferentiationInterface`. Load `Mooncake` to activate the extension marking `FixedObjective` non-differentiable.
 
 ## Contract inputs

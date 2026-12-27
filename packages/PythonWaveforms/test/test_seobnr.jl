@@ -5,7 +5,7 @@ using TestItems
     Aqua.test_all(PythonWaveforms)
 end
 
-@testitem "PySEOBNRGenerator interface" setup = [Common] begin
+@testitem "PySEOBNRGenerator interface" tags = [:seobnr] setup = [Common] begin
     using GWSourceParameters: CBCParameters
 
     g = PySEOBNRGenerator(fref = 30.0)
@@ -42,7 +42,9 @@ end
     @test_throws ArgumentError PySEOBNRGenerator(fmin = 20.0, fref = 10.0)
 end
 
-@testitem "EOBWaveforms against pySEOBNR" tags = [:reference] setup = [Common] begin
+@testitem "EOBWaveforms against pySEOBNR" tags = [:reference, :seobnr] setup = [
+    Common,
+] begin
     using EOBWaveforms: SEOBNRv5HM
     # fatou-ignore unused-import: registers the FFT backend used by the comparison
     using FFTW: FFTW

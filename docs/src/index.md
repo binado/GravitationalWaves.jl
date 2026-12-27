@@ -20,10 +20,9 @@ where each package keeps its own dependencies, tests, version, and public API.
 | [GWInference](api/gw-inference.md) | Gaussian likelihoods, Turing integration, and Fisher matrices for any callable signal model | MIT |
 | [GWDistributions](api/gw-distributions.md) | Population distributions for masses, spins, orientations, and redshifts | MIT |
 
-Three additional helper packages live outside the documentation API build:
-`AbstractWaveformsTests` (shared contract, reference, and gradient test suites),
-`PythonWaveforms` (local-only PythonCall adapter around upstream `pyseobnr`) and
-`SurrogatePyCallWaveforms` (local-only PyCall adapter around upstream `gwsurrogate`).
+Two additional helper packages live outside the documentation API build:
+`AbstractWaveformsTests` (shared contract, reference, and gradient test suites) and
+`PythonWaveforms` (local-only PythonCall adapters around upstream `gwsurrogate` and `pyseobnr`).
 
 ## Quickstart
 

@@ -34,7 +34,6 @@ AFFECTED = {
 }
 LOCAL_ONLY_PREFIXES = (
     "packages/PythonWaveforms/",
-    "packages/SurrogatePyCallWaveforms/",
     "python/seobnr/",
 )
 DOCS_PREFIXES = ("docs/",)

@@ -71,6 +71,38 @@ end
     end
 end
 
+@testitem "Time derivatives" setup = [Common] begin
+    using ForwardDiff: ForwardDiff
+    using SpecialFunctions: digamma, loggamma, polygamma
+
+    const E = EOBWaveforms
+    first_two(f, t) = (
+        ForwardDiff.derivative(f, t),
+        ForwardDiff.derivative(s -> ForwardDiff.derivative(f, s), t),
+    )
+    functions = (
+        t -> 2 / t - t^3 + t^-2,
+        t -> exp(-t) * log(t),
+        t -> sqrt(t) / cbrt(1 + t),
+        t -> t^1.5 - (1 + t)^(1 // 3),
+        t -> abs2(log(complex(t, 1 - t^2))),
+    )
+    for f in functions, t in (0.4, 1.7)
+        y = f(E.Jet(t, 1.0, 0.0))
+        @test y.value ≈ f(t)
+        @test all(isapprox.((y.rate, y.acceleration), first_two(f, t); rtol = 1.0e-12))
+    end
+    # Circular orbits have zero radial momentum.
+    zero_momentum = E.Jet(0.0, 1.0, 0.0)
+    @test [getfield(zero_momentum^n, :acceleration) for n in 0:4] == [0, 0, 2, 0, 0]
+    # On the line z = 3 - 2i t.
+    y = E.gamma_derivative(-1, complex(E.Jet(3.0, 0.0, 0.0), E.Jet(-0.2, -2.0, 0.0)))
+    z = 3.0 - 0.2im
+    @test E.value(y) ≈ loggamma(z)
+    @test complex(real(y).rate, imag(y).rate) ≈ -2im * digamma(z)
+    @test complex(real(y).acceleration, imag(y).acceleration) ≈ -4 * polygamma(1, z)
+end
+
 @testitem "Quasinormal modes" setup = [Common] begin
     using TOML: TOML
 

@@ -6,7 +6,7 @@ aligned-spin binary black holes.
 """
 module EOBWaveforms
 
-# Halves the compile time of the nested derivatives. The run time stays the same.
+# Halves the compile time of the derivatives. The run time stays the same.
 Base.Experimental.@compiler_options optimize = 1
 
 using Base.MathConstants: eulergamma

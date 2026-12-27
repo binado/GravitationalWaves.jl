@@ -53,6 +53,6 @@ end
             (attachment(50 + 2 * h) - attachment(50 - 2 * h))
     ) /
         (12 * h)
-    dual = E.evolve(E.seed(E.PARAMETERS, SVector(50.0, 8.3, 0.27, -0.755))..., g)
-    @test E.partial(E.PARAMETERS, dual.t_attach, 1) ≈ difference rtol = 1.0e-7
+    dual = E.evolve(E.seed(SVector(50.0, 8.3, 0.27, -0.755))..., g)
+    @test E.partial(dual.t_attach, 1) ≈ difference rtol = 1.0e-7
 end

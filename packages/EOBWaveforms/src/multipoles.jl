@@ -29,6 +29,21 @@ end
 
 parity(c::Multipole) = isodd(c.l + c.m)
 
+function map_reals(f, c::Multipole)
+    return Multipole(
+        c.l,
+        c.m,
+        map_reals(f, c.newtonian),
+        map_reals(f, c.weight),
+        map_reals(f, c.rho),
+        map_reals(f, c.rho_log),
+        map_reals(f, c.f),
+        map_reals(f, c.f_h),
+        map_reals(f, c.delta),
+        map_reals(f, c.delta_h),
+    )
+end
+
 """
     multipoles(H::AlignedHamiltonian) -> Matrix{Multipole}
 
@@ -161,7 +176,7 @@ function radiation_reaction(modes, nu, pr, L, omega, omega_circular, energy)
 end
 
 # log Γ and its derivatives: order -1 is loggamma, 0 digamma and k ≥ 1 polygamma(k). SpecialFunctions
-# has no complex rules for ForwardDiff, and matching needs nested derivatives.
+# has no complex rules for ForwardDiff.
 gamma_derivative(k, z::Complex{<:AbstractFloat}) = k < 0 ?
     loggamma(z) :
     k == 0 ? digamma(z) : polygamma(k, z)
@@ -172,6 +187,15 @@ function gamma_derivative(k, z::Complex{ForwardDiff.Dual{Tag, V, N}}) where {Tag
     return complex(
         ForwardDiff.Dual{Tag}(real(y), real(slope) * dre - imag(slope) * dim),
         ForwardDiff.Dual{Tag}(imag(y), imag(slope) * dre + real(slope) * dim),
+    )
+end
+function gamma_derivative(k, z::Complex{<:Jet})
+    z0 = value(z)
+    return chain(
+        z,
+        gamma_derivative(k, z0),
+        gamma_derivative(k + 1, z0),
+        gamma_derivative(k + 2, z0),
     )
 end
 

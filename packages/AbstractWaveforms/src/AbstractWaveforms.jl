@@ -25,7 +25,7 @@ export spin_support, supports_tides, isdifferentiable
 
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
-public polarizations, polarizations!, planck_window, AbstractPreparedParameters
+public polarizations, polarizations!, planck_window
 
 """Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
 abstract type AbstractDomain end
@@ -217,19 +217,13 @@ grid, so one value serves many grids, each checked at evaluation. Its type and f
 to the backend.
 
 Invalid values and unsupported physics are an `ArgumentError`. Every generator defines this
-function for its source parameters; there is no fallback. Prepared values that subtype
-[`AbstractPreparedParameters`](@ref) are checked here. A [`FourierTransformed`](@ref) wrapper prepares for its inner
-generator.
+function for its source parameters; there is no fallback. A [`FourierTransformed`](@ref) wrapper
+prepares for its inner generator.
 """
 function waveform_parameters end
 
-"""
-    AbstractPreparedParameters
-
-Supertype for the prepared values of a backend. A subtype has a field `generator` with the generator
-that made it, and inherits the [`waveform_parameters`](@ref) method that returns the value for that
-generator and throws an `ArgumentError` for any other.
-"""
+# Internal supertype of the prepared values of the backends in this repository. A subtype has a field
+# `generator` with the generator that made it, which the method below checks.
 abstract type AbstractPreparedParameters end
 
 function waveform_parameters(g::AbstractWaveformGenerator, p::AbstractPreparedParameters)

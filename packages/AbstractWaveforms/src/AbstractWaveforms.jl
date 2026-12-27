@@ -217,10 +217,22 @@ grid, so one value serves many grids, each checked at evaluation. Its type and f
 to the backend.
 
 Invalid values and unsupported physics are an `ArgumentError`. Every generator defines this
-function; there is no fallback. A [`FourierTransformed`](@ref) wrapper prepares for its inner
-generator.
+function for its source parameters; there is no fallback. A [`FourierTransformed`](@ref) wrapper
+prepares for its inner generator.
 """
 function waveform_parameters end
+
+# Internal supertype of the prepared values of the backends in this repository. A subtype has a field
+# `generator` with the generator that made it, which the method below checks.
+abstract type AbstractPreparedParameters end
+
+function waveform_parameters(g::AbstractWaveformGenerator, p::AbstractPreparedParameters)
+    p.generator === g ||
+        throw(ArgumentError(
+            "parameters were prepared for another generator; prepare them again from the source",
+        ))
+    return p
+end
 
 """
     approximant(generator) -> String

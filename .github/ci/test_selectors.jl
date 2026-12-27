@@ -4,6 +4,7 @@ const ROOT = normpath(joinpath((@__DIR__), "..", ".."))
 const PACKAGES = (
     "AbstractWaveforms",
     "AbstractWaveformsTests",
+    "EOBWaveforms",
     "FrequencyDomainWaveforms",
     "GWDetectors",
     "GWDistributions",
@@ -11,6 +12,7 @@ const PACKAGES = (
     "GWNoise",
     "GWSourceParameters",
     "LALWaveforms",
+    "PythonWaveforms",
     "SurrogatePyCallWaveforms",
     "SurrogateWaveforms",
     "TimeDomainWaveforms",

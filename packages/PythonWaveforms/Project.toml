@@ -1,0 +1,46 @@
+name = "PythonWaveforms"
+uuid = "84cfed10-c0a4-4188-9054-7eb95ee69a70"
+version = "0.1.0"
+authors = ["binado <bernardopveronese@gmail.com>"]
+
+[deps]
+AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
+PythonCall = "6099a3de-0909-46bc-b1f4-468b9a2dfc0d"
+
+[sources]
+AbstractWaveforms = {path = "../AbstractWaveforms"}
+AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
+EOBWaveforms = {path = "../EOBWaveforms"}
+GWMatchedFiltering = {path = "../GWMatchedFiltering"}
+GWNoise = {path = "../GWNoise"}
+GWSourceParameters = {path = "../GWSourceParameters"}
+
+[compat]
+AbstractWaveforms = "0.7"
+AbstractWaveformsTests = "0.5"
+Aqua = "0.8"
+EOBWaveforms = "0.1"
+FFTW = "1"
+GWMatchedFiltering = "0.4"
+GWNoise = "0.3"
+GWSourceParameters = "0.3"
+PythonCall = "0.9"
+Test = "1"
+TestItemRunner = "1"
+TestItems = "1"
+julia = "1.12"
+
+[extras]
+AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+EOBWaveforms = "76d46f2e-dde5-4dff-b081-9fbed7a723c4"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
+GWNoise = "364a1f13-170e-48c9-a1df-e80dad50e028"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
+TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
+
+[targets]
+test = ["AbstractWaveformsTests", "Aqua", "EOBWaveforms", "FFTW", "GWMatchedFiltering", "GWNoise", "Test", "TestItemRunner", "TestItems"]

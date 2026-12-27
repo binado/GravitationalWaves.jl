@@ -1,7 +1,7 @@
 # Everything a LAL call takes from the source, in the order and units of the `ccall` signatures:
 # masses in kilograms, distance in metres, spins as Cartesian components in the LAL frame at the
 # generator's reference frequency.
-struct PreparedParameters{G <: LALWaveformGenerator}
+struct PreparedParameters{G <: LALWaveformGenerator} <: AbstractPreparedParameters
     generator::G
     mass_1::Float64
     mass_2::Float64
@@ -68,14 +68,6 @@ function waveform_parameters(g::LALWaveformGenerator, source::CBCParameters)
         get(p, :lambda_1, 0.0),
         get(p, :lambda_2, 0.0),
     )
-end
-
-function waveform_parameters(g::LALWaveformGenerator, p::PreparedParameters)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 
 # A checked source can still overflow in `Float64` SI units. LAL can crash on invalid masses.

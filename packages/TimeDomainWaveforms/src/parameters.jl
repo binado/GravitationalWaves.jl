@@ -1,6 +1,12 @@
 # Everything an evaluation takes from the source: the viewing angles, and the calibrated model with
 # its start time and reference phase. `harmonics` holds the coefficients of the subdominant modes.
-struct PreparedParameters{G <: PhenomTGenerator, T <: Number, M <: NamedTuple, H <: Tuple}
+struct PreparedParameters{
+    G <: PhenomTGenerator,
+    T <: Number,
+    M <: NamedTuple,
+    H <: Tuple,
+} <:
+    AbstractPreparedParameters
     generator::G
     theta_jn::T
     phase::T
@@ -32,14 +38,6 @@ function waveform_parameters(g::PhenomTGenerator, source::CBCParameters)
     QuasiCircular(source.orbit)
     m = model(source, AlignedSpins(source.spins), g)
     return PreparedParameters(g, source.theta_jn, source.phase, m, harmonic_models(m, g))
-end
-
-function waveform_parameters(g::PhenomTGenerator, p::PreparedParameters)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 
 function model(source, spins, g)

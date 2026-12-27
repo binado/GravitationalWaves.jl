@@ -4,7 +4,7 @@ import unittest
 from ci import PACKAGES, check_status, select_matrix, select_packages
 
 
-CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"]
+CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"]
 
 
 class SelectionTests(unittest.TestCase):
@@ -12,16 +12,17 @@ class SelectionTests(unittest.TestCase):
         cases = {
             "GWDistributions": ["GWDistributions"],
             "TimeDomainWaveforms": ["TimeDomainWaveforms"],
+            "EOBWaveforms": ["EOBWaveforms"],
             "GWDetectors": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWNoise": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWMatchedFiltering": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWNoise": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWMatchedFiltering": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "GWInference": ["GWInference"],
-            "AbstractWaveformsTests": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "AbstractWaveformsTests": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "SurrogateWaveforms": ["TimeDomainWaveforms", "SurrogateWaveforms"],
             "FrequencyDomainWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "LALWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "AbstractWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWSourceParameters": ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "AbstractWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWSourceParameters": ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
         }
         for package, expected in cases.items():
             for suffix in (
@@ -105,7 +106,9 @@ class SelectionTests(unittest.TestCase):
     def test_local_only_paths_select_nothing(self):
         for path in ("packages/SurrogatePyCallWaveforms/src/SurrogatePyCallWaveforms.jl",
                      "packages/SurrogatePyCallWaveforms/Project.toml",
-                     "packages/SurrogatePyCallWaveforms/test/test_acceptance_reference.jl"):
+                     "packages/SurrogatePyCallWaveforms/test/test_acceptance_reference.jl",
+                     "packages/PythonWaveforms/src/seobnr.jl",
+                     "python/seobnr/uv.lock"):
             self.assertEqual(select_packages([path]), [])
 
     def test_cross_package_rename(self):

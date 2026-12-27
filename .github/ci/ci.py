@@ -10,6 +10,7 @@ PACKAGES = (
     "GWSourceParameters",
     "FrequencyDomainWaveforms",
     "TimeDomainWaveforms",
+    "EOBWaveforms",
     "GWDistributions",
     "GWDetectors",
     "GWNoise",
@@ -19,20 +20,25 @@ PACKAGES = (
     "AbstractWaveformsTests",
 )
 AFFECTED = {
-    "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "LALWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
-    "GWSourceParameters": {"AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "GWSourceParameters": {"AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "FrequencyDomainWaveforms": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWDistributions": {"GWDistributions"},
     "TimeDomainWaveforms": {"TimeDomainWaveforms"},
+    "EOBWaveforms": {"EOBWaveforms"},
     "GWDetectors": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
-    "GWNoise": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
-    "GWMatchedFiltering": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "GWNoise": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "GWMatchedFiltering": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "GWInference": {"GWInference"},
     "SurrogateWaveforms": {"TimeDomainWaveforms", "SurrogateWaveforms"},
-    "AbstractWaveformsTests": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
+    "AbstractWaveformsTests": {"AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
 }
-LOCAL_ONLY_PREFIXES = ("packages/SurrogatePyCallWaveforms/",)
+LOCAL_ONLY_PREFIXES = (
+    "packages/PythonWaveforms/",
+    "packages/SurrogatePyCallWaveforms/",
+    "python/seobnr/",
+)
 DOCS_PREFIXES = ("docs/",)
 ROOT_DOCUMENTATION = {
     "README.md",
@@ -56,7 +62,8 @@ def select_packages(paths):
         if len(parts) >= 3 and parts[0] == "packages" and parts[1] in AFFECTED:
             selected.update(AFFECTED[parts[1]])
         elif path.startswith(LOCAL_ONLY_PREFIXES):
-            # PyCall needs a configured Python; these run locally (`just test-reference-surrogates`).
+            # These need a configured Python and run locally (`just test-reference-surrogates` and
+            # `just test-reference-seobnr`).
             continue
         elif path.startswith("python/surrogates/") or path == "python/generate_surrogates.py":
             selected.add("SurrogateWaveforms")

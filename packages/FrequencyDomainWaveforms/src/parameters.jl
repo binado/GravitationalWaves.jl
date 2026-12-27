@@ -9,7 +9,8 @@ struct PreparedParameters{
     G <: AbstractWaveformGenerator{FrequencyDomain},
     P <: NamedTuple,
     M <: NamedTuple,
-}
+} <:
+    AbstractPreparedParameters
     generator::G
     values::P
     model::M
@@ -52,14 +53,6 @@ function waveform_parameters(g::AlignedGenerator, source::CBCParameters)
     T, p = promote_parameters(aligned_values(g, source))
     values = promote_kernel_parameters(p)
     return PreparedParameters{T}(g, values, prepare_model(values, g))
-end
-
-function waveform_parameters(g::NativeGenerator, p::PreparedParameters)
-    require(
-        p.generator === g,
-        "parameters were prepared for another generator; prepare them again from the source",
-    )
-    return p
 end
 
 function mode_angles(p::PreparedParameters, ::AlignedGenerator)

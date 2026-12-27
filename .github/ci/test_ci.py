@@ -4,25 +4,24 @@ import unittest
 from ci import PACKAGES, check_status, select_matrix, select_packages
 
 
-CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"]
+CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"]
 
 
 class SelectionTests(unittest.TestCase):
     def test_package_dependencies(self):
         cases = {
             "GWDistributions": ["GWDistributions"],
-            "TimeDomainWaveforms": ["TimeDomainWaveforms"],
             "EOBWaveforms": ["EOBWaveforms"],
-            "GWDetectors": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWNoise": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWMatchedFiltering": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWDetectors": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWDetectors", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWNoise": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWMatchedFiltering": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
             "GWInference": ["GWInference"],
-            "AbstractWaveformsTests": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "SurrogateWaveforms": ["TimeDomainWaveforms", "SurrogateWaveforms"],
-            "FrequencyDomainWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "LALWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "AbstractWaveforms": ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
-            "GWSourceParameters": ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "AbstractWaveformsTests": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "SurrogateWaveforms": ["PhenomWaveforms", "SurrogateWaveforms"],
+            "PhenomWaveforms": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "LALWaveforms": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "AbstractWaveforms": ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            "GWSourceParameters": ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
         }
         for package, expected in cases.items():
             for suffix in (
@@ -100,7 +99,7 @@ class SelectionTests(unittest.TestCase):
                     "README.md",
                 ]
             ),
-            ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWDistributions", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWDistributions", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"],
         )
 
     def test_local_only_paths_select_nothing(self):
@@ -125,8 +124,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_unusual_filenames_are_data(self):
         self.assertEqual(
-            select_packages(["packages/FrequencyDomainWaveforms/test/space ' quote $(cmd)\n.jl"]),
-            ["AbstractWaveforms", "LALWaveforms", "FrequencyDomainWaveforms", "TimeDomainWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
+            select_packages(["packages/PhenomWaveforms/test/space ' quote $(cmd)\n.jl"]),
+            ["AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"],
         )
 
     def test_event_matrices(self):
@@ -168,7 +167,7 @@ class StatusTests(unittest.TestCase):
 
     def test_success(self):
         check_status(self.needs(list(PACKAGES)))
-        check_status(self.needs(["FrequencyDomainWaveforms"]))
+        check_status(self.needs(["PhenomWaveforms"]))
         check_status(self.needs([], test="skipped"))
 
     def test_unsuccessful_dependencies(self):
@@ -192,8 +191,8 @@ class StatusTests(unittest.TestCase):
             "",
             ["unknown"],
             [1],
-            [["FrequencyDomainWaveforms"]],
-            ["FrequencyDomainWaveforms", "FrequencyDomainWaveforms"],
+            [["PhenomWaveforms"]],
+            ["PhenomWaveforms", "PhenomWaveforms"],
         ):
             with self.subTest(packages=packages), self.assertRaises(ValueError):
                 check_status(self.needs(packages))

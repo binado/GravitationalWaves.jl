@@ -11,7 +11,7 @@ matrix with the plus and cross polarizations as columns, complex for a frequency
 and real for a time-domain one. Arrays carry no coordinates, so keep `f` or `t` next to them.
 
 ```@example waveforms
-using AbstractWaveforms, FrequencyDomainWaveforms, TimeDomainWaveforms, FFTW
+using AbstractWaveforms, PhenomWaveforms, FFTW
 
 params = (
     mass_1 = 36.0, mass_2 = 29.0,
@@ -87,10 +87,12 @@ Every generator provides `approximant`, `fref`, `fmin`, and
 `fmax`, plus capability queries `domain`, `supports_tides`, `spin_support`,
 and `isdifferentiable`.
 
-## FrequencyDomainWaveforms
+## PhenomWaveforms
 
-Pure-Julia, differentiable frequency-domain compact-binary waveforms with bilby parameter
-names, units, and conventions.
+Pure-Julia, differentiable phenomenological waveforms and `TaylorF2`, with bilby parameter names,
+units, and conventions.
+
+### Frequency-domain models
 
 | Generator | Model |
 |---|---|
@@ -106,7 +108,7 @@ configured `fmax` or the model cutoff does not exceed the starting frequency. Th
 cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff
 or `fmax` gives zeros.
 
-All six models support ForwardDiff. Call `waveform_parameters` inside the differentiated function
+All six support ForwardDiff. Call `waveform_parameters` inside the differentiated function
 if you use it, because a value prepared outside is a constant:
 
 ```@example waveforms
@@ -116,7 +118,7 @@ loss(x) = sum(abs2, hphc(f, merge(params, (; mass_1 = x[1], mass_2 = x[2])), g)[
 ForwardDiff.gradient(loss, [36.0, 29.0])
 ```
 
-The four aligned models also support Mooncake, Enzyme (forward and reverse mode, allocating
+The four aligned ones also support Mooncake, Enzyme (forward and reverse mode, allocating
 and in-place), and an optional Reactant CPU extension:
 
 | Backend | Allocating (`hphc`, `amplitude_phase`) | In-place (`hphc!`, `amplitude_phase!`) |
@@ -143,7 +145,7 @@ skip the physical checks, because traced values are unknown while compiling: out
 can return `NaN`/`Inf` instead of throwing. Check concrete values with
 `waveform_parameters(g, params)` on the host before compiling and calling.
 
-## TimeDomainWaveforms
+### Time-domain models
 
 Native Julia implementations of `IMRPhenomT` and `IMRPhenomTHM` for aligned-spin binary
 black holes. `IMRPhenomTHM` adds `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics;

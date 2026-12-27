@@ -5,7 +5,7 @@ Fixed-noise Gaussian likelihoods (including Turing.jl integration) and expected 
 ## Forecast and inject a signal
 
 ```julia
-using GWInference, GWMatchedFiltering, GWDetectors, FrequencyDomainWaveforms
+using GWInference, GWMatchedFiltering, GWDetectors, PhenomWaveforms
 
 struct SignalModel{G, N, F, T}
     generator::G

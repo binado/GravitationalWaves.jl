@@ -1,0 +1,74 @@
+name = "PhenomWaveforms"
+uuid = "dca74f48-be6a-46ba-bce8-f9ed6dcacc55"
+version = "0.1.0"
+authors = ["binado <bernardopveronese@gmail.com>"]
+
+[deps]
+AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
+GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[weakdeps]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
+
+[extensions]
+PhenomEnzymeExt = "Enzyme"
+PhenomReactantExt = "Reactant"
+
+[sources]
+AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
+SurrogateWaveforms = {path = "../SurrogateWaveforms"}
+LALWaveforms = {path = "../LALWaveforms"}
+GWMatchedFiltering = {path = "../GWMatchedFiltering"}
+GWNoise = {path = "../GWNoise"}
+AbstractWaveforms = {path = "../AbstractWaveforms"}
+GWSourceParameters = {path = "../GWSourceParameters"}
+
+[compat]
+Enzyme = "0.13"
+FFTW = "1"
+Reactant = "0.2.313"
+SurrogateWaveforms = "0.6"
+TestItems = "1"
+TestItemRunner = "1"
+ADTypes = "1"
+GWNoise = "0.3"
+Mooncake = "0.5"
+AbstractWaveforms = "0.7"
+AbstractWaveformsTests = "0.5"
+Aqua = "0.8"
+DifferentiationInterface = "0.7"
+FiniteDifferences = "0.12"
+ForwardDiff = "1"
+GWMatchedFiltering = "0.4"
+GWSourceParameters = "0.3"
+JET = "0.12, 0.13"
+LALWaveforms = "0.7"
+LinearAlgebra = "1"
+StaticArrays = "1"
+Test = "1"
+julia = "1.12"
+
+[extras]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
+TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
+GWNoise = "364a1f13-170e-48c9-a1df-e80dad50e028"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
+FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
+LALWaveforms = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
+SurrogateWaveforms = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["AbstractWaveformsTests", "Aqua", "DifferentiationInterface", "Enzyme", "FFTW", "FiniteDifferences", "ForwardDiff", "GWMatchedFiltering", "JET", "LALWaveforms", "Test", "TestItems", "TestItemRunner", "ADTypes", "GWNoise", "Mooncake", "SurrogateWaveforms"]

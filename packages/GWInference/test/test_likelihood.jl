@@ -50,7 +50,7 @@ using TestItems
 end
 
 @testitem "Joint sample drives waveform, network projection and Fisher derivatives" begin
-    using FrequencyDomainWaveforms, GWDetectors, GWMatchedFiltering
+    using PhenomWaveforms, GWDetectors, GWMatchedFiltering
     using LinearAlgebra
 
     struct NetworkModel{G, N, F, S, R}

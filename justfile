@@ -10,7 +10,7 @@ resolve:
 
 # Run Pkg.test() for every workspace member.
 test:
-    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/FrequencyDomainWaveforms packages/TimeDomainWaveforms packages/EOBWaveforms packages/GWDistributions packages/GWDetectors packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
+    for pkg in packages/AbstractWaveforms packages/LALWaveforms packages/GWSourceParameters packages/PhenomWaveforms packages/EOBWaveforms packages/GWDistributions packages/GWDetectors packages/GWNoise packages/GWMatchedFiltering packages/GWInference packages/SurrogateWaveforms packages/AbstractWaveformsTests; do {{ julia }} --startup-file=no --project=$pkg -e 'using Pkg; Pkg.test()' || exit; done
 
 # Run Pkg.test() for a single workspace member, e.g. `just test-pkg LALWaveforms`.
 test-pkg pkg:
@@ -57,32 +57,25 @@ fixtures:
     @echo 'export GWSURROGATES_DATA_DIR='$(pwd)/reference/surrogates-data
 
 # Run all heavy acceptance suites locally, including configured live references.
-test-integration: test-integration-assembly test-integration-td-waveforms test-integration-eob-waveforms test-integration-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-waveforms test-reference-td-waveforms test-reference-surrogates test-reference-seobnr
+test-integration: test-integration-assembly test-integration-phenom-waveforms test-integration-eob-waveforms test-integration-detectors test-integration-inference test-integration-surrogates test-reference-phenom-waveforms test-reference-surrogates test-reference-seobnr
 
-# FrequencyDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
-test-reference-waveforms:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
-
-# TimeDomainWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR.
-test-reference-td-waveforms:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
-
-# Native TD waveform derivatives.
-test-integration-td-waveforms:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/TimeDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
+# PhenomWaveforms against LALWaveforms; needs LALWAVEFORMS_LIBDIR. On Linux, set
+# LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6 for the IMRPhenomT comparison.
+test-reference-phenom-waveforms:
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/PhenomWaveforms -e 'using Pkg; Pkg.test(; test_args = ["reference"])'
 
 # SEOBNRv5HM derivatives with ForwardDiff and Mooncake.
 test-integration-eob-waveforms:
     {{ julia }} --startup-file=no --check-bounds=yes --project=packages/EOBWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # ForwardDiff, Mooncake and native Enzyme waveform gradients against finite differences.
-test-integration-waveforms:
-    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/FrequencyDomainWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
+test-integration-phenom-waveforms:
+    {{ julia }} --startup-file=no --check-bounds=yes --project=packages/PhenomWaveforms -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
 # Optional Reactant CPU execution and compiled Enzyme gradients in an isolated environment.
 # Not part of test-integration; runs with default bounds checking and compiler optimizations.
-test-reactant-waveforms:
-    {{ julia }} --startup-file=no --project=packages/FrequencyDomainWaveforms/test/reactant -e 'using Pkg; Pkg.instantiate(); include("packages/FrequencyDomainWaveforms/test/reactant/runtests.jl")'
+test-reactant-phenom-waveforms:
+    {{ julia }} --startup-file=no --project=packages/PhenomWaveforms/test/reactant -e 'using Pkg; Pkg.instantiate(); include("packages/PhenomWaveforms/test/reactant/runtests.jl")'
 
 # Geometry, timing, and phase-sensitive projection gradients (ForwardDiff and Mooncake).
 test-integration-detectors:

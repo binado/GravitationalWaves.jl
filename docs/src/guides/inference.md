@@ -27,7 +27,7 @@ network, and grid in a small callable struct keeps top-level scripts free of non
 global captures and lets you customize the forward model directly:
 
 ```@example inference
-using GWInference, GWMatchedFiltering, GWDetectors, FrequencyDomainWaveforms
+using GWInference, GWMatchedFiltering, GWDetectors, PhenomWaveforms
 
 struct SignalModel{G, N, F, T}
     generator::G

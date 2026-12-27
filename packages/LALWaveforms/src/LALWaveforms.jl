@@ -4,7 +4,7 @@
 Frequency- and time-domain compact-binary waveforms from LALSimulation, called directly
 through `ccall` with bilby's parameter names, units and parameter conversions. A
 [`LALWaveformGenerator`](@ref) implements the `AbstractWaveforms` interface shared with
-`FrequencyDomainWaveforms`.
+`PhenomWaveforms`.
 
 The LAL shared libraries are not bundled: point the package at them with the
 `LALWAVEFORMS_LIBDIR` environment variable, [`set_libdir!`](@ref) or

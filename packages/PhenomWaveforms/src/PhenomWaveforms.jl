@@ -1,0 +1,132 @@
+"""
+    PhenomWaveforms
+
+Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` that some of
+them build on, with the AbstractWaveforms interface. All models provide plus and cross
+polarizations through `hphc` and `hphc!`, for bilby-style named tuples and typed `CBCParameters`.
+They are ports of LALSimulation. `domain` tells the domain of a generator, and `FourierTransformed`
+evaluates it in the other one.
+
+Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`,
+`IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic amplitude and phase), and `IMRPhenomXP` and
+`IMRPhenomXPHM` (precessing spins). They implement `AbstractWaveforms.polarizations` and
+`AbstractWaveforms.polarizations!` natively. All support ForwardDiff. The four aligned generators
+also support Mooncake and Enzyme, and compile on CPU through the optional Reactant extension.
+
+Time domain, at times relative to the amplitude peak: `IMRPhenomT` and `IMRPhenomTHM` (aligned
+spins), which also provide `spherical_modes`. They support ForwardDiff and Mooncake.
+"""
+module PhenomWaveforms
+
+using StaticArrays: @SMatrix, SMatrix, SVector
+using LinearAlgebra: dot, lu
+
+using GWSourceParameters:
+    MRSUN_SI,
+    MSUN_SI,
+    MTSUN_SI,
+    PC_SI,
+    require,
+    source_parameters,
+    spins_to_lal_frame
+using GWSourceParameters:
+    AbstractOrbit,
+    AbstractSpins,
+    AbstractTides,
+    AlignedSpins,
+    CBCParameters,
+    Eccentric,
+    NoTides,
+    PrecessingSpins,
+    QuasiCircular,
+    Tides
+
+using AbstractWaveforms:
+    AbstractPreparedParameters,
+    AbstractWaveformGenerator,
+    AlignedSpinQuadrupolarWaveformGenerator,
+    FourierTransformed,
+    HigherModesWaveformGenerator,
+    check_frequency_grid,
+    frequency_bounds,
+    sylm_m2
+import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
+import AbstractWaveforms:
+    amplitude_phase,
+    amplitude_phase!,
+    approximant,
+    fmax,
+    fmin,
+    fref,
+    hphc,
+    hphc!,
+    isdifferentiable,
+    mode_angles,
+    polarizations,
+    polarizations!,
+    spherical_modes,
+    spin_support,
+    supports_tides,
+    waveform_parameters
+
+export domain, TimeDomain, FrequencyDomain
+export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
+export hphc,
+    hphc!,
+    FourierTransformed,
+    amplitude_phase,
+    amplitude_phase!,
+    waveform_parameters
+export approximant, fref, fmin, fmax
+export spin_support, supports_tides, isdifferentiable
+export IMRPhenomXP, IMRPhenomXPHM
+export IMRPhenomT, IMRPhenomTHM, spherical_modes
+export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
+export CBCParameters,
+    AbstractSpins,
+    AlignedSpins,
+    PrecessingSpins,
+    AbstractTides,
+    NoTides,
+    Tides,
+    AbstractOrbit,
+    QuasiCircular,
+    Eccentric
+
+# Building blocks for later interfaces: one-frequency evaluation of the models.
+public taylorf2_pn_phasing,
+    taylorf2_phasing,
+    phenomd_model,
+    phenomd_amplitude,
+    phenomd_phase
+
+include("constants.jl")
+include("utils.jl")
+include("taylorf2/generator.jl")
+include("phenomd/generator.jl")
+include("phenomxas/generator.jl")
+include("phenomxp/generator.jl")
+include("parameters.jl")
+include("taylorf2/model.jl")
+include("phenomd/model.jl")
+include("phenomxas/fits.jl")
+include("phenomxas/utils.jl")
+include("phenomxas/model.jl")
+include("nrtidalv3.jl")
+include("phenomxas/nrtidalv3.jl")
+include("execution.jl")
+include("phenomxp/msa.jl")
+include("phenomxp/fits.jl")
+include("phenomxp/higher_modes.jl")
+include("phenomxp/model.jl")
+include("phenomt/generator.jl")
+include("phenomt/fits.jl")
+include("phenomt/remnant.jl")
+include("phenomt/phase.jl")
+include("phenomt/amplitude.jl")
+include("phenomt/higher_fits.jl")
+include("phenomt/higher_modes.jl")
+include("phenomt/parameters.jl")
+include("phenomt/execution.jl")
+
+end

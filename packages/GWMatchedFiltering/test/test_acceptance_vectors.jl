@@ -4,7 +4,7 @@ using TestItems
     using Test
     using GWMatchedFiltering
     using GWDetectors
-    using FrequencyDomainWaveforms
+    using PhenomWaveforms
     using GWNoise
     using LinearAlgebra
     using Random

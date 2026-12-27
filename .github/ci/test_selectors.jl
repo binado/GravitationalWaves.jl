@@ -5,17 +5,16 @@ const PACKAGES = (
     "AbstractWaveforms",
     "AbstractWaveformsTests",
     "EOBWaveforms",
-    "FrequencyDomainWaveforms",
     "GWDetectors",
     "GWDistributions",
     "GWMatchedFiltering",
     "GWNoise",
     "GWSourceParameters",
     "LALWaveforms",
+    "PhenomWaveforms",
     "PythonWaveforms",
     "SurrogatePyCallWaveforms",
     "SurrogateWaveforms",
-    "TimeDomainWaveforms",
 )
 
 @testset "reference-aware selectors" begin

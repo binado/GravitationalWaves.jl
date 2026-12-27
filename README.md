@@ -11,8 +11,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | Package | Purpose | License |
 |---------|---------|---------|
 | [AbstractWaveforms](packages/AbstractWaveforms) | Shared waveform-generator interface and harmonic assembly | MIT |
-| [FrequencyDomainWaveforms](packages/FrequencyDomainWaveforms) | Native differentiable TaylorF2, IMRPhenomD, IMRPhenomX, and NRTidalv3 waveforms | GPL-2.0-or-later |
-| [TimeDomainWaveforms](packages/TimeDomainWaveforms) | Native differentiable IMRPhenomT and IMRPhenomTHM waveforms | GPL-2.0-or-later |
+| [PhenomWaveforms](packages/PhenomWaveforms) | Native differentiable IMRPhenomD, IMRPhenomX, NRTidalv3, IMRPhenomT, and TaylorF2 waveforms | GPL-2.0-or-later |
 | [EOBWaveforms](packages/EOBWaveforms) | Native differentiable SEOBNRv5HM (2, ±2) waveforms | GPL-3.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](packages/SurrogateWaveforms) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |
@@ -31,7 +30,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 Generate a native frequency-domain waveform, project it onto Hanford, build a noise metric, and evaluate a Gaussian log-likelihood ratio:
 
 ```julia
-using FrequencyDomainWaveforms, GWDetectors, GWNoise, GWMatchedFiltering
+using PhenomWaveforms, GWDetectors, GWNoise, GWMatchedFiltering
 using Random, LinearAlgebra
 
 f = 20.0:0.25:512.0
@@ -63,12 +62,12 @@ repo = "https://github.com/binado/GravitationalWaves.jl"
 Pkg.add([
     PackageSpec(url = repo, subdir = "packages/GWSourceParameters"),
     PackageSpec(url = repo, subdir = "packages/AbstractWaveforms"),
-    PackageSpec(url = repo, subdir = "packages/FrequencyDomainWaveforms"),
+    PackageSpec(url = repo, subdir = "packages/PhenomWaveforms"),
     PackageSpec(url = repo, subdir = "packages/GWDetectors"),
 ])
 ```
 
-For `LALWaveforms`, substitute `packages/LALWaveforms` for `packages/FrequencyDomainWaveforms`. For population distributions:
+For `LALWaveforms`, substitute `packages/LALWaveforms` for `packages/PhenomWaveforms`. For population distributions:
 
 ```julia
 Pkg.add([

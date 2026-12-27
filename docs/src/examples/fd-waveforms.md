@@ -11,7 +11,7 @@ frequency in `f`. Select the active band with a mask on `f`.
 
 ```@example fd_waveforms
 using CairoMakie
-using FrequencyDomainWaveforms
+using PhenomWaveforms
 using LaTeXStrings
 
 CairoMakie.activate!(type = "png") # hide

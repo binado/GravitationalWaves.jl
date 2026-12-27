@@ -19,7 +19,7 @@ using TestItems
 end
 
 @testitem "TaylorF2 network with correlated noise" tags = [:integration] begin
-    using AbstractWaveforms, GWDetectors, FrequencyDomainWaveforms, GWMatchedFiltering
+    using AbstractWaveforms, GWDetectors, PhenomWaveforms, GWMatchedFiltering
     using DifferentiationInterface, ForwardDiff, LinearAlgebra
     import FiniteDiff
     import Mooncake
@@ -85,7 +85,7 @@ end
 end
 
 @testitem "Wrapped PhenomT network" tags = [:integration] begin
-    using AbstractWaveforms, GWDetectors, TimeDomainWaveforms, GWMatchedFiltering
+    using AbstractWaveforms, GWDetectors, PhenomWaveforms, GWMatchedFiltering
     using ForwardDiff, LinearAlgebra
     import FiniteDiff
     using FFTW: FFTW

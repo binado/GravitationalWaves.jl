@@ -9,7 +9,6 @@ DynamicQuantities = "06fc5a27-2a28-4c7c-a15d-362465fb6821"
 EOBWaveforms = "76d46f2e-dde5-4dff-b081-9fbed7a723c4"
 FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
-FrequencyDomainWaveforms = "ebce0e49-e927-4bc6-bbb0-6e114e9e4884"
 GWDetectors = "925a6270-1375-4f25-9f91-47b2a6fb8ffd"
 GWDistributions = "04d2795f-0c6c-4919-9dae-19f280fe5e84"
 GWInference = "80edd02a-52a5-43ea-8ba0-7d6a25a4906e"
@@ -21,17 +20,16 @@ InverseFunctions = "3587e190-3f89-42d0-90ee-14403ec27112"
 LALWaveforms = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
 LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+PhenomWaveforms = "dca74f48-be6a-46ba-bce8-f9ed6dcacc55"
 QuasiMonteCarlo = "8a4e6c94-4038-4cdc-81c3-7e6ffdb2a71b"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 StructArrays = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
 SurrogateWaveforms = "1e29a2e4-8621-4e56-af62-04cc6fe99f1b"
-TimeDomainWaveforms = "ae7d3aae-61cb-40f2-885e-45e14a2d8167"
 
 [sources]
 AbstractWaveforms = {path = "../packages/AbstractWaveforms"}
 EOBWaveforms = {path = "../packages/EOBWaveforms"}
-FrequencyDomainWaveforms = {path = "../packages/FrequencyDomainWaveforms"}
 GWDetectors = {path = "../packages/GWDetectors"}
 GWDistributions = {path = "../packages/GWDistributions"}
 GWInference = {path = "../packages/GWInference"}
@@ -40,8 +38,8 @@ GWNoise = {path = "../packages/GWNoise"}
 GWSourceParameters = {path = "../packages/GWSourceParameters"}
 Hubble = {url = "https://github.com/binado/Hubble.jl", rev = "f6d87b9286bb71d76f8fdc8fc6283a8e227ecacf"}
 LALWaveforms = {path = "../packages/LALWaveforms"}
+PhenomWaveforms = {path = "../packages/PhenomWaveforms"}
 SurrogateWaveforms = {path = "../packages/SurrogateWaveforms"}
-TimeDomainWaveforms = {path = "../packages/TimeDomainWaveforms"}
 
 [compat]
 CairoMakie = "0.15"

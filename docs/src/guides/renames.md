@@ -4,6 +4,15 @@ These names changed in one breaking release of every package. The old names were
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
 Results are unchanged, except for the array types, the `NoiseMetric` constructor and `DetectorSignal` below.
 
+## Waveform packages by model family
+
+`FrequencyDomainWaveforms` and `TimeDomainWaveforms` were merged into `PhenomWaveforms`, which has
+a new UUID. Generators keep their names and results; `domain(generator)` tells the domain.
+
+| Before | After |
+|---|---|
+| `using FrequencyDomainWaveforms`, `using TimeDomainWaveforms` | `using PhenomWaveforms` |
+
 ## Plain arrays instead of series
 
 `GWSeries` was removed. Every function takes and returns plain arrays; see

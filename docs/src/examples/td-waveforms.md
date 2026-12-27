@@ -14,7 +14,7 @@ matrix with the plus and cross polarizations as columns, at times relative to th
 using AbstractWaveforms: approximant
 using CairoMakie
 using LaTeXStrings
-using TimeDomainWaveforms
+using PhenomWaveforms
 
 CairoMakie.activate!(type = "png") # hide
 

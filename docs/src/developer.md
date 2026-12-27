@@ -44,7 +44,7 @@ prerequisite stages are available in General:
 | Stage | Packages | Runtime prerequisites from this repository |
 |---|---|---|
 | 1 | `AbstractWaveforms`, `GWDetectors`, `GWSourceParameters`, `GWNoise`, `GWMatchedFiltering` | None |
-| 2 | `TimeDomainWaveforms`, `EOBWaveforms`, `FrequencyDomainWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
+| 2 | `EOBWaveforms`, `PhenomWaveforms`, `LALWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |
 | 2 | `AbstractWaveformsTests` | `AbstractWaveforms`, `GWMatchedFiltering`, `GWNoise` |
 | 2 | `GWInference` | `GWMatchedFiltering` |
 | 2 (when ready) | `SurrogateWaveforms` | `AbstractWaveforms`, `GWSourceParameters` |

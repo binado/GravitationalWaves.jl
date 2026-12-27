@@ -15,10 +15,10 @@ end
 struct Multipole{T <: Real}
     l::Int
     m::Int
-    newtonian::Complex{
-        T,
-    }         # Newtonian prefactor and harmonic, without the mass difference for odd m
-    weight::T # that mass difference for odd m, one for even m
+    # Newtonian prefactor and harmonic, without the mass difference for odd m.
+    newtonian::Complex{T}
+    # That mass difference for odd m, one for even m.
+    weight::T
     rho::NTuple{11, T}
     rho_log::NTuple{11, T}
     f::NTuple{11, T}

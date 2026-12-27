@@ -204,9 +204,9 @@ sur = NRSur7dq4(; fref = 25.0)
   and spin magnitudes up to 1, where the models are less accurate. Check that a prior stays inside
   the range you choose. The dimensionless kernels do not check it.
 
-`gwsurrogate`'s C++ spline selects the wrong interval for an isolated point in the final
-interval of a short knot window; `SurrogateWaveforms` intentionally uses the corrected
-natural spline there. Model data come from Zenodo record
+`SurrogateWaveforms` aims at a small mismatch with `gwsurrogate` in the noise of third-generation
+detectors, not at equality sample by sample: it evolves the orbit with a more accurate integrator. The
+package README lists the differences and the mismatches. Model data come from Zenodo record
 [10.5281/zenodo.22257361](https://doi.org/10.5281/zenodo.22257361) (CC-BY-4.0); cite the
 record and Field et al., [JOSS 10(107), 7073](https://joss.theoj.org/papers/10.21105/joss.07073).
 

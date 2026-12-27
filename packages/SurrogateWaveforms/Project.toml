@@ -6,11 +6,21 @@ authors = ["binado <bernardopveronese@gmail.com>"]
 [deps]
 AbstractWaveforms = "3fb2fa8e-f79f-4f1b-b19c-601ed048030f"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+FastInterpolations = "9ea80cae-fc13-4c00-8066-6eaedb12f34b"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GWSourceParameters = "8025f710-d0ad-4738-9700-57195c00f751"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
+OrdinaryDiffEqAdamsBashforthMoulton = "89bda076-bce5-4f1c-845f-551c83cdda9a"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Scratch = "6c6a2e73-6563-6170-7368-637461726353"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[weakdeps]
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+
+[extensions]
+SurrogateWaveformsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 
 [sources]
 AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
@@ -32,6 +42,7 @@ AbstractWaveforms = "0.7"
 AbstractWaveformsTests = "0.5"
 Aqua = "0.8"
 Downloads = "1"
+FastInterpolations = "0.4"
 FiniteDifferences = "0.12"
 ForwardDiff = "1"
 GWMatchedFiltering = "0.4"
@@ -40,6 +51,7 @@ HDF5 = "0.17"
 JET = "0.12, 0.13"
 LinearAlgebra = "1"
 NPZ = "0.4"
+OrdinaryDiffEqAdamsBashforthMoulton = "2"
 Random = "1"
 SHA = "0.7, 1"
 Scratch = "1"
@@ -59,7 +71,6 @@ Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 AbstractWaveformsTests = "7a0139d6-47ed-4875-916e-ca5fc9bad9e0"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
-ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GWMatchedFiltering = "1ee9af30-ae38-4c17-b65f-ceb3f3ad9ad4"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -68,4 +79,4 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["AbstractWaveformsTests", "Aqua", "FiniteDifferences", "ForwardDiff", "GWMatchedFiltering", "JET", "LinearAlgebra", "NPZ", "Random", "Test", "TestItems", "TestItemRunner", "ADTypes", "ChainRulesCore", "FFTW", "GWNoise", "DifferentiationInterface", "Mooncake"]
+test = ["AbstractWaveformsTests", "Aqua", "FiniteDifferences", "GWMatchedFiltering", "JET", "LinearAlgebra", "NPZ", "Random", "Test", "TestItems", "TestItemRunner", "ADTypes", "ChainRulesCore", "FFTW", "GWNoise", "DifferentiationInterface", "Mooncake"]

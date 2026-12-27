@@ -186,7 +186,7 @@ function inertial_modes(
     # Interpolate to the coorbital time grid, where the coorbital spins oscillate faster than the
     # coprecessing ones, and rebuild the frame quantities. All columns share the knots, so they go
     # through one call: spins A and B, orbital phase, quaternion.
-    resampled = spline_columns(t_coorb, dyn.tds, hcat(d.chiA, d.chiB, d.orbphase, d.quat))
+    resampled = spline_columns(t_coorb, d.t, hcat(d.chiA, d.chiB, d.orbphase, d.quat))
     chiA_copr = view(resampled, :, 1:3)
     chiB_copr = view(resampled, :, 4:6)
     orbphase = view(resampled, :, 7)
@@ -247,7 +247,7 @@ function inertial_modes(
     t_low === nothing ||
         t_out[1] >= t_low ||
         throw(ArgumentError("times start before the f_low start time"))
-    return (t = t_out, modes = spline_columns(t_out, t_coorb, h))
+    return (t = t_out, modes = spline_columns(collect(t_out), t_coorb, h))
 end
 
 # ₋₂Y_ℓm(θ, ϕ) = sqrt((2ℓ+1)/4π) d^ℓ_{m,2}(θ) e^{imϕ}, matching `gwtools.harmonics.sYlm`.

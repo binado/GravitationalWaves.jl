@@ -7,14 +7,7 @@ function previous_sum(modes, ℓmax, theta, ϕref)
     phi = π / 2 - ϕref
     h = zeros(ComplexF64, size(modes, 1))
     for l in 2:ℓmax, m in (-l):l
-        d = real(SurrogateWaveforms.wignerD_element(
-            l,
-            m,
-            2,
-            complex(cos(theta / 2)),
-            complex(sin(theta / 2)),
-        ))
-        y = sqrt((2l + 1) / (4π)) * d * cis(m * phi)
+        y = SurrogateWaveforms.sylm_m2(l, m, theta, phi)
         for k in eachindex(h)
             h[k] += y * modes[k, SurrogateWaveforms.mode_column(l, m)]
         end

@@ -35,22 +35,35 @@ end
 ] begin
     t = [0.0, 0.3, 0.9, 1.4, 2.2, 3.0, 3.1, 4.5]
     u0 = @. sin(2t) + 0.1t^2
-    @testset "spline, data" begin
-        check_gradients(u -> G.NaturalCubicSpline(t, u)(1.234), u0)
+    weights = [1.0, -2.0, 0.5]
+    points = [-0.1, 0.31, 4.6]
+    @testset "spline, real data" begin
+        check_gradients(u -> sum(weights .* G.spline_columns(points, t, [u 2u])), u0)
     end
-    @testset "spline, evaluation point" begin
-        spline = G.NaturalCubicSpline(t, u0)
-        check_gradients(x -> spline(x[1]), [1.234])
+    @testset "spline, complex data" begin
+        check_gradients(
+            u -> sum(
+                abs2,
+                weights .* G.spline_columns(points, t, complex.([u 2u], [2u u])),
+            ),
+            u0,
+        )
     end
-    @testset "spline, knots" begin
-        check_gradients(tt -> G.NaturalCubicSpline(tt, u0)(1.234), t)
+    @testset "spline, evaluation points" begin
+        data = complex.([u0 2u0], [2u0 u0])
+        check_gradients(x -> sum(abs2, weights .* G.spline_columns(x, t, data)), points)
     end
-    @testset "Wigner-D" begin
+    @testset "spline root" begin
+        increasing = @. t + 0.1t^2
+        check_gradients(x -> G.spline_root(t, x[1:8], x[9])^2, [increasing; 2.7])
+    end
+    @testset "mode rotation" begin
+        # Modes up to ell = 3, at the unit rotor of four numbers.
+        h = [complex(sin(k), cos(2k)) for _ in 1:1, k in 1:12]
         check_gradients(
             q -> begin
-                n = sqrt(sum(abs2, q))
-                D = G.wignerD(3, q[1] / n, q[2] / n, q[3] / n, q[4] / n)
-                sum(real, D) + sum(imag, D .* (1:7))
+                D = G.rotate_modes(h, reshape(q ./ sqrt(sum(abs2, q)), 1, 4), 3)
+                sum(real, D) + sum(imag, D .* (1:12)')
             end,
             [0.3, -0.2, 0.7, 0.4],
         )

@@ -3,13 +3,9 @@
 
 Dynamics surrogate of the precessing models: it evolves the 11-variable state
 `y = (q0, qx, qy, qz, ϕ, χA…, χB…)` (coprecessing-frame quaternion, orbital phase and the two
-spin vectors in the coprecessing frame) on the fixed node grid `t` with RK4 start-up steps and a
-variable-step Adams–Bashforth 4 scheme, exactly as `gwsurrogate` does. `fits` holds nine
-parametric fits per node, in the order `Ω⁰`, `Ω¹` (the coorbital-frame orbital angular velocity
-components), `ω`, `χ̇A` (3), `χ̇B` (3).
-
-The first six steps of `t` are half steps (three RK4 steps of doubled width); the integration
-writes `length(t) - 3` rows, sampled at `output_times(s)`.
+spin vectors in the coprecessing frame). `fits` holds nine parametric fits per node of the time
+grid `t`, in the order `Ω⁰`, `Ω¹` (the coorbital-frame orbital angular velocity components), `ω`,
+`χ̇A` (3), `χ̇B` (3).
 """
 struct DynamicsSurrogate{P}
     params::P
@@ -17,46 +13,30 @@ struct DynamicsSurrogate{P}
     t::Vector{Float64}
     fits::FitSet
     omega_ref_max::Float64
-    tds::Vector{Float64}
-    diff_t::Vector{Float64}
-    dt_ab4::Vector{Float64}
-end
 
-function DynamicsSurrogate(
-    params,
-    settings::FitSettings,
-    t::Vector{Float64},
-    fits::FitSet,
-    omega_ref_max::Real,
-)
-    length(fits) == 9 * length(t) || throw(DimensionMismatch("expected nine fits per node"))
-    d = diff(t)
-    for i in 1:3
-        d[2i - 1] == d[2i] ||
-            throw(ArgumentError("AB4 needs three half-step pairs at the start of t"))
+    function DynamicsSurrogate(
+        params::P,
+        settings::FitSettings,
+        t::Vector{Float64},
+        fits::FitSet,
+        omega_ref_max::Real,
+    ) where {P}
+        length(fits) == 9 * length(t) ||
+            throw(DimensionMismatch("expected nine fits per node"))
+        return new{P}(params, settings, t, fits, omega_ref_max)
     end
-    tds = vcat(t[1:2:5], t[7:end])
-    dt_ab4 = vcat(2 .* d[1:2:5], d[7:end])
-    return DynamicsSurrogate(
-        params,
-        settings,
-        t,
-        fits,
-        Float64(omega_ref_max),
-        tds,
-        d,
-        dt_ab4,
-    )
 end
 
-"Times at which [`dynamics`](@ref) samples the state: the full nodes of `t`, skipping the half-step nodes."
-output_times(s::DynamicsSurrogate) = s.tds
+"Times at which [`dynamics`](@ref) samples the state: the nodes of the model."
+output_times(s::DynamicsSurrogate) = s.t
 
 const State = SVector{11}
 
-# Copy of tuple `t` with entry `i` replaced by `x`. Stands in for `Base.setindex`, which is not
-# public API.
-_tuple_set(t::NTuple{N}, x, i::Integer) where {N} = ntuple(j -> j == i ? x : t[j], Val(N))
+# Indices of the parts of the state.
+const QUATERNION = SVector(1, 2, 3, 4)
+const ORBITAL_PHASE = SVector(5)
+const SPIN_A = SVector(6, 7, 8)
+const SPIN_B = SVector(9, 10, 11)
 
 # Common element type of a tuple or array. `eltype` of a tuple mixing, say, dual numbers and plain
 # floats is an abstract union, which would make the state type abstract and slow by orders of
@@ -169,46 +149,13 @@ nearest nodes (all evaluated at `y`) interpolated with a natural cubic spline, a
 """
 function time_derivative(s::DynamicsSurrogate, t, q, y, powers)
     tn = s.t
-    n = length(tn)
-    i0 = 1
-    best = abs(tn[1] - t)
-    for i in 2:n
-        d = abs(tn[i] - t)
-        if d < best
-            best = d
-            i0 = i
-        end
-    end
-    imin = ifelse(t > tn[i0], i0 - 1, i0 - 2)
-    imin = min(max(1, imin), n - 3)
+    # The four nodes are centered on the interval that contains `t`, except at the ends of the grid.
+    imin = clamp(searchsortedfirst(tn, t) - 2, firstindex(tn), lastindex(tn) - 3)
     d1 = node_derivative(s, imin - 1, q, y, powers)
     d2 = node_derivative(s, imin, q, y, powers)
     d3 = node_derivative(s, imin + 1, q, y, powers)
     d4 = node_derivative(s, imin + 2, q, y, powers)
     return interp4(tn[imin], tn[imin + 1], tn[imin + 2], tn[imin + 3], d1, d2, d3, d4, t)
-end
-
-# Adams–Bashforth 4 increment with variable steps (`precessing_utils.c`, `ab4_dy`).
-@inline function ab4_dy(k1, k2, k3, k4, dt1, dt2, dt3, dt4)
-    dt12 = dt1 + dt2
-    dt123 = dt12 + dt3
-    dt23 = dt2 + dt3
-    D1 = dt1 * dt12 * dt123
-    D2 = dt1 * dt2 * dt23
-    D3 = dt2 * dt12 * dt3
-    B41 = dt3 * dt23 / D1
-    B42 = -1 * dt3 * dt123 / D2
-    B43 = dt23 * dt123 / D3
-    B4 = B41 + B42 + B43
-    C41 = (dt23 + dt3) / D1
-    C42 = -1 * (dt123 + dt3) / D2
-    C43 = (dt123 + dt23) / D3
-    C4 = C41 + C42 + C43
-    A = k4
-    B = k4 * B4 - k1 * B41 - k2 * B42 - k3 * B43
-    C = k4 * C4 - k1 * C41 - k2 * C42 - k3 * C43
-    D = (k4 - k1) / D1 - (k4 - k2) / D2 + (k4 - k3) / D3
-    return dt4 * (A + dt4 * (0.5 * B + dt4 * (C / 3.0 + dt4 * 0.25 * D)))
 end
 
 """
@@ -218,99 +165,91 @@ Renormalize the quaternion to unit length and the spin vectors to the magnitudes
 `normB` of the initial spins. Zero spins are left unchanged ([`rescale_to_norm`](@ref)).
 """
 @inline function normalize_state(y, normA, normB)
-    quat_norm = sqrt(y[1] * y[1] + y[2] * y[2] + y[3] * y[3] + y[4] * y[4])
-    cA = rescale_to_norm((y[6], y[7], y[8]), normA)
-    cB = rescale_to_norm((y[9], y[10], y[11]), normB)
-    return State(
-        y[1] / quat_norm,
-        y[2] / quat_norm,
-        y[3] / quat_norm,
-        y[4] / quat_norm,
-        y[5],
-        cA[1],
-        cA[2],
-        cA[3],
-        cB[1],
-        cB[2],
-        cB[3],
+    quat = y[QUATERNION]
+    return vcat(
+        quat / sqrt(sum(abs2, quat)),
+        y[ORBITAL_PHASE],
+        rescale_to_norm(y[SPIN_A], normA),
+        rescale_to_norm(y[SPIN_B], normB),
     )
 end
 
-# Row r (0-based) of the output is node t[r + 1] for r < 3 doubled steps and t[r + 4] after.
-@inline node_time_index(r) = ifelse(r < 3, 2r, r + 3)
-
-# One RK4 step from row `r`, forward or backward (`direction` = ±1), with spline-interpolated
-# derivatives; writes the new state into `y` and returns the first stage derivative.
-function rk4_step!(y, s::DynamicsSurrogate, q, r, direction, normA, normB, powers)
-    it = node_time_index(r)
-    t1 = s.t[it + 1]
-    if direction > 0
-        t2 = s.t[ifelse(r < 3, it + 2, it + 1) + 1]
-    else
-        t2 = s.t[ifelse(r <= 3, it - 2, it - 1) + 1]
-    end
-    half_dt = 0.5 * (t2 - t1)
-    y0 = y[r + 1]
-    k1 = time_derivative(s, t1, q, y0, powers)
-    k2 = time_derivative(s, t1 + half_dt, q, y0 + half_dt * k1, powers)
-    k3 = time_derivative(s, t1 + half_dt, q, y0 + half_dt * k2, powers)
-    k4 = time_derivative(s, t2, q, y0 + 2 * half_dt * k3, powers)
-    ynext = y0 + (half_dt / 3.0) * (k1 + 2 * k2 + 2 * k3 + k4)
-    y[r + direction + 1] = normalize_state(ynext, normA, normB)
-    return k1
+# Component of `v` orthogonal to `axis` (`v` itself when `axis` is zero).
+@inline function reject(v, axis)
+    s = sum(abs2, axis)
+    return v - axis * (sum(v .* axis) / ifelse(s > zero(s), s, one(s)))
 end
 
-function integrate_forward!(
-    y,
-    s::DynamicsSurrogate,
-    q,
-    normA,
-    normB,
-    i0,
-    k_ab4,
-    dt_ab4,
-    powers,
-)
-    i0 >= 3 || throw(ArgumentError("i0 must be at least 3"))
-    k1, k2, k3 = k_ab4
-    dt1, dt2, dt3 = dt_ab4
-    d = s.diff_t
-    for i in 0:(length(d) - (i0 + 3) - 1)
-        dt4 = d[i0 + 3 + i + 1]
-        r = i0 + i
-        k4 = node_derivative(s, r + 3, q, y[r + 1], powers)
-        ynext = y[r + 1] + ab4_dy(k1, k2, k3, k4, dt1, dt2, dt3, dt4)
-        y[r + 2] = normalize_state(ynext, normA, normB)
-        k1, k2, k3 = k2, k3, k4
-        dt1, dt2, dt3 = dt2, dt3, dt4
-    end
-    return y
+# The fitted spin derivatives do not conserve the spin magnitudes. Without the component along the
+# spins they do, which the fits need: they are only trained for the magnitudes of the binary.
+@inline function conserve_spins(dy, y)
+    return vcat(
+        dy[QUATERNION],
+        dy[ORBITAL_PHASE],
+        reject(dy[SPIN_A], y[SPIN_A]),
+        reject(dy[SPIN_B], y[SPIN_B]),
+    )
 end
 
-function integrate_backward!(
-    y,
-    s::DynamicsSurrogate,
-    q,
-    normA,
-    normB,
-    i0,
-    k_ab4,
-    dt_ab4,
-    powers,
-)
-    i0 <= length(s.t) - 7 || throw(ArgumentError("i0 must be <= length(t) - 7"))
-    k1, k2, k3 = k_ab4
-    dt1, dt2, dt3 = dt_ab4
-    for r in (i0 - 1):-1:0
-        node = ifelse(r < 2, 2 + 2r, r + 4)
-        dt4 = s.dt_ab4[r + 1]
-        k4 = node_derivative(s, node, q, y[r + 2], powers)
-        ynext = y[r + 2] - ab4_dy(k1, k2, k3, k4, dt1, dt2, dt3, dt4)
-        y[r + 1] = normalize_state(ynext, normA, normB)
-        k1, k2, k3 = k2, k3, k4
-        dt1, dt2, dt3 = dt2, dt3, dt4
-    end
-    return y
+# Right-hand side for the solver. At a node, the fits of that node are the derivative.
+function equations_of_motion(u, p, t)
+    (; s, q, normA, normB, powers) = p
+    y = normalize_state(u, normA, normB)
+    i = searchsortedfirst(s.t, t)
+    dy = i <= lastindex(s.t) && s.t[i] == t ?
+        node_derivative(s, i - 1, q, y, powers) :
+        time_derivative(s, t, q, y, powers)
+    return conserve_spins(dy, y)
+end
+
+# States at the nodes from `start` to `stop`, in that order. The steps end at the nodes: the solver
+# reuses the derivatives of the previous ones, so only its first steps evaluate the fits elsewhere.
+function evolve_nodes(p, y0::State{T}, start, stop) where {T}
+    start == stop && return [y0]
+    t = p.s.t
+    solution = solve(
+        ODEProblem{false}(equations_of_motion, y0, (t[start], t[stop]), p),
+        VCABM4();
+        adaptive = false,
+        dt = t[stop] - t[start],
+        tstops = t[range(start, stop; step = cmp(stop, start))],
+        dense = false,
+    )
+    return solution.u::Vector{State{T}}
+end
+
+"""
+    evolve(s, x, i) -> Matrix
+
+States at all nodes (one per column) of the binary `x = (q, y...)`, where `y` is the state at node `i`.
+Reverse-mode backends take its derivatives from [`evolve_jacobian`](@ref).
+"""
+function evolve(s::DynamicsSurrogate, x::AbstractVector{T}, i::Integer) where {T}
+    y0 = State{T}(ntuple(k -> x[k + 1], Val(11)))
+    normA = guarded_sqrt(sum(abs2, y0[SPIN_A]))
+    normB = guarded_sqrt(sum(abs2, y0[SPIN_B]))
+    powers = Vector{T}(undef, n_fit_powers(s.settings))
+    p = (; s, q = x[1], normA, normB, powers)
+    before = evolve_nodes(p, y0, i, firstindex(s.t))
+    after = evolve_nodes(p, y0, i, lastindex(s.t))
+    states = vcat(reverse(before), after[2:end])
+    return stack(normalize_state(y, normA, normB) for y in states)
+end
+
+"""
+    evolve_jacobian(s, x, i) -> (states, jacobian)
+
+[`evolve`](@ref) and the derivatives of `vec(states)` with respect to `x`. The evolution depends on these
+twelve numbers only, so one forward pass gives all of them.
+"""
+function evolve_jacobian(s::DynamicsSurrogate, x::Vector{Float64}, i::Integer)
+    seeded = [
+        ForwardDiff.Dual{typeof(evolve)}(x[k], ntuple(j -> Float64(j == k), Val(12)))
+        for k in eachindex(x)
+    ]
+    states = evolve(s, seeded, i)
+    jacobian = [ForwardDiff.partials(v, j) for v in vec(states), j in 1:12]
+    return ForwardDiff.value.(states), jacobian
 end
 
 # Rotate the (x, y) components of a spin about z by `phase` (`rotate_spin`).
@@ -320,12 +259,34 @@ end
     return (chi[1] * cp + chi[2] * sp, chi[2] * cp - chi[1] * sp, chi[3])
 end
 
+function initial_state(q, chiA0, chiB0, init_orbphase, init_quat, extra...)
+    a = rotate_spin(chiA0, -init_orbphase)
+    b = rotate_spin(chiB0, -init_orbphase)
+    T = promote_type(
+        typeof(q),
+        element_type(a),
+        element_type(b),
+        typeof(init_orbphase),
+        element_type(init_quat),
+        map(typeof, extra)...,
+        Float64,
+    )
+    return State{T}(
+        init_quat[1],
+        init_quat[2],
+        init_quat[3],
+        init_quat[4],
+        init_orbphase,
+        a...,
+        b...,
+    )
+end
+
 """
     t_ref_from_omega(s, omega_ref, q, chiA0, chiB0; init_orbphase = 0, init_quat = (1, 0, 0, 0))
 
-Reference time at which the orbital frequency reaches `omega_ref`, by linear interpolation of
-`ω` between nodes (as `gwsurrogate`). The result is only C⁰ in `omega_ref` and the spins: its
-derivative jumps at every node crossing, so gradient-based samplers should fix `t_ref` instead.
+Reference time at which the orbital frequency of the given state reaches `omega_ref`. The frequency
+is a natural cubic spline through the nodes, so the time has continuous first derivatives.
 """
 function t_ref_from_omega(
     s::DynamicsSurrogate,
@@ -340,43 +301,19 @@ function t_ref_from_omega(
         throw(ArgumentError(
             "omega_ref = $omega_ref exceeds the model limit $(s.omega_ref_max)",
         ))
-    a = rotate_spin(chiA0, -1 * init_orbphase)
-    b = rotate_spin(chiB0, -1 * init_orbphase)
-    T = promote_type(
-        typeof(q),
-        element_type(a),
-        element_type(b),
-        typeof(init_orbphase),
-        element_type(init_quat),
-        Float64,
-    )
-    y0 = State{T}(
-        init_quat[1],
-        init_quat[2],
-        init_quat[3],
-        init_quat[4],
-        init_orbphase,
-        a...,
-        b...,
-    )
-    powers = Vector{T}(undef, n_fit_powers(s.settings))
-    omega0 = node_omega(s, 0, q, y0, powers)
-    omega_ref >= omega0 ||
-        throw(ArgumentError("omega_ref = $omega_ref is below omega_0 = $omega0"))
-    # The three half-step nodes (1, 3, 5) are skipped, as in LAL.
-    nodes = [i for i in 0:(length(s.t) - 1) if i != 1 && i != 3 && i != 5]
-    imax = 2
-    omega_min = omega0
-    omega_max = node_omega(s, nodes[imax], q, y0, powers)
-    while omega_max <= omega_ref
-        imax += 1
-        omega_min = omega_max
-        omega_max = node_omega(s, nodes[imax], q, y0, powers)
-    end
-    t_min = s.t[nodes[imax - 1] + 1]
-    t_max = s.t[nodes[imax] + 1]
-    return (t_min * (omega_max - omega_ref) + t_max * (omega_ref - omega_min)) /
-        (omega_max - omega_min)
+    y = initial_state(q, chiA0, chiB0, init_orbphase, init_quat)
+    powers = Vector{eltype(y)}(undef, n_fit_powers(s.settings))
+    ds_fit_powers!(powers, s, q, y)
+    omega = [s.fits(9 * (i - 1) + 3, powers) for i in eachindex(s.t)]
+    omega_ref >= omega[1] ||
+        throw(ArgumentError("omega_ref = $omega_ref is below omega_0 = $(omega[1])"))
+    return spline_root(s.t, omega, omega_ref)
+end
+
+# One explicit midpoint step of size `h` from the time `t`.
+function midpoint_step(s::DynamicsSurrogate, t, h, q, y, powers)
+    half = y + h / 2 * conserve_spins(time_derivative(s, t, q, y, powers), y)
+    return y + h * conserve_spins(time_derivative(s, t + h / 2, q, half, powers), half)
 end
 
 """
@@ -387,8 +324,11 @@ Evolve the dynamics surrogate from the initial conditions at the reference time 
 the reference epoch. Returns a named tuple `(t, quat, orbphase, chiA, chiB)` sampled at
 the times `t = `[`output_times`](@ref): `quat` is `(n, 4)`, the spins are `(n, 3)` in the coprecessing frame.
 
-If `t_ref` is not a node, one forward-Euler step to the nearest node is taken first. Magnitudes
-of the spins are preserved by the per-step renormalization.
+The nodes are the steps of a variable-step Adams–Bashforth–Moulton solver. If `t_ref` is not a node, one
+midpoint step to the nearest node is taken first. The spin magnitudes are conserved.
+
+The nodes are too coarse to integrate from the ringdown back through the merger: a `t_ref` after the
+merger gives phase errors of up to about half a radian in the inspiral.
 """
 function dynamics(
     s::DynamicsSurrogate,
@@ -399,123 +339,26 @@ function dynamics(
     init_orbphase = 0.0,
     t_ref = nothing,
 )
-    a = rotate_spin(chiA0, -1 * init_orbphase)
-    b = rotate_spin(chiB0, -1 * init_orbphase)
-    normA = guarded_sqrt(a[1]^2 + a[2]^2 + a[3]^2)
-    normB = guarded_sqrt(b[1]^2 + b[2]^2 + b[3]^2)
+    y = initial_state(q, chiA0, chiB0, init_orbphase, init_quat, something(t_ref, 0.0))
+    normA = guarded_sqrt(sum(abs2, y[SPIN_A]))
+    normB = guarded_sqrt(sum(abs2, y[SPIN_B]))
     max(normA, normB) <= 1.001 ||
         throw(ArgumentError("spin magnitude $(max(normA, normB)) exceeds 1"))
-    T = promote_type(
-        typeof(q),
-        element_type(a),
-        element_type(b),
-        typeof(init_orbphase),
-        element_type(init_quat),
-        typeof(something(t_ref, 0.0)),
-        Float64,
-    )
+    y = normalize_state(y, normA, normB)
+    i = firstindex(s.t)
     if t_ref !== nothing
         s.t[1] <= t_ref <= s.t[end] || throw(ArgumentError("t_ref outside the time domain"))
+        i = argmin(abs.(s.t .- t_ref))
+        powers = Vector{eltype(y)}(undef, n_fit_powers(s.settings))
+        y = midpoint_step(s, t_ref, s.t[i] - t_ref, q, y, powers)
+        y = normalize_state(y, normA, normB)
     end
-    powers = Vector{T}(undef, n_fit_powers(s.settings))
-    y0 = State{T}(
-        init_quat[1],
-        init_quat[2],
-        init_quat[3],
-        init_quat[4],
-        init_orbphase,
-        a...,
-        b...,
-    )
-    y = Vector{State{T}}(undef, length(s.t) - 3)
-
-    i0 = 0
-    if t_ref === nothing
-        y[1] = normalize_state(y0, normA, normB)
-    else
-        i0 = 0
-        best = abs(s.tds[1] - t_ref)
-        for r in 1:length(s.tds)
-            d = abs(s.tds[r] - t_ref)
-            if d < best
-                best = d
-                i0 = r - 1
-            end
-        end
-        dydt0 = time_derivative(s, t_ref, q, y0, powers)
-        y[i0 + 1] = normalize_state(y0 + (s.tds[i0 + 1] - t_ref) * dydt0, normA, normB)
-    end
-
-    if i0 == 0
-        d = s.diff_t
-        k_ab4 = ntuple(_ -> zero(State{T}), 3)
-        for i in 0:2
-            dt = d[2i + 1]
-            yi = y[i + 1]
-            k1 = node_derivative(s, 2i, q, yi, powers)
-            k2 = node_derivative(s, 2i + 1, q, yi + dt * k1, powers)
-            k3 = node_derivative(s, 2i + 1, q, yi + dt * k2, powers)
-            k4 = node_derivative(s, 2i + 2, q, yi + 2 * dt * k3, powers)
-            ynext = yi + (dt / 3.0) * (k1 + 2 * k2 + 2 * k3 + k4)
-            y[i + 2] = normalize_state(ynext, normA, normB)
-            k_ab4 = _tuple_set(k_ab4, k1, i + 1)
-        end
-        dt_ab4 = (s.dt_ab4[1], s.dt_ab4[2], s.dt_ab4[3])
-        integrate_forward!(y, s, q, normA, normB, 3, k_ab4, dt_ab4, powers)
-    elseif i0 > 2
-        k_ab4 = ntuple(_ -> zero(State{T}), 3)
-        for i in 0:2
-            k_ab4 = _tuple_set(
-                k_ab4,
-                rk4_step!(y, s, q, i0 - i, -1, normA, normB, powers),
-                i + 1,
-            )
-        end
-        dt_ab4 = (s.dt_ab4[i0], s.dt_ab4[i0 - 1], s.dt_ab4[i0 - 2])
-        integrate_backward!(y, s, q, normA, normB, i0 - 3, k_ab4, dt_ab4, powers)
-        tmp_k = node_derivative(s, i0, q, y[i0 - 3 + 1], powers)
-        integrate_forward!(
-            y,
-            s,
-            q,
-            normA,
-            normB,
-            i0,
-            (tmp_k, k_ab4[3], k_ab4[2]),
-            (dt_ab4[3], dt_ab4[2], dt_ab4[1]),
-            powers,
-        )
-    else
-        k_ab4 = ntuple(_ -> zero(State{T}), 3)
-        for i in 0:2
-            k_ab4 = _tuple_set(
-                k_ab4,
-                rk4_step!(y, s, q, i0 + i, 1, normA, normB, powers),
-                i + 1,
-            )
-        end
-        dt_ab4 = (s.dt_ab4[i0 + 1], s.dt_ab4[i0 + 2], s.dt_ab4[i0 + 3])
-        integrate_forward!(y, s, q, normA, normB, i0 + 3, k_ab4, dt_ab4, powers)
-        tmp_k = node_derivative(s, i0 + 3, q, y[i0 + 3 + 1], powers)
-        integrate_backward!(
-            y,
-            s,
-            q,
-            normA,
-            normB,
-            i0,
-            (tmp_k, k_ab4[3], k_ab4[2]),
-            (dt_ab4[3], dt_ab4[2], dt_ab4[1]),
-            powers,
-        )
-    end
-
-    n = length(y)
+    states = evolve(s, vcat(q, collect(y)), i)
     return (
         t = output_times(s),
-        quat = T[y[r][c] for r in 1:n, c in 1:4],
-        orbphase = T[y[r][5] for r in 1:n],
-        chiA = T[y[r][5 + c] for r in 1:n, c in 1:3],
-        chiB = T[y[r][8 + c] for r in 1:n, c in 1:3]
+        quat = permutedims(states[1:4, :]),
+        orbphase = states[5, :],
+        chiA = permutedims(states[6:8, :]),
+        chiB = permutedims(states[9:11, :]),
     )
 end

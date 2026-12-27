@@ -24,6 +24,7 @@ end
 @testitem "precessing waveform" tags = [:reference] setup = [
     Common,
     CartesianReference,
+    DetectorMismatch,
     Setup_waveforms,
 ] begin
     ci = get(ENV, "CI", "false") == "true"
@@ -68,13 +69,75 @@ end
                 )
                 expected = permutedims(ref["case$(i)_modes"])
                 @test size(out.modes) == size(expected)
-                @test maximum(abs, out.t - ref["case$(i)_t"]) < 1.0e-9
+                # Grids that start at `f_low` follow the reference time, which differs slightly from
+                # upstream's linear interpolation.
+                low = !iszero(ref["case$(i)_f_low"])
+                @test maximum(abs, out.t - ref["case$(i)_t"]) < (low ? 0.1 : 1.0e-9)
                 # gwsurrogate's C++ spline mis-evaluates isolated points in the last interval of
                 # the model grid; this package evaluates them correctly, so compare elsewhere.
                 keep = out.t .<= sur.coorbital.t[end - 1]
                 @test count(keep) >= length(keep) - 2
-                @test maximum(abs, out.modes[keep, :] - expected[keep, :]) <
-                    1.0e-11 * maximum(abs, expected)
+                test_mode_mismatch(
+                    (out.t[keep], out.modes[keep, :]),
+                    (ref["case$(i)_t"][keep], expected[keep, :]),
+                    ref["case$(i)_ell_max"],
+                )
+            end
+
+            @testset "reference time" begin
+                dyn = sur.dynamics
+                a, b = (0.3, 0.2, 0.4), (-0.1, 0.5, -0.3)
+                t_ref(omega) = SurrogateWaveforms.t_ref_from_omega(dyn, omega, 2.0, a, b)
+                y = SurrogateWaveforms.initial_state(2.0, a, b, 0.0, (1.0, 0.0, 0.0, 0.0))
+                powers = zeros(SurrogateWaveforms.n_fit_powers(dyn.settings))
+                node = 120
+                omega = SurrogateWaveforms.node_omega(dyn, node - 1, 2.0, y, powers)
+                @test t_ref(omega) ≈ dyn.t[node]
+                # The derivative is continuous where the time crosses a node.
+                left, right = ForwardDiff.derivative.(
+                    t_ref,
+                    omega .* (1 - 1.0e-7, 1 + 1.0e-7),
+                )
+                @test left ≈ right rtol = 1.0e-5
+                @test_throws ArgumentError t_ref(0.21)
+                @test_throws ArgumentError t_ref(1.0e-3)
+            end
+
+            @testset "dynamics from t_ref = $t_ref" for t_ref in (
+                    sur.dynamics.t[1],
+                    sur.dynamics.t[2],
+                    -100.0,
+                    sur.dynamics.t[end - 1],
+                    sur.dynamics.t[end],
+                )
+                a, b = (0.3, 0.2, 0.4), (-0.1, 0.5, -0.3)
+                out = SurrogateWaveforms.dynamics(sur.dynamics, 2.0, a, b; t_ref)
+                @test all(isfinite, out.orbphase)
+                @test sum(abs2, out.chiA; dims = 2) ≈ fill(sum(abs2, a), length(out.t))
+                @test sum(abs2, out.chiB; dims = 2) ≈ fill(sum(abs2, b), length(out.t))
+                # The evolution does not depend on where it starts: restart near the merger. The
+                # nodes are too coarse to integrate from the ringdown back through the merger.
+                t_ref > 0 && continue
+                k = searchsortedfirst(out.t, -50.0)
+                again = SurrogateWaveforms.dynamics(
+                    sur.dynamics,
+                    2.0,
+                    SurrogateWaveforms.rotate_spin(out.chiA[k, :], out.orbphase[k]),
+                    SurrogateWaveforms.rotate_spin(out.chiB[k, :], out.orbphase[k]);
+                    init_quat = out.quat[k, :],
+                    init_orbphase = out.orbphase[k],
+                    t_ref = out.t[k],
+                )
+                inspiral = out.t .< 0
+                @test again.orbphase[inspiral] ≈
+                    out.orbphase[inspiral] rtol = 0 atol = 5.0e-2
+                @test again.chiA[inspiral, :] ≈ out.chiA[inspiral, :] rtol = 1.0e-2
+            end
+
+            @testset "zero spins stay zero" begin
+                z = (0.0, 0.0, 0.0)
+                out = SurrogateWaveforms.dynamics(sur.dynamics, 2.0, z, z; t_ref = -100.0)
+                @test iszero(out.chiA) && iszero(out.chiB)
             end
 
             @testset "SI strain end to end" begin
@@ -182,8 +245,8 @@ end
                         SurrogateWaveforms.MSUN_IN_SECONDS *
                         ref["mks_M"]
                 @test maximum(abs, collect(out.t) - ref["mks_t"]) < 1.0e-12
-                @test maximum(abs, h[keep] - expected[keep]) <
-                    1.0e-11 * maximum(abs, expected)
+                polarizations = map(x -> [real.(x[keep]) -imag.(x[keep])], (h, expected))
+                test_mismatch(polarizations..., ref["mks_dt"])
             end
 
             @testset "dt grid equals the explicit grid" begin
@@ -315,4 +378,21 @@ end
             end
         end
     end
+end
+
+@testitem "natural splines" begin
+    using SurrogateWaveforms: spline_columns, spline_root
+
+    t = [0.0, 0.3, 0.9, 1.4, 2.2, 3.0]
+    line = @. 2t - 1
+    # A line is its own natural spline, also beyond the knots.
+    @test spline_columns([-0.5, 1.1, 3.4], t, [line im * line]) ≈
+        [-2.0 -2.0im; 1.2 1.2im; 5.8 5.8im]
+    @test spline_columns(t, t, [sin.(t) cos.(t)]) ≈ [sin.(t) cos.(t)]
+
+    increasing = @. t + 0.1t^2
+    root = spline_root(t, increasing, 1.5)
+    @test only(spline_columns([root], t, reshape(increasing, :, 1))) ≈ 1.5
+    @test_throws ArgumentError spline_root(t, increasing, 10.0)
+    @test_throws ArgumentError spline_root(t, increasing, -1.0)
 end

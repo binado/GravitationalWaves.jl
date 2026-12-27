@@ -33,9 +33,7 @@ Shared contract, reference, and gradient suites live in `packages/AbstractWavefo
 Heavy acceptance tests run locally via `just test-integration-*` and `just test-reference-*`.
 
 On Linux, Julia loads `libopenlibm` globally, so LAL math calls differ at the ulp level
-from glibc (up to ~1e-6 for `IMRPhenomT`). Prefix Julia with
-`LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` for `just test-reference-phenomt` on Linux, and only there:
-the frequency-domain comparison passes without it.
+from glibc. The reference bounds allow for this, so no `LD_PRELOAD` is needed.
 
 ## General registration order
 

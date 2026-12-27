@@ -10,8 +10,7 @@ frequency. `reltol` and `abstol` are the tolerances of the orbital evolution. Th
 waveform needs, for the sake of its derivatives.
 
 Evaluate it with `hphc(t, params, g)` at increasing times `t` in seconds from the amplitude peak, or
-with `hphc(params, g; dt)` over the whole waveform. The orbit is integrated once by
-`waveform_parameters`, so prepare the parameters to evaluate one binary on several grids. Wrap the
+with `hphc(params, g; dt)` over the whole waveform. Each call integrates the orbit once. Wrap the
 generator in `FourierTransformed` for frequency-domain polarizations.
 """
 struct SEOBNRv5HM <: HigherModesWaveformGenerator{TimeDomain}
@@ -90,12 +89,9 @@ end
 
 const REFINEMENT = 4
 
-# Everything an evaluation takes from the source. Times are in seconds and `scale` includes the sign
+# Everything the modes take from the source. Times are in seconds and `scale` includes the sign
 # between upstream's modes and the LAL convention.
-struct PreparedParameters{T <: Real, I, R <: Ringdown} <: AbstractPreparedParameters
-    generator::SEOBNRv5HM
-    theta_jn::T
-    phase::T
+struct PreparedParameters{T <: Real, I, R <: Ringdown}
     seconds::T
     scale::T
     t_attach::T
@@ -110,8 +106,7 @@ Check `params` and integrate the orbit. `params` is a `NamedTuple` with bilby's 
 which `GWSourceParameters.source_parameters` selects the source keys, or a `CBCParameters`.
 
 Throws `ArgumentError` for in-plane spins, nonzero tides or eccentricity, mass ratios above 100, and a
-reference frequency above the frequency at merger. A prepared value is returned unchanged by the
-generator that made it and is an `ArgumentError` for any other.
+reference frequency above the frequency at merger.
 """
 function waveform_parameters(g::SEOBNRv5HM, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
@@ -127,17 +122,12 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
     t, y = mode_table(m1, m2, spins.chi_1, spins.chi_2, g)
     n = length(t)
     mass = m1 + m2
-    theta_jn, phase, seconds, scale, t_attach = promote(
-        source.theta_jn,
-        source.phase,
+    seconds, scale, t_attach = promote(
         mass * MTSUN_SI,
         -mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI),
         y[2 * n + 1],
     )
     return PreparedParameters(
-        g,
-        theta_jn,
-        phase,
         seconds,
         scale,
         t_attach,

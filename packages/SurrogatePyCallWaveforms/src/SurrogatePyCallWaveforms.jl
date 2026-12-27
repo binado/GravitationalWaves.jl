@@ -9,11 +9,8 @@ module SurrogatePyCallWaveforms
 
 using PyCall
 import AbstractWaveforms
-using AbstractWaveforms:
-    AbstractPreparedParameters,
-    HigherModesWaveformGenerator,
-    TimeDomain
-import AbstractWaveforms: mode_angles, spherical_modes, waveform_parameters
+using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain
+import AbstractWaveforms: mode_angles, spherical_modes
 using GWSourceParameters:
     AlignedSpins,
     CBCParameters,
@@ -86,18 +83,17 @@ end
 Return signed inertial modes in seconds and physical strain. `dt = nothing` keeps the native
 model grid.
 
-`params` is a named tuple with bilby's names, a `CBCParameters`, or the value
-`waveform_parameters(generator, params)` returns. Spins refer to the reference frequency of the
+`params` is a named tuple with bilby's names or a `CBCParameters`. Spins refer to the reference frequency of the
 generator. Precessing spins need `fref > 0`; aligned spins also accept
 `fref = 0`, the start of the model. Tides and eccentricity must be zero.
 """
 spherical_modes(t::AbstractVector{<:Real}, params, g::PyCallGenerator) = upstream_modes(
-    waveform_parameters(g, params).values,
+    waveform_parameters(g, params),
     g;
     times = t,
 )
 spherical_modes(params, g::PyCallGenerator; dt = nothing) = upstream_modes(
-    waveform_parameters(g, params).values,
+    waveform_parameters(g, params),
     g;
     dt,
 )

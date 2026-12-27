@@ -2,7 +2,7 @@ using TestItems
 
 @testitem "SEOBNRv5HM interface" setup = [Common, Setup_contract] begin
     g = GENERATOR
-    settings = (; params = PARAMS, source = SOURCE, other = OTHER)
+    settings = (; params = PARAMS, source = SOURCE)
     test_modes_td_contract(g; settings..., times = GRID)
     test_modes_td_contract(g; settings..., dt = 1 / 4096)
     @test isdifferentiable(g)
@@ -21,7 +21,6 @@ end
             FourierTransformed(GENERATOR; ntimes = 8192, taper);
             params = PARAMS,
             source = SOURCE,
-            other = FourierTransformed(OTHER; ntimes = 8192, taper),
             grid = SPECTRAL,
         )
     end
@@ -38,14 +37,14 @@ end
         )
         source = (; mass_1 = 60q / (1 + q), mass_2 = 60 / (1 + q), chi_1, chi_2)
         g = SEOBNRv5HM()
-        prepared = waveform_parameters(g, merge(PARAMS, source))
+        params = merge(PARAMS, source)
         dt = 1 / 16384
-        r = spherical_modes(prepared, g; dt)
+        r = spherical_modes(params, g; dt)
         amplitude = abs.(r.modes[:, 1])
         @test all(isfinite, amplitude)
         @test abs(r.t[argmax(amplitude)]) <= 2dt
         # The inspiral and the ringdown meet smoothly.
-        before, after = spherical_modes([-1.0e-9, 1.0e-9], prepared, g).modes[:, 1]
+        before, after = spherical_modes([-1.0e-9, 1.0e-9], params, g).modes[:, 1]
         @test before ≈ after rtol = 1.0e-5
     end
 end
@@ -72,10 +71,10 @@ end
             merge(PARAMS, (; eccentricity = 0.1)),
             merge(PARAMS, (; mass_1 = 101.0, mass_2 = 1.0)),
         )
-        @test_throws ArgumentError waveform_parameters(GENERATOR, params)
+        @test_throws ArgumentError hphc(GRID, params, GENERATOR)
     end
     # The reference frequency lies above the merger.
-    @test_throws ArgumentError waveform_parameters(SEOBNRv5HM(fref = 1000.0), PARAMS)
+    @test_throws ArgumentError hphc(GRID, PARAMS, SEOBNRv5HM(fref = 1000.0))
     for dt in (0.0, -1 / 4096, NaN)
         @test_throws ArgumentError hphc(PARAMS, GENERATOR; dt)
     end

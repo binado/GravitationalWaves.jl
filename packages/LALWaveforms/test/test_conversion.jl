@@ -81,6 +81,7 @@ end
 end
 
 @testsnippet Setup_preparation begin
+    using LALWaveforms: waveform_parameters
     using GWSourceParameters
 
     const foreign_calls = Ref(0)
@@ -105,11 +106,7 @@ end
         phi_12 = 1.1,
         phi_jl = 2.5,
     )
-    numbers(p) = [
-        getfield(p, name)
-        for name in fieldnames(typeof(p))
-        if name !== :generator
-    ]
+    numbers(p) = [getfield(p, name) for name in fieldnames(typeof(p))]
 end
 
 @testitem "waveform_parameters" setup = [Common, Setup_preparation] begin
@@ -151,7 +148,6 @@ end
             @test waveform_parameters(precessing, CBCParameters(θ)) === p
             # Keys that do not describe the source are ignored.
             @test waveform_parameters(precessing, merge(θ, (ra = 1.2, dec = 0.4))) === p
-            @test waveform_parameters(precessing, p) === p
         end
         magnitudes = merge(BASE, (a_1 = 0.3, a_2 = 0.2, tilt_2 = Float64(π)))
         signed = merge(BASE, (chi_1 = 0.3, chi_2 = -0.2))
@@ -185,28 +181,6 @@ end
         @test_throws MethodError waveform_parameters(aligned, collect(values(BASE)))
     end
 
-    @testset "another generator" begin
-        for D in (FrequencyDomain, TimeDomain)
-            g = LALWaveformGenerator{D}("IMRPhenomD")
-            p = waveform_parameters(g, BASE)
-            for other in (
-                    LALWaveformGenerator{D}("IMRPhenomD"; fref = 30.0),
-                    LALWaveformGenerator{D}("IMRPhenomXAS"),
-                    LALWaveformGenerator{D}("IMRPhenomD"; pn_phase_order = 4),
-                    LALWaveformGenerator{D === TimeDomain ? FrequencyDomain : TimeDomain}(
-                        "IMRPhenomD",
-                    ),
-                )
-                @test_throws ArgumentError waveform_parameters(other, p)
-            end
-        end
-        fd = LALWaveformGenerator("IMRPhenomD")
-        td = LALWaveformGenerator("IMRPhenomT")
-        p = waveform_parameters(fd, BASE)
-        @test_throws ArgumentError hphc(p, td; dt = 1 / 4096)
-        @test_throws ArgumentError hphc(0:0.25:256, waveform_parameters(td, BASE), fd)
-    end
-
     @testset "spin support" begin
         for D in (FrequencyDomain, TimeDomain)
             spinless = LALWaveformGenerator{D}("TaylorT4")
@@ -229,7 +203,7 @@ end
     @testset "tides and eccentricity reach LAL" begin
         for (name, D) in (("IMRPhenomD", FrequencyDomain), ("IMRPhenomT", TimeDomain))
             g = LALWaveformGenerator{D}(name)
-            p = waveform_parameters(g, merge(BASE, (lambda_1 = 10.0,)))
+            p = merge(BASE, (lambda_1 = 10.0,))
             err = try
                 D === TimeDomain ? hphc(p, g; dt = 1 / 4096) : hphc(0:0.25:256, p, g)
                 nothing

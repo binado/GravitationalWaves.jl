@@ -35,17 +35,16 @@ function enzyme_outputs(x, g)
     return hphc(ENZYME_GRID, p, g), a, phi
 end
 
-# Prepares once, inside the differentiated function, and evaluates twice.
+# The in-place forms, from a `CBCParameters` built inside the differentiated function.
 function enzyme_inplace(x, g)
     tides = g isa IMRPhenomXAS_NRTidalv3 ? Tides(x[8], x[9]) : NoTides()
     source = CBCParameters(x[1], x[2], x[5], x[6], x[7], AlignedSpins(x[3], x[4]), tides)
-    p = waveform_parameters(g, source)
     n = length(ENZYME_GRID)
     h = zeros(typeof(complex(x[1])), n, 2)
     a = zeros(eltype(x), n)
     phi = similar(a)
-    hphc!(h, ENZYME_GRID, p, g)
-    amplitude_phase!(a, phi, ENZYME_GRID, p, g)
+    hphc!(h, ENZYME_GRID, source, g)
+    amplitude_phase!(a, phi, ENZYME_GRID, source, g)
     return h, a, phi
 end
 

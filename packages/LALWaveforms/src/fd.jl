@@ -6,13 +6,14 @@ bilby's `lal_binary_black_hole`. `params` is a `NamedTuple` with bilby's names a
 units: required `mass_1`, `mass_2` (detector-frame solar masses),
 `luminosity_distance` (Mpc), `theta_jn`, `phase`; optional (default 0) `a_1`, `a_2`,
 `tilt_1`, `tilt_2`, `phi_12`, `phi_jl`, `eccentricity`, `lambda_1`, `lambda_2`. Other keys are
-ignored. `CBCParameters` and the result of [`waveform_parameters`](@ref) are also accepted.
+ignored. `CBCParameters` is also accepted.
 
 `f` may select a contiguous band of LAL’s zero-origin grid. The output is zero
 outside `fmin ≤ f ≤ fmax`.
 
-Throws `ArgumentError` for a malformed `f` and for `params` that
-[`waveform_parameters`](@ref) rejects, and [`LALError`](@ref) when LAL rejects the input.
+Throws `ArgumentError` for a malformed `f`, for masses or a distance that are not finite and
+positive as `Float64`, and for spins that [`spin_support`](@ref) excludes, and [`LALError`](@ref)
+when LAL rejects the input.
 Other mass parameters that determine `mass_1` and `mass_2` may replace them.
 """
 # LAL evaluates in double precision. Keep Float64 ranges verbatim for exact bin arithmetic.

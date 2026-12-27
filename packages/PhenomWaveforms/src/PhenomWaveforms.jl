@@ -42,7 +42,6 @@ using GWSourceParameters:
     Tides
 
 using AbstractWaveforms:
-    AbstractPreparedParameters,
     AbstractWaveformGenerator,
     AlignedSpinQuadrupolarWaveformGenerator,
     FourierTransformed,
@@ -66,17 +65,11 @@ import AbstractWaveforms:
     polarizations!,
     spherical_modes,
     spin_support,
-    supports_tides,
-    waveform_parameters
+    supports_tides
 
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
-export hphc,
-    hphc!,
-    FourierTransformed,
-    amplitude_phase,
-    amplitude_phase!,
-    waveform_parameters
+export hphc, hphc!, FourierTransformed, amplitude_phase, amplitude_phase!
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 export IMRPhenomXP, IMRPhenomXPHM

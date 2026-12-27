@@ -25,9 +25,6 @@ end
     const GRID = -0.15:(1 / 4096):0.05
     const GENERATOR = IMRPhenomT(fref = 30.0)
     const HIGHER = IMRPhenomTHM(fref = 30.0)
-    # Same models at another reference frequency: values prepared for one do not fit the other.
-    const OTHER = IMRPhenomT(fref = 35.0)
-    const OTHER_HIGHER = IMRPhenomTHM(fref = 35.0)
     const SOURCE = CBCParameters(PARAMS)
     # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
     const SPECTRAL = 16.0:0.25:1024.0

@@ -63,7 +63,7 @@ end
             @test isapprox(h[:, 1], ref["plus"]; rtol)
             @test isapprox(h[:, 2], ref["cross"]; rtol)
 
-            p = waveform_parameters(settings, params)
+            p = LALWaveforms.waveform_parameters(settings, params)
             spins = [p.iota, p.s1x, p.s1y, p.s1z, p.s2x, p.s2y, p.s2z]
             @test spins ≈ ref["spins"] atol = 1.0e-14
         end

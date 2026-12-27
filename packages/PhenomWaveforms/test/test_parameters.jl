@@ -43,13 +43,11 @@ end
     tidal = IMRPhenomXAS_NRTidalv3(; fmin = 20.0)
     push!(cases, (tidal, BNS, (CBCParameters(BNS),)))
     for (g, named, sources) in cases
-        prepared = @inferred waveform_parameters(g, named)
-        @test isconcretetype(typeof(prepared)) && !ismutabletype(typeof(prepared))
-        @test all(s -> waveform_parameters(g, s) === prepared, sources)
-        @test (@inferred waveform_parameters(g, prepared)) === prepared
+        # Prepared values are internal: only the source itself is accepted.
+        @test_throws MethodError hphc(F, PhenomWaveforms.waveform_parameters(g, named), g)
         h = polarizations(F, named, g)
         a = amplitude_phase(F, named, g)
-        for p in (named, sources..., prepared)
+        for p in (named, sources...)
             @test (@inferred polarizations(F, p, g)) == h
             @test (@inferred polarizations!(fill!(similar(h), NaN), F, p, g)) == h
             @test (@inferred amplitude_phase(F, p, g)) == a
@@ -63,7 +61,6 @@ end
     # Zero values of the components a model drops are accepted, and nonzero ones throw.
     function rejects(g, bad)
         for p in (bad, CBCParameters(bad))
-            @test_throws ArgumentError waveform_parameters(g, p)
             @test_throws ArgumentError hphc(F, p, g)
             @test_throws ArgumentError hphc!(zeros(ComplexF64, length(F), 2), F, p, g)
             @test_throws ArgumentError amplitude_phase(F, p, g)
@@ -99,7 +96,7 @@ end
 @testitem "cutoff and grid checks" setup = [Common, Setup_parameters] begin
     # Every form fails before it writes.
     function rejects(f, params, g)
-        for p in (params, CBCParameters(params), waveform_parameters(g, params))
+        for p in (params, CBCParameters(params))
             @test_throws ArgumentError hphc(f, p, g)
             h = fill(complex(NaN, NaN), length(f), 2)
             @test_throws ArgumentError hphc!(h, f, p, g)
@@ -119,7 +116,7 @@ end
     for g in phenoms
         rejects(F, heavy, g)
         # A grid between the cutoff and the configured maximum misses the band.
-        p = waveform_parameters(g, merge(BBH, (; mass_1 = 180.0, mass_2 = 120.0)))
+        p = merge(BBH, (; mass_1 = 180.0, mass_2 = 120.0))
         @test all(iszero, hphc(300.0:1.0:400.0, p, g))
     end
     for model in (

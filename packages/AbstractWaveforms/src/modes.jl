@@ -4,8 +4,7 @@
 Generator that provides [`spherical_modes`](@ref) in domain `D` and inherits
 [`polarizations`](@ref), H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of
 [`mode_angles`](@ref).
-The inherited methods accept whatever [`waveform_parameters`](@ref) accepts, prepare once, and
-pass the prepared value to `spherical_modes` and `mode_angles`. Labels and matrix dimensions are
+The inherited methods evaluate `spherical_modes` once. Labels and matrix dimensions are
 assumed to satisfy the `spherical_modes` contract and are not revalidated. Backends document
 their frame and reference phase.
 """
@@ -44,8 +43,7 @@ function spherical_modes end
     mode_angles(params, generator) -> (θ, ϕ)
 
 Observer angles in the mode frame. Defaults to `(params.theta_jn, 0)`; the reference
-phase is included in the modes. Backends may override this convention, and must do so when their
-prepared parameters have no `theta_jn` property. Aligned-spin quadrupole assembly uses `θ`
+phase is included in the modes. Backends may override this convention. Aligned-spin quadrupole assembly uses `θ`
 as the inclination and ignores `ϕ`.
 """
 mode_angles(
@@ -84,8 +82,7 @@ function polarizations(
     params,
     g::HigherModesWaveformGenerator{TimeDomain},
 )
-    p = waveform_parameters(g, params)
-    return assemble_td(spherical_modes(t, p, g), p, g)
+    return assemble_td(spherical_modes(t, params, g), params, g)
 end
 
 function assemble_td(r, params, g)
@@ -96,10 +93,9 @@ end
 
 function hphc(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
-    p = waveform_parameters(g, params)
-    r = spherical_modes(p, g; dt)
+    r = spherical_modes(params, g; dt)
     t = range(first(r.t); step = dt, length = length(r.t))
-    return (; t, h = assemble_td(r, p, g))
+    return (; t, h = assemble_td(r, params, g))
 end
 
 function polarizations(
@@ -107,9 +103,8 @@ function polarizations(
     params,
     g::HigherModesWaveformGenerator{FrequencyDomain},
 )
-    p = waveform_parameters(g, params)
-    r = spherical_modes(f, p, g)
-    theta, phi = mode_angles(p, g)
+    r = spherical_modes(f, params, g)
+    theta, phi = mode_angles(params, g)
     coefficients = mode_coefficients(r.mode_indices, theta, phi)
     hp = sum_modes(r.positive, coefficients)
     hn = sum_modes(r.negative, coefficients)

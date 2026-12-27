@@ -38,7 +38,6 @@ end
 
     @test AbstractWaveformGenerator === LALWaveforms.AbstractWaveformGenerator
     @test PhenomWaveforms.hphc === LALWaveforms.hphc
-    @test PhenomWaveforms.waveform_parameters === LALWaveforms.waveform_parameters
     if lal_available()
         native, lal = IMRPhenomD(), LALWaveformGenerator("IMRPhenomD")
         @test approximant(native) == approximant(lal)

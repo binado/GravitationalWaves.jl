@@ -3,6 +3,7 @@ using TestItems
 
 @testsnippet Setup_parameters begin
     using AbstractWaveforms: mode_angles, polarizations, polarizations!
+    using SurrogateWaveforms: waveform_parameters
     using FFTW
     using ForwardDiff
     using GWSourceParameters: PrecessingSpins
@@ -38,7 +39,7 @@ end
 
 @testitem "prepared components" setup = [Common, CartesianReference, Setup_parameters] begin
     @testset "aligned" begin
-        p = (@inferred waveform_parameters(AT_START, ALIGNED)).values
+        p = (@inferred waveform_parameters(AT_START, ALIGNED))
         @test p.total_mass == 60
         @test p.mass_ratio == 2
         @test p.spin_1 === (0.0, 0.0, 0.4)
@@ -49,12 +50,12 @@ end
         spins = PrecessingSpins(0.4, 0.3, 0.0, π, 0.7, 1.1)
         source = CBCParameters(CBCParameters(ALIGNED); spins)
         for g in (AT_START, GENERATOR)
-            @test waveform_parameters(g, source).values == p
+            @test waveform_parameters(g, source) == p
         end
     end
 
     @testset "precessing" begin
-        p = (@inferred waveform_parameters(GENERATOR, PRECESSING)).values
+        p = (@inferred waveform_parameters(GENERATOR, PRECESSING))
         @test p.mass_ratio == 2
         # lalsimulation 6.2.1, SimInspiralTransformPrecessingNewInitialConditions.
         iota = 0.3992168384980816
@@ -82,8 +83,8 @@ end
     @testset "mode angles" begin
         for params in (ALIGNED, PRECESSING)
             prepared = waveform_parameters(GENERATOR, params)
-            angles = (prepared.values.inclination, π / 2 - params.phase)
-            for p in (params, CBCParameters(params), prepared)
+            angles = (prepared.inclination, π / 2 - params.phase)
+            for p in (params, CBCParameters(params))
                 @test mode_angles(p, GENERATOR) == angles
             end
         end
@@ -107,7 +108,7 @@ end
         )
         cartesian = AbstractWaveformsTests.surrogate_parameters(cases[id])
         params = bilby_parameters(cartesian, g.fref)
-        p = waveform_parameters(g, params).values
+        p = waveform_parameters(g, params)
         @test p.mass_ratio ≈ cartesian.mass_ratio
         @test p.mass_ratio > 1
         @test p.inclination ≈ cartesian.inclination
@@ -135,7 +136,6 @@ end
     w = FourierTransformed(GENERATOR; ntimes = 4096)
     entries = (
         p -> waveform_parameters(GENERATOR, p),
-        p -> waveform_parameters(w, p),
         p -> mode_angles(p, GENERATOR),
         p -> SurrogateWaveforms.spherical_modes(p, GENERATOR),
         p -> SurrogateWaveforms.spherical_modes(p, GENERATOR; dt = DT),
@@ -178,13 +178,13 @@ end
         plain = waveform_parameters(GENERATOR, ALIGNED)
         for extra in ((; lambda_1 = 0.0, lambda_2 = 0.0), (; eccentricity = 0.0))
             p = waveform_parameters(GENERATOR, merge(ALIGNED, extra))
-            @test p.values == plain.values
+            @test p == plain
         end
     end
 
     @testset "joint samples and unsupported types" begin
         p = waveform_parameters(GENERATOR, merge(ALIGNED, (; ra = 1.2, dec = 0.4)))
-        @test p.values == waveform_parameters(GENERATOR, ALIGNED).values
+        @test p == waveform_parameters(GENERATOR, ALIGNED)
         @test_throws MethodError waveform_parameters(GENERATOR, [1.0, 2.0])
     end
 end
@@ -235,13 +235,13 @@ end
         merge(PRECESSING, (; a_2 = 1.0)),
     )
     for params in accepted
-        @test waveform_parameters(GENERATOR, params).values ==
-            waveform_parameters(extrapolating, params).values
+        @test waveform_parameters(GENERATOR, params) ==
+            waveform_parameters(extrapolating, params)
     end
     for params in untrained, p in (params, CBCParameters(params))
         @test_throws ArgumentError waveform_parameters(GENERATOR, p)
         @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
-        @test waveform_parameters(extrapolating, p).generator === extrapolating
+        @test waveform_parameters(extrapolating, p).mass_ratio >= 1
     end
     for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
         @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))
@@ -267,20 +267,17 @@ end
 @testitem "shared contracts" setup = [Common, CartesianReference, Setup_parameters] begin
     for params in (ALIGNED, PRECESSING)
         source = CBCParameters(params)
-        other = SurrogateWaveforms.PrecessingGenerator(SURROGATE; fref = 30.0)
-        test_modes_td_contract(GENERATOR; params, source, other, dt = DT)
+        test_modes_td_contract(GENERATOR; params, source, dt = DT)
         test_modes_td_contract(
             GENERATOR;
             params,
             source,
-            other,
             times = range(-0.2; step = DT, length = 64),
         )
         test_fourier_transformed_contract(
             FourierTransformed(GENERATOR; ntimes = 4096, taper = (0.1, 0.005));
             params,
             source,
-            other = FourierTransformed(other; ntimes = 4096, taper = (0.1, 0.005)),
             grid = 0.0:0.5:512.0,
         )
     end

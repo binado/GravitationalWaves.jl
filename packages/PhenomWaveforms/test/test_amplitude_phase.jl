@@ -22,8 +22,7 @@ end
             @test domain(g) == FrequencyDomain
             @test supports_tides(g) == (G === IMRPhenomXAS_NRTidalv3)
             source = CBCParameters(params)
-            other = G(; fmin = 20.2, fmax = 400.3)
-            test_amplitude_phase_contract(g; params, source, other, f)
+            test_amplitude_phase_contract(g; params, source, f)
             a = @inferred amplitude_phase(f, params, g)
             @test eltype(a.amplitude) === eltype(a.phase) === Float64
             amplitude = fill(NaN, length(f))

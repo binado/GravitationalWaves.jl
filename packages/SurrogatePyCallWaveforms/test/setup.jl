@@ -7,7 +7,7 @@ using TestItems
     using PyCall
     import AbstractWaveforms
     import SurrogateWaveforms
-    using AbstractWaveforms: waveform_parameters
+    using SurrogatePyCallWaveforms: waveform_parameters
     using AbstractWaveformsTests: test_modes_td_contract
     using SurrogatePyCallWaveforms
 

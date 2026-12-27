@@ -27,8 +27,6 @@ end
     using AbstractWaveformsTests
     using GWSourceParameters: CBCParameters
 
-    # Same model at another reference frequency: values prepared for one do not fit the other.
-    const OTHER = SEOBNRv5HM(fmin = 20.0, fref = 35.0)
     const SOURCE = CBCParameters(PARAMS)
 end
 

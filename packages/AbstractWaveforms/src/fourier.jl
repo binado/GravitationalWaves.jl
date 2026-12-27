@@ -79,15 +79,6 @@ fmax(w::FourierTransformed) = fmax(w.generator)
 spin_support(w::FourierTransformed) = spin_support(w.generator)
 supports_tides(w::FourierTransformed) = supports_tides(w.generator)
 isdifferentiable(w::FourierTransformed) = isdifferentiable(w.generator)
-waveform_parameters(w::FourierTransformed, params) = waveform_parameters(
-    w.generator,
-    params,
-)
-# The value belongs to the inner generator.
-waveform_parameters(
-    w::FourierTransformed,
-    p::AbstractPreparedParameters,
-) = waveform_parameters(w.generator, p)
 
 function dual_frequencies(t)
     n = length(t)

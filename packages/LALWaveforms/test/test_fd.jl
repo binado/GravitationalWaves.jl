@@ -63,12 +63,9 @@ end
         s = LALWaveformGenerator("IMRPhenomD")
         @test_throws ArgumentError hphc(f, (mass_1 = 1.0,), s)
         # A band misaligned with LAL's DC-origin grid.
-        prepared = waveform_parameters(s, p)
-        for q in (p, prepared)
-            @test_throws ArgumentError hphc(range(1.1, 1024; step = 0.25), q, s)
-            @test_throws ArgumentError hphc(range(0, 1024; step = -0.25), q, s)
-            @test_throws ArgumentError hphc([0.0, 0.25, 1.0], q, s)
-        end
+        @test_throws ArgumentError hphc(range(1.1, 1024; step = 0.25), p, s)
+        @test_throws ArgumentError hphc(range(0, 1024; step = -0.25), p, s)
+        @test_throws ArgumentError hphc([0.0, 0.25, 1.0], p, s)
         @test_throws ArgumentError hphc(f, merge(p, (mass_2 = -1.0,)), s)
         @test hphc(collect(f), p, s) == hphc(f, p, s)
         # A failure must not poison the next call.
@@ -250,7 +247,7 @@ end
             hphc(f, merge(bns, (lambda_1 = 400.0,)), g)
 
         fns = LW.lal()
-        p_tidal = waveform_parameters(g, tidal)
+        p_tidal = LW.waveform_parameters(g, tidal)
         nullfn = @cfunction(null_duplicate, Ptr{Cvoid}, (Ptr{Cvoid},))
         failing = replace_lal_function(fns, Dict(:XLALDictDuplicate => nullfn))
         @test_throws LALError LW.tidal_dict(failing, g, p_tidal)

@@ -225,7 +225,6 @@ end
                     gen;
                     params,
                     source = CBCParameters(params),
-                    other = SurrogateWaveforms.PrecessingGenerator(sur; fref = 30.0),
                     dt = ref["mks_dt"],
                 )
                 @test SurrogateWaveforms.AbstractWaveforms.approximant(gen) == String(model)

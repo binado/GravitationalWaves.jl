@@ -130,9 +130,10 @@ end
             end
         end
         for G in (IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
-            @test_throws ArgumentError waveform_parameters(
-                G(),
+            @test_throws ArgumentError hphc(
+                f,
                 merge(base, (; mass_1 = 1001.0, mass_2 = 1.0)),
+                G(),
             )
         end
     end
@@ -233,9 +234,7 @@ end
             g = G()
             @test spin_support(g) === :precessing
             @test isdifferentiable(g)
-            prepared = waveform_parameters(g, binary)
-            @test isconcretetype(typeof(prepared)) && !ismutabletype(typeof(prepared))
-            h = @inferred hphc(fp, prepared, g)
+            h = @inferred hphc(fp, binary, g)
             @test any(!iszero, h)
             @test hphc(fp, CBCParameters(binary), g) == h
             bad(; kwargs...) = merge(binary, NamedTuple(kwargs))
@@ -243,7 +242,7 @@ end
             harmless = bad(unknown = 1.0, lambda_1 = 0.0, eccentricity = 0.0)
             @test hphc(fp, harmless, g) == h
 
-            # Preparation rejects the source before there is a grid.
+            # An invalid source is rejected.
             for p in (
                     bad(lambda_1 = 1.0),
                     bad(eccentricity = 0.1),
@@ -257,28 +256,23 @@ end
                     bad(luminosity_distance = -1.0),
                     bad(mass_1 = Inf),
                 )
-                @test_throws ArgumentError waveform_parameters(g, p)
                 @test_throws ArgumentError hphc(fp, p, g)
             end
             for key in (:mass_1, :a_1, :tilt_1, :theta_jn, :phi_jl)
                 p = bad(; NamedTuple{(key,)}((NaN,))...)
-                @test_throws ArgumentError waveform_parameters(g, p)
+                @test_throws ArgumentError hphc(fp, p, g)
             end
             source = CBCParameters(binary)
             for p in (
                     CBCParameters(source; tides = Tides(1.0, 1.0)),
                     CBCParameters(source; orbit = Eccentric(0.1)),
                 )
-                @test_throws ArgumentError waveform_parameters(g, p)
+                @test_throws ArgumentError hphc(fp, p, g)
             end
             @test any(!iszero, hphc(fp, bad(mass_1 = 1000.0, mass_2 = 1.0), g))
 
             # Every form rejects a bad grid.
-            for p in (binary, source, prepared), f in (
-                    0.0:1.0:0.0,
-                    0.0:-1.0:-5.0,
-                    -1.0:1.0:10.0,
-                )
+            for p in (binary, source), f in (0.0:1.0:0.0, 0.0:-1.0:-5.0, -1.0:1.0:10.0)
                 @test_throws ArgumentError hphc(f, p, g)
             end
 
@@ -332,34 +326,29 @@ end
     heavy = merge(binary, (; mass_1 = 5000.0, mass_2 = 5000.0))
     f = 0.0:1.0:512.0
     for g in (IMRPhenomXP(), IMRPhenomXPHM())
-        for p in (heavy, CBCParameters(heavy), waveform_parameters(g, heavy))
+        for p in (heavy, CBCParameters(heavy))
             @test_throws ArgumentError hphc(f, p, g)
             h = fill(complex(NaN, NaN), length(f), 2)
             @test_throws ArgumentError hphc!(h, f, p, g)
             @test all(isnan, h)
         end
         # A grid that ends at or below the starting frequency throws.
-        prepared = waveform_parameters(g, binary)
-        for grid in (0.0:1.0:10.0, 0.0:1.0:20.0), p in (
-                binary,
-                CBCParameters(binary),
-                prepared,
-            )
+        for grid in (0.0:1.0:10.0, 0.0:1.0:20.0), p in (binary, CBCParameters(binary))
             @test_throws ArgumentError hphc(grid, p, g)
             h = fill(complex(NaN, NaN), length(grid), 2)
             @test_throws ArgumentError hphc!(h, grid, p, g)
             @test all(isnan, h)
         end
         # A grid above the cutoff or the configured maximum gives zeros.
-        @test any(!iszero, hphc(f, prepared, g))
-        @test all(iszero, hphc(300.0:1.0:400.0, prepared, g))
+        @test any(!iszero, hphc(f, binary, g))
+        @test all(iszero, hphc(300.0:1.0:400.0, binary, g))
         bounded = typeof(g)(; fmax = 100.0)
         light = merge(binary, (; mass_1 = 36.0, mass_2 = 24.0))
         @test any(!iszero, hphc(150.0:1.0:200.0, light, g))
         @test all(iszero, hphc(150.0:1.0:200.0, light, bounded))
         # The positional constructor skips the check of the configured band.
         inverted = typeof(g)(50.0, 20.0, 20.0)
-        @test_throws ArgumentError hphc(f, waveform_parameters(inverted, binary), inverted)
+        @test_throws ArgumentError hphc(f, binary, inverted)
     end
 end
 

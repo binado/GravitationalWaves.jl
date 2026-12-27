@@ -2,7 +2,7 @@ using TestItems
 
 @testitem "IMRPhenomT interface" setup = [PhenomT, Setup_phenomt_contract] begin
     g = GENERATOR
-    settings = (; params = PARAMS, source = SOURCE, other = OTHER)
+    settings = (; params = PARAMS, source = SOURCE)
     test_modes_td_contract(g; settings..., times = GRID)
     test_modes_td_contract(g; settings..., dt = 1 / 4096)
     @test domain(g) == TimeDomain
@@ -47,39 +47,29 @@ end
                 merge(PARAMS, (mass_1 = 4000.0, mass_2 = 2500.0)),
             )
             for input in (params, CBCParameters(params))
-                @test_throws ArgumentError waveform_parameters(g, input)
                 @test_throws ArgumentError hphc(GRID, input, g)
                 @test_throws ArgumentError hphc(input, g; dt = 1 / 4096)
             end
         end
-        @test_throws MethodError waveform_parameters(g, collect(values(PARAMS)))
+        @test_throws MethodError hphc(GRID, collect(values(PARAMS)), g)
     end
 end
 
-@testitem "IMRPhenomT: Grid checks happen at evaluation" setup = [
-    PhenomT,
-    Setup_phenomt_contract,
-] begin
+@testitem "IMRPhenomT: Invalid grids" setup = [PhenomT, Setup_phenomt_contract] begin
     for g in (GENERATOR, HIGHER)
-        prepared = waveform_parameters(g, PARAMS)
-        for input in (PARAMS, SOURCE, prepared)
+        for input in (PARAMS, SOURCE)
             for dt in (0.0, -1 / 4096, Inf, NaN)
                 @test_throws ArgumentError hphc(input, g; dt)
             end
             @test_throws ArgumentError spherical_modes(input, g; dt = 0.0)
             @test_throws ArgumentError hphc(reverse(GRID), input, g)
         end
-        @test hphc(GRID, prepared, g) == hphc(GRID, PARAMS, g)
     end
-    # Only a generator of the same model reuses a prepared value.
-    prepared = waveform_parameters(GENERATOR, PARAMS)
-    @test_throws ArgumentError hphc(GRID, prepared, HIGHER)
-    @test hphc(GRID, prepared, IMRPhenomT(fref = 30.0)) == hphc(GRID, PARAMS, GENERATOR)
 end
 
 @testitem "IMRPhenomTHM modes" setup = [PhenomT, Setup_phenomt_contract] begin
     g = HIGHER
-    settings = (; params = PARAMS, source = SOURCE, other = OTHER_HIGHER)
+    settings = (; params = PARAMS, source = SOURCE)
     test_modes_td_contract(g; settings..., times = GRID)
     test_modes_td_contract(g; settings..., dt = 1 / 4096)
     # Equal bodies have no odd-m modes.
@@ -88,7 +78,6 @@ end
         g;
         params = symmetric,
         source = CBCParameters(symmetric),
-        other = OTHER_HIGHER,
         times = GRID,
     )
     r = @inferred spherical_modes(GRID, PARAMS, g)
@@ -129,16 +118,12 @@ end
     PhenomT,
     Setup_phenomt_contract,
 ] begin
-    for (g, other) in ((GENERATOR, OTHER), (HIGHER, OTHER_HIGHER)), taper in (
-            nothing,
-            (0.2, 0.0),
-        )
+    for g in (GENERATOR, HIGHER), taper in (nothing, (0.2, 0.0))
         w = FourierTransformed(g; ntimes = 8192, taper)
         test_fourier_transformed_contract(
             w;
             params = PARAMS,
             source = SOURCE,
-            other = FourierTransformed(other; ntimes = 8192, taper),
             grid = SPECTRAL,
         )
         h = hphc(SPECTRAL, PARAMS, w)

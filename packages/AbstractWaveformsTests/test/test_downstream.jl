@@ -5,7 +5,7 @@ using TestItems
 ] begin
     module DownstreamContracts
     using AbstractWaveforms
-    import ..Prepared, ..Source, ..prepare
+    import ..checked
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain}
         fref::Float64
@@ -16,12 +16,8 @@ using TestItems
     AbstractWaveforms.fmin(::ModesFD) = 20.0
     AbstractWaveforms.fmax(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
-    AbstractWaveforms.waveform_parameters(
-        g::ModesFD,
-        params::Union{NamedTuple, Source},
-    ) = prepare(g, params, (:theta_jn, :a_1, :tilt_1))
     function AbstractWaveforms.spherical_modes(f::AbstractRange{<:Real}, params, g::ModesFD)
-        p = waveform_parameters(g, params).values
+        p = checked(params, (:theta_jn, :a_1, :tilt_1))
         # In-plane spin ties the modes to the line of sight, as bilby's angles do.
         in_plane = get(p, :a_1, 0.0) * sin(get(p, :tilt_1, 0.0))
         amplitude = 1.0 + in_plane * p.theta_jn
@@ -33,7 +29,10 @@ using TestItems
             negative = reshape(neg, :, 1),
         )
     end
-    AbstractWaveforms.mode_angles(p::Prepared, ::ModesFD) = (p.values.theta_jn, 0.0)
+    function AbstractWaveforms.mode_angles(params, ::ModesFD)
+        p = checked(params, (:theta_jn, :a_1, :tilt_1))
+        return (p.theta_jn, 0.0)
+    end
 
     struct DirectQuadTD <: AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}
         fref::Float64
@@ -44,16 +43,12 @@ using TestItems
     AbstractWaveforms.fmin(::DirectQuadTD) = 0.0
     AbstractWaveforms.fmax(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
-    AbstractWaveforms.waveform_parameters(
-        g::DirectQuadTD,
-        params::Union{NamedTuple, Source},
-    ) = prepare(g, params, (:a,))
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params,
         g::DirectQuadTD,
     )
-        p = waveform_parameters(g, params).values
+        p = checked(params, (:a,))
         w = [exp(-(ti / 0.05)^2) * cos(2π * 80 * ti) for ti in t]
         return hcat(p.a .* w, 0.5 .* p.a .* w)
     end
@@ -79,7 +74,6 @@ using TestItems
         DownstreamContracts.ModesFD();
         params = p,
         source = Source(p),
-        other = DownstreamContracts.ModesFD(40.0),
         f = 0.0:1.0:100.0,
     )
 
@@ -89,7 +83,6 @@ using TestItems
             DownstreamContracts.ModesFD();
             params = q,
             source = Source(q),
-            other = DownstreamContracts.ModesFD(40.0),
             f = 0.0:1.0:100.0,
         )
     end
@@ -101,7 +94,6 @@ using TestItems
         w_quad;
         params = (; a = 1.2),
         source = Source((; a = 1.2)),
-        other = FourierTransformed(DownstreamContracts.DirectQuadTD(1.0); ntimes = 2048),
         grid = 0.0:1.0:500.0,
     )
 end
@@ -123,7 +115,6 @@ end
     AbstractWaveforms.fmin(::Generator) = 0.0
     AbstractWaveforms.fmax(::Generator) = nothing
     AbstractWaveforms.spin_support(::Generator) = :aligned
-    AbstractWaveforms.waveform_parameters(::Generator, params::NamedTuple) = params
     function values(t, p, g)
         plus = [
             exp(-((x - g.shift) / 0.06)^2) * cos(2π * 32 * (x - g.shift) + p.phase)

@@ -10,25 +10,23 @@ Reusable contract, reference-generator, and gradient test suites for any backend
 
 ## Contract inputs
 
-Every contract requires three keywords besides its grid:
+Every contract requires two keywords besides its grid:
 
 | Keyword | Value | Checked |
 | --- | --- | --- |
-| `params` | A binary as a named tuple | Reference for the other forms |
+| `params` | A binary as a named tuple | Reference for `source` |
 | `source` | The same binary as the backend's source value (`CBCParameters` for CBC backends) | Same output as `params` for every operation |
-| `other` | A generator of the same type with one setting changed. For `FourierTransformed`, a wrapper around the changed inner generator | Rejects values prepared by the tested generator with an `ArgumentError` |
 
 ```julia
 test_generator_contract(
     IMRPhenomD();
     params,
     source = CBCParameters(params),
-    other = IMRPhenomD(; fref = 40.0),
     f = 0.0:0.25:512.0,
 )
 ```
 
-The value `waveform_parameters` prepares must also give the same output, be returned unchanged when prepared again, and serve several grids. Modes must not depend on the viewing angle for aligned sources.
+Modes must not depend on the viewing angle for aligned sources.
 
 ## Parameter cases
 

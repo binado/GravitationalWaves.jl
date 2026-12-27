@@ -25,13 +25,7 @@ end
             (IMRPhenomXAS_NRTidalv3, params),
             (IMRPhenomXAS_NRTidalv3, tidal),
         ), f in (range(0, 512; step = 0.25), 35.0:0.25:512.0)
-        test_generator_contract(
-            G(; settings...);
-            params = p,
-            source = CBCParameters(p),
-            other = G(; settings..., fref = 30.0),
-            f,
-        )
+        test_generator_contract(G(; settings...); params = p, source = CBCParameters(p), f)
     end
 end
 
@@ -54,7 +48,6 @@ end
             G(; fmax = 500.0);
             params = p,
             source = CBCParameters(p),
-            other = G(; fmax = 500.0, fref = 30.0),
             f = fp,
         )
     end
@@ -112,9 +105,9 @@ end
     tidal = CBCParameters(DISPATCH_ALIGNED; tides = Tides(400.0, 50.0))
     tidal_bbh = merge(DISPATCH_BBH, (; lambda_1 = 400.0, lambda_2 = 50.0))
     for g in (TaylorF2(), IMRPhenomD(), IMRPhenomXAS(), IMRPhenomXAS_NRTidalv3())
-        params = (DISPATCH_BBH, DISPATCH_ALIGNED, waveform_parameters(g, DISPATCH_BBH))
+        params = (DISPATCH_BBH, DISPATCH_ALIGNED)
         test_native_dispatch(g, params)
-        # Values that are not a source have no preparation method.
+        # Values that are not a source have no method.
         @test_throws MethodError hphc(DISPATCH_GRID, collect(DISPATCH_BBH), g)
     end
     test_native_dispatch(IMRPhenomXAS_NRTidalv3(), (tidal_bbh, tidal))
@@ -123,9 +116,8 @@ end
 @testitem "native precessing in-place dispatch" setup = [Common, Setup_dispatch] begin
     source = CBCParameters(DISPATCH_PRECESSING)
     for g in (IMRPhenomXP(), IMRPhenomXPHM())
-        prepared = waveform_parameters(g, source)
-        test_native_dispatch(g, (DISPATCH_PRECESSING, source, DISPATCH_ALIGNED, prepared))
-        # Values that are not a source have no preparation method.
+        test_native_dispatch(g, (DISPATCH_PRECESSING, source, DISPATCH_ALIGNED))
+        # Values that are not a source have no method.
         @test_throws MethodError hphc(DISPATCH_GRID, collect(DISPATCH_BBH), g)
     end
 end
@@ -160,7 +152,6 @@ end
         w;
         params = FOURIER_PARAMS,
         source = CBCParameters(FOURIER_PARAMS),
-        other = FourierTransformed(IMRPhenomD(; fmin = 20.0, fmax = 512.0, fref = 30.0)),
         grid = FOURIER_TIMES,
     )
 end

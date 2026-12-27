@@ -5,13 +5,7 @@
 # convention would drop them silently and evaluate another binary.
 const LEGACY_KEYS = (:spin_1, :spin_2, :inclination, :phi_ref, :init_quat, :init_orbphase)
 
-# Kernel inputs of one binary, valid only for the generator they were computed for.
-struct PreparedParameters{G <: PrecessingGenerator, P <: NamedTuple} <:
-    AbstractPreparedParameters
-    generator::G
-    values::P
-end
-
+# Kernel inputs of one binary.
 function waveform_parameters(g::PrecessingGenerator, params::NamedTuple)
     for name in LEGACY_KEYS
         haskey(params, name) &&
@@ -56,14 +50,13 @@ function waveform_parameters(g::PrecessingGenerator, source::CBCParameters)
     QuasiCircular(source.orbit)
     mass_ratio = source.mass_1 / source.mass_2
     check_range(g, mass_ratio, source.spins)
-    values = (;
+    return (;
         total_mass = source.mass_1 + source.mass_2,
         mass_ratio,
         source.luminosity_distance,
         ϕref = source.phase,
         reference_frame(source.spins, source, g.fref)...,
     )
-    return PreparedParameters(g, values)
 end
 
 # Inclination and Cartesian spins in the LAL source frame at the reference epoch.
@@ -89,6 +82,6 @@ function reference_frame(spins::PrecessingSpins, source, f_ref)
 end
 
 function AbstractWaveforms.mode_angles(params, g::PrecessingGenerator)
-    (; inclination, ϕref) = waveform_parameters(g, params).values
+    (; inclination, ϕref) = waveform_parameters(g, params)
     return (inclination, oftype(float(ϕref), π) / 2 - ϕref)
 end

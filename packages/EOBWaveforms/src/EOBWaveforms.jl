@@ -31,12 +31,7 @@ using SciMLBase: SciMLBase
 using SpecialFunctions: digamma, loggamma, polygamma
 using StaticArrays: @SMatrix, SMatrix, SVector
 using Symbolics: Symbolics
-using AbstractWaveforms:
-    AbstractPreparedParameters,
-    FourierTransformed,
-    HigherModesWaveformGenerator,
-    hphc,
-    hphc!
+using AbstractWaveforms: FourierTransformed, HigherModesWaveformGenerator, hphc, hphc!
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
     approximant,
@@ -46,12 +41,11 @@ import AbstractWaveforms:
     isdifferentiable,
     mode_angles,
     spherical_modes,
-    spin_support,
-    waveform_parameters
+    spin_support
 
 export domain, TimeDomain, FrequencyDomain
 export SEOBNRv5HM
-export spherical_modes, hphc, hphc!, FourierTransformed, waveform_parameters
+export spherical_modes, hphc, hphc!, FourierTransformed
 
 include("derivatives.jl")
 include("hamiltonian.jl")

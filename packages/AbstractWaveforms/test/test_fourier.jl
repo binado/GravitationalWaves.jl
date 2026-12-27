@@ -41,10 +41,6 @@ using TestItems
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
     AbstractWaveforms.isdifferentiable(::PulseTD) = true
-    function AbstractWaveforms.waveform_parameters(::PulseTD, params::NamedTuple)
-        haskey(params, :a) || throw(ArgumentError("PulseTD needs an amplitude a"))
-        return params
-    end
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
@@ -64,7 +60,6 @@ using TestItems
         calls::Base.RefValue{Int}
     end
     PulseFD() = PulseFD(Ref(0))
-    AbstractWaveforms.waveform_parameters(::PulseFD, params::NamedTuple) = params
     AbstractWaveforms.approximant(::PulseFD) = "PulseFD"
     AbstractWaveforms.fref(::PulseFD) = 20.0
     AbstractWaveforms.fmin(::PulseFD) = 0.0
@@ -85,7 +80,6 @@ using TestItems
         t::T
         h::Matrix{Float64}
     end
-    AbstractWaveforms.waveform_parameters(::Tabulated, params::NamedTuple) = params
     AbstractWaveforms.fmin(::Tabulated) = 0.0
     AbstractWaveforms.fmax(::Tabulated) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, g::Tabulated; dt)
@@ -105,7 +99,6 @@ using TestItems
     }(undef, dims))
 
     struct OpaqueTD <: AbstractWaveformGenerator{TimeDomain} end
-    AbstractWaveforms.waveform_parameters(::OpaqueTD, params::NamedTuple) = params
     AbstractWaveforms.fmin(::OpaqueTD) = 0.0
     AbstractWaveforms.fmax(::OpaqueTD) = nothing
     function AbstractWaveforms.hphc(params::NamedTuple, ::OpaqueTD; dt)
@@ -243,8 +236,6 @@ end
     @test spin_support(w) === :precessing
     @test supports_tides(w) === true
     @test isdifferentiable(w) === true
-    @test waveform_parameters(w, P) === waveform_parameters(g, P)
-    @test_throws "amplitude a" waveform_parameters(w, (; τ = 0.0))
     @test sprint(show, w) ==
         "FourierTransformed(" * sprint(show, g) * "; ntimes=1024, taper=nothing)"
     wt = FourierTransformed(g; ntimes = 1024, taper = (1, 0))
@@ -365,9 +356,8 @@ end
     v = FourierTransformed(Dummy(nothing))
     t = range(-0.5; step = 1 / 1024, length = 1024)
     # `Dummy` checks a frequency grid from DC, which these times are not.
-    p = waveform_parameters(v, (;))
-    @test hphc(t, p, v) == hphc(t, (;), v)
-    @test_throws ArgumentError hphc(reverse(t), p, v)
+    @test size(hphc(t, (;), v)) == (length(t), 2)
+    @test_throws ArgumentError hphc(reverse(t), (;), v)
     g = PulseTD()
     w = FourierTransformed(g; ntimes = 1024)
     for f in (-1.0:1.0:4.0, 4.0:-1.0:0.0, range(1.0; step = 1.0, length = 1))

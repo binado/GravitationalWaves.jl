@@ -357,7 +357,7 @@ end
     spherical_modes(params, generator; dt = nothing) -> (; t, mode_indices, modes)
 
 Inertial-frame modes in SI units (seconds, strain) of the binary `params`: a named tuple with
-bilby's names, a `CBCParameters`, or the value `waveform_parameters(generator, params)` returns.
+bilby's names or a `CBCParameters`.
 Spins refer to the reference frequency of the generator. Precessing spins need
 `fref > 0`; aligned spins also accept `fref = 0`, the start of the
 model. Tides and eccentricity must be zero.
@@ -376,12 +376,12 @@ the line of sight, so changing `theta_jn` or `phase` changes the Cartesian spins
 `AbstractWaveforms.polarizations(times, params, generator)` accepts irregular times.
 """
 spherical_modes(t::AbstractVector{<:Real}, params, g::PrecessingGenerator) = physical_modes(
-    waveform_parameters(g, params).values,
+    waveform_parameters(g, params),
     g;
     times = t,
 )
 spherical_modes(params, g::PrecessingGenerator; dt = nothing) = physical_modes(
-    waveform_parameters(g, params).values,
+    waveform_parameters(g, params),
     g;
     dt,
 )

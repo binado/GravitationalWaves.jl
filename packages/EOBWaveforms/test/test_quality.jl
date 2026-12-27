@@ -10,17 +10,16 @@ end
     if JET.JET_AVAILABLE
         JET.test_package(EOBWaveforms; target_modules = (EOBWaveforms,))
         # The evolution runs through NonlinearSolve and OrdinaryDiffEq; only evaluation is checked.
-        prepared = waveform_parameters(GENERATOR, PARAMS)
-        JET.@test_opt target_modules = (EOBWaveforms, AbstractWaveforms) hphc(
+        prepared = EOBWaveforms.waveform_parameters(GENERATOR, PARAMS)
+        JET.@test_opt target_modules = (EOBWaveforms,) EOBWaveforms.sample_modes(
             GRID,
             prepared,
-            GENERATOR,
         )
     end
 end
 
 @testitem "Type stability" setup = [Common] begin
-    @test (@inferred waveform_parameters(GENERATOR, PARAMS)) isa Any
+    @test (@inferred EOBWaveforms.waveform_parameters(GENERATOR, PARAMS)) isa Any
     @test (@inferred hphc(GRID, PARAMS, GENERATOR)) isa Matrix{Float64}
     @test (@inferred spherical_modes(GRID, PARAMS, GENERATOR)) isa NamedTuple
 end

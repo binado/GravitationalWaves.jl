@@ -1,5 +1,5 @@
 function spherical_modes(t::AbstractVector{<:Real}, params, g::PhenomTGenerator)
-    return sample_modes(t, waveform_parameters(g, params))
+    return sample_modes(t, waveform_parameters(g, params), g)
 end
 
 function spherical_modes(params, g::PhenomTGenerator; dt)
@@ -7,12 +7,12 @@ function spherical_modes(params, g::PhenomTGenerator; dt)
     p = waveform_parameters(g, params)
     m = p.model
     n = floor(Int, (500 - m.start) * m.seconds / dt)
-    return sample_modes(range(m.start * m.seconds; step = dt, length = n), p)
+    return sample_modes(range(m.start * m.seconds; step = dt, length = n), p, g)
 end
 
-function sample_modes(times, p)
+function sample_modes(times, p, g)
     m = p.model
-    labels = mode_labels(p.generator)
+    labels = mode_labels(g)
     modes = zeros(
         Complex{promote_type(typeof(m.scale), typeof(m.offset))},
         length(times),

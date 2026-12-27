@@ -40,15 +40,9 @@ fmax(::PySEOBNRGenerator) = nothing
 fref(g::PySEOBNRGenerator) = g.fref
 spin_support(::PySEOBNRGenerator) = :aligned
 isdifferentiable(::PySEOBNRGenerator) = false
-mode_angles(p, ::PySEOBNRGenerator) = (p.source.theta_jn, π / 2 - p.source.phase)
+mode_angles(p, ::PySEOBNRGenerator) = (p.theta_jn, π / 2 - p.phase)
 
-# A checked source, valid only for the generator it was checked for.
-struct PreparedSource{G <: PySEOBNRGenerator, C <: CBCParameters} <:
-    AbstractPreparedParameters
-    generator::G
-    source::C
-end
-
+# The checked source.
 function waveform_parameters(g::PySEOBNRGenerator, params::NamedTuple)
     return waveform_parameters(g, source_parameters(params))
 end
@@ -57,12 +51,12 @@ function waveform_parameters(g::PySEOBNRGenerator, source::CBCParameters)
     NoTides(source.tides)
     QuasiCircular(source.orbit)
     AlignedSpins(source.spins)
-    return PreparedSource(g, source)
+    return source
 end
 
 function spherical_modes(params, g::PySEOBNRGenerator; dt)
     dt > 0 || throw(ArgumentError("expected positive dt"))
-    source = waveform_parameters(g, params).source
+    source = waveform_parameters(g, params)
     spins = AlignedSpins(source.spins)
     input = pydict(;
         mass1 = source.mass_1,

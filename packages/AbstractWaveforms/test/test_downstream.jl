@@ -161,20 +161,6 @@ using TestItems
     end
     AbstractWaveforms.mode_angles(p::NamedTuple, ::ModesTD) = (p.theta_jn, p.phase)
 
-    AbstractWaveforms.waveform_parameters(
-        ::Union{
-            DirectFD,
-            CountingTD,
-            NativeWriteTD,
-            QuadFD,
-            QuadTD,
-            IncompleteQuadTD,
-            ModesFD,
-            ModesTD,
-        },
-        params::NamedTuple,
-    ) = params
-
     # Family-only, domain-only, and combined dispatch helpers.
     classify_family(::AlignedSpinQuadrupolarWaveformGenerator) = :quadrupole
     classify_family(::HigherModesWaveformGenerator) = :higher_modes

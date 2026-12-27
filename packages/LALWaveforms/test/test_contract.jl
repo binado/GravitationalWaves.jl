@@ -29,7 +29,6 @@ end
             LALWaveformGenerator{FrequencyDomain}(name; settings...);
             params,
             source = CBCParameters(params),
-            other = LALWaveformGenerator{FrequencyDomain}(name; settings..., fref = 30.0),
             f,
         )
     end
@@ -40,10 +39,6 @@ end
         FourierTransformed(LALWaveformGenerator{TimeDomain}("IMRPhenomT"); ntimes = 16384);
         params = PARAMS,
         source = CBCParameters(PARAMS),
-        other = FourierTransformed(
-            LALWaveformGenerator{TimeDomain}("IMRPhenomT"; fref = 30.0);
-            ntimes = 16384,
-        ),
         grid = 0.0:0.25:2048.0,
     )
 end

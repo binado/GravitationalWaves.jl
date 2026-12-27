@@ -16,20 +16,15 @@ using TestItems
         values::P
     end
 
-    # Prepared parameters bound to a generator. No `theta_jn` property, as backends may choose.
-    struct Prepared{G <: AbstractWaveformGenerator, P <: NamedTuple} <:
-        AbstractWaveforms.AbstractPreparedParameters
-        generator::G
-        values::P
-    end
-    function prepare(g, params::NamedTuple, names)
+    # Checks the names and unwraps a `Source`, as a backend converts its input.
+    function checked(params::NamedTuple, names)
         foreach(
             k -> k in names || throw(ArgumentError("unknown parameter $k")),
             keys(params),
         )
-        return Prepared(g, params)
+        return params
     end
-    prepare(g, source::Source, names) = prepare(g, source.values, names)
+    checked(source::Source, names) = checked(source.values, names)
 
     struct Dummy <: AbstractWaveformGenerator{FrequencyDomain}
         maximum::Union{Nothing, Float64}
@@ -41,17 +36,12 @@ using TestItems
     AbstractWaveforms.fmax(g::Dummy) = g.maximum
 
     function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
-        waveform_parameters(g, params)
+        checked(params, (:mass_1, :mass_2))
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)
         h = [f_min <= fi <= f_max ? complex(1.0, fi) : 0.0im for fi in f]
         return hcat(h, h)
     end
-
-    AbstractWaveforms.waveform_parameters(
-        g::Dummy,
-        params::Union{NamedTuple, Source},
-    ) = prepare(g, params, (:mass_1, :mass_2))
 
     # Implements only amplitude_phase; polarization assembly comes from the interface.
     struct DummyQuadrupole <: AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}
@@ -69,29 +59,24 @@ using TestItems
         params,
         g::DummyQuadrupole,
     )
-        p = waveform_parameters(g, params)
+        p = checked(params, (:theta_jn, :phase))
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
         amplitude = [lo <= fi <= hi ? 2.0 : 0.0 for fi in f]
-        phase = [lo <= fi <= hi ? 0.1 * fi - 2get(p.values, :phase, 0.0) : 0.0 for fi in f]
+        phase = [lo <= fi <= hi ? 0.1 * fi - 2get(p, :phase, 0.0) : 0.0 for fi in f]
         return (; amplitude, phase)
     end
 
-    AbstractWaveforms.waveform_parameters(
-        g::DummyQuadrupole,
-        params::Union{NamedTuple, Source},
-    ) = prepare(g, params, (:theta_jn, :phase))
-    AbstractWaveforms.mode_angles(p::Prepared, ::DummyQuadrupole) = (
-        p.values.theta_jn,
-        zero(p.values.theta_jn),
-    )
+    function AbstractWaveforms.mode_angles(params, ::DummyQuadrupole)
+        p = checked(params, (:theta_jn, :phase))
+        return (p.theta_jn, zero(p.theta_jn))
+    end
 
     # Records the coordinates a kernel receives.
     struct GridProbe{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
         seen::Base.RefValue{Any}
     end
     GridProbe(d) = GridProbe{d}(Ref{Any}(nothing))
-    AbstractWaveforms.waveform_parameters(::GridProbe, params::NamedTuple) = params
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -110,14 +95,12 @@ using TestItems
     end
 
     struct FallbackGenerator <: AbstractWaveformGenerator{FrequencyDomain} end
-    AbstractWaveforms.waveform_parameters(::FallbackGenerator, params::NamedTuple) = params
 
     # Counts calls through the allocating hook. The TD hook takes a `scale` keyword.
     struct Counting{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
         calls::Base.RefValue{Int}
     end
     Counting(d) = Counting{d}(Ref(0))
-    AbstractWaveforms.waveform_parameters(::Counting, params::NamedTuple) = params
     function AbstractWaveforms.polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -150,7 +133,6 @@ using TestItems
 
     # Time-domain only, through the allocating hook.
     struct TimeOnly <: AbstractWaveformGenerator{TimeDomain} end
-    AbstractWaveforms.waveform_parameters(::TimeOnly, params::NamedTuple) = params
     AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,

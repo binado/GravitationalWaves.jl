@@ -165,12 +165,13 @@ Run from the repository root:
 just test-pkg PhenomWaveforms            # default suite (LAL comparisons are skipped without LAL)
 just test-integration-phenom-waveforms   # ForwardDiff, Mooncake, and Enzyme acceptance
 just test-reference-phenom-waveforms     # live LALSimulation comparisons (needs LALWAVEFORMS_LIBDIR)
+just test-reference-phenomt              # the same for IMRPhenomT and IMRPhenomTHM
 just test-reactant-phenom-waveforms      # optional isolated Reactant CPU suite
 ```
 
 One reference test also compares both domains with a surrogate. It downloads the surrogate data (17 MB) on first use, unless `GWSURROGATES_DATA_DIR` points to a copy.
 
-On Linux, prefix LAL reference commands with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL uses glibc's `libm` instead of Julia's globally loaded `libopenlibm`.
+On Linux, prefix `just test-reference-phenomt` with `LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6` so in-process LAL uses glibc's `libm` instead of Julia's globally loaded `libopenlibm`. Leave it unset for the frequency-domain comparison, which only passes without it.
 
 See [Development and tests](../../README.md#development-and-tests) for LAL fixture setup.
 

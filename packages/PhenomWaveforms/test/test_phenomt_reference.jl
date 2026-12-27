@@ -1,6 +1,6 @@
 using TestItems
 
-@testitem "IMRPhenomT: comparison with LAL" tags = [:reference] setup = [
+@testitem "IMRPhenomT: comparison with LAL" tags = [:reference, :glibc] setup = [
     PhenomT,
     Setup_phenomt_reference,
 ] begin

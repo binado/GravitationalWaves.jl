@@ -107,7 +107,8 @@ end
 
     function lal_configured()
         lal_available() && return true
-        if get(ENV, "CI", "") == "true" || "reference" in ARGS || "all" in ARGS
+        if get(ENV, "CI", "") == "true" ||
+                !isdisjoint(("reference", "reference-td", "all"), ARGS)
             error(
                 "LAL is not configured: set LALWAVEFORMS_LIBDIR before selecting reference tests",
             )

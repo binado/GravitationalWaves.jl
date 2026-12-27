@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # (2,2) mode, nonquasicircular corrections and merger-ringdown ansatz of pySEOBNR 0.3.7;
-# see ../NOTICE.md. Matching uses derivatives of the continuous solution instead of sampled splines.
+# see ../NOTICE.md. Matching uses exact time derivatives instead of sampled splines.
 
-# Logarithm of the factorized (2,2) mode along the trajectory, at time `t` in units of the total mass.
-function log_inspiral_mode(e, t)
-    r, phi, pr, L = e.solution(t)
+# Logarithm of the factorized (2,2) mode in the state `u`.
+function log_inspiral_mode(e, u)
+    r, phi, pr, L = u
     H = e.H
     omega = orbital_frequency(H, r, pr, L)
     omega_circular = circular_frequency(H, r, L)
@@ -21,27 +21,16 @@ function log_inspiral_mode(e, t)
 end
 
 # Radial-velocity functions that multiply the amplitude (first three) and phase (last two).
-function nonquasicircular_basis(e, t)
-    r, _, pr, L = e.solution(t)
+function nonquasicircular_basis(e, u)
+    r, _, pr, L = u
     p = pr / (r * orbital_frequency(e.H, r, pr, L))
     return SVector(p^2, p^2 / r, p^2 / (r * sqrt(r)), p, p * pr^2)
 end
 
-# Value and first two derivatives of a function of one variable.
-struct Derivative{L <: Level, F}
-    f::F
-end
-Derivative(::Type{L}, f::F) where {L <: Level, F} = Derivative{L, F}(f)
-(d::Derivative{L})(t) where {L} = derivative(L, d.f, t)
-jet(f, t) = (f(t), derivative(OUTER, f, t), derivative(OUTER, Derivative(INNER, f), t))
-
 # Amplitude, its products with the first three basis functions, phase, and the last two basis functions.
-struct MatchingFunctions{E}
-    e::E
-end
-function (f::MatchingFunctions)(t)
-    h = log_inspiral_mode(f.e, t)
-    n = nonquasicircular_basis(f.e, t)
+function matching_functions(e, u)
+    h = log_inspiral_mode(e, u)
+    n = nonquasicircular_basis(e, u)
     amplitude = exp(real(h))
     return SVector(
         amplitude,
@@ -54,11 +43,23 @@ function (f::MatchingFunctions)(t)
     )
 end
 
+# Values and first two time derivatives of the matching functions at time `t`. The equations of motion
+# give the velocity, and applied to a moving state its rate of change.
+function matching_jets(e, t::T) where {T <: Real}
+    (; H, modes, phi_ref) = map_reals(Jet{T}, (; e.H, e.modes, e.phi_ref))
+    u = e.solution(t)
+    velocity = equations_of_motion(u, e, t)
+    moving = Jet.(u, velocity, zero(T))
+    acceleration = getfield.(equations_of_motion(moving, (; H, modes), t), :rate)
+    y = matching_functions((; H, modes, phi_ref), Jet.(u, velocity, acceleration))
+    return getfield.(y, :value), getfield.(y, :rate), getfield.(y, :acceleration)
+end
+
 # Corrections that give the mode the calibrated amplitude, frequency and their slopes at attachment.
 # The amplitude has a maximum there, so this time is also the peak of the waveform.
 function nonquasicircular_corrections(e)
-    t, H = e.t_attach, e.H
-    y0, y1, y2 = jet(MatchingFunctions(e), t)
+    H = e.H
+    y0, y1, y2 = matching_jets(e, e.t_attach)
     amplitudes = hcat(y0, y1, y2)'
     target = H.nu * SVector(iv_habs(H), 0, iv_hdotdot(H))
     a = SMatrix{3, 3}(amplitudes[:, SVector(2, 3, 4)]) \ (target - amplitudes[:, 1])
@@ -70,9 +71,10 @@ function nonquasicircular_corrections(e)
 end
 
 function log_corrected_mode(e, nqc, t)
-    n = nonquasicircular_basis(e, t)
+    u = e.solution(t)
+    n = nonquasicircular_basis(e, u)
     # The amplitude factor may become negative after the attachment, hence the complex logarithm.
-    return log_inspiral_mode(e, t) +
+    return log_inspiral_mode(e, u) +
         log(complex(1 + dot(nqc.a, n[SVector(1, 2, 3)]))) +
         im * dot(nqc.b, n[SVector(4, 5)])
 end

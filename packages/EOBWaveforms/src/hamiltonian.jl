@@ -25,7 +25,7 @@ function AlignedHamiltonian(m1, m2, chi1, chi2)
     return AlignedHamiltonian(X_1, X_2, chi_1, chi_2, nu, a6_NS(nu), dSO(nu, ap, am))
 end
 
-primal(H::AlignedHamiltonian) = AlignedHamiltonian(primal.(field_values(H))...)
+map_reals(f, H::AlignedHamiltonian) = AlignedHamiltonian(map_reals(f, field_values(H))...)
 
 # Fits to numerical relativity: the spin-orbit coefficient of the Hamiltonian.
 function dSO(nu, ap, am)

@@ -67,8 +67,8 @@ for a single dual type whatever the number of differentiated parameters. Only fi
 available: the roots inside the evolution carry no higher ones.
 """
 function mode_table_jacobian(x::NTuple{4, V}, g::SEOBNRv5HM) where {V <: AbstractFloat}
-    t, y = integrate_modes(seed(PARAMETERS, SVector(x)), g)
-    return t, ForwardDiff.value.(y), [partial(PARAMETERS, v, j) for v in y, j in 1:4]
+    t, y = integrate_modes(seed(SVector(x)), g)
+    return t, ForwardDiff.value.(y), [partial(v, j) for v in y, j in 1:4]
 end
 
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}

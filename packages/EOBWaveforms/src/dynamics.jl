@@ -16,31 +16,30 @@ end
 # Circular orbit with a given frequency: dH/dL equals it and dH/dr vanishes.
 function circular_residual(u, p)
     r, L = u
-    H = AlignedHamiltonian(p[1], p[2], p[3], p[4])
-    dHdr, _, omega = hamiltonian_gradient(H, SVector(r, zero(r), L))
-    return SVector(omega - p[5], dHdr)
+    dHdr, _, omega = hamiltonian_gradient(p.H, SVector(r, zero(r), L))
+    return SVector(omega - p.omega, dHdr)
 end
 
 # Solved after the circular orbit: together, some Newton steps leave the physical range.
 # Radial velocity minus the one that follows the circular orbits as the angular momentum is lost.
 function inspiral_residual(pr, p)
-    r, L = p[6], p[7]
-    H = AlignedHamiltonian(p[1], p[2], p[3], p[4])
-    curvature = gradient_rate(H, SVector(r, pr, L), SVector(1, 0, 0))
-    dLdr = -curvature[1] / curvature[3]
-    rates = equations_of_motion(
+    (; H, r, L) = p
+    dHdr_r, _, dHdL_r = gradient_rate(H, SVector(r, pr, L), SVector(1, 0, 0))
+    dLdr = -dHdr_r / dHdL_r
+    rdot, _, _, Ldot = equations_of_motion(
         SVector(r, zero(r), pr, L),
         (; H, modes = multipoles(H)),
         0.0,
     )
-    return rates[4] / dLdr - rates[1]
+    return Ldot / dLdr - rdot
 end
 
 # Root in `u` of `f(u, p)`. The search uses plain values. The final Newton step leaves the root in
 # place and gives it the first derivatives of `p`.
 function newton_root(f, guess, p)
+    fixed = map(primal, p)
     solution = solve(
-        NonlinearProblem{false}(f, guess, primal.(p)),
+        NonlinearProblem{false}(f, guess, fixed),
         NewtonRaphson();
         abstol = 1.0e-13,
         reltol = 1.0e-13,
@@ -48,16 +47,16 @@ function newton_root(f, guess, p)
     SciMLBase.successful_retcode(solution) ||
         error("EOB initial conditions did not converge: $(solution.retcode)")
     u = solution.u
-    return u - slope(Base.Fix2(f, primal.(p)), u) \ f(u, p)
+    return u - slope(Base.Fix2(f, fixed), u) \ f(u, p)
 end
 slope(f, u::Real) = derivative(OUTER, f, u)
 slope(f, u::SVector) = ForwardDiff.jacobian(f, u)
 
-function initial_state(m1, m2, chi1, chi2, omega)
-    p = SVector(promote(m1, m2, chi1, chi2, omega)...)
+function initial_state(H, omega)
     r_newton = primal(omega)^(-2 / 3)
-    r, L = newton_root(circular_residual, SVector(r_newton, sqrt(r_newton)), p)
-    pr = newton_root(inspiral_residual, 0.0, SVector(p..., r, L))
+    guess = SVector(r_newton, sqrt(r_newton))
+    r, L = newton_root(circular_residual, guess, (; H, omega))
+    pr = newton_root(inspiral_residual, 0.0, (; H, r, L))
     return SVector(r, zero(r), pr, L)
 end
 
@@ -109,7 +108,7 @@ function evolve(m1, m2, chi1, chi2, g)
     omega_ref = frequency_unit * g.fref
     # Upstream starts no closer than r = 10.
     omega_start = min(frequency_unit * g.fmin, 10^(-3 / 2))
-    u0 = initial_state(m1, m2, chi1, chi2, omega_start)
+    u0 = initial_state(H, omega_start)
 
     r_isco = isco_radius(final_spin(H))
     delay = attachment_delay(H)

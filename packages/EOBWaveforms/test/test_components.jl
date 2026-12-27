@@ -36,7 +36,7 @@ using TestItems
             mode = E.log_factorized_mode(modes[1, 2], H.nu, phi, L, omega, circular, energy)
             @test exp(mode) ≈ complex(c["mode"]...) rtol = 1.0e-9
 
-            state = E.initial_state(H.X_1, H.X_2, H.chi_1, H.chi_2, c["initial_frequency"])
+            state = E.initial_state(H, c["initial_frequency"])
             @test state[SVector(1, 4, 3)] ≈ c["initial_conditions"] rtol = 1.0e-9
             @test E.final_mass(H) ≈ c["final_mass"] rtol = 1.0e-9
             @test E.final_spin(H) ≈ c["final_spin"] rtol = 1.0e-9

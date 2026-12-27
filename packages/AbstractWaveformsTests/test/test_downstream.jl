@@ -5,7 +5,7 @@ using TestItems
 ] begin
     module DownstreamContracts
     using AbstractWaveforms
-    import ..Prepared, ..prepare
+    import ..Prepared, ..Source, ..prepare
 
     struct ModesFD <: HigherModesWaveformGenerator{FrequencyDomain}
         fref::Float64
@@ -16,11 +16,10 @@ using TestItems
     AbstractWaveforms.fmin(::ModesFD) = 20.0
     AbstractWaveforms.fmax(::ModesFD) = 80.0
     AbstractWaveforms.spin_support(::ModesFD) = :precessing
-    AbstractWaveforms.waveform_parameters(g::ModesFD, params) = prepare(
-        g,
-        params,
-        (:theta_jn, :a_1, :tilt_1),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::ModesFD,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:theta_jn, :a_1, :tilt_1))
     function AbstractWaveforms.spherical_modes(f::AbstractRange{<:Real}, params, g::ModesFD)
         p = waveform_parameters(g, params).values
         # In-plane spin ties the modes to the line of sight, as bilby's angles do.
@@ -45,11 +44,10 @@ using TestItems
     AbstractWaveforms.fmin(::DirectQuadTD) = 0.0
     AbstractWaveforms.fmax(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
-    AbstractWaveforms.waveform_parameters(g::DirectQuadTD, params) = prepare(
-        g,
-        params,
-        (:a,),
-    )
+    AbstractWaveforms.waveform_parameters(
+        g::DirectQuadTD,
+        params::Union{NamedTuple, Source},
+    ) = prepare(g, params, (:a,))
     function AbstractWaveforms.polarizations(
         t::AbstractVector{<:Real},
         params,

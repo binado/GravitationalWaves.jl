@@ -6,8 +6,8 @@ const QNM_220 = chebinterp(
     (1 - first(QNM_SPINS))^(1 / 4),
 )
 
-# Complex (2,2,0) frequency times the remnant mass.
-function qnm_220(a)
+# Complex frequency of the least damped (ℓ, m) mode times the remnant mass.
+function qnm_frequency(a, ::Val{(2, 2)})
     first(QNM_SPINS) < a < last(QNM_SPINS) ||
         throw(ArgumentError("remnant spin $a is outside the tabulated range $QNM_SPINS"))
     return QNM_220(sqrt(sqrt(1 - a)))

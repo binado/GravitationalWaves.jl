@@ -23,14 +23,10 @@ end
 # Solved after the circular orbit: together, some Newton steps leave the physical range.
 # Radial velocity minus the one that follows the circular orbits as the angular momentum is lost.
 function inspiral_residual(pr, p)
-    (; H, r, L) = p
+    (; H, modes, r, L) = p
     dHdr_r, _, dHdL_r = gradient_rate(H, SVector(r, pr, L), SVector(1, 0, 0))
     dLdr = -dHdr_r / dHdL_r
-    rdot, _, _, Ldot = equations_of_motion(
-        SVector(r, zero(r), pr, L),
-        (; H, modes = multipoles(H)),
-        0.0,
-    )
+    rdot, _, _, Ldot = equations_of_motion(SVector(r, zero(r), pr, L), (; H, modes), 0.0)
     return Ldot / dLdr - rdot
 end
 
@@ -52,11 +48,11 @@ end
 slope(f, u::Real) = ForwardDiff.derivative(f, u)
 slope(f, u::SVector) = ForwardDiff.jacobian(f, u)
 
-function initial_state(H, omega)
+function initial_state(H, modes, omega)
     r_newton = primal(omega)^(-2 / 3)
     guess = SVector(r_newton, sqrt(r_newton))
     r, L = newton_root(circular_residual, guess, (; H, omega))
-    pr = newton_root(inspiral_residual, 0.0, (; H, r, L))
+    pr = newton_root(inspiral_residual, 0.0, (; H, modes, r, L))
     return SVector(r, zero(r), pr, L)
 end
 
@@ -116,20 +112,21 @@ end
     evolve(m1, m2, chi1, chi2, g::SEOBNRv5HM)
 
 Integrate the inspiral and plunge from the starting frequency of `g`, in units of the total mass.
-Returns the solution, the time `t_attach` where the merger-ringdown is attached and the orbital phase
+Returns the binary, its Hamiltonian and multipoles, the solution, the time `t_attach` where the merger-ringdown is attached and the orbital phase
 `phi_ref` at the reference frequency.
 """
 function evolve(m1, m2, chi1, chi2, g)
-    H = AlignedHamiltonian(m1, m2, chi1, chi2)
-    modes = multipoles(H)
+    binary = AlignedBinary(m1, m2, chi1, chi2)
+    H = AlignedHamiltonian(binary)
+    modes = multipoles(binary)
     frequency_unit = π * (m1 + m2) * MTSUN_SI
     omega_ref = frequency_unit * g.fref
     # Upstream starts no closer than r = 10.
     omega_start = min(frequency_unit * g.fmin, 10^(-3 / 2))
-    u0 = initial_state(H, omega_start)
+    u0 = initial_state(H, modes, omega_start)
 
-    r_isco = isco_radius(final_spin(H))
-    delay = attachment_delay(H)
+    r_isco = isco_radius(final_spin(binary))
+    delay = attachment_delay(binary)
     r_stop = delay > 0 ? 0.98 * r_isco : oftype(r_isco, 1.4)
     # Twice the Newtonian time to coalescence.
     duration = 10 / 256 / primal(H.nu) * primal(omega_start)^(-8 / 3)
@@ -165,5 +162,5 @@ function evolve(m1, m2, chi1, chi2, g)
     else
         zero(r_isco)
     end
-    return (; H, modes, solution, t_attach, phi_ref)
+    return (; binary, H, modes, solution, t_attach, phi_ref)
 end

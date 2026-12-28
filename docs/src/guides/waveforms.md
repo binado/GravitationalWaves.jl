@@ -132,7 +132,9 @@ individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregul
 ## EOBWaveforms
 
 Native Julia port of the effective-one-body waveform `SEOBNRv5HM` from `pyseobnr`, for aligned-spin
-binary black holes. It returns the `(2, ±2)` modes only. Each call integrates the orbit once.
+binary black holes. Each call integrates the orbit once. The `modes` keyword selects the modes to
+return by their positive-`m` labels, as in `PySEOBNRGenerator`; only `(2, 2)`, which brings `(2, -2)`,
+is available so far.
 
 ```julia
 using EOBWaveforms

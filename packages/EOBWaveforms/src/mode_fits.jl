@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Derived from pySEOBNR 0.3.7; see ../NOTICE.md.
-# Calibrated (2,2) input values at the attachment time and merger-ringdown ansatz coefficients.
+# Calibrated input values at the attachment time and merger-ringdown ansatz coefficients of each mode.
 
 # Mass-weighted spin combination used by every fit below.
 function fit_spin(c)
@@ -18,14 +18,12 @@ const IV_HABS = (
     (-46.87585958426211, -13.357614022313522),
     (71.97969776036882,),
 )
-iv_habs(c) = abs(fit_polynomial(c, IV_HABS))
 
 const IV_HDOTDOT = (
     (-0.002456979091151986, 0.0013256427724964417, 0.0003861532846278828),
     (-0.005615209579018517, 0.00358851415965951),
     (-0.003353002258827749,),
 )
-iv_hdotdot(c) = fit_polynomial(c, IV_HDOTDOT)
 
 const IV_OMEGA = (
     (
@@ -40,7 +38,6 @@ const IV_OMEGA = (
     (-3.3493053620947255, 3.7514558049196545),
     (5.893523296177077,),
 )
-iv_omega(c) = fit_polynomial(c, IV_OMEGA)
 
 const IV_OMEGADOT = (
     (
@@ -53,7 +50,17 @@ const IV_OMEGADOT = (
     (0.09221479145462828, 0.07799016321986182),
     (-0.23712612963269575,),
 )
-iv_omegadot(c) = fit_polynomial(c, IV_OMEGADOT)
+
+# Amplitude per symmetric mass ratio, magnitude of the frequency, and their time derivatives.
+function input_values(b, ::Val{(2, 2)})
+    return (;
+        amplitude = abs(fit_polynomial(b, IV_HABS)),
+        amplitude_rate = zero(b.nu),
+        amplitude_acceleration = fit_polynomial(b, IV_HDOTDOT),
+        frequency = abs(fit_polynomial(b, IV_OMEGA)),
+        frequency_rate = abs(fit_polynomial(b, IV_OMEGADOT)),
+    )
+end
 
 const MR_C1F = (
     (
@@ -68,7 +75,6 @@ const MR_C1F = (
     (2.04371156181773, 1.867977656306456),
     (-4.238246400992723,),
 )
-mr_c1f(c) = fit_polynomial(c, MR_C1F)
 
 const MR_C2F = (
     (-0.5287627954830512, -0.2707603718756142, -0.26429701927331617, -0.2034803251432791),
@@ -77,7 +83,6 @@ const MR_C2F = (
     (44.33138899436394, 2.0029472530346792),
     (-63.28645899089733,),
 )
-mr_c2f(c) = fit_polynomial(c, MR_C2F)
 
 const MR_D1F = (
     (
@@ -92,7 +97,6 @@ const MR_D1F = (
     (20.719873620220245, 4.113462898396891),
     (-28.423701011399217,),
 )
-mr_d1f(c) = fit_polynomial(c, MR_D1F)
 
 const MR_D2F = (
     (
@@ -107,4 +111,12 @@ const MR_D2F = (
     (275.8434992020998, 9.057306357310214),
     (-352.24938296898455,),
 )
-mr_d2f(c) = exp(fit_polynomial(c, MR_D2F))
+
+function ringdown_coefficients(b, ::Val{(2, 2)})
+    return (;
+        c1 = fit_polynomial(b, MR_C1F),
+        c2 = fit_polynomial(b, MR_C2F),
+        d1 = fit_polynomial(b, MR_D1F),
+        d2 = exp(fit_polynomial(b, MR_D2F)),
+    )
+end

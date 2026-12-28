@@ -36,6 +36,7 @@ function Base.promote_rule(::Type{Jet{T}}, ::Type{S}) where {T <: Real, S <:
     return Jet{T}
 end
 Base.float(x::Jet) = x
+Base.iszero(x::Jet) = iszero(x.value) && iszero(x.rate) && iszero(x.acceleration)
 
 # `f(x)` from the value and first two derivatives of `f` at the value of `x`.
 chain(x::Jet, y, dy, d2y) = Jet(y, dy * x.rate, dy * x.acceleration + d2y * x.rate^2)

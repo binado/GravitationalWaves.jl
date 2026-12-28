@@ -145,21 +145,21 @@ function planck_window(n::Integer, dt::Real; start_width::Real, end_width::Real)
     return [planck_edge(i - 1, dt, start) * planck_edge(n - i, dt, stop) for i in 1:n]
 end
 
-apply_taper(::Nothing, h, dt) = h
+taper_weights(::Nothing, n, dt) = true
 # Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
-apply_taper((start_width, end_width)::NTuple{2, Float64}, h, dt) = planck_window(
-    size(h, 1),
-    dt;
-    start_width,
-    end_width,
-) .*
-    h
+function taper_weights((start_width, end_width)::NTuple{2, Float64}, n, dt)
+    return planck_window(n, dt; start_width, end_width)
+end
 
 # Scaled transforms along the samples. FFTW supports neither dual numbers nor Mooncake, so package
 # extensions add derivative rules to these two functions.
 function scaled_rfft(a::AbstractMatrix{<:Real}, scale::Real)
     check_fft_backend(AbstractFFTs.plan_rfft, a, 1)
-    return rfft(a, 1) .* scale
+    h = rfft(a, 1)
+    # Scale in place unless `scale` has the higher precision.
+    promote_type(eltype(h), typeof(scale)) === eltype(h) || return h .* scale
+    h .*= scale
+    return h
 end
 function scaled_irfft(a::AbstractMatrix{<:Complex}, n::Integer, scale::Real)
     check_fft_backend(AbstractFFTs.plan_brfft, a, n, 1)
@@ -182,7 +182,7 @@ function polarizations(
     params,
     w::FourierTransformed{FrequencyDomain},
 )
-    ntimes = w.ntimes
+    ntimes = w.ntimes::Int
     df = step(f)
     offset = round(Int, first(f) / df)
     isapprox(first(f), offset * df; atol = 1.0e-6 * df) ||
@@ -196,8 +196,11 @@ function polarizations(
         throw(ArgumentError(
             "the model spans $m samples at dt = $dt, more than the $ntimes time samples of the frequency grid",
         ))
-    padded = vcat(apply_taper(w.taper, h, dt), zeros(eltype(h), ntimes - m, 2))
-    band = scaled_rfft(padded, dt)[(offset + 1):(offset + length(f)), :]
+    weights = taper_weights(w.taper, m, dt)
+    T = promote_type(eltype(h), eltype(weights))
+    padded = fill!(similar(h, T, (ntimes, 2)), zero(T))
+    padded[1:m, :] .= weights .* h
+    band = view(scaled_rfft(padded, dt), (offset + 1):(offset + length(f)), :)
     lo, hi = frequency_bounds(w, f)
     # Reference phases to merger at t = 0 instead of the first model sample.
     return shift_phase_in_support.(band, f, -first(t), lo, hi)

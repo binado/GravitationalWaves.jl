@@ -213,9 +213,29 @@ end
             @test E.partial.(dual, j) ≈ difference rtol = 1.0e-6
         end
     end
-    # Binaries that start close to the switch are integrated from there.
-    heavy = (90.0, 70.0, 0.1, 0.1)
-    @test isnothing(E.evolve(heavy..., GENERATOR).inspiral)
+    # Binaries that start close to the switch are integrated from the start. The waveform hardly jumps
+    # there, while starting from a circular orbit would change it by 0.06.
+    x = (PARAMS.mass_1, PARAMS.mass_2, PARAMS.chi_1, PARAMS.chi_2)
+    (; H) = E.evolve(x..., precise)
+    L = E.circular_momentum(H, 11.5)
+    limit = E.orbital_frequency(H, 11.5, 0.0, L) / (π * (x[1] + x[2]) * E.MTSUN_SI)
+    below, above = (
+        SEOBNRv5HM(; fmin = limit * factor, fref = 30.0, reltol = 1.0e-12, abstol = 1.0e-13)
+        for factor in (1 - 1.0e-9, 1 + 1.0e-9)
+    )
+    @test !isnothing(E.evolve(x..., below).inspiral)
+    @test isnothing(E.evolve(x..., above).inspiral)
+    @test hphc(GRID, PARAMS, below) ≈ hphc(GRID, PARAMS, above) rtol = 5.0e-3
+    # Heavy binaries start near the last stable orbit when the spins are opposite to the orbit.
+    full = SEOBNRv5HM(; fmin = 20.0, postadiabatic = false)
+    for q in (1.0, 3.0, 8.0, 20.0, 50.0), chi in (-0.99, -0.9, 0.0, 0.9), total in (
+            100.0,
+            200.0,
+        )
+        heavy = (total * q / (1 + q), total / (1 + q), chi, chi)
+        @test E.evolve(heavy..., SEOBNRv5HM(fmin = 20.0)).t_attach ≈
+            E.evolve(heavy..., full).t_attach atol = 20
+    end
     @test hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0)) ≈
         hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0, postadiabatic = false)) rtol = 0.03
 end

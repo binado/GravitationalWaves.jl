@@ -129,12 +129,9 @@ function evolve(m1, m2, chi1, chi2, g)
     # Upstream starts no closer than r = 10.
     omega_start = min(frequency_unit * g.fmin, 10^(-3 / 2))
     r_isco = isco_radius(final_spin(binary))
-    inspiral = g.postadiabatic ?
-        postadiabatic_inspiral(H, modes, omega_start, switch_radius(binary, r_isco)) :
-        nothing
-    t0, u0 = isnothing(inspiral) ?
-        (0.0, initial_state(H, modes, omega_start)) :
-        fixed_time_state(inspiral, -1.0)
+    inspiral, t0, u0 = g.postadiabatic ?
+        postadiabatic_start(H, modes, omega_start, switch_radius(binary, r_isco)) :
+        (nothing, 0.0, initial_state(H, modes, omega_start))
 
     delay = attachment_delay(binary)
     r_stop = delay > 0 ? 0.98 * r_isco : oftype(r_isco, 1.4)

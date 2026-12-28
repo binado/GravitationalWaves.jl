@@ -84,7 +84,9 @@ end
         settings = (; fmin, modes = ((2, 2),), postadiabatic)
         target, reference = SEOBNRv5HM(; settings...), PySEOBNRGenerator(; settings...)
         psd = InterpolatedPSD(curve; interpolation = :loglog)
-        for (max_mismatch, ids) in bounds
+        for (max_mismatch, all_ids) in bounds
+            # This one starts too close for the approximation. Upstream then falls back to `false`.
+            ids = postadiabatic ? setdiff(all_ids, ("bbh_heavy",)) : all_ids
             cases = applicable_cases(target, reference; ids)
             @test length(cases) == length(ids)
             @testset "$curve from $fmin Hz, postadiabatic = $postadiabatic" begin
@@ -159,11 +161,16 @@ end
     )
     for fmin in (10.0, 20.0), curve in (:ET_COBA_15km, :cosmic_explorer_strain)
         psd = InterpolatedPSD(curve; interpolation = :loglog)
-        for (modes, bounds) in selections, (max_mismatch, ids) in bounds
-            target, reference = SEOBNRv5HM(; fmin, modes), PySEOBNRGenerator(; fmin, modes)
+        for (modes, bounds) in selections, (
+                max_mismatch,
+                all_ids,
+            ) in bounds, postadiabatic in (true, false)
+            ids = postadiabatic ? setdiff(all_ids, ("bbh_heavy",)) : all_ids
+            settings = (; fmin, modes, postadiabatic)
+            target, reference = SEOBNRv5HM(; settings...), PySEOBNRGenerator(; settings...)
             cases = applicable_cases(target, reference; ids)
             @test length(cases) == length(ids)
-            @testset "$modes in $curve from $fmin Hz" begin
+            @testset "$modes in $curve from $fmin Hz, postadiabatic = $postadiabatic" begin
                 test_td_reference(
                     target,
                     reference,

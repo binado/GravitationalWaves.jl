@@ -49,8 +49,8 @@ struct PostadiabaticInspiral{T <: Real}
 end
 (inspiral::PostadiabaticInspiral)(x) = interpolate(x, inspiral.points, inspiral.states)
 
-function PostadiabaticInspiral(H, modes, r_start, r_switch)
-    points = chebyshev_points(primal(r_start), r_switch)
+function PostadiabaticInspiral(H, modes, r_start, r_switch, order = POSTADIABATIC_ORDER)
+    points = chebyshev_points(primal(r_start), primal(r_switch))
     D = differentiation_matrix(points)
     half_width = log(r_start / r_switch) / 2
     r = r_start .* exp.(half_width .* (points .- 1))
@@ -58,8 +58,8 @@ function PostadiabaticInspiral(H, modes, r_start, r_switch)
     pr = zero(L)
     scale = 1 ./ (half_width .* r) # dx/dr
     # Each order corrects either pr or L, with a Newton step whose slope leaves out the radiation reaction.
-    for order in 1:POSTADIABATIC_ORDER
-        if isodd(order)
+    for k in 1:order
+        if isodd(k)
             pr = radial_correction.(Ref(H), Ref(modes), r, pr, L, scale .* (D * L))
         else
             L = angular_correction.(Ref(H), Ref(modes), r, pr, L, scale .* (D * pr))
@@ -123,15 +123,22 @@ function inspiral_points(inspiral, nu, refinement)
     return clamp.(1 .+ 2 .* log.(r ./ r_start) ./ log(r_start / r_switch), -1, 1)
 end
 
-# The inspiral from the orbital frequency `omega` to `r_switch`, or nothing where that is too short.
-function postadiabatic_inspiral(H, modes, omega, r_switch)
+# Where the numerical integration starts, and the postadiabatic inspiral before it. That is nothing where
+# it would be short. The integration then starts from the postadiabatic state at the frequency `omega`,
+# so that the waveform hardly jumps as the parameters cross this limit. Such a start can be close to the
+# last stable orbit, where high orders diverge, so take the second order over a short range of radii.
+function postadiabatic_start(H, modes, omega, r_switch)
     r_start = first(circular_orbit(H, omega))
-    r_start > 1.15 * r_switch || return nothing
-    return PostadiabaticInspiral(H, modes, r_start, r_switch)
+    if r_start > 1.15 * r_switch
+        inspiral = PostadiabaticInspiral(H, modes, r_start, r_switch)
+        return inspiral, fixed_time_state(inspiral, -1.0)...
+    end
+    start = PostadiabaticInspiral(H, modes, r_start, r_start / 1.02, 2)
+    return nothing, fixed_time_state(start, 1.0)...
 end
 
 # Like upstream, leave the postadiabatic approximation at r = 10 or further out for large final orbits.
 function switch_radius(b::AlignedBinary, r_isco)
     chi_effective = b.X_1 * b.chi_1 + b.X_2 * b.chi_2
-    return max(10.0, primal((2.7 + chi_effective * (1 - 4 * b.nu)) * r_isco))
+    return max(10, (2.7 + chi_effective * (1 - 4 * b.nu)) * r_isco)
 end

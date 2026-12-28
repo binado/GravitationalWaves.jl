@@ -94,6 +94,7 @@ end
     using AbstractWaveformsTests
     using ADTypes: AutoForwardDiff, AutoMooncake
     using FFTW: FFTW
+    using ForwardDiff: ForwardDiff
     using Mooncake: Mooncake
 
     w = FourierTransformed(IMRPhenomD(; fmin = 20.0, fmax = 200.0))

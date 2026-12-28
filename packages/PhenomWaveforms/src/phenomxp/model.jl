@@ -44,43 +44,54 @@ function xp_angles(prec, f, m)
     return (α + prec.alpha, ϵ + prec.epsilon, b)
 end
 
+# Real spin-weighted harmonics of degree `l`, times the square roots of the binomial coefficients
+# that `xp_twist` needs. Entry `k + 1` belongs to order `k - l`.
 function xp_harmonics(::Val{l}, θ) where {l}
-    m = ntuple(identity, Val(2l + 1)) .- (l + 1)
-    return real.(sylm_m2.(l, m, θ, zero(θ)))
+    k = ntuple(i -> i - 1, Val(2l + 1))
+    return sqrt.(binomial.(2l, k)) .* real.(sylm_m2.(l, k .- l, θ, zero(θ)))
 end
 
-# Rotates the co-precessing mode `h` of order `m` into the inertial frame. `Y` holds the real
-# spin-weighted harmonics of degree `l`, with `Y[k + 1]` for order `k - l`, so `l = length(Y) ÷ 2`.
+# `(1, x, x^2, …, x^(N - 1))` by repeated multiplication.
+xp_powers(x, ::Val{1}) = (one(x),)
+function xp_powers(x, ::Val{N}) where {N}
+    p = xp_powers(x, Val(N - 1))
+    return (p..., last(p) * x)
+end
+
+# Rotates the co-precessing mode `h` of order `m` into the inertial frame. `Y` holds the weighted
+# harmonics of `xp_harmonics`, so `l = length(Y) ÷ 2`. The weights are symmetric in the order.
 # Uses the Wigner d columns m'=l (for `m = l`) and m'=l-1 (for `m = l - 1`). The latter is the
 # derivative of the extremal column with respect to the half angle, divided by sqrt(2l).
-function xp_twist(Y, m, angles, h)
+function xp_twist(Y::NTuple{N, Any}, m, angles, h) where {N}
     α, ϵ, b = angles
-    l = length(Y) ÷ 2
+    l = N ÷ 2
     m == l ||
         m == l - 1 ||
         throw(ArgumentError(
             "xp_twist supports m = l and m = l - 1 only, got l = $l and m = $m",
         ))
-    c, s = safe_sqrt((1 + b) / 2), safe_sqrt((1 - b) / 2)
+    # Powers `c[n + 1]` and `s[n + 1]` of the half-angle cosine and sine, and `cis(n * α)`.
+    c = xp_powers(safe_sqrt((1 + b) / 2), Val(N))
+    s = xp_powers(safe_sqrt((1 - b) / 2), Val(N))
+    e = xp_powers(cis(α), Val(N))
     a = zero(h)
     d = zero(h)
     for j in 0:2l
         k = 2l - j
-        w = sqrt(Float64(binomial(2l, j)))
-        if m == l
-            w *= c^j * s^k
+        w = if m == l
+            c[j + 1] * s[k + 1]
         else
-            w *= (
-                (k == 0 ? zero(c) : k * c^(j + 1) * s^(k - 1)) -
-                    (j == 0 ? zero(c) : j * c^(j - 1) * s^(k + 1))
+            (
+                (k == 0 ? zero(b) : k * c[j + 2] * s[k]) -
+                    (j == 0 ? zero(b) : j * c[j] * s[k + 2])
             ) /
                 sqrt(2l)
         end
-        term = cis((j - l) * α) * w
+        term = e[j + 1] * w
         a += term * Y[k + 1] * (isodd(j - l - m) ? -1 : 1)
         d += term * Y[j + 1]
     end
-    z = cis(-m * ϵ) * h / 2
+    z = cis(-m * ϵ) * conj(e[l + 1]) * h / 2
     return (z * ((-1)^l * a + d), im * z * ((-1)^l * a - d))
 end
 

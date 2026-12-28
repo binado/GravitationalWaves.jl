@@ -69,7 +69,7 @@ end
                 function strain(z)
                     h = hphc(SNR_TIMES, adapter(z), generator)
                     samples = vcat(SNR_WINDOW .* h, SNR_PADDING)
-                    return project_strain(AbstractWaveforms.scaled_rfft(samples, SNR_DT))
+                    return project_strain(SNR_DT .* AbstractWaveforms.column_rfft(samples))
                 end
                 for name in PSD_NAMES
                     @testset "$name" begin

@@ -130,6 +130,29 @@ end
     end
 end
 
+@testitem "polarizations are the sum of the modes" setup = [Common, Setup_parameters] begin
+    using AbstractWaveforms: hphc, mode_sum
+    using SurrogateWaveforms: spherical_modes
+
+    function assembled(r, params, g)
+        h = mode_sum(r.modes, r.mode_indices, mode_angles(params, g)...)
+        return [real.(h) -imag.(h)]
+    end
+    irregular = [-0.1, -0.03, -0.02, 0.0, 0.004]
+    from_start = SurrogateWaveforms.PrecessingGenerator(SURROGATE; fref = 25.0, fmin = 22.0)
+    @testset "fmin = $(g.fmin)" for g in (GENERATOR, from_start), params in (
+            ALIGNED,
+            PRECESSING,
+        )
+        (; t, h) = hphc(params, g; dt = DT)
+        r = spherical_modes(params, g; dt = DT)
+        @test t ≈ r.t
+        @test h ≈ assembled(r, params, g) rtol = 1.0e-12
+        @test polarizations(irregular, params, g) ≈
+            assembled(spherical_modes(irregular, params, g), params, g) rtol = 1.0e-12
+    end
+end
+
 @testitem "rejected parameters" setup = [Common, CartesianReference, Setup_parameters] begin
     t = range(-0.1; step = DT, length = 16)
     f = 0.0:0.5:256.0

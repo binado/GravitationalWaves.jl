@@ -88,7 +88,10 @@ end
 function assemble_td(r, params, g)
     theta, phi = mode_angles(params, g)
     h = sum_modes(r.modes, mode_coefficients(r.mode_indices, theta, phi))
-    return hcat(real.(h), -imag.(h))
+    out = similar(h, real(eltype(h)), (length(h), 2))
+    out[:, 1] .= real.(h)
+    out[:, 2] .= .-imag.(h)
+    return out
 end
 
 function hphc(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)

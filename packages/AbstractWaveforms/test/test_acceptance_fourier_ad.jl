@@ -10,13 +10,11 @@ using TestItems
         DifferentiationInterface
 end
 
-@testitem "Scaled Fourier AD" tags = [:integration, :ad, :slow] setup = [
-    Setup_fourier_ad,
-] begin
+@testitem "Fourier AD" tags = [:integration, :ad, :slow] setup = [Setup_fourier_ad] begin
     for n in (7, 8), nc in (1, 2), dt in (0.125, 1 / 2048)
         a = reshape(sin.(1.0:(n * nc)), n, nc)
         saved = copy(a)
-        fourier(x) = AbstractWaveforms.scaled_rfft(x, dt)
+        fourier(x) = dt .* AbstractWaveforms.column_rfft(x)
         dft = [dt * cis(-2π * k * j / n) for k in 0:(n ÷ 2), j in 0:(n - 1)]
         @test fourier(a) ≈ dft * a
         for row in (1, 2, n ÷ 2 + 1)
@@ -37,7 +35,7 @@ end
     end
 end
 
-@testitem "Scaled inverse Fourier AD" tags = [:integration, :ad, :slow] setup = [
+@testitem "Inverse Fourier AD" tags = [:integration, :ad, :slow] setup = [
     Setup_fourier_ad,
 ] begin
     for n in (7, 8), nc in (1, 2), df in (0.25, 1 / 3)
@@ -46,7 +44,7 @@ end
         x0 = reshape(cos.(1.0:(2m * nc)), 2m, nc)
         saved = copy(x0)
         spectrum(x) = complex.(x[1:m, :], x[(m + 1):end, :])
-        inverse(x) = AbstractWaveforms.scaled_irfft(spectrum(x), n, n * df)
+        inverse(x) = n * df .* AbstractWaveforms.column_irfft(spectrum(x), n)
         # Explicit inverse DFT of a Hermitian spectrum: interior bins count twice, and only the
         # real parts of DC and (for even n) Nyquist contribute.
         weight = [k == 0 || 2k == n ? 1 : 2 for k in 0:(m - 1)]

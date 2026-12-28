@@ -2,13 +2,12 @@ module AbstractWaveformsForwardDiffExt
 
 using AbstractWaveforms, ForwardDiff
 
-function AbstractWaveforms.scaled_rfft(
+function AbstractWaveforms.column_rfft(
     a::AbstractMatrix{ForwardDiff.Dual{Tag, V, N}},
-    scale::Real,
 ) where {Tag, V, N}
-    values = AbstractWaveforms.scaled_rfft(ForwardDiff.value.(a), scale)
+    values = AbstractWaveforms.column_rfft(ForwardDiff.value.(a))
     partials = ntuple(N) do k
-        AbstractWaveforms.scaled_rfft(map(x -> ForwardDiff.partials(x)[k], a), scale)
+        AbstractWaveforms.column_rfft(map(x -> ForwardDiff.partials(x)[k], a))
     end
     output = map(eachindex(values)) do i
         re = ForwardDiff.Dual{Tag}(real(values[i]), ntuple(k -> real(partials[k][i]), N))
@@ -19,24 +18,21 @@ function AbstractWaveforms.scaled_rfft(
 end
 
 # The inverse is linear in the spectrum: transform the primal and each partial direction alike.
-function AbstractWaveforms.scaled_irfft(
+function AbstractWaveforms.column_irfft(
     a::AbstractMatrix{Complex{ForwardDiff.Dual{Tag, V, N}}},
     n::Integer,
-    scale::Real,
 ) where {Tag, V, N}
-    values = AbstractWaveforms.scaled_irfft(
+    values = AbstractWaveforms.column_irfft(
         complex.(ForwardDiff.value.(real.(a)), ForwardDiff.value.(imag.(a))),
         n,
-        scale,
     )
     partials = ntuple(N) do k
-        AbstractWaveforms.scaled_irfft(
+        AbstractWaveforms.column_irfft(
             complex.(
                 ForwardDiff.partials.(real.(a), k),
                 ForwardDiff.partials.(imag.(a), k),
             ),
             n,
-            scale,
         )
     end
     output = map(eachindex(values)) do i

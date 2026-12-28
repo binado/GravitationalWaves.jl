@@ -86,38 +86,37 @@ function polarizations(
     w::FourierTransformed{FrequencyDomain},
 )
     ntimes = w.ntimes::Int
-    bins = band_bins(f, ntimes)
+    bins = rfftbins(f, ntimes)
     dt = inv(ntimes * step(f))
     (; t, h) = hphc(params, w.generator; dt)
-    spectrum = scaled_rfft(taper_and_pad(h, w.taper, ntimes, dt), dt)
-    band = view(spectrum, bins, :)
-    # The FFT places the first sample at zero; put it back at `first(t)`, so that merger is at zero.
+    size(h, 1) <= ntimes ||
+        throw(ArgumentError(
+            "the model spans $(size(h, 1)) samples at dt = $dt, more than the $ntimes time samples of the frequency grid",
+        ))
+    samples = zeropad(h, ntimes)
+    taper!(view(samples, axes(h)...), w.taper, dt)
+    band = view(column_rfft(samples), bins, :)
+    # The FFT places the first sample at zero; the phase puts it back at `t0`, so merger is at zero.
+    t0 = first(t)
     lo, hi = frequency_bounds(w, f)
-    return mask_outside.(shift_time.(band, f, first(t)), f, lo, hi)
+    return @. dt * band * cispi(-2 * f * t0) * (lo <= f <= hi)
 end
 
-# Rows of the band `f` in the real FFT of `ntimes` samples, whose first row is zero frequency.
-function band_bins(f, ntimes)
+# Rows of the band `f` in the real FFT of `n` samples, whose first row is zero frequency.
+function rfftbins(f, n)
     df = step(f)
     offset = round(Int, first(f) / df)
     isapprox(first(f), offset * df; atol = 1.0e-6 * df) ||
         throw(ArgumentError("the frequencies must lie on the bins of the transform"))
-    offset + length(f) <= ntimes ÷ 2 + 1 ||
-        throw(DimensionMismatch("the band exceeds the spectrum of $ntimes samples"))
+    offset + length(f) <= n ÷ 2 + 1 ||
+        throw(DimensionMismatch("the band exceeds the spectrum of $n samples"))
     return (offset + 1):(offset + length(f))
 end
 
-# Taper the samples `h` and append zeros up to `ntimes` rows, in the storage type of `h`.
-function taper_and_pad(h, taper, ntimes, dt)
-    n = size(h, 1)
-    n <= ntimes ||
-        throw(ArgumentError(
-            "the model spans $n samples at dt = $dt, more than the $ntimes time samples of the frequency grid",
-        ))
-    weights = taper_weights(taper, n, dt)
-    T = promote_type(eltype(h), eltype(weights))
-    padded = fill!(similar(h, T, (ntimes, 2)), zero(T))
-    padded[1:n, :] .= weights .* h
+# Copy of `h` with zeros appended up to `n` rows.
+function zeropad(h, n)
+    padded = fill!(similar(h, n, size(h, 2)), zero(eltype(h)))
+    padded[axes(h)...] .= h
     return padded
 end
 
@@ -131,8 +130,10 @@ function polarizations(t::AbstractRange{<:Real}, params, w::FourierTransformed{T
         ))
     f = dual_frequencies(t)
     spectrum = polarizations(f, params, w.generator)
-    # The inverse FFT starts at zero, so advance the signal by `first(t)`.
-    return scaled_irfft(shift_time.(spectrum, f, -first(t)), n, n * step(f))
+    # The inverse FFT starts at zero; the phase moves `t0` there.
+    t0 = first(t)
+    shifted = @. spectrum * cispi(2 * f * t0)
+    return n * step(f) .* column_irfft(shifted, n)
 end
 
 # Frequencies of the real FFT of samples at the times `t`.
@@ -141,11 +142,6 @@ function dual_frequencies(t)
     df = inv(n * float(step(t)))
     return range(zero(df); step = df, length = n ÷ 2 + 1)
 end
-
-# Spectrum value `h` at frequency `f`, for the signal delayed by `t`.
-shift_time(h, f, t) = h * cis(-oftype(float(f * t), 2π) * f * t)
-
-mask_outside(h, f, lo, hi) = lo <= f <= hi ? h : zero(h)
 
 # Tapering
 
@@ -163,10 +159,10 @@ function checked_taper(taper)
     return (Float64(a), Float64(b))
 end
 
-# Weights depend only on the sample count and the host-constant `dt`, never on dual numbers.
-taper_weights(::Nothing, n, dt) = true
-function taper_weights((start_width, end_width)::NTuple{2, Float64}, n, dt)
-    return planck_window(n, dt; start_width, end_width)
+# The window depends only on the sample count and the host-constant `dt`, never on dual numbers.
+taper!(h, ::Nothing, dt) = h
+function taper!(h, (start_width, end_width)::NTuple{2, Float64}, dt)
+    return h .*= planck_window(size(h, 1), dt; start_width, end_width)
 end
 
 """
@@ -202,19 +198,15 @@ planck_edge(k, dt, width) = iszero(width) ? one(dt) : planck_transition(k * dt /
 
 # Real FFTs
 
-# Scaled transforms along the samples. FFTW supports neither dual numbers nor Mooncake, so package
-# extensions add derivative rules to these two functions.
-function scaled_rfft(a::AbstractMatrix{<:Real}, scale::Real)
+# Real FFT of each column and its inverse. FFTW supports neither dual numbers nor Mooncake, so
+# package extensions add derivative rules to these two functions.
+function column_rfft(a::AbstractMatrix{<:Real})
     check_fft_backend(AbstractFFTs.plan_rfft, a, 1)
-    h = rfft(a, 1)
-    # Scale in place, unless `scale` has the higher precision.
-    fits = promote_type(eltype(h), typeof(scale)) === eltype(h)
-    return fits ? (h .*= scale) : h .* scale
+    return rfft(a, 1)
 end
-
-function scaled_irfft(a::AbstractMatrix{<:Complex}, n::Integer, scale::Real)
+function column_irfft(a::AbstractMatrix{<:Complex}, n::Integer)
     check_fft_backend(AbstractFFTs.plan_brfft, a, n, 1)
-    return irfft(a, n, 1) .* scale
+    return irfft(a, n, 1)
 end
 
 # Without a backend, the generic fallbacks of AbstractFFTs recurse until the stack overflows.

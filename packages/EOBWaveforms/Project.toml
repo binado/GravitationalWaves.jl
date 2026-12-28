@@ -24,6 +24,9 @@ Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 
 [sources]
 AbstractWaveforms = {path = "../AbstractWaveforms"}
+AbstractWaveformsTests = {path = "../AbstractWaveformsTests"}
+GWMatchedFiltering = {path = "../GWMatchedFiltering"}
+GWNoise = {path = "../GWNoise"}
 GWSourceParameters = {path = "../GWSourceParameters"}
 
 [extensions]

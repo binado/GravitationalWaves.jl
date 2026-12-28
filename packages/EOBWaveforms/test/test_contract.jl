@@ -37,7 +37,8 @@ end
             (99.0, 0.2, 0.0),
         )
         source = (; mass_1 = 60q / (1 + q), mass_2 = 60 / (1 + q), chi_1, chi_2)
-        g = SEOBNRv5HM()
+        # The default refinement leaves an interpolation error of up to 1e-4 at the highest spins.
+        g = SEOBNRv5HM(; modes = ((2, 2),), refinement = 4)
         params = merge(PARAMS, source)
         dt = 1 / 16384
         r = spherical_modes(params, g; dt)

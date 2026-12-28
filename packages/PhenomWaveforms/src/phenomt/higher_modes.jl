@@ -53,33 +53,29 @@ function harmonic_model(m, mode::Val{K}) where {K}
     return (; amp, w, offset, alpha, ring, d1, f.d2, f.d3)
 end
 
-fill_harmonics!(modes, times, m, ::Tuple{}) = nothing
-function fill_harmonics!(modes, times, m, harmonics::NTuple{4, Any})
+# Harmonics of the sample `i` at time `t`, from `x` and the phase of the (2,2) mode there.
+fill_harmonics!(modes, i, t, x, phase, m, ::Tuple{}) = nothing
+function fill_harmonics!(modes, i, t, x, phase, m, harmonics::NTuple{4, Any})
     a1, a3, a4, a5 = harmonics
-    fill_harmonic!(modes, 3, times, m, a1, 2, Val(1))
-    fill_harmonic!(modes, 5, times, m, a3, 3, Val(3))
-    fill_harmonic!(modes, 7, times, m, a4, 4, Val(4))
-    fill_harmonic!(modes, 9, times, m, a5, 5, Val(5))
+    fill_harmonic!(modes, i, 3, t, x, phase, m, a1, 2, Val(1))
+    fill_harmonic!(modes, i, 5, t, x, phase, m, a3, 3, Val(3))
+    fill_harmonic!(modes, i, 7, t, x, phase, m, a4, 4, Val(4))
+    fill_harmonic!(modes, i, 9, t, x, phase, m, a5, 5, Val(5))
     return nothing
 end
 
-fill_harmonic!(modes, j, times, m, ::Nothing, l, ::Val) = nothing
-function fill_harmonic!(modes, j, times, m, a, l, mode::Val{K}) where {K}
-    reference = K / 2 * m.offset + phenomt_rotation(mode)
-    for i in eachindex(times)
-        t = times[i] / m.seconds
-        if m.start * m.seconds <= times[i] && t <= 500
-            phi = if t < AMPLITUDE_CUT
-                K / 2 * phenomt_phase(t, m.ph)
-            elseif t <= 0
-                merger_phase(t, a.alpha, a.w) + a.offset
-            else
-                a.ring * t + a.d1 * log((1 + a.d3 * exp(-a.d2 * t)) / (1 + a.d3)) + a.offset
-            end
-            h = m.scale * mode_amplitude(t, a.amp, m.ph) * cis(reference - phi)
-            modes[i, j] = h
-            modes[i, j + 1] = (-1)^l * conj(h)
-        end
+fill_harmonic!(modes, i, j, t, x, phase, m, ::Nothing, l, ::Val) = nothing
+function fill_harmonic!(modes, i, j, t, x, phase, m, a, l, mode::Val{K}) where {K}
+    phi = if t < AMPLITUDE_CUT
+        K / 2 * phase
+    elseif t <= 0
+        merger_phase(t, a.alpha, a.w) + a.offset
+    else
+        a.ring * t + a.d1 * log((1 + a.d3 * exp(-a.d2 * t)) / (1 + a.d3)) + a.offset
     end
+    reference = K / 2 * m.offset + phenomt_rotation(mode)
+    h = m.scale * mode_amplitude(t, a.amp, x) * cis(reference - phi)
+    modes[i, j] = h
+    modes[i, j + 1] = (-1)^l * conj(h)
     return nothing
 end

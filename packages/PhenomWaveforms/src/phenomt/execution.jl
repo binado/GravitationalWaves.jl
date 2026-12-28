@@ -21,13 +21,14 @@ function sample_modes(times, p, g)
     for i in eachindex(times)
         t = times[i] / m.seconds
         if m.start * m.seconds <= times[i] && t <= 500
-            h = m.scale *
-                phenomt_amplitude(t, m.amp, m.ph) *
-                cis(-(phenomt_phase(t, m.ph) - m.offset))
+            # The phase and frequency of the (2,2) mode set those of the others.
+            phase = phenomt_phase(t, m.ph)
+            x = t < AMPLITUDE_CUT ? orbital_x(t, m.ph) : zero(phase)
+            h = m.scale * abs(mode_amplitude(t, m.amp, x)) * cis(-(phase - m.offset))
             modes[i, 1] = h
             modes[i, 2] = conj(h)
+            fill_harmonics!(modes, i, t, x, phase, m, p.harmonics)
         end
     end
-    fill_harmonics!(modes, times, m, p.harmonics)
     return (; t = times, mode_indices = labels, modes)
 end

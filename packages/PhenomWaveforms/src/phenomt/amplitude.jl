@@ -76,9 +76,10 @@ function fit_amplitude(ph, pn, fac, alpha, alpha2, values, amp_cp, peak, c3, shi
     return (; shift, pn, c, fac, merger, alpha, c1, c2, c3, c4)
 end
 
-function mode_amplitude(t, a, ph)
+# `x` is `orbital_x(t, ph)`, shared by all modes and read only before `AMPLITUDE_CUT`.
+function mode_amplitude(t, a, x)
     if t < AMPLITUDE_CUT
-        return inspiral_amplitude(orbital_x(t, ph), a.pn, a.c, a.fac)
+        return inspiral_amplitude(x, a.pn, a.c, a.fac)
     end
     u = t - a.shift
     if u <= 0
@@ -86,5 +87,3 @@ function mode_amplitude(t, a, ph)
     end
     return complex(exp(-a.alpha * u) * (a.c1 * tanh(a.c2 * u + a.c3) + a.c4))
 end
-
-phenomt_amplitude(t, a, ph) = abs(mode_amplitude(t, a, ph))

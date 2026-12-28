@@ -153,10 +153,40 @@ function inertial_modes(
     init_orbphase = 0.0,
     init_quat = (1.0, 0.0, 0.0, 0.0),
 )
-    2 <= ℓmax <= SurrogateWaveforms.ℓmax(s) ||
-        throw(ArgumentError("ℓmax must be in 2:$(SurrogateWaveforms.ℓmax(s))"))
     (dt === nothing || times === nothing) ||
         throw(ArgumentError("specify at most one of dt and times"))
+    t_low, h = native_modes(
+        s,
+        q,
+        chiA0,
+        chiB0;
+        ℓmax,
+        f_ref,
+        f_low,
+        t_ref,
+        init_orbphase,
+        init_quat,
+    )
+    t, modes = resample(s, h, t_low; dt, times)
+    return (; t, modes)
+end
+
+# The modes of `inertial_modes` on the whole model grid, and the start time that `f_low` sets
+# (`nothing` without it).
+function native_modes(
+    s::PrecessingSurrogate,
+    q,
+    chiA0,
+    chiB0;
+    ℓmax,
+    f_ref,
+    f_low,
+    t_ref = nothing,
+    init_orbphase = 0.0,
+    init_quat = (1.0, 0.0, 0.0, 0.0),
+)
+    2 <= ℓmax <= SurrogateWaveforms.ℓmax(s) ||
+        throw(ArgumentError("ℓmax must be in 2:$(SurrogateWaveforms.ℓmax(s))"))
     use_f_ref = f_ref !== nothing && f_ref != 0
     (t_ref === nothing || !use_f_ref) ||
         throw(ArgumentError("specify at most one of t_ref and f_ref"))
@@ -227,11 +257,16 @@ function inertial_modes(
     end
 
     h_coorb = coorbital_modes(coorb, q, chiA_coorb, chiB_coorb; ℓmax)
-    h = rotate_modes!(h_coorb, qfull, ℓmax)
+    return t_low, rotate_modes!(h_coorb, qfull, ℓmax)
+end
 
+# Output times and the columns of `h`, given on the model grid, at those times: the grid itself from
+# `t_low` on, the uniform times of step `dt`, or `times`.
+function resample(s::PrecessingSurrogate, h, t_low; dt = nothing, times = nothing)
+    t_coorb = s.coorbital.t
     if dt === nothing && times === nothing
-        keep = t_low === nothing ? (1:n) : findall(>=(t_low), t_coorb)
-        return (t = t_coorb[keep], modes = h[keep, :])
+        keep = t_low === nothing ? eachindex(t_coorb) : findall(>=(t_low), t_coorb)
+        return t_coorb[keep], h[keep, :]
     end
     t_out = if times !== nothing
         collect(times)
@@ -247,7 +282,7 @@ function inertial_modes(
     t_low === nothing ||
         t_out[1] >= t_low ||
         throw(ArgumentError("times start before the f_low start time"))
-    return (t = t_out, modes = spline_columns(collect(t_out), t_coorb, h))
+    return t_out, spline_columns(collect(t_out), t_coorb, h)
 end
 
 # ₋₂Y_ℓm(θ, ϕ) = sqrt((2ℓ+1)/4π) d^ℓ_{m,2}(θ) e^{imϕ}, matching `gwtools.harmonics.sYlm`.
@@ -386,29 +421,62 @@ spherical_modes(params, g::PrecessingGenerator; dt = nothing) = physical_modes(
     dt,
 )
 
+# The polarizations are linear in the modes, so sum the modes on the model grid and interpolate only
+# their sum.
+function AbstractWaveforms.polarizations(
+    t::AbstractVector{<:Real},
+    params,
+    g::PrecessingGenerator,
+)
+    return summed_modes(params, g; times = t).h
+end
+
+function AbstractWaveforms.hphc(params, g::PrecessingGenerator; dt)
+    isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
+    r = summed_modes(params, g; dt)
+    return (; t = range(first(r.t); step = dt, length = length(r.t)), r.h)
+end
+
+function summed_modes(params, g::PrecessingGenerator; kwargs...)
+    θ, ϕ = AbstractWaveforms.mode_angles(params, g)
+    r = physical_modes(waveform_parameters(g, params), g; angles = (θ, ϕ), kwargs...)
+    return (; r.t, h = [real.(r.modes) -imag.(r.modes)])
+end
+
+mode_labels(g::PrecessingGenerator) = Tuple((l, m) for l in 2:g.ℓmax for m in (-l):l)
+
 # `values` are the prepared kernel inputs; the time and strain scales are applied here only.
-function physical_modes(values, g; dt = nothing, times = nothing)
+# With `angles`, the only column of `modes` is the sum of the modes in that direction.
+function physical_modes(values, g; angles = nothing, dt = nothing, times = nothing)
     M = values.total_mass
     t_scale = MSUN_IN_SECONDS * M
     amp_scale = M *
         MSUN_IN_SECONDS *
         SPEED_OF_LIGHT /
         (1.0e6 * values.luminosity_distance * PARSEC)
-    r = inertial_modes(
+    mode_indices = mode_labels(g)
+    t_low, native = native_modes(
         g.surrogate,
         values.mass_ratio,
         values.spin_1,
         values.spin_2;
-        ℓmax = g.ℓmax,
+        g.ℓmax,
         f_ref = g.fref * t_scale,
         f_low = g.fmin * t_scale,
+    )
+    h = angles === nothing ?
+        native :
+        reshape(AbstractWaveforms.mode_sum(native, mode_indices, angles...), :, 1)
+    t, modes = resample(
+        g.surrogate,
+        h,
+        t_low;
         dt = dt === nothing ? nothing : dt / t_scale,
         times = times === nothing ? nothing : times ./ t_scale,
     )
-    mode_indices = Tuple((l, m) for l in 2:g.ℓmax for m in (-l):l)
-    # inertial_modes returns a fresh owned matrix; scale it without another mode-sized buffer.
-    r.modes .*= amp_scale
-    return (; t = r.t .* t_scale, mode_indices, modes = r.modes)
+    # `resample` returns a fresh owned matrix; scale it without another mode-sized buffer.
+    modes .*= amp_scale
+    return (; t = t .* t_scale, mode_indices, modes)
 end
 
 AbstractWaveforms.approximant(::NRSur7dq4) = "NRSur7dq4"

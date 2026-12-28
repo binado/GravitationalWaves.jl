@@ -30,7 +30,11 @@ end
     Common,
     Setup_ad,
 ] begin
-    g = SEOBNRv5HM(; modes = ((2, 2), (3, 3), (4, 4)), reltol = 1.0e-12, abstol = 1.0e-13)
+    g = SEOBNRv5HM(;
+        modes = EOBWaveforms.AVAILABLE_MODES,
+        reltol = 1.0e-12,
+        abstol = 1.0e-13,
+    )
     cases = applicable_cases(g; ids = ("bbh_aligned",))
     test_waveform_ad(
         g,

@@ -104,10 +104,21 @@ end
 end
 
 @testitem "Higher modes" setup = [Common, Setup_contract] begin
-    modes = ((3, 3), (2, 2), (4, 4))
+    modes = ((3, 3), (2, 2), (4, 4), (5, 5), (2, 1))
     g = SEOBNRv5HM(; fmin = 20.0, fref = 30.0, modes)
     @test spherical_modes(GRID, PARAMS, g).mode_indices ==
-        ((3, 3), (3, -3), (2, 2), (2, -2), (4, 4), (4, -4))
+        (
+            (3, 3),
+            (3, -3),
+            (2, 2),
+            (2, -2),
+            (4, 4),
+            (4, -4),
+            (5, 5),
+            (5, -5),
+            (2, 1),
+            (2, -1),
+        )
     test_modes_td_contract(
         g;
         times = [-0.14, -0.05, -0.049, 0.0, 0.003],
@@ -127,19 +138,21 @@ end
         @test single.modes == r.modes[:, (2 * j - 1):(2 * j)]
     end
 
-    # The modes and their slopes are continuous at the attachment.
+    # The modes and their slopes are continuous at the attachment, which is 10 M earlier for (5,5).
     h = 1.0e-7
-    values = spherical_modes([-2 * h, -h, h, 2 * h], PARAMS, g).modes
-    scale = maximum(abs, values; dims = 1)
-    @test all(<(1.0e-3), abs.(values[3, :] - values[2, :]) ./ vec(scale))
-    before, after = values[2, :] - values[1, :], values[4, :] - values[3, :]
-    @test before ≈ after rtol = 1.0e-3
+    total_mass = (PARAMS.mass_1 + PARAMS.mass_2) * EOBWaveforms.MTSUN_SI
+    for (j, mode) in pairs(modes)
+        time = mode == (5, 5) ? -10 * total_mass : 0.0
+        values = spherical_modes(time .+ [-2 * h, -h, h, 2 * h], PARAMS, g).modes[:, 2 * j]
+        @test values[2] ≈ values[3] rtol = 1.0e-3
+        @test values[2] - values[1] ≈ values[4] - values[3] rtol = 1.0e-3
+    end
 end
 
 @testitem "Odd modes of equal binaries" tags = [:ad] setup = [Common] begin
     using ForwardDiff: ForwardDiff
 
-    g = SEOBNRv5HM(modes = ((3, 3), (4, 4)))
+    g = SEOBNRv5HM(modes = ((3, 3), (2, 1), (5, 5), (4, 4)))
     # Changing the mass difference at a fixed total mass leaves the orbit unchanged to first order.
     function modes(difference)
         masses = (; mass_1 = 30.0 + difference / 2, mass_2 = 30.0 - difference / 2)
@@ -147,17 +160,17 @@ end
         return spherical_modes(GRID, source, g).modes .* 1.0e21
     end
     equal = modes(0.0)
-    @test all(iszero, equal[:, 1:2])
-    @test all(!iszero, equal[:, 3:4])
+    @test all(iszero, equal[:, 1:6])
+    @test all(!iszero, equal[:, 7:8])
     # Close to it, (3,3) is proportional to the difference of the masses.
     expected = modes(1.0e-3)[:, 1] ./ 1.0e-3
     @test modes(1.0e-6)[:, 1] ./ 1.0e-6 ≈ expected rtol = 1.0e-4
     function slope(difference)
         return ForwardDiff.derivative(difference) do d
-            h = modes(d)[:, 1]
+            h = modes(d)[:, 1:2:5]
             vcat(real.(h), imag.(h))
         end
     end
-    @test slope(1.0e-6) ≈ vcat(real.(expected), imag.(expected)) rtol = 1.0e-4
+    @test slope(1.0e-6)[:, 1] ≈ vcat(real.(expected), imag.(expected)) rtol = 1.0e-4
     @test all(isfinite, slope(0.0))
 end

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Least damped quasinormal modes of a Kerr black hole with ℓ = m, from the coupled continued fractions
+# Least damped quasinormal modes of a Kerr black hole, from the coupled continued fractions
 # of Leaver (1985). The radial one uses the coefficients of Cook and Zalutskiy (2014), as in the Python
 # package qnm. From the repository root, this writes `src/qnm_data.jl`:
 #
@@ -80,37 +80,45 @@ function solve_mode(guess, a, m, depth)
 end
 
 """
-    kerr_qnm(a; m = 2, guess = 0.37 - 0.09im, depth = 2_000)
+    kerr_qnm(a; l = 2, m = 2, guess = 0.37 - 0.09im, depth = 2_000)
 
-Frequency times mass of the (m, m, 0) mode at spin `a`, followed from `guess` at zero spin in steps of
-`sqrt(1 - a)`. Negative spins give the retrograde branch.
+Frequency times mass of the (l, m, 0) mode at spin `a`, followed from `guess` at zero spin in steps of
+`(1 - a)^(1/4)`. Negative spins give the retrograde branch.
 """
-function kerr_qnm(a; m = 2, guess = 0.37 - 0.09im, depth = 2_000)
-    separation = m * (m + 1) - SPIN_WEIGHT * (SPIN_WEIGHT + 1)
+function kerr_qnm(a; l = 2, m = 2, guess = 0.37 - 0.09im, depth = 2_000)
+    separation = l * (l + 1) - SPIN_WEIGHT * (SPIN_WEIGHT + 1)
     u = SVector(real(guess), imag(guess), separation, 0.0)
-    for x in range(1, sqrt(1 - a); length = 40)
-        u = solve_mode(u, 1 - x^2, m, depth)
+    previous = u = solve_mode(u, 0.0, m, depth)
+    # Starting from the extrapolated last two solutions keeps to the same overtone at high spins.
+    for x in range(1, (1 - a)^(1 / 4); length = 60)[2:end]
+        previous, u = u, solve_mode(2 * u - previous, 1 - x^4, m, depth)
     end
     return complex(u[1], u[2])
 end
 
-# Frequencies of the (m, m, 0) modes at zero spin, to start from.
-const STATIC_FREQUENCIES = (2 => 0.37 - 0.09im, 3 => 0.6 - 0.09im, 4 => 0.81 - 0.09im)
+# Frequencies of the (ℓ, m, 0) modes at zero spin, to start from.
+const STATIC_FREQUENCIES = (
+    (2, 1) => 0.37 - 0.09im,
+    (2, 2) => 0.37 - 0.09im,
+    (3, 3) => 0.6 - 0.09im,
+    (4, 4) => 0.81 - 0.09im,
+    (5, 5) => 1.01 - 0.09im,
+)
 
-function write_table(path; spins = (-0.99, 0.9999), degree = 24)
+function write_table(path; spins = (-0.99, 0.9999), degree = 48)
     limits = reverse((1 .- spins).^(1 / 4))
     nodes = 1 .- chebpoints(degree, limits...).^4
     open(path, "w") do io
         println(
             io,
-            "# Written by scripts/kerr_qnm.jl. Frequency times mass of the (m,m,0) modes at the Chebyshev",
+            "# Written by scripts/kerr_qnm.jl. Frequency times mass of the (l,m,0) modes at the Chebyshev",
         )
         println(io, "# points of (1 - a)^(1/4) for spins a between these limits.")
         println(io, "const QNM_SPINS = ", spins)
-        for (m, guess) in STATIC_FREQUENCIES
-            println(io, "const QNM_$m$(m)0_FREQUENCIES = [")
+        for ((l, m), guess) in STATIC_FREQUENCIES
+            println(io, "const QNM_$l$(m)0_FREQUENCIES = [")
             for a in nodes
-                w = kerr_qnm(a; m, guess)
+                w = kerr_qnm(a; l, m, guess)
                 println(io, "    complex(", real(w), ", ", imag(w), "),")
             end
             println(io, "]")

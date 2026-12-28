@@ -13,6 +13,7 @@ The Hamiltonian, waveform and flux coefficients, calibrated input-value and merg
 - The nonquasicircular corrections use time derivatives from the equations of motion at the attachment time, instead of splines through samples 0.1 M apart. Time zero is that attachment time.
 - The amplitude of a mode is signed in the matching at the attachment, instead of a magnitude with jumps in the phase. Every mode keeps a smooth phase where its amplitude vanishes.
 - The mass difference is multiplied through in the odd-`m` factorized modes, so that they stay smooth at equal masses.
+- The extra amplitude coefficients of (2,1) and (5,5) use the exact state at the attachment. The (5,5) mode is attached 10 M before the others also when the evolution ends before the predicted attachment.
 - The orbit is integrated from the start. Upstream by default uses a postadiabatic approximation of the early inspiral.
 
 Please cite the SEOBNRv5HM papers listed by pySEOBNR and Stein, [JOSS 4(42), 1683 (2019)](https://doi.org/10.21105/joss.01683).

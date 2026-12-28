@@ -2,16 +2,16 @@
 # Derived from pySEOBNR 0.3.7; see ../NOTICE.md.
 # Calibrated input values at the attachment time and merger-ringdown ansatz coefficients of each mode.
 
-# Mass-weighted spin combination used by every fit below.
-function fit_spin(c)
-    chiS, chiA = (c.chi_1 + c.chi_2) / 2, (c.chi_1 - c.chi_2) / 2
-    return chiS + chiA * (c.X_1 - c.X_2) / (1 - 2 * c.nu)
+# Mass-weighted spin combination used by most fits.
+function fit_spin(b)
+    symmetric, antisymmetric = (b.chi_1 + b.chi_2) / 2, (b.chi_1 - b.chi_2) / 2
+    return symmetric + antisymmetric * (b.X_1 - b.X_2) / (1 - 2 * b.nu)
 end
 
 # Fits are polynomials Σ cᵢⱼ νⁱ χʲ, with one row per power of ν.
-fit_polynomial(c, C) = evalpoly(c.nu, evalpoly.(fit_spin(c), C))
+fit_polynomial(b, C, chi = fit_spin(b)) = evalpoly(b.nu, evalpoly.(chi, C))
 
-const IV_HABS = (
+const IV_HABS_22 = (
     (1.4670966347991181, 0.1869399114678491, -0.020826214295672954, -0.08493901280736431),
     (-0.868289357632428, -1.743135467834136, 0.0, 0.4301467306907815),
     (12.440404909323101, 7.194264161892297, 0.6198894451782566),
@@ -19,13 +19,13 @@ const IV_HABS = (
     (71.97969776036882,),
 )
 
-const IV_HDOTDOT = (
+const IV_HDOTDOT_22 = (
     (-0.002456979091151986, 0.0013256427724964417, 0.0003861532846278828),
     (-0.005615209579018517, 0.00358851415965951),
     (-0.003353002258827749,),
 )
 
-const IV_OMEGA = (
+const IV_OMEGA_22 = (
     (
         -0.2685414392185026,
         -0.09133931944098934,
@@ -39,7 +39,7 @@ const IV_OMEGA = (
     (5.893523296177077,),
 )
 
-const IV_OMEGADOT = (
+const IV_OMEGADOT_22 = (
     (
         -0.005483952815837348,
         0.0017051416772119448,
@@ -54,15 +54,15 @@ const IV_OMEGADOT = (
 # Amplitude per symmetric mass ratio, magnitude of the frequency, and their time derivatives.
 function input_values(b, ::Val{(2, 2)})
     return (;
-        amplitude = abs(fit_polynomial(b, IV_HABS)),
+        amplitude = abs(fit_polynomial(b, IV_HABS_22)),
         amplitude_rate = zero(b.nu),
-        amplitude_acceleration = fit_polynomial(b, IV_HDOTDOT),
-        frequency = abs(fit_polynomial(b, IV_OMEGA)),
-        frequency_rate = abs(fit_polynomial(b, IV_OMEGADOT)),
+        amplitude_acceleration = fit_polynomial(b, IV_HDOTDOT_22),
+        frequency = abs(fit_polynomial(b, IV_OMEGA_22)),
+        frequency_rate = abs(fit_polynomial(b, IV_OMEGADOT_22)),
     )
 end
 
-const MR_C1F = (
+const MR_C1F_22 = (
     (
         0.08625435880606085,
         -0.011611501267732778,
@@ -76,7 +76,7 @@ const MR_C1F = (
     (-4.238246400992723,),
 )
 
-const MR_C2F = (
+const MR_C2F_22 = (
     (-0.5287627954830512, -0.2707603718756142, -0.26429701927331617, -0.2034803251432791),
     (1.155695225252354, 1.8377244838900464, 1.970081881218345, 1.0218751845428895),
     (-9.529573272831332, -5.585850576543833, -3.556172939223886),
@@ -84,7 +84,7 @@ const MR_C2F = (
     (-63.28645899089733,),
 )
 
-const MR_D1F = (
+const MR_D1F_22 = (
     (
         0.13575780102779125,
         0.0,
@@ -98,7 +98,7 @@ const MR_D1F = (
     (-28.423701011399217,),
 )
 
-const MR_D2F = (
+const MR_D2F_22 = (
     (
         0.03570970180918431,
         0.562690343727276,
@@ -114,9 +114,233 @@ const MR_D2F = (
 
 function ringdown_coefficients(b, ::Val{(2, 2)})
     return (;
-        c1 = fit_polynomial(b, MR_C1F),
-        c2 = fit_polynomial(b, MR_C2F),
-        d1 = fit_polynomial(b, MR_D1F),
-        d2 = exp(fit_polynomial(b, MR_D2F)),
+        c1 = fit_polynomial(b, MR_C1F_22),
+        c2 = fit_polynomial(b, MR_C2F_22),
+        d1 = fit_polynomial(b, MR_D1F_22),
+        d2 = exp(fit_polynomial(b, MR_D2F_22)),
+    )
+end
+
+const IV_OMEGA_33 = (
+    (
+        -0.42716659841853366,
+        -0.17467027880037503,
+        -0.11941861972305316,
+        -0.04514088822512543,
+    ),
+    (0.0, 0.47891458680445653, 0.3466748232940921),
+    (-4.226831341594698, -0.7459237822974994),
+    (8.887162880874037,),
+)
+
+const IV_OMEGADOT_33 = (
+    (
+        -0.009736360292274707,
+        0.002721376454494617,
+        0.003985068119598408,
+        0.001696637120213248,
+    ),
+    (-0.027405011852613553, -0.05061758919542677, -0.016230766778168874),
+    (-0.08662954633336406, 0.15437763016425143),
+    (0.2554015440024767,),
+)
+
+# The amplitude vanishes for equal masses and spins. `amplitude_rate` contains the norm of the mass and
+# spin differences, which has no derivative there.
+function input_values(b, ::Val{(3, 3)})
+    dm = b.X_1 - b.X_2
+    chi = (b.chi_1 + b.chi_2) / 2 * dm + (b.chi_1 - b.chi_2) / 2
+    nu = b.nu
+    amplitude = evalpoly(
+        nu,
+        (0.099543396526939, -0.46670888251595877, 1.0577311276498613),
+    ) *
+        chi +
+        dm *
+            (
+                evalpoly(
+                    nu,
+                    (0.5588076974614219, 0.02783297472862914, 1.9626700856890176),
+                ) +
+                    evalpoly(nu, (0.03625826927683684, -0.08837148267661124)) * chi^2
+            )
+    difference = dm^2 * evalpoly(nu, (4.6379056832649805, 85.17330624004674)) +
+        dm * chi * evalpoly(nu, (-2.9868894742025103, 39.24753775747886)) +
+        chi^2
+    amplitude_rate = dm *
+        chi^2 *
+        evalpoly(nu, (-0.002094284130247092, 0.004941495533145558)) +
+        0.0017812020483270674 * sqrt(abs(difference))
+    curvature = evalpoly(
+        nu,
+        (
+            3.3961679011672516,
+            32.212774869261885,
+            -289.7723566230625,
+            1331.981345413092,
+            -2188.340922861859,
+        ),
+    )
+    amplitude_acceleration = dm *
+        chi *
+        evalpoly(nu, (0.0010293550284251136, 0.0005517266548686501)) -
+        0.00021837584360501723 * abs(dm * curvature + chi)
+    return (;
+        amplitude = abs(amplitude),
+        amplitude_rate,
+        amplitude_acceleration,
+        frequency = abs(fit_polynomial(b, IV_OMEGA_33)),
+        frequency_rate = abs(fit_polynomial(b, IV_OMEGADOT_33)),
+    )
+end
+
+const MR_C1F_33 = (
+    (
+        0.09353927839792019,
+        -0.026285487557164266,
+        -0.020264406691764558,
+        -0.009559738292894967,
+    ),
+    (-0.1716818793223982, 0.1694628236926821, 0.029459010569905252),
+    (1.957462168747067, -0.49452398211101195),
+    (-5.847417307736239,),
+)
+
+const MR_C2F_33 = (
+    (-0.6468878607792096, -0.3158256737240791, -0.09428487098033955, -0.05734634823328856),
+    (1.1586271594235802, 1.7631048513797487, 0.23710749614144122),
+    (-7.060581448625813, -4.250608579934126),
+    (14.801915718372463,),
+)
+
+const MR_D1F_33 = (
+    (
+        0.16157693147048388,
+        0.006664490688799227,
+        -0.06632282156738195,
+        -0.016524487705034778,
+    ),
+    (0.4245821405225917, -0.2612644106136195, 0.22146624271406207),
+    (-2.1922269548974653, 0.6784422940058892),
+    (2.3164341819207808,),
+)
+
+const MR_D2F_33 = (
+    (0.41085534754131986, 1.3106433015203012, 0.5127340270514777, 0.27599881348329014),
+    (13.200425659394217, -10.581319254892627, -1.8306947619559588),
+    (-124.68188129288633, 29.072514860433312),
+    (324.3102229406237,),
+)
+
+function ringdown_coefficients(b, ::Val{(3, 3)})
+    return (;
+        c1 = fit_polynomial(b, MR_C1F_33),
+        c2 = fit_polynomial(b, MR_C2F_33),
+        d1 = fit_polynomial(b, MR_D1F_33),
+        d2 = exp(fit_polynomial(b, MR_D2F_33)),
+    )
+end
+
+const IV_HABS_44 = (
+    (0.2625332427750191, 0.06393079490813787, 0.03148314926385718),
+    (-0.6153074342232259, -0.18016517494646497),
+    (-1.9474728964067174,),
+    (6.239418168307178,),
+)
+
+const IV_HDOT_44 = (
+    (
+        0.00349811401956392,
+        -0.0006814467652173324,
+        -0.0012225300736803887,
+        -0.0012509022516679984,
+    ),
+    (0.024004129596374258, 0.014372770081232382, 0.006387418697002777),
+    (-0.4170564677435393, -0.03430787888412303),
+    (1.1346791592322916,),
+)
+
+const IV_HDOTDOT_44 = (
+    (-0.0004506504435154385, 0.00031810951384450125, 0.000174439981826838),
+    (0.0038994850288859803, -0.0005010768867921472, -0.0005908884695262552),
+    (-0.04700831726608188,),
+    (0.13849586076262568,),
+)
+
+const IV_OMEGA_44 = (
+    (-0.574041005930642, -0.24450814728556428, -0.1552216774031634, -0.0425292414678512),
+    (0.0, 0.5925675710398275, 0.4158639192986713),
+    (-5.490329339041329, -0.7687118403825642),
+    (13.651334891766714,),
+)
+
+const IV_OMEGADOT_44 = (
+    (
+        -0.013037522349901774,
+        0.003622812469626052,
+        0.005680154315354578,
+        0.0018121293154187879,
+    ),
+    (-0.04540599000644451, -0.06120499833132029, -0.02468745449256099),
+    (-0.09479659696815242, 0.1626925833750987),
+    (0.5366642760387511,),
+)
+
+function input_values(b, ::Val{(4, 4)})
+    symmetric = (b.chi_1 + b.chi_2) / 2
+    antisymmetric = (b.chi_1 - b.chi_2) / 2 * (b.X_1 - b.X_2)
+    return (;
+        amplitude = abs(fit_polynomial(
+            b,
+            IV_HABS_44,
+            (1 - 5 * b.nu) * symmetric + antisymmetric,
+        )),
+        amplitude_rate = fit_polynomial(
+            b,
+            IV_HDOT_44,
+            (1 - 7 * b.nu) * symmetric + antisymmetric,
+        ),
+        amplitude_acceleration = fit_polynomial(b, IV_HDOTDOT_44),
+        frequency = abs(fit_polynomial(b, IV_OMEGA_44)),
+        frequency_rate = abs(fit_polynomial(b, IV_OMEGADOT_44)),
+    )
+end
+
+const MR_C1F_44 = (
+    (0.009386479855476165, 0.06840293918557057),
+    (6.921967658407238, -1.489036280964468),
+    (-127.05537902659793, 4.5195036226464325),
+    (817.8357264462189,),
+    (-1656.0654387532272,),
+)
+
+const MR_C2F_44 = (
+    (-0.6776642974599897, 0.2243995208133549, -0.539720906309424, -0.1852258551837598),
+    (1.5924490053415166, -12.107281207293132, 5.264969043372973, 0.9648614387443324),
+    (-15.556221972617527, 105.69879137093592, -12.647814208202506),
+    (145.32787996648793, -254.71955194900522),
+    (-393.727701771182,),
+)
+
+const MR_D1F_44 = (
+    (0.1660179266910936, 0.06268399269769617, -0.1270739837696943, -0.020644204961005705),
+    (-0.16294342992143146, -1.284385571193479, 0.49422079003244096),
+    (11.021482128469287, 4.297985281368234),
+    (-44.28081499590252,),
+)
+
+const MR_D2F_44 = (
+    (0.7877261722240194, 1.3098680328606807),
+    (-6.612448485346737, -12.516668976743526),
+    (155.1151957545641, 37.735115798343315),
+    (-528.3689153777615,),
+)
+
+function ringdown_coefficients(b, ::Val{(4, 4)})
+    return (;
+        c1 = fit_polynomial(b, MR_C1F_44),
+        c2 = fit_polynomial(b, MR_C2F_44),
+        d1 = fit_polynomial(b, MR_D1F_44),
+        d2 = exp(fit_polynomial(b, MR_D2F_44)),
     )
 end

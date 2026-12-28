@@ -94,19 +94,27 @@ function kerr_qnm(a; m = 2, guess = 0.37 - 0.09im, depth = 2_000)
     return complex(u[1], u[2])
 end
 
+# Frequencies of the (m, m, 0) modes at zero spin, to start from.
+const STATIC_FREQUENCIES = (2 => 0.37 - 0.09im, 3 => 0.6 - 0.09im, 4 => 0.81 - 0.09im)
+
 function write_table(path; spins = (-0.99, 0.9999), degree = 24)
     limits = reverse((1 .- spins).^(1 / 4))
-    frequencies = kerr_qnm.(1 .- chebpoints(degree, limits...).^4)
+    nodes = 1 .- chebpoints(degree, limits...).^4
     open(path, "w") do io
         println(
             io,
-            "# Written by scripts/kerr_qnm.jl. Frequency times mass of the (2,2,0) mode at the Chebyshev",
+            "# Written by scripts/kerr_qnm.jl. Frequency times mass of the (m,m,0) modes at the Chebyshev",
         )
         println(io, "# points of (1 - a)^(1/4) for spins a between these limits.")
         println(io, "const QNM_SPINS = ", spins)
-        println(io, "const QNM_220_FREQUENCIES = [")
-        foreach(w -> println(io, "    complex(", real(w), ", ", imag(w), "),"), frequencies)
-        println(io, "]")
+        for (m, guess) in STATIC_FREQUENCIES
+            println(io, "const QNM_$m$(m)0_FREQUENCIES = [")
+            for a in nodes
+                w = kerr_qnm(a; m, guess)
+                println(io, "    complex(", real(w), ", ", imag(w), "),")
+            end
+            println(io, "]")
+        end
     end
     return
 end

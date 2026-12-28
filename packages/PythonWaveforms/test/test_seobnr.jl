@@ -17,6 +17,13 @@ end
     @test abs(r.t[argmax(abs.(r.modes[:, 1]))]) <= DT
     @test spherical_modes(CBCParameters(PARAMS), g; dt = DT) == r
     @test size(hphc(PARAMS, g; dt = DT).h) == (length(r.t), 2)
+    # The time axis does not depend on the selected modes.
+    @test spherical_modes(
+        PARAMS,
+        PySEOBNRGenerator(fref = 30.0, modes = ((3, 3),));
+        dt = DT,
+    ).t ≈
+        r.t
     higher = PySEOBNRGenerator(fref = 30.0, modes = ((2, 2), (3, 3)))
     @test spherical_modes(PARAMS, higher; dt = DT).mode_indices ==
         ((2, 2), (2, -2), (3, 3), (3, -3))
@@ -51,10 +58,12 @@ end
     using GWNoise: InterpolatedPSD
 
     # Mismatches in the noise of the Einstein Telescope (15 km L) and Cosmic Explorer (40 km).
+    # For moderate spins they mostly come from the abrupt start of the time series, and depend on where the
+    # samples fall relative to it; they are below 3e-7 with a tapered start.
     # At high spins upstream itself changes by about as much as the looser bounds when its solver
     # tolerances change by a factor of ten.
     bounds = (
-        2.0e-6 => (
+        3.0e-6 => (
             "bbh_equal",
             "bbh_unequal",
             "bbh_aligned",
@@ -80,6 +89,63 @@ end
                     max_mismatch,
                     max_shift = 0.002,
                     whitening = f -> detector_whitening(f, psd; fmin),
+                )
+            end
+        end
+    end
+end
+
+@testitem "EOBWaveforms higher modes against pySEOBNR" tags = [
+    :reference,
+    :seobnr,
+] setup = [Common] begin
+    using EOBWaveforms: SEOBNRv5HM
+    # fatou-ignore unused-import: registers the FFT backend used by the comparison
+    using FFTW: FFTW
+    using GWNoise: InterpolatedPSD
+
+    moderate = (
+        "bbh_unequal",
+        "bbh_aligned",
+        "bbh_antialigned",
+        "bbh_high_ratio",
+        "bbh_heavy",
+    )
+    # One mode at a time, and all of them for an inclined binary. At high spins the difference in the
+    # orbital phase that (2,2) shows is multiplied by m / 2. For equal binaries (3,3) vanishes.
+    selections = (
+        ((3, 3),) => (
+            2.0e-6 => moderate,
+            1.0e-4 => ("bbh_high_spin",),
+            5.0e-4 => ("xas_high_spin",),
+        ),
+        ((4, 4),) => (
+            2.0e-6 => ("bbh_equal", moderate...),
+            1.0e-4 => ("bbh_high_spin",),
+            6.0e-4 => ("xas_high_spin",),
+        ),
+        ((2, 2), (3, 3), (4, 4)) => (
+            3.0e-6 => ("bbh_equal", moderate...),
+            3.0e-5 => ("bbh_high_spin",),
+            1.5e-4 => ("xas_high_spin",),
+        ),
+    )
+    for fmin in (10.0, 20.0), curve in (:ET_COBA_15km, :cosmic_explorer_strain)
+        psd = InterpolatedPSD(curve; interpolation = :loglog)
+        for (modes, bounds) in selections, (max_mismatch, ids) in bounds
+            target, reference = SEOBNRv5HM(; fmin, modes), PySEOBNRGenerator(; fmin, modes)
+            cases = applicable_cases(target, reference; ids)
+            @test length(cases) == length(ids)
+            @testset "$modes in $curve from $fmin Hz" begin
+                test_td_reference(
+                    target,
+                    reference,
+                    cases;
+                    dt = DT,
+                    max_mismatch,
+                    max_shift = 0.002,
+                    whitening = f -> detector_whitening(f, psd; fmin),
+                    inclinations = (length(modes) == 1 ? nothing : (1.0,)),
                 )
             end
         end

@@ -36,7 +36,6 @@ function Base.promote_rule(::Type{Jet{T}}, ::Type{S}) where {T <: Real, S <:
     return Jet{T}
 end
 Base.float(x::Jet) = x
-Base.iszero(x::Jet) = iszero(x.value) && iszero(x.rate) && iszero(x.acceleration)
 
 # `f(x)` from the value and first two derivatives of `f` at the value of `x`.
 chain(x::Jet, y, dy, d2y) = Jet(y, dy * x.rate, dy * x.acceleration + d2y * x.rate^2)
@@ -105,5 +104,6 @@ map_reals(f, x::Union{Tuple, NamedTuple, AbstractArray}) = map(Base.Fix1(map_rea
 
 # The value of a number without its derivatives.
 primal(x::Real) = x
+primal(x::Jet) = primal(x.value)
 primal(x::ForwardDiff.Dual) = primal(ForwardDiff.value(x))
 primal(x) = map_reals(primal, x)

@@ -10,12 +10,14 @@ module EOBWaveforms
 Base.Experimental.@compiler_options optimize = 1
 
 using Base.MathConstants: eulergamma
-using DataInterpolations:
-    CubicHermiteSpline,
-    CubicSpline,
-    ExtrapolationType,
-    LinearInterpolation
 using FastChebInterp: chebinterp
+using FastInterpolations:
+    DerivOp,
+    ExtendExtrap,
+    ZeroCurvBC,
+    cubic_interp,
+    hermite_interp,
+    linear_interp
 using ForwardDiff: ForwardDiff
 using GWSourceParameters:
     AlignedSpins,

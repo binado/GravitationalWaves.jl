@@ -34,6 +34,7 @@ end
         modes = EOBWaveforms.AVAILABLE_MODES,
         reltol = 1.0e-12,
         abstol = 1.0e-13,
+        refinement = 4,
     )
     cases = applicable_cases(g; ids = ("bbh_aligned",))
     test_waveform_ad(

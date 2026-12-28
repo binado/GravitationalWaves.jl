@@ -13,16 +13,21 @@ using StaticArrays: SVector
 const SPIN_WEIGHT = -2
 
 # β₀ - α₀ γ₁ / (β₁ - α₁ γ₂ / (β₂ - ...)) down to `depth`, where the arguments are the coefficients of
-# polynomials in the index. It vanishes for the minimal solution of the three-term recurrence.
-function continued_fraction(alpha, beta, gamma, depth)
+# polynomials in the index. It vanishes for the minimal solution of the three-term recurrence. The
+# fraction is inverted `inversions` times, which has the same roots and singles out higher ones.
+function continued_fraction(alpha, beta, gamma, depth, inversions = 0)
     tail = -one(first(beta))
-    for n in depth:-1:1
+    for n in depth:-1:(inversions + 1)
         tail = evalpoly(n, gamma) / (evalpoly(n, beta) - evalpoly(n, alpha) * tail)
     end
-    return first(beta) - first(alpha) * tail
+    head = first(beta)
+    for n in 1:inversions
+        head = evalpoly(n, beta) - evalpoly(n - 1, alpha) * evalpoly(n, gamma) / head
+    end
+    return head - evalpoly(inversions, alpha) * tail
 end
 
-function angular_equation(omega, A, a, m)
+function angular_equation(omega, A, a, l, m)
     s, c = SPIN_WEIGHT, a * omega
     k1, k2 = abs(m - s) / 2, abs(m + s) / 2
     k = k1 + k2
@@ -35,6 +40,7 @@ function angular_equation(omega, A, a, m)
         ),
         (2 * c * (k + s), 2 * c),
         80,
+        l - max(abs(m), abs(s)),
     )
 end
 
@@ -60,16 +66,16 @@ function radial_equation(omega, A, a, m, depth)
 end
 
 # `u` holds the real and imaginary parts of the frequency times the mass and of the separation constant.
-function mode_equations(u, (; a, m, depth))
+function mode_equations(u, (; a, l, m, depth))
     omega, A = complex(u[1], u[2]), complex(u[3], u[4])
     radial, angular = radial_equation(omega, A, a, m, depth),
-        angular_equation(omega, A, a, m)
+        angular_equation(omega, A, a, l, m)
     return SVector(real(radial), imag(radial), real(angular), imag(angular))
 end
 
-function solve_mode(guess, a, m, depth)
+function solve_mode(guess, a, l, m, depth)
     solution = solve(
-        NonlinearProblem{false}(mode_equations, guess, (; a, m, depth)),
+        NonlinearProblem{false}(mode_equations, guess, (; a, l, m, depth)),
         NewtonRaphson();
         abstol = 1.0e-12,
         reltol = 1.0e-12,
@@ -88,10 +94,10 @@ Frequency times mass of the (l, m, 0) mode at spin `a`, followed from `guess` at
 function kerr_qnm(a; l = 2, m = 2, guess = 0.37 - 0.09im, depth = 2_000)
     separation = l * (l + 1) - SPIN_WEIGHT * (SPIN_WEIGHT + 1)
     u = SVector(real(guess), imag(guess), separation, 0.0)
-    previous = u = solve_mode(u, 0.0, m, depth)
+    previous = u = solve_mode(u, 0.0, l, m, depth)
     # Starting from the extrapolated last two solutions keeps to the same overtone at high spins.
     for x in range(1, (1 - a)^(1 / 4); length = 60)[2:end]
-        previous, u = u, solve_mode(2 * u - previous, 1 - x^4, m, depth)
+        previous, u = u, solve_mode(2 * u - previous, 1 - x^4, l, m, depth)
     end
     return complex(u[1], u[2])
 end
@@ -100,7 +106,9 @@ end
 const STATIC_FREQUENCIES = (
     (2, 1) => 0.37 - 0.09im,
     (2, 2) => 0.37 - 0.09im,
+    (3, 2) => 0.6 - 0.09im,
     (3, 3) => 0.6 - 0.09im,
+    (4, 3) => 0.81 - 0.09im,
     (4, 4) => 0.81 - 0.09im,
     (5, 5) => 1.01 - 0.09im,
 )

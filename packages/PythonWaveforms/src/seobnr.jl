@@ -1,10 +1,10 @@
 """
-    PySEOBNRGenerator(; fmin = 20.0, fref = fmin, modes = ((2, 2),), settings...)
+    PySEOBNRGenerator(; fmin = 20.0, fref = fmin, modes = SEOBNR_MODES, settings...)
 
 `SEOBNRv5HM` evaluated by the Python package `pyseobnr`: aligned-spin binary black holes.
 
-`modes` are the positive-`m` modes to compute; their negative-`m` partners are returned too. `settings`
-go to `pyseobnr.generate_waveform.GenerateWaveform`, for example `rtol_ode` and `atol_ode`.
+`modes` are the positive-`m` modes to compute; their negative-`m` partners are returned too. The default
+is upstream's: (2, 2), (2, 1), (3, 3), (3, 2), (4, 4) and (4, 3). `settings` go to `pyseobnr.generate_waveform.GenerateWaveform`, for example `rtol_ode` and `atol_ode`.
 
 The orbit is integrated from the start (`postadiabatic = false`), while upstream by default uses a
 postadiabatic approximation of the early inspiral. Pass `postadiabatic = true` for the latter.
@@ -25,7 +25,7 @@ end
 function PySEOBNRGenerator(;
     fmin::Real = 20.0,
     fref::Real = fmin,
-    modes = ((2, 2),),
+    modes = SEOBNR_MODES,
     postadiabatic::Bool = false,
     settings...,
 )
@@ -34,6 +34,8 @@ function PySEOBNRGenerator(;
     options = merge((; postadiabatic), NamedTuple(settings))
     return PySEOBNRGenerator(model, Float64(fmin), Float64(fref), Tuple(modes), options)
 end
+
+const SEOBNR_MODES = ((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3))
 
 approximant(::PySEOBNRGenerator) = "SEOBNRv5HM"
 fmin(g::PySEOBNRGenerator) = g.fmin

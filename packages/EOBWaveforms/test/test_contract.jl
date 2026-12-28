@@ -37,7 +37,8 @@ end
             (99.0, 0.2, 0.0),
         )
         source = (; mass_1 = 60q / (1 + q), mass_2 = 60 / (1 + q), chi_1, chi_2)
-        g = SEOBNRv5HM()
+        # The default refinement leaves an interpolation error of up to 1e-4 at the highest spins.
+        g = SEOBNRv5HM(; modes = ((2, 2),), refinement = 4)
         params = merge(PARAMS, source)
         dt = 1 / 16384
         r = spherical_modes(params, g; dt)
@@ -104,7 +105,8 @@ end
 end
 
 @testitem "Higher modes" setup = [Common, Setup_contract] begin
-    modes = ((3, 3), (2, 2), (4, 4), (5, 5), (2, 1))
+    @test SEOBNRv5HM().modes == ((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3))
+    modes = ((3, 3), (2, 2), (4, 4), (5, 5), (2, 1), (4, 3), (3, 2))
     g = SEOBNRv5HM(; fmin = 20.0, fref = 30.0, modes)
     @test spherical_modes(GRID, PARAMS, g).mode_indices ==
         (
@@ -118,6 +120,10 @@ end
             (5, -5),
             (2, 1),
             (2, -1),
+            (4, 3),
+            (4, -3),
+            (3, 2),
+            (3, -2),
         )
     test_modes_td_contract(
         g;
@@ -152,7 +158,7 @@ end
 @testitem "Odd modes of equal binaries" tags = [:ad] setup = [Common] begin
     using ForwardDiff: ForwardDiff
 
-    g = SEOBNRv5HM(modes = ((3, 3), (2, 1), (5, 5), (4, 4)))
+    g = SEOBNRv5HM(modes = ((3, 3), (2, 1), (5, 5), (4, 3), (4, 4), (3, 2)))
     # Changing the mass difference at a fixed total mass leaves the orbit unchanged to first order.
     function modes(difference)
         masses = (; mass_1 = 30.0 + difference / 2, mass_2 = 30.0 - difference / 2)
@@ -160,14 +166,14 @@ end
         return spherical_modes(GRID, source, g).modes .* 1.0e21
     end
     equal = modes(0.0)
-    @test all(iszero, equal[:, 1:6])
-    @test all(!iszero, equal[:, 7:8])
+    @test all(iszero, equal[:, 1:8])
+    @test all(!iszero, equal[:, 9:12])
     # Close to it, (3,3) is proportional to the difference of the masses.
     expected = modes(1.0e-3)[:, 1] ./ 1.0e-3
     @test modes(1.0e-6)[:, 1] ./ 1.0e-6 ≈ expected rtol = 1.0e-4
     function slope(difference)
         return ForwardDiff.derivative(difference) do d
-            h = modes(d)[:, 1:2:5]
+            h = modes(d)[:, 1:2:7]
             vcat(real.(h), imag.(h))
         end
     end

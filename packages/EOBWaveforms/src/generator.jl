@@ -1,5 +1,6 @@
 """
-    SEOBNRv5HM(; fmin = 20.0, fref = fmin, modes = ((2, 2),), reltol = 1e-10, abstol = 1e-11)
+    SEOBNRv5HM(; fmin = 20.0, fref = fmin, modes = ((2, 2),), reltol = 1e-10, abstol = 1e-11,
+        refinement = 4)
 
 Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. All multipoles up to
 ℓ = 8 enter the energy flux, whatever the returned modes.
@@ -12,6 +13,9 @@ phase is defined. Binaries that would start inside `r = 10 M` start there instea
 frequency. `reltol` and `abstol` are the tolerances of the orbital evolution. The defaults are tighter than the
 waveform needs, for the sake of its derivatives.
 
+The modes are interpolated between nodes that divide each step of the orbital evolution into `refinement` intervals. Fewer intervals make each mode
+cheaper, and lose accuracy in the derivatives with respect to the source before they do in the waveform.
+
 Evaluate it with `hphc(t, params, g)` at increasing times `t` in seconds from the amplitude peak, or
 with `hphc(params, g; dt)` over the whole waveform. Each call integrates the orbit once. Wrap the
 generator in `FourierTransformed` for frequency-domain polarizations.
@@ -22,6 +26,7 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
     modes::NTuple{N, Tuple{Int, Int}}
     reltol::Float64
     abstol::Float64
+    refinement::Int
 
     function SEOBNRv5HM(;
         fmin = 20.0,
@@ -29,15 +34,17 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
         modes = ((2, 2),),
         reltol = 1.0e-10,
         abstol = 1.0e-11,
+        refinement = 4,
     )
         0 < fmin <= fref || throw(ArgumentError("expected 0 < fmin ≤ fref"))
         reltol > 0 && abstol > 0 || throw(ArgumentError("tolerances must be positive"))
+        refinement >= 1 || throw(ArgumentError("expected refinement ≥ 1"))
         labels = map(Tuple{Int, Int}, Tuple(modes))
         isempty(labels) && throw(ArgumentError("select at least one mode"))
         allunique(labels) || throw(ArgumentError("repeated modes in $labels"))
         issubset(labels, AVAILABLE_MODES) ||
             throw(ArgumentError("available modes are $AVAILABLE_MODES, got $labels"))
-        return new{length(labels)}(fmin, fref, labels, reltol, abstol)
+        return new{length(labels)}(fmin, fref, labels, reltol, abstol, refinement)
     end
 end
 
@@ -55,7 +62,7 @@ mode_angles(p, ::SEOBNRv5HM) = (p.theta_jn, π / 2 - p.phase)
     mode_table(m1, m2, chi1, chi2, g) -> (t, y)
 
 The modes of a binary in units of its total mass, as plain arrays. `t` holds the times of the solver
-steps, each divided into `REFINEMENT` intervals. `y` holds the attachment time and the orbital phase ϕ
+steps, each divided into `g.refinement` intervals. `y` holds the attachment time and the orbital phase ϕ
 at the times `t`, followed for each mode by the real and imaginary parts of h exp(imϕ) at these times
 and the fields of its [`Ringdown`](@ref). [`waveform_parameters`](@ref) reads it.
 
@@ -91,7 +98,11 @@ end
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}
     e = evolve(m1, m2, chi1, chi2, g)
     steps = primal.(e.solution.t)
-    t = LinearInterpolation(steps, eachindex(steps))(1:(1 / REFINEMENT):length(steps))
+    t = LinearInterpolation(steps, eachindex(steps))(range(
+        1,
+        length(steps);
+        length = g.refinement * (length(steps) - 1) + 1,
+    ))
     states = e.solution.(t)
     remnant = final_mass(e.binary), final_spin(e.binary)
     y = vcat(
@@ -109,8 +120,6 @@ function mode_column(e, states, mode, final_mass, final_spin)
     ringdown = Ringdown(e.binary, mode, nqc.start, final_mass, final_spin)
     return vcat(real.(h), imag.(h), [getfield(ringdown, i) for i in 1:fieldcount(Ringdown)])
 end
-
-const REFINEMENT = 4
 
 # The mode (ℓ, m) of a binary in units of its total mass.
 struct Mode{I, R <: Ringdown}

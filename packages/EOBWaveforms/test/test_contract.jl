@@ -82,9 +82,21 @@ end
     @test_throws ArgumentError SEOBNRv5HM(fmin = 0.0)
     @test_throws ArgumentError SEOBNRv5HM(fmin = 20.0, fref = 10.0)
     @test_throws ArgumentError SEOBNRv5HM(reltol = 0.0)
+    @test_throws ArgumentError SEOBNRv5HM(refinement = 0)
     for modes in ((), ((2, 2), (2, 2)), ((2, -2),), ((6, 6),))
         @test_throws ArgumentError SEOBNRv5HM(; modes)
     end
     @test hphc(GRID, PARAMS, SEOBNRv5HM(fref = 30.0, modes = [(2, 2)])) ==
         hphc(GRID, PARAMS, GENERATOR)
+end
+
+@testitem "Refinement of the interpolation" setup = [Common] begin
+    reference = hphc(GRID, PARAMS, SEOBNRv5HM(refinement = 16))
+    errors = map((1, 2, 3, 4)) do refinement
+        h = hphc(GRID, PARAMS, SEOBNRv5HM(; refinement))
+        maximum(abs, h - reference) / maximum(abs, reference)
+    end
+    @test issorted(errors; rev = true)
+    @test errors[2] < 1.0e-5
+    @test errors[4] < 1.0e-6
 end

@@ -1,3 +1,4 @@
+"""Length of a Julian year (365.25 days) in seconds."""
 const JULIAN_YEAR_SEC = 365.25 * 24 * 3600.0
 
 """

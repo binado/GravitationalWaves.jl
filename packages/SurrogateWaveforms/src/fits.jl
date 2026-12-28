@@ -120,6 +120,8 @@ Fit-parameter conventions. [`fit_params`](@ref) maps the mass ratio and the two 
 the seven parameters the fits of that model were trained on.
 """
 struct NRSur7dq4Params end
+
+"""Fit-parameter convention of NRSur7dq4v2; see [`NRSur7dq4Params`](@ref)."""
 struct NRSur7dq4v2Params end
 
 @inline function chi_hat(q, chi1z, chi2z)

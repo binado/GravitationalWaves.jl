@@ -233,11 +233,14 @@ signed_labels(((l, m), rest...)::Tuple) = ((l, m), (l, -m), signed_labels(rest).
 # One column for every selected mode.
 sample_modes(t, p::PreparedParameters) = [sample(mode, s, p) for s in t, mode in p.modes]
 
+# The solver takes other steps with derivatives or at other tolerances, which moves the start by a few
+# 1e-6 total masses at most. Without this margin, that would drop the first sample of a grid that begins
+# at the start of the waveform.
+const START_MARGIN = 1.0e-5
+
 function sample(mode::Mode, t, p::PreparedParameters)
     s = t / p.seconds
-    (-p.t_attach * p.seconds <= t && s <= p.ringdown_end) || return zero(complex(
-        p.scale * s,
-    ))
+    -p.t_attach - START_MARGIN <= s <= p.ringdown_end || return zero(complex(p.scale * s))
     s > 0 && return p.scale * mode.ringdown(s)
     return p.scale * mode.envelope(s + p.t_attach) * cis(-mode.m * p.phase(s + p.t_attach))
 end

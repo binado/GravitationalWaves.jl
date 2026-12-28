@@ -10,7 +10,8 @@ The orbit is integrated from the start (`postadiabatic = false`), while upstream
 postadiabatic approximation of the early inspiral. Pass `postadiabatic = true` for the latter.
 
 Only `hphc(params, g; dt)` and `spherical_modes(params, g; dt)` are available, on upstream's own time
-grid without its trailing zeros. Time zero is the peak of all requested modes together.
+grid without its trailing zeros. Time zero is the peak of the (2, 2) amplitude, whatever the `modes`;
+upstream puts it at the largest sample of the sum of all requested modes.
 """
 struct PySEOBNRGenerator{M <: Tuple, S <: NamedTuple} <:
     HigherModesWaveformGenerator{TimeDomain}
@@ -54,6 +55,13 @@ function waveform_parameters(g::PySEOBNRGenerator, source::CBCParameters)
     return source
 end
 
+# Steps from the first sample to the vertex of the parabola through the largest one and its neighbours.
+function peak_offset(amplitude)
+    i = argmax(amplitude)
+    before, peak, after = amplitude[(i - 1):(i + 1)]
+    return i - 1 + (before - after) / (2 * (before - 2 * peak + after))
+end
+
 function spherical_modes(params, g::PySEOBNRGenerator; dt)
     dt > 0 || throw(ArgumentError("expected positive dt"))
     source = waveform_parameters(g, params)
@@ -67,14 +75,16 @@ function spherical_modes(params, g::PySEOBNRGenerator; dt)
         f22_start = g.fmin,
         f_ref = g.fref,
         deltaT = dt,
-        mode_array = pylist(g.modes),
+        # Upstream needs (2, 2) to align the waveform.
+        mode_array = pylist(union(((2, 2),), g.modes)),
         approximant = "SEOBNRv5HM",
         g.settings...,
     )
-    times, upstream = g.model(input).generate_td_modes()
+    _, upstream = g.model(input).generate_td_modes()
     mode_indices = Tuple((l, s * m) for (l, m) in g.modes for s in (1, -1))
     modes = stack(pyconvert(Vector{ComplexF64}, upstream[label]) for label in mode_indices)
-    n = findlast(!iszero, abs.(modes[:, 1]))
-    t = range(pyconvert(Float64, times[0]); step = dt, length = n)
+    amplitude = abs.(pyconvert(Vector{ComplexF64}, upstream[(2, 2)]))
+    n = findlast(!iszero, amplitude)
+    t = range(-dt * peak_offset(amplitude); step = dt, length = n)
     return (; t, mode_indices, modes = modes[1:n, :])
 end

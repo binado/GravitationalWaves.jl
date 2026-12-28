@@ -6,7 +6,7 @@ Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. 
 ℓ = 8 enter the energy flux, whatever the returned modes.
 
 `modes` selects the modes to return by their labels (ℓ, m) with positive m; each brings the one with
-negative m. Only (2, 2) is available so far.
+negative m. The available modes are (2, 2), (3, 3) and (4, 4).
 
 `fmin` is the (2,2) frequency in Hz where the waveform starts, and `fref` the one where the orbital
 phase is defined. Binaries that would start inside `r = 10 M` start there instead, at a lower
@@ -48,7 +48,7 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
     end
 end
 
-const AVAILABLE_MODES = ((2, 2),)
+const AVAILABLE_MODES = ((2, 2), (3, 3), (4, 4))
 
 approximant(::SEOBNRv5HM) = "SEOBNRv5HM"
 fmin(g::SEOBNRv5HM) = g.fmin

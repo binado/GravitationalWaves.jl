@@ -24,8 +24,10 @@ end
 function matching_functions(e, u, mode)
     prefactor, residual = mode_factors(e, u, mode)
     n = nonquasicircular_basis(e, u)
-    # Only (3,3) has an imaginary residual.
-    tilt = iszero(imag(residual)) ? zero(real(residual)) : imag(residual) / real(residual)
+    # Only (3,3) has an imaginary residual. A mode that vanishes has no phase of its own.
+    tilt = iszero(primal(real(residual))) ?
+        zero(real(residual)) :
+        imag(residual) / real(residual)
     amplitude = exp(real(prefactor)) * real(residual) * sqrt(1 + tilt^2)
     phase = imag(prefactor) +
         imag(log(complex(one(tilt), tilt))) -
@@ -54,17 +56,24 @@ function matching_jets(e, t::T, mode) where {T <: Real}
 end
 
 # Corrections that give the mode the calibrated amplitude, frequency and their slopes at attachment, and
-# the values with which the ringdown starts. The amplitude of (2,2) has a maximum there, so this time is
-# also the peak of the waveform.
+# the values with which the ringdown starts. The amplitude of (2,2) has a maximum there, which defines the
+# origin of time.
 function nonquasicircular_corrections(e, mode)
     y0, y1, y2 = matching_jets(e, e.t_attach, mode)
     input = input_values(e.binary, Val(mode))
     amplitudes = hcat(y0, y1, y2)'
-    # The calibrated amplitude is positive.
-    target = sign(y0[1]) *
-        e.binary.nu *
-        SVector(input.amplitude, input.amplitude_rate, input.amplitude_acceleration)
-    a = SMatrix{3, 3}(amplitudes[:, SVector(2, 3, 4)]) \ (target - amplitudes[:, 1])
+    # The odd-m modes of binaries with equal masses and spins vanish at all times. The limit of their
+    # corrections depends on how that point is approached, so they are left out, also of the derivatives.
+    # Otherwise the calibrated amplitude is positive.
+    vanishes = iszero(primal(y0[1]))
+    target = vanishes ?
+        amplitudes[:, 1] :
+        sign(y0[1]) *
+            e.binary.nu *
+            SVector(input.amplitude, input.amplitude_rate, input.amplitude_acceleration)
+    a = vanishes ?
+        zero(target) :
+        SMatrix{3, 3}(amplitudes[:, SVector(2, 3, 4)]) \ (target - amplitudes[:, 1])
     rates = hcat(y1, y2)'
     # Upstream matches magnitudes; the mode phase decreases.
     b = SMatrix{2, 2}(rates[:, SVector(6, 7)]) \

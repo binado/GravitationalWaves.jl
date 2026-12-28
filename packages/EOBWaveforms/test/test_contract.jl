@@ -102,3 +102,62 @@ end
     @test errors[2] < 1.0e-5
     @test errors[4] < 1.0e-6
 end
+
+@testitem "Higher modes" setup = [Common, Setup_contract] begin
+    modes = ((3, 3), (2, 2), (4, 4))
+    g = SEOBNRv5HM(; fmin = 20.0, fref = 30.0, modes)
+    @test spherical_modes(GRID, PARAMS, g).mode_indices ==
+        ((3, 3), (3, -3), (2, 2), (2, -2), (4, 4), (4, -4))
+    test_modes_td_contract(
+        g;
+        times = [-0.14, -0.05, -0.049, 0.0, 0.003],
+        params = PARAMS,
+        source = SOURCE,
+    )
+    test_modes_td_contract(g; dt = 1 / 4096, params = PARAMS, source = SOURCE)
+
+    # Selecting fewer modes does not change the ones that stay.
+    r = spherical_modes(GRID, PARAMS, g)
+    for (j, mode) in pairs(modes)
+        single = spherical_modes(
+            GRID,
+            PARAMS,
+            SEOBNRv5HM(; fmin = 20.0, fref = 30.0, modes = (mode,)),
+        )
+        @test single.modes == r.modes[:, (2 * j - 1):(2 * j)]
+    end
+
+    # The modes and their slopes are continuous at the attachment.
+    h = 1.0e-7
+    values = spherical_modes([-2 * h, -h, h, 2 * h], PARAMS, g).modes
+    scale = maximum(abs, values; dims = 1)
+    @test all(<(1.0e-3), abs.(values[3, :] - values[2, :]) ./ vec(scale))
+    before, after = values[2, :] - values[1, :], values[4, :] - values[3, :]
+    @test before ≈ after rtol = 1.0e-3
+end
+
+@testitem "Odd modes of equal binaries" tags = [:ad] setup = [Common] begin
+    using ForwardDiff: ForwardDiff
+
+    g = SEOBNRv5HM(modes = ((3, 3), (4, 4)))
+    # Changing the mass difference at a fixed total mass leaves the orbit unchanged to first order.
+    function modes(difference)
+        masses = (; mass_1 = 30.0 + difference / 2, mass_2 = 30.0 - difference / 2)
+        source = merge(PARAMS, masses, (; chi_1 = 0.4, chi_2 = 0.4))
+        return spherical_modes(GRID, source, g).modes .* 1.0e21
+    end
+    equal = modes(0.0)
+    @test all(iszero, equal[:, 1:2])
+    @test all(!iszero, equal[:, 3:4])
+    # Close to it, (3,3) is proportional to the difference of the masses.
+    expected = modes(1.0e-3)[:, 1] ./ 1.0e-3
+    @test modes(1.0e-6)[:, 1] ./ 1.0e-6 ≈ expected rtol = 1.0e-4
+    function slope(difference)
+        return ForwardDiff.derivative(difference) do d
+            h = modes(d)[:, 1]
+            vcat(real.(h), imag.(h))
+        end
+    end
+    @test slope(1.0e-6) ≈ vcat(real.(expected), imag.(expected)) rtol = 1.0e-4
+    @test all(isfinite, slope(0.0))
+end

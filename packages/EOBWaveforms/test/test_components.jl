@@ -39,16 +39,23 @@ using TestItems
             @test state[SVector(1, 4, 3)] ≈ c["initial_conditions"] rtol = 1.0e-9
             @test E.final_mass(binary) ≈ c["final_mass"] rtol = 1.0e-9
             @test E.final_spin(binary) ≈ c["final_spin"] rtol = 1.0e-9
-            input = E.input_values(binary, Val((2, 2)))
-            @test input.amplitude ≈ c["iv_habs"] rtol = 1.0e-9
-            @test iszero(input.amplitude_rate)
-            @test input.amplitude_acceleration ≈ c["iv_hdotdot"] rtol = 1.0e-9
-            # Upstream's fits are signed, but it uses their magnitudes.
-            @test input.frequency ≈ abs(c["iv_omega"]) rtol = 1.0e-9
-            @test input.frequency_rate ≈ abs(c["iv_omegadot"]) rtol = 1.0e-9
-            ringdown = E.ringdown_coefficients(binary, Val((2, 2)))
-            @test collect(ringdown) ≈
-                [c["mr_c1f"], c["mr_c2f"], c["mr_d1f"], c["mr_d2f"]] rtol = 1.0e-9
+            for (l, m) in ((2, 2), (3, 3), (4, 4))
+                input = E.input_values(binary, Val((l, m)))
+                # Upstream's frequency fits are negative, but it uses their magnitudes.
+                expected = [
+                    c["iv_habs_$l$m"],
+                    get(c, "iv_hdot_$l$m", 0.0),
+                    c["iv_hdotdot_$l$m"],
+                    abs(c["iv_omega_$l$m"]),
+                    abs(c["iv_omegadot_$l$m"]),
+                ]
+                @test collect(input) ≈ expected rtol = 1.0e-9
+                @test collect(E.ringdown_coefficients(binary, Val((l, m)))) ≈
+                    [
+                        c["mr_$(name)_$l$m"]
+                        for name in ("c1f", "c2f", "d1f", "d2f")
+                    ] rtol = 1.0e-9
+            end
         end
     end
 end
@@ -138,15 +145,18 @@ end
 
     const E = EOBWaveforms
     include(joinpath((@__DIR__), "..", "scripts", "kerr_qnm.jl"))
-    # Spins between the Chebyshev points of the table.
-    for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
-        @test E.qnm_frequency(a, Val((2, 2))) ≈ kerr_qnm(a) rtol = 1.0e-9
-    end
-    # The cubic spline of qnm is off by 1e-7 at the highest spins.
     reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
-    for c in reference["qnm"]
-        @test E.qnm_frequency(c["spin"], Val((2, 2))) ≈
-            complex(c["frequency"]...) rtol = 2.0e-7
+    for (m, guess) in STATIC_FREQUENCIES
+        mode = Val((m, m))
+        # Spins between the Chebyshev points of the table.
+        for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
+            @test E.qnm_frequency(a, mode) ≈ kerr_qnm(a; m, guess) rtol = 1.0e-9
+        end
+        # The cubic spline of qnm is off by 1e-7 at the highest spins.
+        for c in reference["qnm"]
+            @test E.qnm_frequency(c["spin"], mode) ≈
+                complex(c["frequency_$m$m"]...) rtol = 2.0e-7
+        end
     end
     @test_throws ArgumentError E.qnm_frequency(1.1, Val((2, 2)))
     @test_throws ArgumentError E.qnm_frequency(NaN, Val((2, 2)))

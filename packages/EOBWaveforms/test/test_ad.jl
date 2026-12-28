@@ -26,6 +26,20 @@ end
     test_waveform_ad(PRECISE, cases; grids = (GRID,), backends)
 end
 
+@testitem "Higher modes (Mooncake)" tags = [:integration, :ad] setup = [
+    Common,
+    Setup_ad,
+] begin
+    g = SEOBNRv5HM(; modes = ((2, 2), (3, 3), (4, 4)), reltol = 1.0e-12, abstol = 1.0e-13)
+    cases = applicable_cases(g; ids = ("bbh_aligned",))
+    test_waveform_ad(
+        g,
+        cases;
+        grids = (GRID,),
+        backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)),
+    )
+end
+
 @testitem "Transformed Jacobian" tags = [:integration, :ad] setup = [Common, Setup_ad] begin
     test_waveform_jacobian(
         FourierTransformed(GENERATOR; ntimes = 8192, taper = (0.2, 0.0)),

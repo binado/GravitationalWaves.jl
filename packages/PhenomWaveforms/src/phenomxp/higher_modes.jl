@@ -997,11 +997,11 @@ function xhm_amp(f, k)
         ffall,
     ) = k
     if f < fIN
-        return ampNorm /
-            (f * sqrt(cbrt(f))) *
+        return ampNorm *
+            f^(-7 / 6) *
             _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fIN)
     elseif f < fIM
-        return evalpoly((f - fIN) / (fIM - fIN), inter_c) / (f * sqrt(cbrt(f)))
+        return f^(-7 / 6) * evalpoly((f - fIN) / (fIM - fIN), inter_c)
     elseif f < ffall
         return xhm_lorentz(f, rd)
     end

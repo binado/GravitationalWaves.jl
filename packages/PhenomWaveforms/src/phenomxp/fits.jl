@@ -2432,14 +2432,28 @@ function _xhm_pn_amp_coeffs(modeTag, eta, delta, chi1L, chi2L)
     return (pnInit, pnOneTh, pnTwoTh, pnThreeTh, pnFourTh, pnFiveTh, pnSixTh)
 end
 
-# Polynomials in the cube root of the frequency, which is much cheaper than fractional powers.
-_xhm_pn_poly(f, pn_coeffs) = evalpoly(cbrt(f), pn_coeffs)
+function _xhm_pn_poly(f, pn_coeffs)
+    (c0, c1, c2, c3, c4, c5, c6) = pn_coeffs
+    return (
+        (
+            (
+                (((c0 + ((f^(1.0 / 3.0)) * c1)) + ((f^(2.0 / 3.0)) * c2)) + (f * c3)) +
+                    ((f^(4.0 / 3.0)) * c4)
+            ) +
+                ((f^(5.0 / 3.0)) * c5)
+        ) +
+            ((f^2.0) * c6)
+    )
+end
 
 function _xhm_insp_rescaled(f, PNgf, pn_coeffs, rho1, rho2, rho3, fc)
-    x = f / fc
-    x13 = cbrt(x)
-    return PNgf * abs(_xhm_pn_poly(f, pn_coeffs)) +
-        x * x * x13 * evalpoly(x13, (rho1, rho2, rho3))
+    return (
+        (
+            ((PNgf * abs(_xhm_pn_poly(f, pn_coeffs))) + (rho1 * ((f / fc)^(7.0 / 3.0)))) +
+                (rho2 * ((f / fc)^(8.0 / 3.0)))
+        ) +
+            (rho3 * ((f / fc)^3.0))
+    )
 end
 
 function _xhm_rd_rescaled_v1(f, alambda, lambda_, sigma, fRING, fDAMP)

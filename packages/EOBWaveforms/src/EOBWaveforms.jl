@@ -1,7 +1,7 @@
 """
     EOBWaveforms
 
-Native, differentiable effective-one-body waveforms. [`SEOBNRv5HM`](@ref) returns the (2, ±2) modes of
+Native, differentiable effective-one-body waveforms. [`SEOBNRv5HM`](@ref) returns the modes of
 aligned-spin binary black holes.
 """
 module EOBWaveforms
@@ -10,7 +10,11 @@ module EOBWaveforms
 Base.Experimental.@compiler_options optimize = 1
 
 using Base.MathConstants: eulergamma
-using DataInterpolations: CubicSpline, ExtrapolationType, LinearInterpolation
+using DataInterpolations:
+    CubicHermiteSpline,
+    CubicSpline,
+    ExtrapolationType,
+    LinearInterpolation
 using FastChebInterp: chebinterp
 using ForwardDiff: ForwardDiff
 using GWSourceParameters:
@@ -23,7 +27,7 @@ using GWSourceParameters:
     PC_SI,
     QuasiCircular,
     require
-using LinearAlgebra: dot
+using LinearAlgebra: Diagonal, dot
 using NonlinearSolve: ITP, IntervalNonlinearProblem, NewtonRaphson, NonlinearProblem
 using OrdinaryDiffEqVerner: ContinuousCallback, ODEProblem, Vern7, solve, terminate!
 using PrecompileTools: @compile_workload
@@ -57,6 +61,7 @@ include("remnant.jl")
 include("qnm_data.jl")
 include("qnm.jl")
 include("dynamics.jl")
+include("postadiabatic.jl")
 include("merger.jl")
 include("generator.jl")
 

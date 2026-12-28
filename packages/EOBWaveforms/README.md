@@ -18,7 +18,7 @@ h = hphc(-0.5:1/4096:0.05, p, g)         # (time, polarization) matrix
 r = spherical_modes(span.t, p, g)        # one complex column per mode
 ```
 
-Each call integrates the orbit once.
+Each call computes the orbit once. Outside `r = 10 M`, or further out for large final orbits, it uses the eighth-order postadiabatic approximation, as pySEOBNR does by default. `postadiabatic = false` integrates the equations of motion from the start instead, which takes longer the lower `fmin` and the lighter the binary. The two agree to mismatches of 4e-7 for moderate spins and 7e-6 for two spins of 0.99.
 
 Wrap the generator in `FourierTransformed` with an FFT backend for frequency-domain polarizations:
 

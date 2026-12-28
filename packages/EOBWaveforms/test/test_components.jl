@@ -173,6 +173,73 @@ end
     @test complex(real(y).acceleration, imag(y).acceleration) ≈ -4 * polygamma(1, z)
 end
 
+@testitem "Postadiabatic inspiral" tags = [:ad] setup = [Common] begin
+    using StaticArrays: SVector
+
+    const E = EOBWaveforms
+    settings = (; fmin = 10.0, fref = 14.0, reltol = 1.0e-12, abstol = 1.0e-13)
+    precise = SEOBNRv5HM(; settings...)
+    integrated = SEOBNRv5HM(; settings..., postadiabatic = false)
+    # Comparable masses, high spins, and an unequal binary whose integration starts outside r = 10.
+    for x in ((40.0, 25.0, 0.3, -0.15), (40.0, 25.0, 0.9, 0.9), (50.0, 5.0, -0.6, 0.3))
+        e, reference = E.evolve(x..., precise), E.evolve(x..., integrated)
+        # Time and phase between two radii. The integrated orbit starts with a small eccentricity.
+        p = (; e.H, e.modes)
+        function at_radius(r)
+            solution = reference.solution
+            t = E.crossing_time(E.radius_excess, solution, extrema(solution.t), (; p..., r))
+            return t, solution(t)[2]
+        end
+        first_state, last_state = e.inspiral.((-0.2, -1.0))
+        dt = e.inspiral.times[end] -
+            E.interpolate(-0.2, e.inspiral.points, e.inspiral.times)
+        expected = at_radius(last_state[1]) .- at_radius(first_state[1])
+        @test last_state[2] - first_state[2] ≈ expected[2] atol = 5.0e-3
+        @test dt ≈ expected[1] atol = 0.5
+        # The numerical integration takes over where the inspiral ends.
+        @test e.solution(e.solution.t[1]) ≈ last_state
+        # The reference frequency is reached during the inspiral.
+        u = e.inspiral(0.0)
+        omega_ref = E.orbital_frequency(e.H, u[1], u[3], u[4])
+        @test E.crossing_phase(e.inspiral, (; p..., omega = omega_ref)) ≈ u[2]
+
+        # Derivatives of the time and phase that the inspiral adds.
+        h = 1.0e-4
+        summary(y) = (d = E.evolve(y..., precise); SVector(d.t_attach, d.phi_ref))
+        dual = summary(E.seed(SVector(x)))
+        for j in 1:4
+            step(s) = summary(ntuple(i -> x[i] + s * h * (i == j), 4))
+            difference = (8 * (step(1) - step(-1)) - (step(2) - step(-2))) / (12 * h)
+            @test E.partial.(dual, j) ≈ difference rtol = 1.0e-6
+        end
+    end
+    # Binaries that start close to the switch are integrated from the start. The waveform hardly jumps
+    # there, while starting from a circular orbit would change it by 0.06.
+    x = (PARAMS.mass_1, PARAMS.mass_2, PARAMS.chi_1, PARAMS.chi_2)
+    (; H) = E.evolve(x..., precise)
+    L = E.circular_momentum(H, 11.5)
+    limit = E.orbital_frequency(H, 11.5, 0.0, L) / (π * (x[1] + x[2]) * E.MTSUN_SI)
+    below, above = (
+        SEOBNRv5HM(; fmin = limit * factor, fref = 30.0, reltol = 1.0e-12, abstol = 1.0e-13)
+        for factor in (1 - 1.0e-9, 1 + 1.0e-9)
+    )
+    @test !isnothing(E.evolve(x..., below).inspiral)
+    @test isnothing(E.evolve(x..., above).inspiral)
+    @test hphc(GRID, PARAMS, below) ≈ hphc(GRID, PARAMS, above) rtol = 5.0e-3
+    # Heavy binaries start near the last stable orbit when the spins are opposite to the orbit.
+    full = SEOBNRv5HM(; fmin = 20.0, postadiabatic = false)
+    for q in (1.0, 3.0, 8.0, 20.0, 50.0), chi in (-0.99, -0.9, 0.0, 0.9), total in (
+            100.0,
+            200.0,
+        )
+        heavy = (total * q / (1 + q), total / (1 + q), chi, chi)
+        @test E.evolve(heavy..., SEOBNRv5HM(fmin = 20.0)).t_attach ≈
+            E.evolve(heavy..., full).t_attach atol = 20
+    end
+    @test hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0)) ≈
+        hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0, postadiabatic = false)) rtol = 0.03
+end
+
 @testitem "Mode mixing" setup = [Common] begin
     using TOML: TOML
 

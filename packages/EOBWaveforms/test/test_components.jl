@@ -56,7 +56,7 @@ using TestItems
                         for name in ("c1f", "c2f", "d1f", "d2f")
                     ] rtol = 1.0e-9
             end
-            for (l, m) in ((2, 1), (5, 5))
+            for (l, m) in ((2, 1), (4, 3), (5, 5))
                 @test E.signed_amplitude(binary, Val((l, m))) ≈
                     c["iv_hsign_$l$m"] rtol = 1.0e-9
             end
@@ -115,7 +115,7 @@ end
 @testitem "Calibrated amplitudes" setup = [Common] begin
     const E = EOBWaveforms
     amplitude(e, c, t) = first(E.matching_functions(e, e.solution(t), c)) / e.binary.nu
-    # Generic binaries where the calibrated (2,1) is positive, negative, and too small to be used.
+    # Generic binaries where the calibrated amplitudes are positive, negative, and too small to be used.
     for (m1, m2, chi_1, chi_2) in (
             (40.0, 25.0, 0.3, -0.15),
             (30.0, 30.0, 0.5, -0.3),
@@ -123,7 +123,12 @@ end
         )
         e = E.evolve(m1, m2, chi_1, chi_2, GENERATOR)
         dominant = E.input_values(e.binary, Val((2, 2))).amplitude
-        for (mode, smallest) in (((2, 1), dominant / 300), ((5, 5), dominant / 2000))
+        (; nu) = e.binary
+        for (mode, smallest) in (
+                ((2, 1), dominant / 300),
+                ((4, 3), dominant / (200 * nu * (1 - 0.4 * (chi_1 - chi_2)))),
+                ((5, 5), dominant / 2000),
+            )
             t = e.t_attach - E.attachment_lead(mode)
             c = E.calibrated_multipole(e, mode, t)
             target = E.signed_amplitude(e.binary, Val(mode))
@@ -168,6 +173,47 @@ end
     @test complex(real(y).acceleration, imag(y).acceleration) ≈ -4 * polygamma(1, z)
 end
 
+@testitem "Mode mixing" setup = [Common] begin
+    using TOML: TOML
+
+    const E = EOBWaveforms
+    reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
+    for c in reference["overlaps"]
+        mu(key) = complex(c[key]...)
+        @test all(
+            isapprox.(
+                E.mixing_factors(Val((3, 2)), c["spin"]),
+                conj.((mu("mu_32_2") / mu("mu_22_2"), mu("mu_32_3")));
+                rtol = 1.0e-12,
+            ),
+        )
+        @test all(
+            isapprox.(
+                E.mixing_factors(Val((4, 3)), c["spin"]),
+                conj.((mu("mu_43_3") / mu("mu_33_3"), mu("mu_43_4")));
+                rtol = 1.0e-12,
+            ),
+        )
+    end
+
+    # The terms add up to the mode at its attachment, and the second one is a multiple of the dominant mode.
+    e = E.evolve(40.0, 25.0, 0.3, -0.15, GENERATOR)
+    M, j = E.final_mass(e.binary), E.final_spin(e.binary)
+    t = e.t_attach
+    start(mode) = E.nonquasicircular_corrections(
+        e,
+        E.calibrated_multipole(e, mode, t),
+        t,
+    ).start
+    for (mode, dominant) in ((3, 2) => (2, 2), (4, 3) => (3, 3))
+        own, mixed = E.ringdown_terms(e, mode, start(mode), M, j)
+        @test own(0.0) + mixed(0.0) ≈ first(E.complex_start(start(mode))) rtol = 1.0e-10
+        ratio = first(E.mixing_factors(Val(mode), j))
+        unmixed = first(E.ringdown_terms(e, dominant, start(dominant), M, j))
+        @test all(mixed(s) ≈ ratio * unmixed(s) for s in (0.0, 5.0, 40.0))
+    end
+end
+
 @testitem "Quasinormal modes" setup = [Common] begin
     using TOML: TOML
 
@@ -180,10 +226,10 @@ end
         for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
             @test E.qnm_frequency(a, mode) ≈ kerr_qnm(a; l, m, guess) rtol = 1.0e-9
         end
-        # The cubic spline of qnm is off by 1e-7 at the highest spins.
+        # The cubic spline of qnm is off by up to 4e-7 at the highest spins.
         for c in reference["qnm"]
             @test E.qnm_frequency(c["spin"], mode) ≈
-                complex(c["frequency_$l$m"]...) rtol = 2.0e-7
+                complex(c["frequency_$l$m"]...) rtol = 5.0e-7
         end
     end
     @test_throws ArgumentError E.qnm_frequency(1.1, Val((2, 2)))

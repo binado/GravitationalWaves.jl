@@ -2,7 +2,7 @@
 
 Native, differentiable Julia implementation of the effective-one-body waveform `SEOBNRv5HM` for quasi-circular binary black holes with aligned or anti-aligned spins, implementing [AbstractWaveforms](../AbstractWaveforms). It is a port of [pySEOBNR](https://git.ligo.org/waveforms/software/pyseobnr) 0.3.7.
 
-The `modes` keyword selects among (2,2), (2,1), (3,3), (4,4) and (5,5), each returned with its negative-`m` partner; the default is `((2, 2),)`. The (3,2) and (4,3) modes of SEOBNRv5HM are not available yet. All multipoles up to ℓ = 8 enter the energy flux that drives the inspiral, whatever the selection.
+The `modes` keyword selects among (2,2), (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5), each returned with its negative-`m` partner. The default is all but (5,5), as in pySEOBNR; `modes = ((2, 2),)` returns the dominant mode only, in about half the time. All multipoles up to ℓ = 8 enter the energy flux that drives the inspiral, whatever the selection.
 
 ## Usage
 
@@ -15,7 +15,7 @@ p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
 
 span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the whole waveform
 h = hphc(-0.5:1/4096:0.05, p, g)         # (time, polarization) matrix
-r = spherical_modes(span.t, p, g)        # complex (2,2) and (2,-2)
+r = spherical_modes(span.t, p, g)        # one complex column per mode
 ```
 
 Each call integrates the orbit once.
@@ -37,11 +37,11 @@ H = hphc(20.0:0.25:1024.0, p, w)
 
 ## Differentiation
 
-ForwardDiff works directly, and Mooncake through an extension that also needs `ChainRulesCore`. Both take the derivatives of the orbital evolution from one forward pass over the masses and spins. Only first derivatives are available. At exactly equal masses and spins the odd-`m` modes vanish, and their derivatives leave out the merger corrections, whose limit depends on the direction in which that point is approached. Precompilation takes a few minutes because it includes these derivatives and generates the first and second derivatives of the Hamiltonian with Symbolics.
+ForwardDiff works directly, and Mooncake through an extension that also needs `ChainRulesCore`. Both take the derivatives of the orbital evolution from one forward pass over the masses and spins. Only first derivatives are available. At exactly equal masses and spins the odd-`m` modes vanish, and their derivatives leave out the merger corrections, whose limit depends on the direction in which that point is approached. The derivatives of (3,2) and (4,3) also diverge where the remnant has no spin, like the fits of their mixing with (2,2) and (3,3). Precompilation takes a few minutes because it includes these derivatives and generates the first and second derivatives of the Hamiltonian with Symbolics.
 
 ## Agreement with pySEOBNR
 
-[PythonWaveforms](../PythonWaveforms) compares this package with pySEOBNR in the noise of the Einstein Telescope and Cosmic Explorer, from 10 Hz and from 20 Hz. Mismatches are below 3e-6 for moderate spins, where they mostly come from the abrupt start of the time series, and reach 2e-5 for two spins of 0.9 and 1e-4 for two spins of 0.99. The (2,1), (3,3) and (4,4) modes on their own agree as well for moderate spins; at high spins the difference in the orbital phase grows with `m`, and their mismatches reach 1e-4 and 5e-4. The (5,5) mode agrees to 3e-5 for moderate spins and 6e-4 for high ones; pySEOBNR's own (5,5) changes by up to 1e-4 when its solver tolerances change by a factor of ten. At those high spins pySEOBNR itself changes by about as much when the tolerances of its solver change by a factor of ten.
+[PythonWaveforms](../PythonWaveforms) compares this package with pySEOBNR in the noise of the Einstein Telescope and Cosmic Explorer, from 10 Hz and from 20 Hz. Mismatches are below 3e-6 for moderate spins, where they mostly come from the abrupt start of the time series, and reach 2e-5 for two spins of 0.9 and 1e-4 for two spins of 0.99. The (2,1), (3,3) and (4,4) modes on their own agree as well for moderate spins; at high spins the difference in the orbital phase grows with `m`, and their mismatches reach 1e-4 and 5e-4. The (3,2) mode agrees to 1e-6 for moderate spins and 1e-4 for high ones, and the much weaker (4,3) to 1e-5 and 3e-4. The (5,5) mode agrees to 3e-5 for moderate spins and 6e-4 for high ones; pySEOBNR's own (5,5) changes by up to 1e-4 when its solver tolerances change by a factor of ten. At those high spins pySEOBNR itself changes by about as much when the tolerances of its solver change by a factor of ten.
 
 ## Tests
 

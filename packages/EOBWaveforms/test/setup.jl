@@ -18,7 +18,7 @@ using TestItems
         luminosity_distance = 500.0,
     )
     const GRID = -0.15:(1 / 4096):0.02
-    const GENERATOR = SEOBNRv5HM(fmin = 20.0, fref = 30.0)
+    const GENERATOR = SEOBNRv5HM(fmin = 20.0, fref = 30.0, modes = ((2, 2),))
     # A 4 s segment sampled at 2048 Hz; the band starts above DC and below the minimum frequency.
     const SPECTRAL = 16.0:0.25:1024.0
 end
@@ -50,7 +50,15 @@ end
         "bbh_high_ratio",
     )
     # At the default tolerances the solver's steps add noise to finite differences, up to 1e-4 of the
-    # gradient at high spin.
-    const PRECISE = SEOBNRv5HM(fmin = 20.0, fref = 30.0, reltol = 1.0e-12, abstol = 1.0e-13)
+    # gradient at high spin. Derivatives take other steps than values, and finer nodes keep the
+    # interpolation between them from showing that.
+    const PRECISE = SEOBNRv5HM(;
+        fmin = 20.0,
+        fref = 30.0,
+        modes = ((2, 2),),
+        reltol = 1.0e-12,
+        abstol = 1.0e-13,
+        refinement = 4,
+    )
     binary_parameters(x) = NamedTuple{keys(PARAMS)}(Tuple(x))
 end

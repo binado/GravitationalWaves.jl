@@ -6,9 +6,12 @@ using TestItems
 end
 
 @testitem "PySEOBNRGenerator interface" tags = [:seobnr] setup = [Common] begin
+    using EOBWaveforms: SEOBNRv5HM
     using GWSourceParameters: CBCParameters
 
-    g = PySEOBNRGenerator(fref = 30.0)
+    @test PySEOBNRGenerator().modes == SEOBNRv5HM().modes
+    modes = ((2, 2),)
+    g = PySEOBNRGenerator(; fref = 30.0, modes)
     # Upstream chooses its own time grid, so the shared contract for explicit times does not apply.
     r = spherical_modes(PARAMS, g; dt = DT)
     @test r.mode_indices == ((2, 2), (2, -2))
@@ -30,7 +33,7 @@ end
     # Extra settings reach upstream, whose default is the postadiabatic inspiral.
     @test spherical_modes(
         PARAMS,
-        PySEOBNRGenerator(fref = 30.0, postadiabatic = true);
+        PySEOBNRGenerator(; fref = 30.0, modes, postadiabatic = true);
         dt = DT,
     ) !=
         r
@@ -75,7 +78,8 @@ end
         1.5e-4 => ("xas_high_spin",),
     )
     for fmin in (10.0, 20.0), curve in (:ET_COBA_15km, :cosmic_explorer_strain)
-        target, reference = SEOBNRv5HM(; fmin), PySEOBNRGenerator(; fmin)
+        modes = ((2, 2),)
+        target, reference = SEOBNRv5HM(; fmin, modes), PySEOBNRGenerator(; fmin, modes)
         psd = InterpolatedPSD(curve; interpolation = :loglog)
         for (max_mismatch, ids) in bounds
             cases = applicable_cases(target, reference; ids)
@@ -131,7 +135,17 @@ end
             6.0e-4 => ("xas_high_spin",),
         ),
         ((5, 5),) => (5.0e-5 => moderate, 1.0e-3 => ("bbh_high_spin", "xas_high_spin")),
-        ((2, 2), (2, 1), (3, 3), (4, 4), (5, 5)) => (
+        ((3, 2),) => (
+            3.0e-6 => ("bbh_equal", moderate...),
+            1.0e-4 => ("bbh_high_spin",),
+            3.0e-4 => ("xas_high_spin",),
+        ),
+        ((4, 3),) => (
+            2.0e-5 => moderate,
+            2.0e-4 => ("bbh_high_spin",),
+            6.0e-4 => ("xas_high_spin",),
+        ),
+        ((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3), (5, 5)) => (
             3.0e-6 => ("bbh_equal", moderate...),
             3.0e-5 => ("bbh_high_spin",),
             1.5e-4 => ("xas_high_spin",),

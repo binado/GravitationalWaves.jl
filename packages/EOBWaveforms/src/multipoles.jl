@@ -44,6 +44,22 @@ function map_reals(f, c::Multipole)
     )
 end
 
+# The multipole with the coefficient of vᵖ in `f` set to `value`.
+function with_amplitude_term(c::Multipole, value, p)
+    return Multipole(
+        c.l,
+        c.m,
+        c.newtonian,
+        c.weight,
+        c.rho,
+        c.rho_log,
+        Base.setindex(c.f, value, p + 1),
+        c.f_h,
+        c.delta,
+        c.delta_h,
+    )
+end
+
 """
     multipoles(binary::AlignedBinary) -> Matrix{Multipole}
 

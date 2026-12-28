@@ -112,8 +112,14 @@ end
         "bbh_heavy",
     )
     # One mode at a time, and all of them for an inclined binary. At high spins the difference in the
-    # orbital phase that (2,2) shows is multiplied by m / 2. For equal binaries (3,3) vanishes.
+    # orbital phase that (2,2) shows is multiplied by m / 2. For equal binaries the odd-m
+    # modes vanish. Upstream's (5,5) itself changes by up to 1e-4 with the tolerances of its solver.
     selections = (
+        ((2, 1),) => (
+            3.0e-6 => moderate,
+            3.0e-5 => ("bbh_high_spin",),
+            1.5e-4 => ("xas_high_spin",),
+        ),
         ((3, 3),) => (
             2.0e-6 => moderate,
             1.0e-4 => ("bbh_high_spin",),
@@ -124,7 +130,8 @@ end
             1.0e-4 => ("bbh_high_spin",),
             6.0e-4 => ("xas_high_spin",),
         ),
-        ((2, 2), (3, 3), (4, 4)) => (
+        ((5, 5),) => (5.0e-5 => moderate, 1.0e-3 => ("bbh_high_spin", "xas_high_spin")),
+        ((2, 2), (2, 1), (3, 3), (4, 4), (5, 5)) => (
             3.0e-6 => ("bbh_equal", moderate...),
             3.0e-5 => ("bbh_high_spin",),
             1.5e-4 => ("xas_high_spin",),

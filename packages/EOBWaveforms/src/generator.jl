@@ -6,7 +6,7 @@ Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. 
 ℓ = 8 enter the energy flux, whatever the returned modes.
 
 `modes` selects the modes to return by their labels (ℓ, m) with positive m; each brings the one with
-negative m. The available modes are (2, 2), (3, 3) and (4, 4).
+negative m. The available modes are (2, 2), (2, 1), (3, 3), (4, 4) and (5, 5).
 
 `fmin` is the (2,2) frequency in Hz where the waveform starts, and `fref` the one where the orbital
 phase is defined. Binaries that would start inside `r = 10 M` start there instead, at a lower
@@ -48,7 +48,7 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
     end
 end
 
-const AVAILABLE_MODES = ((2, 2), (3, 3), (4, 4))
+const AVAILABLE_MODES = ((2, 2), (2, 1), (3, 3), (4, 4), (5, 5))
 
 approximant(::SEOBNRv5HM) = "SEOBNRv5HM"
 fmin(g::SEOBNRv5HM) = g.fmin
@@ -115,8 +115,10 @@ function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real
 end
 
 function mode_column(e, states, mode, final_mass, final_spin)
-    nqc = nonquasicircular_corrections(e, mode)
-    h = [mode_envelope(e, nqc, u, mode) for u in states]
+    t = e.t_attach - attachment_lead(mode)
+    c = calibrated_multipole(e, mode, t)
+    nqc = nonquasicircular_corrections(e, c, t)
+    h = [mode_envelope(e, nqc, u, c) for u in states]
     ringdown = Ringdown(e.binary, mode, nqc.start, final_mass, final_spin)
     return vcat(real.(h), imag.(h), [getfield(ringdown, i) for i in 1:fieldcount(Ringdown)])
 end
@@ -125,7 +127,8 @@ end
 struct Mode{I, R <: Ringdown}
     l::Int
     m::Int
-    envelope::I # h exp(imϕ) before the attachment
+    lead::Float64 # from its attachment to that of (2,2), in units of the total mass
+    envelope::I   # h exp(imϕ) before its attachment
     ringdown::R
 end
 
@@ -188,7 +191,8 @@ function (reader::ModeReader)(j)
     n, k = length(t), fieldcount(Ringdown)
     column = y[range(2 + n + (j - 1) * (2 * n + k); length = 2 * n + k)]
     envelope = complex.(column[1:n], column[(n + 1):(2 * n)])
-    return Mode(l, m, spline(envelope, t), Ringdown(column[(2 * n + 1):end]...))
+    ringdown = Ringdown(column[(2 * n + 1):end]...)
+    return Mode(l, m, attachment_lead((l, m)), spline(envelope, t), ringdown)
 end
 
 # Every mode ends 30 damping times of (2,2) after the attachment, truncated as upstream.
@@ -241,6 +245,6 @@ const START_MARGIN = 1.0e-5
 function sample(mode::Mode, t, p::PreparedParameters)
     s = t / p.seconds
     -p.t_attach - START_MARGIN <= s <= p.ringdown_end || return zero(complex(p.scale * s))
-    s > 0 && return p.scale * mode.ringdown(s)
+    s > -mode.lead && return p.scale * mode.ringdown(s + mode.lead)
     return p.scale * mode.envelope(s + p.t_attach) * cis(-mode.m * p.phase(s + p.t_attach))
 end

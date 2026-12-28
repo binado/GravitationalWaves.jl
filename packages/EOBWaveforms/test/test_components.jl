@@ -39,7 +39,7 @@ using TestItems
             @test state[SVector(1, 4, 3)] ≈ c["initial_conditions"] rtol = 1.0e-9
             @test E.final_mass(binary) ≈ c["final_mass"] rtol = 1.0e-9
             @test E.final_spin(binary) ≈ c["final_spin"] rtol = 1.0e-9
-            for (l, m) in ((2, 2), (3, 3), (4, 4))
+            for (l, m) in E.AVAILABLE_MODES
                 input = E.input_values(binary, Val((l, m)))
                 # Upstream's frequency fits are negative, but it uses their magnitudes.
                 expected = [
@@ -55,6 +55,10 @@ using TestItems
                         c["mr_$(name)_$l$m"]
                         for name in ("c1f", "c2f", "d1f", "d2f")
                     ] rtol = 1.0e-9
+            end
+            for (l, m) in ((2, 1), (5, 5))
+                @test E.signed_amplitude(binary, Val((l, m))) ≈
+                    c["iv_hsign_$l$m"] rtol = 1.0e-9
             end
         end
     end
@@ -88,23 +92,47 @@ end
     const E = EOBWaveforms
     # The odd-m modes of equal binaries vanish at all times, and have a phase nonetheless.
     e = E.evolve(30.0, 30.0, 0.3, 0.3, GENERATOR)
-    for mode in ((2, 1), (3, 3), (4, 3), (5, 5))
-        value, rate, acceleration = E.matching_jets(e, e.t_attach, mode)
+    for (l, m) in ((2, 1), (3, 3), (4, 3), (5, 5))
+        value, rate, acceleration = E.matching_jets(e, e.t_attach, e.modes[l - 1, m])
         @test all(iszero, value[1:4]) && all(iszero, rate[1:4])
         @test all(isfinite, value) && all(isfinite, rate) && all(isfinite, acceleration)
     end
     # The amplitude of (4,3) changes sign before the attachment, and its phase does not jump.
     e = E.evolve(30.0, 30.0, 0.5, -0.3, GENERATOR)
     times = range(e.t_attach - 80, e.t_attach; length = 2001)
-    y = [E.matching_functions(e, e.solution(t), (4, 3)) for t in times]
+    y = [E.matching_functions(e, e.solution(t), e.modes[3, 3]) for t in times]
     amplitude, phase = getindex.(y, 1), getindex.(y, 5)
     @test first(amplitude) < 0 < last(amplitude)
     @test maximum(abs, diff(phase)) < 0.1
     unity = (; a = zeros(3), b = zeros(2))
     for (t, y) in zip(times[1:200:end], y[1:200:end])
         u = e.solution(t)
-        h = E.mode_envelope(e, unity, u, (4, 3)) * cis(-3 * (u[2] - e.phi_ref))
+        h = E.mode_envelope(e, unity, u, e.modes[3, 3]) * cis(-3 * (u[2] - e.phi_ref))
         @test h ≈ y[1] * cis(y[5]) rtol = 1.0e-10
+    end
+end
+
+@testitem "Calibrated amplitudes" setup = [Common] begin
+    const E = EOBWaveforms
+    amplitude(e, c, t) = first(E.matching_functions(e, e.solution(t), c)) / e.binary.nu
+    # Generic binaries where the calibrated (2,1) is positive, negative, and too small to be used.
+    for (m1, m2, chi_1, chi_2) in (
+            (40.0, 25.0, 0.3, -0.15),
+            (30.0, 30.0, 0.5, -0.3),
+            (30.5, 29.5, 0.0, 0.0),
+        )
+        e = E.evolve(m1, m2, chi_1, chi_2, GENERATOR)
+        dominant = E.input_values(e.binary, Val((2, 2))).amplitude
+        for (mode, smallest) in (((2, 1), dominant / 300), ((5, 5), dominant / 2000))
+            t = e.t_attach - E.attachment_lead(mode)
+            c = E.calibrated_multipole(e, mode, t)
+            target = E.signed_amplitude(e.binary, Val(mode))
+            @test abs(amplitude(e, c, t)) ≈ max(abs(target), smallest) rtol = 1.0e-8
+            abs(target) > smallest && @test sign(amplitude(e, c, t)) == sign(target)
+        end
+        # The other modes, and the multipoles behind the flux, stay as they are.
+        @test E.calibrated_multipole(e, (3, 3), e.t_attach) === e.modes[2, 3]
+        @test iszero(e.modes[1, 1].f[8]) && iszero(e.modes[4, 5].f[6])
     end
 end
 
@@ -146,16 +174,16 @@ end
     const E = EOBWaveforms
     include(joinpath((@__DIR__), "..", "scripts", "kerr_qnm.jl"))
     reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
-    for (m, guess) in STATIC_FREQUENCIES
-        mode = Val((m, m))
+    for ((l, m), guess) in STATIC_FREQUENCIES
+        mode = Val((l, m))
         # Spins between the Chebyshev points of the table.
         for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
-            @test E.qnm_frequency(a, mode) ≈ kerr_qnm(a; m, guess) rtol = 1.0e-9
+            @test E.qnm_frequency(a, mode) ≈ kerr_qnm(a; l, m, guess) rtol = 1.0e-9
         end
         # The cubic spline of qnm is off by 1e-7 at the highest spins.
         for c in reference["qnm"]
             @test E.qnm_frequency(c["spin"], mode) ≈
-                complex(c["frequency_$m$m"]...) rtol = 2.0e-7
+                complex(c["frequency_$l$m"]...) rtol = 2.0e-7
         end
     end
     @test_throws ArgumentError E.qnm_frequency(1.1, Val((2, 2)))

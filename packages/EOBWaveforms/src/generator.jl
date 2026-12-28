@@ -168,15 +168,23 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
         first(y),
     )
     phase = spline(y[2:(length(t) + 1)], t)
-    modes = ntuple(j -> read_mode(t, y, g.modes[j], j), Val(length(g.modes)))
+    modes = ntuple(ModeReader(t, y, g.modes), Val(length(g.modes)))
     binary = AlignedBinary(primal.((m1, m2, spins.chi_1, spins.chi_2))...)
     return PreparedParameters(seconds, scale, t_attach, ringdown_end(binary), phase, modes)
 end
 
 spline(y, t) = CubicSpline(y, t; extrapolation = ExtrapolationType.Extension)
 
-# The `j`-th mode in the output `(t, y)` of `mode_table`.
-function read_mode(t, y, (l, m), j)
+# Reads the `j`-th mode from the output `(t, y)` of `mode_table`.
+struct ModeReader{T, Y, M}
+    t::T
+    y::Y
+    modes::M
+end
+
+function (reader::ModeReader)(j)
+    (; t, y) = reader
+    l, m = reader.modes[j]
     n, k = length(t), fieldcount(Ringdown)
     column = y[range(2 + n + (j - 1) * (2 * n + k); length = 2 * n + k)]
     envelope = complex.(column[1:n], column[(n + 1):(2 * n)])
@@ -216,12 +224,11 @@ function mirrored_modes(t, p::PreparedParameters, g::SEOBNRv5HM{N}) where {N}
         modes[:, 2 * j - 1] .= @view h[:, j]
         modes[:, 2 * j] .= (-1)^l .* conj.(@view h[:, j])
     end
-    mode_indices = ntuple(Val(2 * N)) do i
-        l, m = g.modes[(i + 1) ÷ 2]
-        (l, isodd(i) ? m : -m)
-    end
-    return (; t, mode_indices, modes)
+    return (; t, mode_indices = signed_labels(g.modes), modes)
 end
+
+signed_labels(::Tuple{}) = ()
+signed_labels(((l, m), rest...)::Tuple) = ((l, m), (l, -m), signed_labels(rest)...)
 
 # One column for every selected mode.
 sample_modes(t, p::PreparedParameters) = [sample(mode, s, p) for s in t, mode in p.modes]

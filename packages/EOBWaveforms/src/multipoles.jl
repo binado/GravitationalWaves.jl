@@ -45,12 +45,12 @@ function map_reals(f, c::Multipole)
 end
 
 """
-    multipoles(H::AlignedHamiltonian) -> Matrix{Multipole}
+    multipoles(binary::AlignedBinary) -> Matrix{Multipole}
 
 Waveform multipoles of a binary, with (ℓ, m) at index `[ℓ - 1, m]`; entries with `m > ℓ` are zero.
 """
-function multipoles(H::AlignedHamiltonian{T}) where {T}
-    (; X_1, X_2, chi_1, chi_2, nu) = H
+function multipoles(binary::AlignedBinary{T}) where {T}
+    (; X_1, X_2, chi_1, chi_2, nu) = binary
     rho, rho_log, f, f_h, delta, delta_h = ntuple(_ -> zeros(T, 9, 9, 11), 6)
     chiS, chiA, dm = (chi_1 + chi_2) / 2, (chi_1 - chi_2) / 2, X_1 - X_2
     a = (1 - 2 * nu) * chiS + dm * chiA
@@ -210,14 +210,16 @@ function log_tail_factor(c::Multipole, omega, energy)
         log(factorial(c.l))
 end
 
-# Logarithm of the factorized inspiral mode h_ℓm / (total mass), without nonquasicircular corrections.
-# Its imaginary part is the phase of the mode, continuous in time.
-function log_factorized_mode(c::Multipole, nu, phi, L, omega, omega_circular, energy)
+# Factors of the inspiral mode h_ℓm exp(imϕ) / (total mass), without nonquasicircular corrections: the
+# logarithm of everything but the residual amplitude, and that amplitude. Only the latter can vanish,
+# so the logarithm is finite and its imaginary part continuous in time.
+function mode_factors(c::Multipole, nu, L, omega, omega_circular, energy)
     s = source_terms(nu, L, omega, omega_circular, energy)
     delta = evalpoly(s.v, c.delta) + evalpoly(s.vh, c.delta_h)
     source = parity(c) ? s.odd : s.even
-    return log(c.newtonian * source * residual_amplitude(c, s.v, s.vh)) +
+    prefactor = log(c.newtonian * source) +
         (c.l + parity(c)) * log(s.v_phi) +
         log_tail_factor(c, omega, energy) +
-        im * (delta - c.m * phi)
+        im * delta
+    return prefactor, residual_amplitude(c, s.v, s.vh)
 end

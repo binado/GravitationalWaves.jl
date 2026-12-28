@@ -2,7 +2,7 @@
 
 Native, differentiable Julia implementation of the effective-one-body waveform `SEOBNRv5HM` for quasi-circular binary black holes with aligned or anti-aligned spins, implementing [AbstractWaveforms](../AbstractWaveforms). It is a port of [pySEOBNR](https://git.ligo.org/waveforms/software/pyseobnr) 0.3.7.
 
-Only the (2, ±2) modes are returned so far. All multipoles up to ℓ = 8 enter the energy flux that drives the inspiral.
+Only the (2, ±2) modes are returned so far. All multipoles up to ℓ = 8 enter the energy flux that drives the inspiral. The `modes` keyword will select among the higher modes as they are added; its default, and only value for now, is `((2, 2),)`.
 
 ## Usage
 

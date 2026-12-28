@@ -6,24 +6,15 @@ using TestItems
 
     const E = EOBWaveforms
     reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
-    fits = (
-        :iv_habs,
-        :iv_hdotdot,
-        :iv_omega,
-        :iv_omegadot,
-        :mr_c1f,
-        :mr_c2f,
-        :mr_d1f,
-        :mr_d2f,
-    )
     r, phi, pr, L = 12.0, 0.3, -0.005, 4.0
     for c in reference["cases"]
         @testset "q = $(c["q"]), χ = ($(c["chi1"]), $(c["chi2"]))" begin
-            H = E.AlignedHamiltonian(c["q"], 1.0, c["chi1"], c["chi2"])
-            modes = E.multipoles(H)
+            binary = E.AlignedBinary(c["q"], 1.0, c["chi1"], c["chi2"])
+            H = E.AlignedHamiltonian(binary)
+            modes = E.multipoles(binary)
             @test H.a6 ≈ c["a6"] rtol = 1.0e-9
             @test H.dSO ≈ c["dSO"] rtol = 1.0e-9
-            @test E.attachment_delay(H) ≈ c["attachment_delay"] rtol = 1.0e-9
+            @test E.attachment_delay(binary) ≈ c["attachment_delay"] rtol = 1.0e-9
             @test H(r, pr, L) ≈ c["energy"] rtol = 1.0e-9
             @test E.metric(H, r).xi ≈ c["xi"] rtol = 1.0e-9
             @test E.hamiltonian_gradient(H, SVector(r, pr, L)) ≈ c["gradient"] rtol = 1.0e-9
@@ -33,16 +24,31 @@ using TestItems
             omega, energy = E.orbital_frequency(H, r, pr, L), H.nu * H(r, pr, L)
             @test E.radiation_flux(modes, H.nu, L, omega, circular, energy) ≈
                 c["flux"] rtol = 1.0e-9
-            mode = E.log_factorized_mode(modes[1, 2], H.nu, phi, L, omega, circular, energy)
-            @test exp(mode) ≈ complex(c["mode"]...) rtol = 1.0e-9
+            prefactor, residual = E.mode_factors(
+                modes[1, 2],
+                H.nu,
+                L,
+                omega,
+                circular,
+                energy,
+            )
+            @test exp(prefactor) * residual * cis(-2 * phi) ≈
+                complex(c["mode"]...) rtol = 1.0e-9
 
-            state = E.initial_state(H, c["initial_frequency"])
+            state = E.initial_state(H, modes, c["initial_frequency"])
             @test state[SVector(1, 4, 3)] ≈ c["initial_conditions"] rtol = 1.0e-9
-            @test E.final_mass(H) ≈ c["final_mass"] rtol = 1.0e-9
-            @test E.final_spin(H) ≈ c["final_spin"] rtol = 1.0e-9
-            for name in fits
-                @test getfield(E, name)(H) ≈ c[String(name)] rtol = 1.0e-9
-            end
+            @test E.final_mass(binary) ≈ c["final_mass"] rtol = 1.0e-9
+            @test E.final_spin(binary) ≈ c["final_spin"] rtol = 1.0e-9
+            input = E.input_values(binary, Val((2, 2)))
+            @test input.amplitude ≈ c["iv_habs"] rtol = 1.0e-9
+            @test iszero(input.amplitude_rate)
+            @test input.amplitude_acceleration ≈ c["iv_hdotdot"] rtol = 1.0e-9
+            # Upstream's fits are signed, but it uses their magnitudes.
+            @test input.frequency ≈ abs(c["iv_omega"]) rtol = 1.0e-9
+            @test input.frequency_rate ≈ abs(c["iv_omegadot"]) rtol = 1.0e-9
+            ringdown = E.ringdown_coefficients(binary, Val((2, 2)))
+            @test collect(ringdown) ≈
+                [c["mr_c1f"], c["mr_c2f"], c["mr_d1f"], c["mr_d2f"]] rtol = 1.0e-9
         end
     end
 end
@@ -62,12 +68,36 @@ end
             SVector(5.0, -0.05, 3.4),
             SVector(2.5, 0.0, 3.0),
         )
-        H = E.AlignedHamiltonian(q, 1.0, chi_1, chi_2)
+        H = E.AlignedHamiltonian(E.AlignedBinary(q, 1.0, chi_1, chi_2))
         reference = ForwardDiff.gradient(Base.splat(H), u)
         @test E.hamiltonian_gradient(H, u) ≈ reference rtol = 1.0e-11
         du = SVector(-0.3, 0.02, -0.1)
         hessian = ForwardDiff.hessian(Base.splat(H), u)
         @test E.gradient_rate(H, u, du) ≈ hessian * du rtol = 1.0e-11
+    end
+end
+
+@testitem "Modes with a vanishing amplitude" setup = [Common] begin
+    const E = EOBWaveforms
+    # The odd-m modes of equal binaries vanish at all times, and have a phase nonetheless.
+    e = E.evolve(30.0, 30.0, 0.3, 0.3, GENERATOR)
+    for mode in ((2, 1), (3, 3), (4, 3), (5, 5))
+        value, rate, acceleration = E.matching_jets(e, e.t_attach, mode)
+        @test all(iszero, value[1:4]) && all(iszero, rate[1:4])
+        @test all(isfinite, value) && all(isfinite, rate) && all(isfinite, acceleration)
+    end
+    # The amplitude of (4,3) changes sign before the attachment, and its phase does not jump.
+    e = E.evolve(30.0, 30.0, 0.5, -0.3, GENERATOR)
+    times = range(e.t_attach - 80, e.t_attach; length = 2001)
+    y = [E.matching_functions(e, e.solution(t), (4, 3)) for t in times]
+    amplitude, phase = getindex.(y, 1), getindex.(y, 5)
+    @test first(amplitude) < 0 < last(amplitude)
+    @test maximum(abs, diff(phase)) < 0.1
+    unity = (; a = zeros(3), b = zeros(2))
+    for (t, y) in zip(times[1:200:end], y[1:200:end])
+        u = e.solution(t)
+        h = E.mode_envelope(e, unity, u, (4, 3)) * cis(-3 * (u[2] - e.phi_ref))
+        @test h ≈ y[1] * cis(y[5]) rtol = 1.0e-10
     end
 end
 
@@ -110,13 +140,14 @@ end
     include(joinpath((@__DIR__), "..", "scripts", "kerr_qnm.jl"))
     # Spins between the Chebyshev points of the table.
     for a in (-0.985, -0.6, -0.1, 0.0, 0.3, 0.686, 0.9, 0.97, 0.995, 0.9998)
-        @test E.qnm_220(a) ≈ kerr_qnm(a) rtol = 1.0e-9
+        @test E.qnm_frequency(a, Val((2, 2))) ≈ kerr_qnm(a) rtol = 1.0e-9
     end
     # The cubic spline of qnm is off by 1e-7 at the highest spins.
     reference = TOML.parsefile(joinpath((@__DIR__), "components.toml"))
     for c in reference["qnm"]
-        @test E.qnm_220(c["spin"]) ≈ complex(c["frequency"]...) rtol = 2.0e-7
+        @test E.qnm_frequency(c["spin"], Val((2, 2))) ≈
+            complex(c["frequency"]...) rtol = 2.0e-7
     end
-    @test_throws ArgumentError E.qnm_220(1.1)
-    @test_throws ArgumentError E.qnm_220(NaN)
+    @test_throws ArgumentError E.qnm_frequency(1.1, Val((2, 2)))
+    @test_throws ArgumentError E.qnm_frequency(NaN, Val((2, 2)))
 end

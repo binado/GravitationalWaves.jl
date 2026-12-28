@@ -26,7 +26,7 @@ Mooncake.@from_rrule Mooncake.DefaultCtx Tuple{
     Float64,
     Float64,
     Float64,
-    SEOBNRv5HM,
-}
+    SEOBNRv5HM{N},
+} where {N}
 
 end

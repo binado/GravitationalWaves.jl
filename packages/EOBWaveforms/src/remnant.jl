@@ -18,10 +18,10 @@ const HBR_K = @SMatrix [
     223.911 -648.502 -697.177 753.738 1166.89
 ]
 
-function final_spin(H::AlignedHamiltonian)
-    nu = H.nu
-    atot = H.X_1^2 * H.chi_1 + H.X_2^2 * H.chi_2
-    aeff = atot + 0.474046 * nu * (H.chi_1 + H.chi_2)
+function final_spin(b::AlignedBinary)
+    nu = b.nu
+    atot = b.X_1^2 * b.chi_1 + b.X_2^2 * b.chi_2
+    aeff = atot + 0.474046 * nu * (b.chi_1 + b.chi_2)
     r = isco_radius(aeff)
     e = sqrt(1 - 2 / (3 * r))
     l = 2 / (3 * sqrt(3)) * (1 + 2 * sqrt(3 * r - 2))
@@ -30,8 +30,8 @@ function final_spin(H::AlignedHamiltonian)
 end
 
 # Final mass over total mass, from the "v2" fit of Jiménez-Forteza et al. (2016).
-function final_mass(H::AlignedHamiltonian)
-    (; X_1, X_2, chi_1, chi_2, nu) = H
+function final_mass(b::AlignedBinary)
+    (; X_1, X_2, chi_1, chi_2, nu) = b
     S = (chi_1 * X_1^2 + chi_2 * X_2^2) / (X_1^2 + X_2^2)
     dchi, delta = chi_1 - chi_2, X_1 - X_2
     nonspinning = evalpoly(

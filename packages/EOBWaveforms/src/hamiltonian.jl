@@ -2,7 +2,26 @@
 # Derived from pySEOBNR 0.3.7; see ../NOTICE.md.
 
 """
-    AlignedHamiltonian(m1, m2, chi1, chi2)
+    AlignedBinary(m1, m2, chi1, chi2)
+
+Mass fractions, dimensionless spins along the orbital angular momentum and symmetric mass ratio of a
+binary. The fits and the multipole coefficients depend on these only.
+"""
+struct AlignedBinary{T <: Real}
+    X_1::T
+    X_2::T
+    chi_1::T
+    chi_2::T
+    nu::T
+end
+
+function AlignedBinary(m1, m2, chi1, chi2)
+    X_1, X_2, chi_1, chi_2 = promote(m1 / (m1 + m2), m2 / (m1 + m2), chi1, chi2)
+    return AlignedBinary(X_1, X_2, chi_1, chi_2, X_1 * X_2)
+end
+
+"""
+    AlignedHamiltonian(binary::AlignedBinary)
 
 Calibrated SEOBNRv5 Hamiltonian of an aligned-spin binary. Calling it with `(r, pr, L)` gives the
 energy divided by the reduced mass, in units where the total mass is one. `pr` is the momentum
@@ -18,9 +37,8 @@ struct AlignedHamiltonian{T <: Real}
     dSO::T
 end
 
-function AlignedHamiltonian(m1, m2, chi1, chi2)
-    X_1, X_2, chi_1, chi_2 = promote(m1 / (m1 + m2), m2 / (m1 + m2), chi1, chi2)
-    nu = X_1 * X_2
+function AlignedHamiltonian(binary::AlignedBinary)
+    (; X_1, X_2, chi_1, chi_2, nu) = binary
     ap, am = X_1 * chi_1 + X_2 * chi_2, X_1 * chi_1 - X_2 * chi_2
     return AlignedHamiltonian(X_1, X_2, chi_1, chi_2, nu, a6_NS(nu), dSO(nu, ap, am))
 end
@@ -81,10 +99,10 @@ function NR_deltaT_NS(nu)
 end
 
 # Time from the attachment of the merger-ringdown to the crossing of the remnant's ISCO.
-function attachment_delay(H::AlignedHamiltonian)
-    ap = H.X_1 * H.chi_1 + H.X_2 * H.chi_2
-    am = H.X_1 * H.chi_1 - H.X_2 * H.chi_2
-    return NR_deltaT_NS(H.nu) + NR_deltaT(H.nu, ap, am)
+function attachment_delay(b::AlignedBinary)
+    ap = b.X_1 * b.chi_1 + b.X_2 * b.chi_2
+    am = b.X_1 * b.chi_1 - b.X_2 * b.chi_2
+    return NR_deltaT_NS(b.nu) + NR_deltaT(b.nu, ap, am)
 end
 
 # Resummed potentials of the nonspinning metric, and the tortoise factor xi.

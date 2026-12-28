@@ -4,6 +4,7 @@ using TestItems
     g = GENERATOR
     settings = (; params = PARAMS, source = SOURCE)
     test_modes_td_contract(g; settings..., times = GRID)
+    test_modes_td_contract(g; settings..., times = [-0.14, -0.05, -0.049, 0.0, 0.003])
     test_modes_td_contract(g; settings..., dt = 1 / 4096)
     @test isdifferentiable(g)
     @test AbstractWaveforms.approximant(g) == "SEOBNRv5HM"
@@ -81,4 +82,9 @@ end
     @test_throws ArgumentError SEOBNRv5HM(fmin = 0.0)
     @test_throws ArgumentError SEOBNRv5HM(fmin = 20.0, fref = 10.0)
     @test_throws ArgumentError SEOBNRv5HM(reltol = 0.0)
+    for modes in ((), ((2, 2), (2, 2)), ((2, -2),), ((6, 6),))
+        @test_throws ArgumentError SEOBNRv5HM(; modes)
+    end
+    @test hphc(GRID, PARAMS, SEOBNRv5HM(fref = 30.0, modes = [(2, 2)])) ==
+        hphc(GRID, PARAMS, GENERATOR)
 end

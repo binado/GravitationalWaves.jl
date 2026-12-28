@@ -11,6 +11,7 @@ The Hamiltonian, waveform and flux coefficients, calibrated input-value and merg
 - The equations were translated from Python and Cython to generic Julia. The flux coefficients of a binary are computed once.
 - OrdinaryDiffEqVerner replaces the GSL integrator, and NonlinearSolve the root finders. Symbolics generates the derivatives of the Hamiltonian, ForwardDiff those with respect to the parameters, and a small number type the time derivatives.
 - The nonquasicircular corrections use time derivatives from the equations of motion at the attachment time, instead of splines through samples 0.1 M apart. Time zero is that attachment time.
+- The amplitude of a mode is signed in the matching at the attachment, instead of a magnitude with jumps in the phase. Every mode keeps a smooth phase where its amplitude vanishes.
 - The mass difference is multiplied through in the odd-`m` factorized modes, so that they stay smooth at equal masses.
 - The orbit is integrated from the start. Upstream by default uses a postadiabatic approximation of the early inspiral.
 

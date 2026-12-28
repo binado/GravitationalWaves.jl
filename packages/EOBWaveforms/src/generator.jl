@@ -1,8 +1,11 @@
 """
-    SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1e-10, abstol = 1e-11)
+    SEOBNRv5HM(; fmin = 20.0, fref = fmin, modes = ((2, 2),), reltol = 1e-10, abstol = 1e-11)
 
 Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. All multipoles up to
-ℓ = 8 enter the energy flux, but only the (2, ±2) modes are returned.
+ℓ = 8 enter the energy flux, whatever the returned modes.
+
+`modes` selects the modes to return by their labels (ℓ, m) with positive m; each brings the one with
+negative m. Only (2, 2) is available so far.
 
 `fmin` is the (2,2) frequency in Hz where the waveform starts, and `fref` the one where the orbital
 phase is defined. Binaries that would start inside `r = 10 M` start there instead, at a lower
@@ -13,18 +16,32 @@ Evaluate it with `hphc(t, params, g)` at increasing times `t` in seconds from th
 with `hphc(params, g; dt)` over the whole waveform. Each call integrates the orbit once. Wrap the
 generator in `FourierTransformed` for frequency-domain polarizations.
 """
-struct SEOBNRv5HM <: HigherModesWaveformGenerator{TimeDomain}
+struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
     fmin::Float64
     fref::Float64
+    modes::NTuple{N, Tuple{Int, Int}}
     reltol::Float64
     abstol::Float64
 
-    function SEOBNRv5HM(; fmin = 20.0, fref = fmin, reltol = 1.0e-10, abstol = 1.0e-11)
+    function SEOBNRv5HM(;
+        fmin = 20.0,
+        fref = fmin,
+        modes = ((2, 2),),
+        reltol = 1.0e-10,
+        abstol = 1.0e-11,
+    )
         0 < fmin <= fref || throw(ArgumentError("expected 0 < fmin ≤ fref"))
         reltol > 0 && abstol > 0 || throw(ArgumentError("tolerances must be positive"))
-        return new(fmin, fref, reltol, abstol)
+        labels = map(Tuple{Int, Int}, Tuple(modes))
+        isempty(labels) && throw(ArgumentError("select at least one mode"))
+        allunique(labels) || throw(ArgumentError("repeated modes in $labels"))
+        issubset(labels, AVAILABLE_MODES) ||
+            throw(ArgumentError("available modes are $AVAILABLE_MODES, got $labels"))
+        return new{length(labels)}(fmin, fref, labels, reltol, abstol)
     end
 end
+
+const AVAILABLE_MODES = ((2, 2),)
 
 approximant(::SEOBNRv5HM) = "SEOBNRv5HM"
 fmin(g::SEOBNRv5HM) = g.fmin
@@ -37,9 +54,10 @@ mode_angles(p, ::SEOBNRv5HM) = (p.theta_jn, π / 2 - p.phase)
 """
     mode_table(m1, m2, chi1, chi2, g) -> (t, y)
 
-The (2,2) mode of a binary in units of its total mass, as plain arrays. `t` holds the times of the
-solver steps, each divided into `REFINEMENT` intervals. `y` holds the log amplitude and the phase
-there, the attachment time and the fields of the [`Ringdown`](@ref).
+The modes of a binary in units of its total mass, as plain arrays. `t` holds the times of the solver
+steps, each divided into `REFINEMENT` intervals. `y` holds the attachment time and the orbital phase ϕ
+at the times `t`, followed for each mode by the real and imaginary parts of h exp(imϕ) at these times
+and the fields of its [`Ringdown`](@ref). [`waveform_parameters`](@ref) reads it.
 
 Automatic differentiation goes through [`mode_table_jacobian`](@ref), so everything that needs the
 orbital evolution belongs here.
@@ -72,31 +90,45 @@ end
 
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}
     e = evolve(m1, m2, chi1, chi2, g)
-    nqc = nonquasicircular_corrections(e)
     steps = primal.(e.solution.t)
     t = LinearInterpolation(steps, eachindex(steps))(1:(1 / REFINEMENT):length(steps))
-    h = [log_corrected_mode(e, nqc, s) for s in t]
-    ringdown = Ringdown(e.H, imag(log_corrected_mode(e, nqc, e.t_attach)))
+    states = e.solution.(t)
+    remnant = final_mass(e.binary), final_spin(e.binary)
     y = vcat(
-        real.(h),
-        imag.(h),
         e.t_attach,
-        [getfield(ringdown, i) for i in 1:fieldcount(Ringdown)],
+        [u[2] - e.phi_ref for u in states],
+        [mode_column(e, states, mode, remnant...) for mode in g.modes]...,
     )
     # The type of the solution is not inferred.
     return t::Vector{Float64}, y::Vector{T}
 end
 
+function mode_column(e, states, mode, final_mass, final_spin)
+    nqc = nonquasicircular_corrections(e, mode)
+    h = [mode_envelope(e, nqc, u, mode) for u in states]
+    ringdown = Ringdown(e.binary, mode, nqc.start, final_mass, final_spin)
+    return vcat(real.(h), imag.(h), [getfield(ringdown, i) for i in 1:fieldcount(Ringdown)])
+end
+
 const REFINEMENT = 4
+
+# The mode (ℓ, m) of a binary in units of its total mass.
+struct Mode{I, R <: Ringdown}
+    l::Int
+    m::Int
+    envelope::I # h exp(imϕ) before the attachment
+    ringdown::R
+end
 
 # Everything the modes take from the source. Times are in seconds and `scale` includes the sign
 # between upstream's modes and the LAL convention.
-struct PreparedParameters{T <: Real, I, R <: Ringdown}
+struct PreparedParameters{T <: Real, P, M <: Tuple}
     seconds::T
     scale::T
     t_attach::T
-    inspiral::I # logarithm of the mode
-    ringdown::R
+    ringdown_end::Float64 # in units of the total mass
+    phase::P              # of the orbit
+    modes::M
 end
 
 """
@@ -120,56 +152,76 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
     m1, m2 = source.mass_1, source.mass_2
     require(m1 <= 100 * m2, "the mass ratio `mass_1 / mass_2` must be at most 100")
     t, y = mode_table(m1, m2, spins.chi_1, spins.chi_2, g)
-    n = length(t)
     mass = m1 + m2
     seconds, scale, t_attach = promote(
         mass * MTSUN_SI,
         -mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI),
-        y[2 * n + 1],
+        first(y),
     )
-    return PreparedParameters(
-        seconds,
-        scale,
-        t_attach,
-        CubicSpline(
-            complex.(y[1:n], y[(n + 1):(2 * n)]),
-            t;
-            extrapolation = ExtrapolationType.Extension,
-        ),
-        Ringdown(y[(2 * n + 2):(2 * n + 1 + fieldcount(Ringdown))]...),
-    )
+    phase = spline(y[2:(length(t) + 1)], t)
+    modes = ntuple(j -> read_mode(t, y, g.modes[j], j), Val(length(g.modes)))
+    binary = AlignedBinary(primal.((m1, m2, spins.chi_1, spins.chi_2))...)
+    return PreparedParameters(seconds, scale, t_attach, ringdown_end(binary), phase, modes)
 end
 
-# End of the ringdown in units of the total mass: 30 damping times, truncated as upstream.
-ringdown_end(p::PreparedParameters) = floor(30 / primal(p.ringdown.decay))
+spline(y, t) = CubicSpline(y, t; extrapolation = ExtrapolationType.Extension)
+
+# The `j`-th mode in the output `(t, y)` of `mode_table`.
+function read_mode(t, y, (l, m), j)
+    n, k = length(t), fieldcount(Ringdown)
+    column = y[range(2 + n + (j - 1) * (2 * n + k); length = 2 * n + k)]
+    envelope = complex.(column[1:n], column[(n + 1):(2 * n)])
+    return Mode(l, m, spline(envelope, t), Ringdown(column[(2 * n + 1):end]...))
+end
+
+# Every mode ends 30 damping times of (2,2) after the attachment, truncated as upstream.
+function ringdown_end(b::AlignedBinary)
+    decay = -imag(qnm_frequency(final_spin(b), Val((2, 2)))) / final_mass(b)
+    return floor(30 / decay)
+end
 
 """
     spherical_modes(t, params, g::SEOBNRv5HM)
     spherical_modes(params, g::SEOBNRv5HM; dt)
 
-The (2, ±2) modes at the times `t`, in seconds from the amplitude peak, or on a grid of spacing `dt`
-over the whole waveform. Modes are zero outside the waveform.
+The selected modes at the times `t`, in seconds from the amplitude peak of (2,2), or on a grid of
+spacing `dt` over the whole waveform. Each mode is followed by the one with negative m. Modes are zero
+outside the waveform.
 """
 function spherical_modes(t::AbstractVector{<:Real}, params, g::SEOBNRv5HM)
-    return sample_modes(t, waveform_parameters(g, params))
+    return mirrored_modes(t, waveform_parameters(g, params), g)
 end
 
 function spherical_modes(params, g::SEOBNRv5HM; dt)
     dt > 0 || throw(ArgumentError("expected positive dt"))
     p = waveform_parameters(g, params)
-    n = 1 + floor(Int, primal((p.t_attach + ringdown_end(p)) * p.seconds) / dt)
-    return sample_modes(range(-p.t_attach * p.seconds; step = dt, length = n), p)
+    n = 1 + floor(Int, primal((p.t_attach + p.ringdown_end) * p.seconds) / dt)
+    return mirrored_modes(range(-p.t_attach * p.seconds; step = dt, length = n), p, g)
 end
 
-function sample_modes(t, p::PreparedParameters)
-    h = [mode_22(s, p) for s in t]
-    return (; t, mode_indices = ((2, 2), (2, -2)), modes = hcat(h, conj.(h)))
+# Aligned spins leave the orbital plane a plane of symmetry: h_ℓ,-m = (-1)^ℓ conj(h_ℓm).
+function mirrored_modes(t, p::PreparedParameters, g::SEOBNRv5HM{N}) where {N}
+    h = sample_modes(t, p)
+    modes = similar(h, length(t), 2 * N)
+    for (j, (l, _)) in pairs(g.modes)
+        modes[:, 2 * j - 1] .= @view h[:, j]
+        modes[:, 2 * j] .= (-1)^l .* conj.(@view h[:, j])
+    end
+    mode_indices = ntuple(Val(2 * N)) do i
+        l, m = g.modes[(i + 1) ÷ 2]
+        (l, isodd(i) ? m : -m)
+    end
+    return (; t, mode_indices, modes)
 end
 
-function mode_22(t, p::PreparedParameters)
+# One column for every selected mode.
+sample_modes(t, p::PreparedParameters) = [sample(mode, s, p) for s in t, mode in p.modes]
+
+function sample(mode::Mode, t, p::PreparedParameters)
     s = t / p.seconds
-    (-p.t_attach * p.seconds <= t && s <= ringdown_end(p)) || return zero(complex(
+    (-p.t_attach * p.seconds <= t && s <= p.ringdown_end) || return zero(complex(
         p.scale * s,
     ))
-    return p.scale * exp(s <= 0 ? p.inspiral(s + p.t_attach) : p.ringdown(s))
+    s > 0 && return p.scale * mode.ringdown(s)
+    return p.scale * mode.envelope(s + p.t_attach) * cis(-mode.m * p.phase(s + p.t_attach))
 end

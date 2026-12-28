@@ -80,8 +80,9 @@ mode_angles(p, ::SEOBNRv5HM) = (p.theta_jn, π / 2 - p.phase)
 The modes of a binary in units of its total mass, as plain arrays. `t` holds the times of the solver
 steps, each divided into `g.refinement` intervals, after those that sample the postadiabatic inspiral.
 `y` holds the attachment time and the orbital phase ϕ and frequency at the times `t`, followed for each
-mode by the real and imaginary parts of h exp(imϕ) at these times and the fields of the two
-[`Ringdown`](@ref)s that it is the sum of. [`waveform_parameters`](@ref) reads it.
+mode by the real and imaginary parts of h exp(imϕ) at these times, those of the slopes of its cubic
+spline, and the fields of the two [`Ringdown`](@ref)s that it is the sum of.
+[`waveform_parameters`](@ref) reads it.
 
 Automatic differentiation goes through [`mode_table_jacobian`](@ref), so everything that needs the
 orbital evolution belongs here.
@@ -120,7 +121,7 @@ function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real
         e.t_attach,
         [u[2] - e.phi_ref for u in states],
         [orbital_frequency(e.H, u[1], u[3], u[4]) for u in states],
-        [mode_column(e, states, mode, remnant...) for mode in g.modes]...,
+        [mode_column(e, t, states, mode, remnant...) for mode in g.modes]...,
     )
     # The type of the solution is not inferred.
     return t::Vector{Float64}, y::Vector{T}
@@ -129,11 +130,8 @@ end
 # Times and states between which the modes are interpolated.
 function orbit_nodes(::Nothing, solution, nu, refinement)
     steps = primal.(solution.t)
-    t = LinearInterpolation(steps, eachindex(steps))(range(
-        1,
-        length(steps);
-        length = refinement * (length(steps) - 1) + 1,
-    ))
+    fractions = range(1, length(steps); length = refinement * (length(steps) - 1) + 1)
+    t = linear_interp(eachindex(steps), steps, fractions)
     return t, solution.(t)
 end
 
@@ -145,33 +143,40 @@ function orbit_nodes(inspiral, solution, nu, refinement)
     return vcat(first.(early), t), vcat(last.(early), states)
 end
 
-function mode_column(e, states, mode, final_mass, final_spin)
-    t = e.t_attach - attachment_lead(mode)
-    c = calibrated_multipole(e, mode, t)
-    nqc = nonquasicircular_corrections(e, c, t)
+function mode_column(e, t, states, mode, final_mass, final_spin)
+    t_mode = e.t_attach - attachment_lead(mode)
+    c = calibrated_multipole(e, mode, t_mode)
+    nqc = nonquasicircular_corrections(e, c, t_mode)
     h = [mode_envelope(e, nqc, u, c) for u in states]
+    slopes = cubic_interp(t, h, t; bc = ZeroCurvBC(), deriv = DerivOp(1))
     ringdowns = ringdown_terms(e, mode, nqc.start, final_mass, final_spin)
     fields = [getfield(r, i) for r in ringdowns for i in 1:fieldcount(Ringdown)]
-    return vcat(real.(h), imag.(h), fields)
+    return vcat(real.(h), imag.(h), real.(slopes), imag.(slopes), fields)
 end
 
-# The mode (ℓ, m) of a binary in units of its total mass.
-struct Mode{I, R <: Ringdown}
-    l::Int
+# The merger-ringdown of the mode (ℓ, m) of a binary in units of its total mass.
+struct Mode{R <: Ringdown}
     m::Int
     lead::Float64 # from its attachment to that of (2,2), in units of the total mass
-    envelope::I # h exp(imϕ) before its attachment
     ringdowns::NTuple{2, R} # the second one is zero without mixing
+end
+
+# `fields` are those of the two ringdowns.
+function Mode(label::Tuple{Int, Int}, fields::AbstractVector)
+    first_term, second_term = eachcol(reshape(fields, :, 2))
+    ringdowns = Ringdown(first_term...), Ringdown(second_term...)
+    return Mode(last(label), attachment_lead(label), ringdowns)
 end
 
 # Everything the modes take from the source. Times are in seconds and `scale` includes the sign
 # between upstream's modes and the LAL convention.
-struct PreparedParameters{T <: Real, P, M <: Tuple}
+struct PreparedParameters{T <: Real, P, I, M <: Tuple}
     seconds::T
     scale::T
     t_attach::T
     ringdown_end::Float64 # in units of the total mass
-    phase::P              # of the orbit
+    phase::P # of the orbit
+    envelopes::I # h exp(imϕ) of all modes before their attachment, as a static vector
     modes::M
 end
 
@@ -188,7 +193,7 @@ function waveform_parameters(g::SEOBNRv5HM, params::NamedTuple)
     return waveform_parameters(g, CBCParameters(Bilby(), params))
 end
 
-function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
+function waveform_parameters(g::SEOBNRv5HM{N}, source::CBCParameters) where {N}
     # These constructors throw unless the components they drop are zero.
     NoTides(source.tides)
     QuasiCircular(source.orbit)
@@ -202,37 +207,29 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
         -mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI),
         first(y),
     )
-    phase, frequency = eachcol(reshape(y[2:(2 * length(t) + 1)], :, 2))
-    # Its known slope lets the nodes lie further apart.
-    phase = CubicHermiteSpline(
-        collect(frequency),
-        collect(phase),
-        t;
-        extrapolation = ExtrapolationType.Extension,
+    n = length(t)
+    phase, frequency = eachcol(reshape(y[2:(2 * n + 1)], n, 2))
+    columns = reshape(y[(2 * n + 2):end], :, N)
+    values = reshape(columns[1:(4 * n), :], n, 4, N)
+    # One interpolant for all modes, so that each sample looks up its interval once.
+    envelopes = hermite_interp(
+        t,
+        [SVector{N}(complex.(values[i, 1, :], values[i, 2, :])) for i in eachindex(t)],
+        [SVector{N}(complex.(values[i, 3, :], values[i, 4, :])) for i in eachindex(t)];
+        extrap = ExtendExtrap(),
     )
-    modes = ntuple(ModeReader(t, y, g.modes), Val(length(g.modes)))
+    phase = hermite_interp(t, collect(phase), collect(frequency); extrap = ExtendExtrap())
+    modes = map(Mode, g.modes, Tuple(SVector{N}(eachcol(columns[(4 * n + 1):end, :]))))
     binary = AlignedBinary(primal.((m1, m2, spins.chi_1, spins.chi_2))...)
-    return PreparedParameters(seconds, scale, t_attach, ringdown_end(binary), phase, modes)
-end
-
-spline(y, t) = CubicSpline(y, t; extrapolation = ExtrapolationType.Extension)
-
-# Reads the `j`-th mode from the output `(t, y)` of `mode_table`.
-struct ModeReader{T, Y, M}
-    t::T
-    y::Y
-    modes::M
-end
-
-function (reader::ModeReader)(j)
-    (; t, y) = reader
-    l, m = reader.modes[j]
-    n, k = length(t), 2 * fieldcount(Ringdown)
-    column = y[range(2 + 2 * n + (j - 1) * (2 * n + k); length = 2 * n + k)]
-    envelope = complex.(column[1:n], column[(n + 1):(2 * n)])
-    first_term, second_term = eachcol(reshape(column[(2 * n + 1):end], :, 2))
-    ringdowns = Ringdown(first_term...), Ringdown(second_term...)
-    return Mode(l, m, attachment_lead((l, m)), spline(envelope, t), ringdowns)
+    return PreparedParameters(
+        seconds,
+        scale,
+        t_attach,
+        ringdown_end(binary),
+        phase,
+        envelopes,
+        modes,
+    )
 end
 
 # Every mode ends 30 damping times of (2,2) after the attachment, truncated as upstream.
@@ -275,18 +272,30 @@ signed_labels(::Tuple{}) = ()
 signed_labels(((l, m), rest...)::Tuple) = ((l, m), (l, -m), signed_labels(rest)...)
 
 # One column for every selected mode.
-sample_modes(t, p::PreparedParameters) = [sample(mode, s, p) for s in t, mode in p.modes]
+sample_modes(t, p::PreparedParameters) = stack(sample.(t, Ref(p)); dims = 1)
 
 # The solver takes other steps with derivatives or at other tolerances, which moves the start by a few
 # 1e-6 total masses at most. Without this margin, that would drop the first sample of a grid that begins
 # at the start of the waveform.
 const START_MARGIN = 1.0e-5
 
-ringdown_values(mode::Mode, s) = (first(mode.ringdowns)(s), last(mode.ringdowns)(s))
+attached(mode::Mode, s) = s > -mode.lead
+# `s` is the time from the attachment of (2,2).
+function ringdown(mode::Mode, s)
+    return first(mode.ringdowns)(s + mode.lead) + last(mode.ringdowns)(s + mode.lead)
+end
 
-function sample(mode::Mode, t, p::PreparedParameters)
+# All modes at the time `t`.
+function sample(t, p::PreparedParameters)
     s = t / p.seconds
-    -p.t_attach - START_MARGIN <= s <= p.ringdown_end || return zero(complex(p.scale * s))
-    s > -mode.lead && return p.scale * sum(ringdown_values(mode, s + mode.lead))
-    return p.scale * mode.envelope(s + p.t_attach) * cis(-mode.m * p.phase(s + p.t_attach))
+    inside = -p.t_attach - START_MARGIN <= s <= p.ringdown_end
+    inside || return zero(p.scale * s) * zero(SVector{length(p.modes), ComplexF64})
+    all(attached.(p.modes, s)) && return p.scale * SVector(ringdown.(p.modes, s))
+    envelopes = p.envelopes(s + p.t_attach)
+    rotation = cis(-p.phase(s + p.t_attach))
+    return p.scale * SVector(sample_mode.(p.modes, s, Tuple(envelopes), rotation))
+end
+
+function sample_mode(mode::Mode, s, envelope, rotation)
+    return attached(mode, s) ? ringdown(mode, s) : envelope * rotation^mode.m
 end

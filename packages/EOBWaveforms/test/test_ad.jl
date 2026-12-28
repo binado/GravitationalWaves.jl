@@ -56,3 +56,29 @@ end
     dual = E.evolve(E.seed(SVector(50.0, 8.3, 0.27, -0.755))..., g)
     @test E.partial(dual.t_attach, 1) ≈ difference rtol = 1.0e-7
 end
+
+# Derivatives take other solver steps than values, so the waveform starts at a slightly different time.
+@testitem "First sample of the whole waveform" tags = [:ad] setup = [Common] begin
+    using ForwardDiff: ForwardDiff
+
+    for chi in (0.3, 0.9, 0.99), fmin in (10.0, 20.0)
+        params = merge(PARAMS, (chi_1 = chi, chi_2 = chi))
+        g = SEOBNRv5HM(; fmin)
+        t = first(hphc(params, g; dt = 1 / 4096).t, 2)
+        strain(x) = hphc(t, NamedTuple{keys(params)}(Tuple(x)), g) .* 1.0e21
+        x = collect(values(params))
+        J = reshape(ForwardDiff.jacobian(strain, x), 2, :)
+        # Samples this close differ little.
+        @test J[1, :] ≈ J[2, :] rtol = 0.1
+        for settings in (
+                (; reltol = 1.0e-8, abstol = 1.0e-9),
+                (; reltol = 1.0e-12, abstol = 1.0e-13),
+            )
+            other = SEOBNRv5HM(; fmin, settings...)
+            @test hphc(t, params, other) ≈ hphc(t, params, g) rtol = 1.0e-4
+        end
+        # Times before the start still give zeros.
+        early = [first(t) - 1.0e-3, first(t) - 1.0e-6]
+        @test all(iszero, hphc(early, params, g))
+    end
+end

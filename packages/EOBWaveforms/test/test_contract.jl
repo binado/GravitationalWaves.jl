@@ -88,14 +88,16 @@ end
     end
     @test hphc(GRID, PARAMS, SEOBNRv5HM(fref = 30.0, modes = [(2, 2)])) ==
         hphc(GRID, PARAMS, GENERATOR)
+    @test EOBWaveforms.signed_labels(((2, 2), (3, 3))) == ((2, 2), (2, -2), (3, 3), (3, -3))
 end
 
 @testitem "Refinement of the interpolation" setup = [Common] begin
     reference = hphc(GRID, PARAMS, SEOBNRv5HM(refinement = 16))
-    errors = map((1, 2, 3, 4)) do refinement
-        h = hphc(GRID, PARAMS, SEOBNRv5HM(; refinement))
-        maximum(abs, h - reference) / maximum(abs, reference)
-    end
+    errors = [
+        maximum(abs, hphc(GRID, PARAMS, SEOBNRv5HM(; refinement)) - reference) /
+            maximum(abs, reference)
+        for refinement in 1:4
+    ]
     @test issorted(errors; rev = true)
     @test errors[2] < 1.0e-5
     @test errors[4] < 1.0e-6

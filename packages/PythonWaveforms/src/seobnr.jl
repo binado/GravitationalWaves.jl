@@ -6,8 +6,8 @@
 `modes` are the positive-`m` modes to compute; their negative-`m` partners are returned too. The default
 is upstream's: (2, 2), (2, 1), (3, 3), (3, 2), (4, 4) and (4, 3). `settings` go to `pyseobnr.generate_waveform.GenerateWaveform`, for example `rtol_ode` and `atol_ode`.
 
-The orbit is integrated from the start (`postadiabatic = false`), while upstream by default uses a
-postadiabatic approximation of the early inspiral. Pass `postadiabatic = true` for the latter.
+`postadiabatic = true`, the default as upstream, approximates the early inspiral. `false` integrates the
+orbit from the start.
 
 Only `hphc(params, g; dt)` and `spherical_modes(params, g; dt)` are available, on upstream's own time
 grid without its trailing zeros. Time zero is the peak of the (2, 2) amplitude, whatever the `modes`;
@@ -26,7 +26,7 @@ function PySEOBNRGenerator(;
     fmin::Real = 20.0,
     fref::Real = fmin,
     modes = SEOBNR_MODES,
-    postadiabatic::Bool = false,
+    postadiabatic::Bool = true,
     settings...,
 )
     0 < fmin <= fref || throw(ArgumentError("expected 0 < fmin ≤ fref"))

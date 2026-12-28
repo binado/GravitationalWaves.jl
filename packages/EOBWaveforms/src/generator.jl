@@ -1,6 +1,6 @@
 """
     SEOBNRv5HM(; fmin = 20.0, fref = fmin, modes = DEFAULT_MODES, reltol = 1e-10, abstol = 1e-11,
-        refinement = 2)
+        refinement = 2, postadiabatic = true)
 
 Aligned-spin, quasi-circular effective-one-body waveform of binary black holes. All multipoles up to
 ℓ = 8 enter the energy flux, whatever the returned modes.
@@ -18,8 +18,11 @@ The modes are interpolated between nodes that divide each step of the orbital ev
 `refinement` intervals. More intervals make each mode more expensive, and mostly improve the
 derivatives with respect to the source.
 
+By default the early inspiral, outside `r = 10 M`, comes from the postadiabatic approximation, which is
+cheaper than integrating the orbit. `postadiabatic = false` integrates it from the start.
+
 Evaluate it with `hphc(t, params, g)` at increasing times `t` in seconds from the amplitude peak, or
-with `hphc(params, g; dt)` over the whole waveform. Each call integrates the orbit once. Wrap the
+with `hphc(params, g; dt)` over the whole waveform. Each call computes the orbit once. Wrap the
 generator in `FourierTransformed` for frequency-domain polarizations.
 """
 struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
@@ -29,6 +32,7 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
     reltol::Float64
     abstol::Float64
     refinement::Int
+    postadiabatic::Bool
 
     function SEOBNRv5HM(;
         fmin = 20.0,
@@ -37,6 +41,7 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
         reltol = 1.0e-10,
         abstol = 1.0e-11,
         refinement = 2,
+        postadiabatic = true,
     )
         0 < fmin <= fref || throw(ArgumentError("expected 0 < fmin ≤ fref"))
         reltol > 0 && abstol > 0 || throw(ArgumentError("tolerances must be positive"))
@@ -46,7 +51,15 @@ struct SEOBNRv5HM{N} <: HigherModesWaveformGenerator{TimeDomain}
         allunique(labels) || throw(ArgumentError("repeated modes in $labels"))
         issubset(labels, AVAILABLE_MODES) ||
             throw(ArgumentError("available modes are $AVAILABLE_MODES, got $labels"))
-        return new{length(labels)}(fmin, fref, labels, reltol, abstol, refinement)
+        return new{length(labels)}(
+            fmin,
+            fref,
+            labels,
+            reltol,
+            abstol,
+            refinement,
+            postadiabatic,
+        )
     end
 end
 
@@ -65,9 +78,10 @@ mode_angles(p, ::SEOBNRv5HM) = (p.theta_jn, π / 2 - p.phase)
     mode_table(m1, m2, chi1, chi2, g) -> (t, y)
 
 The modes of a binary in units of its total mass, as plain arrays. `t` holds the times of the solver
-steps, each divided into `g.refinement` intervals. `y` holds the attachment time and the orbital phase ϕ
-at the times `t`, followed for each mode by the real and imaginary parts of h exp(imϕ) at these times
-and the fields of the two [`Ringdown`](@ref)s that it is the sum of. [`waveform_parameters`](@ref) reads it.
+steps, each divided into `g.refinement` intervals, after those that sample the postadiabatic inspiral.
+`y` holds the attachment time and the orbital phase ϕ and frequency at the times `t`, followed for each
+mode by the real and imaginary parts of h exp(imϕ) at these times and the fields of the two
+[`Ringdown`](@ref)s that it is the sum of. [`waveform_parameters`](@ref) reads it.
 
 Automatic differentiation goes through [`mode_table_jacobian`](@ref), so everything that needs the
 orbital evolution belongs here.
@@ -100,21 +114,35 @@ end
 
 function integrate_modes((m1, m2, chi1, chi2)::NTuple{4, T}, g) where {T <: Real}
     e = evolve(m1, m2, chi1, chi2, g)
-    steps = primal.(e.solution.t)
-    t = LinearInterpolation(steps, eachindex(steps))(range(
-        1,
-        length(steps);
-        length = g.refinement * (length(steps) - 1) + 1,
-    ))
-    states = e.solution.(t)
+    t, states = orbit_nodes(e.inspiral, e.solution, primal(e.binary.nu), g.refinement)
     remnant = final_mass(e.binary), final_spin(e.binary)
     y = vcat(
         e.t_attach,
         [u[2] - e.phi_ref for u in states],
+        [orbital_frequency(e.H, u[1], u[3], u[4]) for u in states],
         [mode_column(e, states, mode, remnant...) for mode in g.modes]...,
     )
     # The type of the solution is not inferred.
     return t::Vector{Float64}, y::Vector{T}
+end
+
+# Times and states between which the modes are interpolated.
+function orbit_nodes(::Nothing, solution, nu, refinement)
+    steps = primal.(solution.t)
+    t = LinearInterpolation(steps, eachindex(steps))(range(
+        1,
+        length(steps);
+        length = refinement * (length(steps) - 1) + 1,
+    ))
+    return t, solution.(t)
+end
+
+function orbit_nodes(inspiral, solution, nu, refinement)
+    points = inspiral_points(inspiral, nu, refinement)
+    # The last point is the first time of the solution.
+    early = fixed_time_state.(Ref(inspiral), points[begin:(end - 1)])
+    t, states = orbit_nodes(nothing, solution, nu, refinement)
+    return vcat(first.(early), t), vcat(last.(early), states)
 end
 
 function mode_column(e, states, mode, final_mass, final_spin)
@@ -174,7 +202,14 @@ function waveform_parameters(g::SEOBNRv5HM, source::CBCParameters)
         -mass * MRSUN_SI / (source.luminosity_distance * 1.0e6 * PC_SI),
         first(y),
     )
-    phase = spline(y[2:(length(t) + 1)], t)
+    phase, frequency = eachcol(reshape(y[2:(2 * length(t) + 1)], :, 2))
+    # Its known slope lets the nodes lie further apart.
+    phase = CubicHermiteSpline(
+        collect(frequency),
+        collect(phase),
+        t;
+        extrapolation = ExtrapolationType.Extension,
+    )
     modes = ntuple(ModeReader(t, y, g.modes), Val(length(g.modes)))
     binary = AlignedBinary(primal.((m1, m2, spins.chi_1, spins.chi_2))...)
     return PreparedParameters(seconds, scale, t_attach, ringdown_end(binary), phase, modes)
@@ -193,7 +228,7 @@ function (reader::ModeReader)(j)
     (; t, y) = reader
     l, m = reader.modes[j]
     n, k = length(t), 2 * fieldcount(Ringdown)
-    column = y[range(2 + n + (j - 1) * (2 * n + k); length = 2 * n + k)]
+    column = y[range(2 + 2 * n + (j - 1) * (2 * n + k); length = 2 * n + k)]
     envelope = complex.(column[1:n], column[(n + 1):(2 * n)])
     first_term, second_term = eachcol(reshape(column[(2 * n + 1):end], :, 2))
     ringdowns = Ringdown(first_term...), Ringdown(second_term...)

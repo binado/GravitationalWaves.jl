@@ -30,10 +30,10 @@ end
     higher = PySEOBNRGenerator(fref = 30.0, modes = ((2, 2), (3, 3)))
     @test spherical_modes(PARAMS, higher; dt = DT).mode_indices ==
         ((2, 2), (2, -2), (3, 3), (3, -3))
-    # Extra settings reach upstream, whose default is the postadiabatic inspiral.
+    # Extra settings reach upstream.
     @test spherical_modes(
         PARAMS,
-        PySEOBNRGenerator(; fref = 30.0, modes, postadiabatic = true);
+        PySEOBNRGenerator(; fref = 30.0, modes, postadiabatic = false);
         dt = DT,
     ) !=
         r
@@ -77,14 +77,17 @@ end
         3.0e-5 => ("bbh_high_spin",),
         1.5e-4 => ("xas_high_spin",),
     )
-    for fmin in (10.0, 20.0), curve in (:ET_COBA_15km, :cosmic_explorer_strain)
-        modes = ((2, 2),)
-        target, reference = SEOBNRv5HM(; fmin, modes), PySEOBNRGenerator(; fmin, modes)
+    for fmin in (10.0, 20.0), curve in (
+            :ET_COBA_15km,
+            :cosmic_explorer_strain,
+        ), postadiabatic in (true, false)
+        settings = (; fmin, modes = ((2, 2),), postadiabatic)
+        target, reference = SEOBNRv5HM(; settings...), PySEOBNRGenerator(; settings...)
         psd = InterpolatedPSD(curve; interpolation = :loglog)
         for (max_mismatch, ids) in bounds
             cases = applicable_cases(target, reference; ids)
             @test length(cases) == length(ids)
-            @testset "$curve from $fmin Hz" begin
+            @testset "$curve from $fmin Hz, postadiabatic = $postadiabatic" begin
                 test_td_reference(
                     target,
                     reference,
@@ -117,7 +120,8 @@ end
     )
     # One mode at a time, and all of them for an inclined binary. At high spins the difference in the
     # orbital phase that (2,2) shows is multiplied by m / 2. For equal binaries the odd-m
-    # modes vanish. Upstream's (5,5) itself changes by up to 1e-4 with the tolerances of its solver.
+    # modes vanish. With a tapered start, upstream's postadiabatic inspiral of "bbh_high_ratio" differs from
+    # its integrated one by 7e-7 in (3,3) and (4,4), and ours by 1e-11. Upstream's (5,5) itself changes by up to 1e-4 with the tolerances of its solver.
     selections = (
         ((2, 1),) => (
             3.0e-6 => moderate,
@@ -125,12 +129,14 @@ end
             1.5e-4 => ("xas_high_spin",),
         ),
         ((3, 3),) => (
-            2.0e-6 => moderate,
+            2.0e-6 => setdiff(moderate, ("bbh_high_ratio",)),
+            5.0e-6 => ("bbh_high_ratio",),
             1.0e-4 => ("bbh_high_spin",),
             5.0e-4 => ("xas_high_spin",),
         ),
         ((4, 4),) => (
-            2.0e-6 => ("bbh_equal", moderate...),
+            2.0e-6 => ("bbh_equal", setdiff(moderate, ("bbh_high_ratio",))...),
+            5.0e-6 => ("bbh_high_ratio",),
             1.0e-4 => ("bbh_high_spin",),
             6.0e-4 => ("xas_high_spin",),
         ),

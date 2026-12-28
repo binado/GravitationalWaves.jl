@@ -20,7 +20,6 @@ function circular_residual(u, p)
     return SVector(omega - p.omega, dHdr)
 end
 
-# Solved after the circular orbit: together, some Newton steps leave the physical range.
 # Radial velocity minus the one that follows the circular orbits as the angular momentum is lost.
 function inspiral_residual(pr, p)
     (; H, modes, r, L) = p
@@ -48,10 +47,15 @@ end
 slope(f, u::Real) = ForwardDiff.derivative(f, u)
 slope(f, u::SVector) = ForwardDiff.jacobian(f, u)
 
-function initial_state(H, modes, omega)
+function circular_orbit(H, omega)
     r_newton = primal(omega)^(-2 / 3)
     guess = SVector(r_newton, sqrt(r_newton))
-    r, L = newton_root(circular_residual, guess, (; H, omega))
+    return newton_root(circular_residual, guess, (; H, omega))
+end
+
+function initial_state(H, modes, omega)
+    r, L = circular_orbit(H, omega)
+    # Solved after the circular orbit: together, some Newton steps leave the physical range.
     pr = newton_root(inspiral_residual, 0.0, (; H, modes, r, L))
     return SVector(r, zero(r), pr, L)
 end
@@ -111,9 +115,10 @@ end
 """
     evolve(m1, m2, chi1, chi2, g::SEOBNRv5HM)
 
-Integrate the inspiral and plunge from the starting frequency of `g`, in units of the total mass.
-Returns the binary, its Hamiltonian and multipoles, the solution, the time `t_attach` where the merger-ringdown is attached and the orbital phase
-`phi_ref` at the reference frequency.
+The inspiral and plunge from the starting frequency of `g`, in units of the total mass. Returns the
+binary, its Hamiltonian and multipoles, the postadiabatic `inspiral` or `nothing`, the `solution` of the
+equations of motion after it, the time `t_attach` where the merger-ringdown is attached and the
+orbital phase `phi_ref` at the reference frequency.
 """
 function evolve(m1, m2, chi1, chi2, g)
     binary = AlignedBinary(m1, m2, chi1, chi2)
@@ -123,15 +128,25 @@ function evolve(m1, m2, chi1, chi2, g)
     omega_ref = frequency_unit * g.fref
     # Upstream starts no closer than r = 10.
     omega_start = min(frequency_unit * g.fmin, 10^(-3 / 2))
-    u0 = initial_state(H, modes, omega_start)
-
     r_isco = isco_radius(final_spin(binary))
+    inspiral = g.postadiabatic ?
+        postadiabatic_inspiral(H, modes, omega_start, switch_radius(binary, r_isco)) :
+        nothing
+    t0, u0 = isnothing(inspiral) ?
+        (0.0, initial_state(H, modes, omega_start)) :
+        fixed_time_state(inspiral, -1.0)
+
     delay = attachment_delay(binary)
     r_stop = delay > 0 ? 0.98 * r_isco : oftype(r_isco, 1.4)
     # Twice the Newtonian time to coalescence.
     duration = 10 / 256 / primal(H.nu) * primal(omega_start)^(-8 / 3)
     solution = solve(
-        ODEProblem{false}(equations_of_motion, u0, (0.0, duration), (; H, modes, r_stop)),
+        ODEProblem{false}(
+            equations_of_motion,
+            u0,
+            (t0, t0 + duration),
+            (; H, modes, r_stop),
+        ),
         Vern7();
         reltol = g.reltol,
         abstol = g.abstol,
@@ -151,16 +166,25 @@ function evolve(m1, m2, chi1, chi2, g)
     # Like upstream, fall back to the end where the evolution stops before the remnant's ISCO or
     # before the attachment.
     t_isco = PrimalEvent(radius_excess, solution)(primal(t_end), p) < 0 ?
-        crossing_time(radius_excess, solution, (0.0, primal(t_end)), p) :
+        crossing_time(radius_excess, solution, (t0, primal(t_end)), p) :
         t_end
     t_attach = min(t_isco - delay, t_end)
 
     phi_ref = if omega_start < omega_ref
         PrimalEvent(frequency_excess, solution)(primal(t_attach), p) > 0 ||
             throw(ArgumentError("`fref` lies above the highest frequency of the inspiral"))
-        solution(crossing_time(frequency_excess, solution, (0.0, primal(t_attach)), p))[2]
+        if PrimalEvent(frequency_excess, solution)(t0, p) < 0
+            solution(crossing_time(
+                frequency_excess,
+                solution,
+                (t0, primal(t_attach)),
+                p,
+            ))[2]
+        else
+            crossing_phase(inspiral, p)
+        end
     else
         zero(r_isco)
     end
-    return (; binary, H, modes, solution, t_attach, phi_ref)
+    return (; binary, H, modes, inspiral, solution, t_attach, phi_ref)
 end

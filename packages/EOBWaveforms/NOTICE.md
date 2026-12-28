@@ -15,6 +15,6 @@ The Hamiltonian, waveform and flux coefficients, calibrated input-value and merg
 - The mass difference is multiplied through in the odd-`m` factorized modes, so that they stay smooth at equal masses.
 - The extra amplitude coefficients of (2,1) and (5,5) use the exact state at the attachment. The (5,5) mode is attached 10 M before the others also when the evolution ends before the predicted attachment.
 - The rate of change of the ringdown of (3,2) and (4,3) at its attachment is that of the complex difference between the mode and its admixture of (2,2) or (3,3). Upstream leaves out a factor within 2% of one in this rate.
-- The orbit is integrated from the start. Upstream by default uses a postadiabatic approximation of the early inspiral.
+- The postadiabatic inspiral holds the orbit at Chebyshev points in the logarithm of the radius, instead of finite differences on a uniform radial grid. Each order takes one Newton step whose slope leaves out the radiation reaction, instead of a root search.
 
 Please cite the SEOBNRv5HM papers listed by pySEOBNR and Stein, [JOSS 4(42), 1683 (2019)](https://doi.org/10.21105/joss.01683).

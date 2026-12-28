@@ -83,13 +83,15 @@ end
     kerr_qnm(a; l = 2, m = 2, guess = 0.37 - 0.09im, depth = 2_000)
 
 Frequency times mass of the (l, m, 0) mode at spin `a`, followed from `guess` at zero spin in steps of
-`sqrt(1 - a)`. Negative spins give the retrograde branch.
+`(1 - a)^(1/4)`. Negative spins give the retrograde branch.
 """
 function kerr_qnm(a; l = 2, m = 2, guess = 0.37 - 0.09im, depth = 2_000)
     separation = l * (l + 1) - SPIN_WEIGHT * (SPIN_WEIGHT + 1)
     u = SVector(real(guess), imag(guess), separation, 0.0)
-    for x in range(1, sqrt(1 - a); length = 40)
-        u = solve_mode(u, 1 - x^2, m, depth)
+    previous = u = solve_mode(u, 0.0, m, depth)
+    # Starting from the extrapolated last two solutions keeps to the same overtone at high spins.
+    for x in range(1, (1 - a)^(1 / 4); length = 60)[2:end]
+        previous, u = u, solve_mode(2 * u - previous, 1 - x^4, m, depth)
     end
     return complex(u[1], u[2])
 end
@@ -103,7 +105,7 @@ const STATIC_FREQUENCIES = (
     (5, 5) => 1.01 - 0.09im,
 )
 
-function write_table(path; spins = (-0.99, 0.9999), degree = 24)
+function write_table(path; spins = (-0.99, 0.9999), degree = 48)
     limits = reverse((1 .- spins).^(1 / 4))
     nodes = 1 .- chebpoints(degree, limits...).^4
     open(path, "w") do io

@@ -302,13 +302,6 @@ and `W[:, :, k] * d[k, :]` for blocks. The array expressions compose with automa
 whiten(d, W) = whiten(filter_structure(W), d, W)
 whiten(d, metric::NoiseMetric) = whiten(d, metric.W)
 
-"""
-    whiten!(out, d, W)
-    whiten!(out, d, metric::NoiseMetric)
-
-Write [`whiten`](@ref) into preallocated `out` with the same shape as `d`.
-For strided arrays, write directly into `out`. Keep `out` disjoint from `d` and `W`.
-"""
 function check_whiten_axes(::FilterStructure, out, d, W)
     axes(out) == axes(d) || throw(DimensionMismatch("output shape differs from data"))
     return nothing
@@ -354,6 +347,13 @@ function check_whiten_axes(
     return nothing
 end
 
+"""
+    whiten!(out, d, W)
+    whiten!(out, d, metric::NoiseMetric)
+
+Write [`whiten`](@ref) into preallocated `out` with the same shape as `d`.
+For strided arrays, write directly into `out`. Keep `out` disjoint from `d` and `W`.
+"""
 function whiten!(out, d, W)
     structure = filter_structure(W)
     check_whiten_axes(structure, out, d, W)

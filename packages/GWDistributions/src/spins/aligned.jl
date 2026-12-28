@@ -3,8 +3,15 @@ using Random
 
 export AlignedSpinChiSimple, BNS_SPIN_A_MAX, UniformAlignedSpin
 
+"""Default largest aligned-spin magnitude of [`AlignedSpinChiSimple`](@ref)."""
 const BNS_SPIN_A_MAX = 0.99
 
+"""
+    AlignedSpinChiSimple(; a_max=BNS_SPIN_A_MAX)
+
+Distribution on `[-a_max, a_max]` of the aligned component of a spin whose magnitude is
+uniform on `[0, a_max]` and whose direction is isotropic.
+"""
 struct AlignedSpinChiSimple{T <: Real} <: ContinuousUnivariateDistribution
     a_max::T
 end

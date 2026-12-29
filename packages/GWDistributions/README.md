@@ -4,7 +4,7 @@
 
 Population-distribution building blocks for gravitational-wave source modeling, built on [Distributions.jl](https://github.com/JuliaStats/Distributions.jl) and [Hubble.jl](https://github.com/binado/Hubble.jl), matching the behavior of `astrogwb.distributions`.
 
-- **Redshift**: `RedshiftDistribution`, `MadauDickinson`, `TimeDelayed`, and `PowerLawDelay`.
+- **Redshift**: `RedshiftDistribution`, `MadauDickinson`, `DelayConvolvedRate`, and `PowerLawDelay`.
 - **Mass**: `DefaultBBHPrimaryMass`, `DefaultBBHMassPair` (with `planck_taper`), `OrderedUniformSourceMassPair`, and `OrderedGaussianMassPair`.
 - **Spin, tidal & orientation**: `UniformAlignedSpin`, `AlignedSpinChiSimple`, `UniformTidal`, `UniformCosine`, `MaxOfTwoNormals`, `MaxOfTwoUniforms`, and `InterpolatedDistribution`.
 - **Populations**: `Population`, `Named`, `colnames`, `extrinsic`, and `unit_transform`.
@@ -33,22 +33,22 @@ params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 
 d = RedshiftDistribution(MadauDickinson(); params)
 logpdf(d, 0.5)           # detector-frame log density at z = 0.5
 rand(d, 10)              # 10 redshift samples
-total_merger_rate(d)     # mergers per second
+observer_merger_rate(d)     # mergers per second
 
 # Luminosity distance in Mpc
 Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
 
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
-delayed = TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
+delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
 td = RedshiftDistribution(delayed; params)
-merger_rate(td, 0.0)                   # local merger rate R₀
-source_frame_density(td, 1.0, params)  # formation rate at z = 1
-source_frame_density(delayed, 1.0, params)  # delayed merger rate at z = 1
+merger_rate_density(td, 0.0)                   # local merger rate R₀
+formation_rate_density(td, 1.0, params)  # formation rate at z = 1
+rate_density(delayed, 1.0, params)  # delayed merger rate at z = 1
 ```
 
-`TimeDelayed` accepts `n_delay_nodes` and `maximum_formation_redshift`. Set the merger grid with `minimum_redshift`, `maximum_redshift` and `n_grid` on `RedshiftDistribution`.
+`DelayConvolvedRate` accepts `n_delay_nodes` and `maximum_formation_redshift`. Set the merger grid with `minimum_redshift`, `maximum_redshift` and `n_grid` on `RedshiftDistribution`.
 
-`TimeDelayed` uses fixed-order Gauss–Legendre quadrature so ForwardDiff can differentiate through the delay integral.
+`DelayConvolvedRate` uses fixed-order Gauss–Legendre quadrature so ForwardDiff can differentiate through the delay integral.
 
 ### Rates on your own grid
 
@@ -59,24 +59,24 @@ z = range(0.1, 2.0; length = 200)
 weights = fill(step(z), length(z))  # trapezoid rule
 weights[[1, end]] ./= 2
 
-rate = source_frame_density(delayed, z, params)  # prepares the delay normalization once
+rate = rate_density(delayed, z, params)  # prepares the delay normalization once
 sol = Hubble.solve(Hubble.cosmology(params); grid = z)
-total_merger_rate(sol, weights, rate)            # mergers per second
+observer_merger_rate(sol, weights, rate)            # mergers per second
 ```
 
 ### Custom source-frame rates
 
-Subtype `AbstractSourceFrameDensity` and implement `source_frame_density(model, z::Real, params)`. Keep the `::Real`: an untyped `z` is ambiguous with the vector method. The method receives the original `params` and returns a plain number in Gpc⁻³ yr⁻¹.
+Subtype `AbstractRateDensity` and implement `rate_density(model, z::Real, params)`. Keep the `::Real`: an untyped `z` is ambiguous with the vector method. The method receives the original `params` and returns a plain number in Gpc⁻³ yr⁻¹.
 
 ```julia
-struct PowerLawRate <: AbstractSourceFrameDensity end
+struct PowerLawRate <: AbstractRateDensity end
 
-function GWDistributions.source_frame_density(::PowerLawRate, z::Real, params)
+function GWDistributions.rate_density(::PowerLawRate, z::Real, params)
     return params.R₀ * (1 + z)^params.γ
 end
 
 custom = RedshiftDistribution(PowerLawRate(); params)
-custom_delayed = RedshiftDistribution(TimeDelayed(PowerLawRate(), PowerLawDelay(-1, 0.02, 13)); params)
+custom_delayed = RedshiftDistribution(DelayConvolvedRate(PowerLawRate(), PowerLawDelay(-1, 0.02, 13)); params)
 ```
 
 ## Populations
@@ -166,16 +166,16 @@ using GWDistributions
 
 params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
     zₚ = 2.0, R₀ = 17.0)
-plain = RedshiftDistribution(TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0)); params)
+plain = RedshiftDistribution(DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0)); params)
 
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
     zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 quantity = RedshiftDistribution(
-    TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"));
+    DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"));
     params = params_u,
 )
 
-total_merger_rate(quantity) ≈ total_merger_rate(plain)  # true; mergers per second
+observer_merger_rate(quantity) ≈ observer_merger_rate(plain)  # true; mergers per second
 
 # Masses work the same way.
 OrderedGaussianMassPair(; μ = 1.33, σ = 0.09)
@@ -184,7 +184,7 @@ OrderedGaussianMassPair(;
 )
 ```
 
-- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `total_merger_rate` is in mergers per second and `merger_rate` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
+- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `merger_rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
 - Custom rate models receive `params` as given, including any quantities. Building a table from a model that returns a quantity, or evaluating it on a vector of redshifts, throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.

@@ -5,29 +5,29 @@ using Distributions
 using Random
 
 """
-    AbstractSourceFrameDensity
+    AbstractRateDensity
 
-Source-frame rate model. Subtypes implement [`source_frame_density`](@ref)
+Source-frame rate model. Subtypes implement [`rate_density`](@ref)
 to evaluate the rate at a redshift with the supplied parameters.
 """
-abstract type AbstractSourceFrameDensity end
+abstract type AbstractRateDensity end
 
-Base.broadcastable(model::AbstractSourceFrameDensity) = Ref(model)
+Base.broadcastable(model::AbstractRateDensity) = Ref(model)
 
 """
-    source_frame_density(model::AbstractSourceFrameDensity, z::Real, params)
+    rate_density(model::AbstractRateDensity, z::Real, params)
 
 Source-frame rate density at redshift `z`, as a plain number in Gpc⁻³ yr⁻¹.
 `params` is the original parameter `NamedTuple`, including any quantities.
 Implement this method to define a model for [`RedshiftDistribution`](@ref)
-or a formation rate for [`TimeDelayed`](@ref). Annotate `z::Real`: an untyped `z` is
+or a formation rate for [`DelayConvolvedRate`](@ref). Annotate `z::Real`: an untyped `z` is
 ambiguous with the vector method below.
 """
-function source_frame_density end
+function rate_density end
 
 # Work that depends on `params` but not on `z`, done once before evaluating a rate at many
-# redshifts. Evaluate the prepared model using source_frame_density with the same `params`.
-_prepare_rate(model::AbstractSourceFrameDensity, params) = model
+# redshifts. Evaluate the prepared model using rate_density with the same `params`.
+_prepare_rate(model::AbstractRateDensity, params) = model
 
 # A table strips no units, so a rate that carries them would give a wrong normalizer.
 function _check_plain_rates(rates)
@@ -39,26 +39,34 @@ function _check_plain_rates(rates)
 end
 
 """
-    source_frame_density(model::AbstractSourceFrameDensity, z::AbstractVector, params)
+    rate_density(model::AbstractRateDensity, z::AbstractVector, params)
 
 Source-frame rate density at each redshift in `z`, in order, as plain numbers in
 Gpc⁻³ yr⁻¹. Work that does not depend on redshift, such as the normalization of
-[`TimeDelayed`](@ref), is done once per call. If the model returns a quantity, even a
+[`DelayConvolvedRate`](@ref), is done once per call. If the model returns a quantity, even a
 dimensionless one, this throws an `ArgumentError`.
 """
-function source_frame_density(
-    model::AbstractSourceFrameDensity,
+function rate_density(
+    model::AbstractRateDensity,
     z::AbstractVector{<:Real},
     params::NamedTuple,
 )
     prepared = _prepare_rate(model, params)
-    rate = source_frame_density.(Ref(prepared), z, Ref(params))
+    rate = rate_density.(Ref(prepared), z, Ref(params))
     _check_plain_rates(rate)
     return rate
 end
 
 """
-    RedshiftDistribution(model::AbstractSourceFrameDensity; params, minimum_redshift = 0.0,
+    differential_merger_rate(z, Rₘ, dVcdz)
+
+Observer-frame dN/(dt dz). Supply the all-sky comoving volume element
+in the volume units of the source-frame rate density. Time units are unchanged.
+"""
+differential_merger_rate(z, Rₘ, dVcdz) = @. Rₘ / (1 + z) * dVcdz
+
+"""
+    RedshiftDistribution(model::AbstractRateDensity; params, minimum_redshift = 0.0,
                          maximum_redshift = 10.0, n_grid = 1000)
 
 Detector-frame redshift distribution induced by a source-frame merger-rate density
@@ -73,7 +81,7 @@ the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 optionally `w0`, `wa`) plus the rate model parameters. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
 inverse-time dimensions; every result is a plain number either way.
 
-[`source_frame_density`](@ref)`(model, z, params)` receives `params` as given, including any
+[`rate_density`](@ref)`(model, z, params)` receives `params` as given, including any
 quantities, and must return a plain number in Gpc⁻³ yr⁻¹. If it returns a quantity, even a
 dimensionless one, building the table throws an `ArgumentError`.
 
@@ -82,7 +90,7 @@ Note that `minimum_redshift = 0` puts a zero-density node at the left edge, sinc
 vanishes at `z = 0`.
 """
 struct RedshiftDistribution{
-    S <: AbstractSourceFrameDensity,
+    S <: AbstractRateDensity,
     P <: NamedTuple,
     D <: InterpolatedDistribution,
 } <:
@@ -93,7 +101,7 @@ struct RedshiftDistribution{
 end
 
 function RedshiftDistribution(
-    model::AbstractSourceFrameDensity;
+    model::AbstractRateDensity;
     params::NamedTuple,
     minimum_redshift::Real = 0.0,
     maximum_redshift::Real = 10.0,
@@ -102,8 +110,8 @@ function RedshiftDistribution(
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
-    rate = source_frame_density(model, z, params)
-    y = @. rate / (1 + z) * dVc
+    rate = rate_density(model, z, params)
+    y = differential_merger_rate(z, rate, dVc)
     return RedshiftDistribution(model, params, InterpolatedDistribution(z, y))
 end
 
@@ -118,25 +126,25 @@ Distributions.quantile(d::RedshiftDistribution, q::Real) = quantile(d.dist, q)
 Random.rand(rng::AbstractRNG, d::RedshiftDistribution) = rand(rng, d.dist)
 
 """
-    merger_rate(d, z)
+    merger_rate_density(d, z)
 
-Source-frame merger rate `ψ(z)` in Gpc⁻³ yr⁻¹, evaluated at `z` with the
-parameters used to build `d`. If the model is [`TimeDelayed`](@ref), this is the
+Source-frame merger rate density `ψ(z)` in Gpc⁻³ yr⁻¹, evaluated at `z` with the
+parameters used to build `d`. If the model is [`DelayConvolvedRate`](@ref), this is the
 rate after applying the delay.
 """
-merger_rate(d::RedshiftDistribution, z::Real) = source_frame_density(
+merger_rate_density(d::RedshiftDistribution, z::Real) = rate_density(
     d.source_frame,
     z,
     d.params,
 )
 
 """
-    source_frame_density(d::RedshiftDistribution, z, params)
+    rate_density(d::RedshiftDistribution, z, params)
 
 Evaluate the supplied source-frame rate in Gpc⁻³ yr⁻¹ with the given `params`.
-For a [`TimeDelayed`](@ref) model, this evaluates its formation rate.
+For delayed models this includes the delay convolution.
 """
-source_frame_density(d::RedshiftDistribution, z::Real, params) = source_frame_density(
+rate_density(d::RedshiftDistribution, z::Real, params) = rate_density(
     d.source_frame,
     z,
     params,
@@ -146,9 +154,9 @@ source_frame_density(d::RedshiftDistribution, z::Real, params) = source_frame_de
 redshift_grid(d::RedshiftDistribution) = d.dist.x
 
 """
-    total_merger_rate(d) -> Real
+    observer_merger_rate(d) -> Real
 
 Total merger rate in mergers per second, `1e-9 ∫ ψ(z)/(1+z) dV_c/dz dz / yr`, with `ψ` in
 Gpc⁻³ yr⁻¹.
 """
-total_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC
+observer_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC

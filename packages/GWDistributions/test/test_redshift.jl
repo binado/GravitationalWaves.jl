@@ -20,6 +20,7 @@ end
 end
 
 @testitem "RedshiftDistribution table" setup = [Common, Setup_redshift] begin
+    @test differential_merger_rate([0.0, 1.0], 10.0, [0.0, 4.0]) == [0.0, 20.0]
     d = @inferred RedshiftDistribution(
         MadauDickinson();
         params = _RS_PARAMS,
@@ -38,23 +39,23 @@ end
     y = @. ψ / (1 + z) * dvc
     @test d.dist.y ≈ y rtol = 1.0e-9
     @test normalizer(d) === GWDistributions._trapz(d.dist.y, z)
-    @test total_merger_rate(d) ≈
+    @test observer_merger_rate(d) ≈
         1.0e-9 * GWDistributions._trapz(y, z) / JULIAN_YEAR_SEC rtol = 1.0e-9
 
     # Quadrature version over the same nodes agrees up to the trapezoid weights.
     nodes = collect(range(0.0, 2.0; length = 4001))
     weights = fill(nodes[2] - nodes[1], length(nodes))
     weights[[1, end]] ./= 2
-    quad = total_merger_rate(
+    quad = observer_merger_rate(
         nodes,
         weights,
         madau_dickinson_rate.(nodes, 2.7, 3.0, 2.0, 17.0),
         c,
     )
-    @test quad ≈ total_merger_rate(d) rtol = 1.0e-4
+    @test quad ≈ observer_merger_rate(d) rtol = 1.0e-4
 
-    @test merger_rate(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
-    @test source_frame_density(d, 1.3, _RS_PARAMS) == merger_rate(d, 1.3)
+    @test merger_rate_density(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
+    @test rate_density(d, 1.3, _RS_PARAMS) == merger_rate_density(d, 1.3)
     @test d isa RedshiftDistribution{MadauDickinson}
     @test_throws "R₀" RedshiftDistribution(
         MadauDickinson();
@@ -91,7 +92,7 @@ end
             maximum_redshift = 2.0,
             n_grid = 51,
         )
-        total_merger_rate(d)
+        observer_merger_rate(d)
     end
     g = ForwardDiff.derivative(f, 0.31)
     @test isfinite(g) && g != 0.0
@@ -125,10 +126,10 @@ end
 
 @testitem "MadauDickinson density" setup = [Common, Setup_redshift] begin
     model = MadauDickinson()
-    @test model isa AbstractSourceFrameDensity
-    @test source_frame_density(model, 0.0, _RS_PARAMS) ≈ _RS_PARAMS.R₀
+    @test model isa AbstractRateDensity
+    @test rate_density(model, 0.0, _RS_PARAMS) ≈ _RS_PARAMS.R₀
     for z in (0.0, 0.4, 1.7, 3.0)
-        @test source_frame_density(model, z, _RS_PARAMS) ==
+        @test rate_density(model, z, _RS_PARAMS) ==
             madau_dickinson_rate(
                 z,
                 _RS_PARAMS.γ,
@@ -139,7 +140,7 @@ end
     end
 
     g = ForwardDiff.derivative(
-        zp -> source_frame_density(model, 1.0, merge(_RS_PARAMS, (; zₚ = zp))),
+        zp -> rate_density(model, 1.0, merge(_RS_PARAMS, (; zₚ = zp))),
         _RS_PARAMS.zₚ,
     )
     @test isfinite(g) && g != 0.0

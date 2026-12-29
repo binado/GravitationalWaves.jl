@@ -15,7 +15,7 @@ using TestItems
     @test @inferred(hphc(GRID, merge(PARAMS, sky), g)) == h
     @test size(h) == (length(GRID), 2)
     @test hphc(GRID, merge(PARAMS, (luminosity_distance = 1000.0,)), g) ≈ h / 2
-    @test iszero(AbstractWaveforms.polarizations([-2.0, 1.0], PARAMS, g))
+    @test iszero(AbstractWaveforms.raw_polarizations([-2.0, 1.0], PARAMS, g))
     r = spherical_modes(GRID, PARAMS, g)
     @test r.mode_indices == ((2, 2), (2, -2))
     @test r.modes[:, 2] == conj.(r.modes[:, 1])
@@ -97,12 +97,12 @@ end
     Setup_phenomt_contract,
 ] begin
     fallback = which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
     )
     for g in (GENERATOR, HIGHER)
         @test which(
-            AbstractWaveforms.polarizations!,
+            AbstractWaveforms.raw_polarizations!,
             Tuple{Matrix{Float64}, typeof(GRID), typeof(PARAMS), typeof(g)},
         ) ==
             fallback

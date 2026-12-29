@@ -9,8 +9,8 @@ using AbstractWaveforms:
     amplitude_phase!,
     check_frequency_grid,
     frequency_bounds,
-    polarizations,
-    polarizations!
+    raw_polarizations,
+    raw_polarizations!
 using AbstractFFTs: rfft
 using GWNoise: InterpolatedPSD, whitening_factor
 using GWMatchedFiltering

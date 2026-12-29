@@ -79,7 +79,7 @@ end
     end
 
     function strain(x, g = PHENOM_T)
-        return vec(AbstractWaveforms.polarizations(
+        return vec(AbstractWaveforms.raw_polarizations(
             [-0.12, -0.04, -0.01, 0.003],
             binary_parameters(x),
             g,

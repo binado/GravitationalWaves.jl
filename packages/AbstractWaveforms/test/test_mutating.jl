@@ -1,6 +1,8 @@
 using TestItems
 
 @testitem "hphc! matches hphc on matrix destinations" setup = [Common] begin
+    @test polarizations === hphc
+    @test polarizations! === hphc!
     p = (; mass_1 = 30.0, mass_2 = 30.0)
     f = 0:0.5:100
     for g in (Dummy(nothing), Dummy(60.0), DummyQuadrupole())
@@ -32,9 +34,9 @@ end
     @test fd.calls[] == 1
     hphc!(zeros(length(t), 2), t, p, td)
     @test td.calls[] == 1
-    AbstractWaveforms.polarizations!(zeros(ComplexF64, length(f), 2), f, p, fd)
+    AbstractWaveforms.raw_polarizations!(zeros(ComplexF64, length(f), 2), f, p, fd)
     @test fd.calls[] == 2
-    AbstractWaveforms.polarizations!(zeros(length(t), 2), t, p, td)
+    AbstractWaveforms.raw_polarizations!(zeros(length(t), 2), t, p, td)
     @test td.calls[] == 2
 end
 
@@ -48,13 +50,13 @@ end
     for dims in ((n, 1), (n, 3), (n + 1, 2), (n - 1, 2), (1, 2), (2n, 1), (1, 2n))
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, dims), f, p, fd)
         @test_throws DimensionMismatch hphc!(zeros(dims), t, p, td)
-        @test_throws DimensionMismatch AbstractWaveforms.polarizations!(
+        @test_throws DimensionMismatch AbstractWaveforms.raw_polarizations!(
             zeros(ComplexF64, dims),
             f,
             p,
             fd,
         )
-        @test_throws DimensionMismatch AbstractWaveforms.polarizations!(
+        @test_throws DimensionMismatch AbstractWaveforms.raw_polarizations!(
             zeros(dims),
             t,
             p,
@@ -77,13 +79,13 @@ end
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError AbstractWaveforms.polarizations!(
+    @test_throws MethodError AbstractWaveforms.raw_polarizations!(
         zeros(ComplexF64, length(f), 2),
         f,
         (30.0, 30.0),
         Dummy(nothing),
     )
-    @test_throws MethodError AbstractWaveforms.polarizations!(
+    @test_throws MethodError AbstractWaveforms.raw_polarizations!(
         zeros(5, 2),
         0.0:1.0:4.0,
         (1.0,),
@@ -107,33 +109,33 @@ end
 @testitem "mutating hooks resolve to the generic fallbacks" setup = [Common] begin
     f = 0:0.5:4
     fallback_fd = which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, Dummy},
     ) ==
         fallback_fd
     @test which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, DummyQuadrupole},
     ) ==
         fallback_fd
     fallback_td = which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{Float64}, Vector{Float64}, NamedTuple, TimeOnly},
     ) ==
         fallback_td
     # Irregular times reach the TD fallback.
     t = [0.0, 0.5, 2.0]
     out = fill(NaN, 3, 2)
-    @test AbstractWaveforms.polarizations!(out, t, (; a = 2.0), TimeOnly()) === out
-    @test out == AbstractWaveforms.polarizations(t, (; a = 2.0), TimeOnly())
+    @test AbstractWaveforms.raw_polarizations!(out, t, (; a = 2.0), TimeOnly()) === out
+    @test out == AbstractWaveforms.raw_polarizations(t, (; a = 2.0), TimeOnly())
 end
 
 @testitem "native hphc! writes in place" setup = [Common] begin
@@ -143,7 +145,7 @@ end
         allocating::Base.RefValue{Int}
     end
     InPlace() = InPlace(Ref(0), Ref(0))
-    function AbstractWaveforms.polarizations!(
+    function AbstractWaveforms.raw_polarizations!(
         out::AbstractMatrix,
         f::AbstractRange{<:Real},
         params::NamedTuple,
@@ -154,13 +156,13 @@ end
         out[:, 2] .= complex.(1.0, -params.a .* f)
         return out
     end
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::InPlace,
     )
         g.allocating[] += 1
-        return AbstractWaveforms.polarizations!(
+        return AbstractWaveforms.raw_polarizations!(
             Matrix{ComplexF64}(undef, length(f), 2),
             f,
             params,
@@ -173,11 +175,11 @@ end
     f = 0:0.5:4
     n = length(f)
     fallback = which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{ComplexF64}, typeof(f), NamedTuple, AbstractWaveformGenerator},
     )
     @test which(
-        AbstractWaveforms.polarizations!,
+        AbstractWaveforms.raw_polarizations!,
         Tuple{Matrix{ComplexF64}, typeof(f), typeof(p), InPlace},
     ) !=
         fallback

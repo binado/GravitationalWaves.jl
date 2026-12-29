@@ -40,12 +40,14 @@ import AbstractWaveforms:
     fref,
     hphc,
     isdifferentiable,
-    polarizations,
+    raw_polarizations,
     spin_support,
     supports_tides
 using Libdl
 using Preferences
 
+import AbstractWaveforms: polarizations, polarizations!
+export polarizations, polarizations!
 export domain, TimeDomain, FrequencyDomain
 export LALWaveformGenerator, LALError, set_libdir!, set_libdir_from_python!
 export AbstractWaveformGenerator, hphc, hphc!, FourierTransformed

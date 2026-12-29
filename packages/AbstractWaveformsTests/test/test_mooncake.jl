@@ -6,7 +6,7 @@ using TestItems
 
     struct FloatGridWaveform <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.spin_support(::FloatGridWaveform) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         grid::AbstractRange{<:Real},
         p::NamedTuple,
         ::FloatGridWaveform,

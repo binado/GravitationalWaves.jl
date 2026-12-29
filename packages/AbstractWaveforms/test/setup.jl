@@ -35,7 +35,7 @@ using TestItems
     AbstractWaveforms.fmin(::Dummy) = 20.0
     AbstractWaveforms.fmax(g::Dummy) = g.maximum
 
-    function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
+    function AbstractWaveforms.raw_polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
         checked(params, (:mass_1, :mass_2))
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)
@@ -77,7 +77,7 @@ using TestItems
         seen::Base.RefValue{Any}
     end
     GridProbe(d) = GridProbe{d}(Ref{Any}(nothing))
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::GridProbe{FrequencyDomain},
@@ -85,7 +85,7 @@ using TestItems
         g.seen[] = f
         return zeros(ComplexF64, length(f), 2)
     end
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::GridProbe{TimeDomain},
@@ -101,7 +101,7 @@ using TestItems
         calls::Base.RefValue{Int}
     end
     Counting(d) = Counting{d}(Ref(0))
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::Counting{FrequencyDomain},
@@ -112,7 +112,7 @@ using TestItems
             complex.(one(eltype(f)), -params.a .* f),
         )
     end
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::Counting{TimeDomain};
@@ -128,12 +128,12 @@ using TestItems
         scale = 1.0,
     )
         t = range(-1.0; step = dt, length = 5)
-        return (; t, h = AbstractWaveforms.polarizations(t, params, g; scale))
+        return (; t, h = AbstractWaveforms.raw_polarizations(t, params, g; scale))
     end
 
     # Time-domain only, through the allocating hook.
     struct TimeOnly <: AbstractWaveformGenerator{TimeDomain} end
-    AbstractWaveforms.polarizations(
+    AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         ::TimeOnly,

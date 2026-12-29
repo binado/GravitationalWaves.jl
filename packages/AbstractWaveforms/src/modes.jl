@@ -2,7 +2,7 @@
     HigherModesWaveformGenerator{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
 
 Generator that provides [`spherical_modes`](@ref) in domain `D` and inherits
-[`polarizations`](@ref), H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of
+[`raw_polarizations`](@ref), H = Σ ₋₂Yₗₘ hₗₘ = hplus - im * hcross, at the angles of
 [`mode_angles`](@ref).
 The inherited methods evaluate `spherical_modes` once. Labels and matrix dimensions are
 assumed to satisfy the `spherical_modes` contract and are not revalidated. Backends document
@@ -24,7 +24,7 @@ The generator's [`domain`](@ref) determines the units of the coordinates and the
 matrices have shape `(sample, mode)`.
 
 Time domain: `t` holds peak-relative seconds and may be irregular, or `dt` samples the model's
-own span. A generator with `hphc(params, generator; dt)` needs the second form.
+own span. A generator with `polarizations(params, generator; dt)` needs the second form.
 
 Frequency domain: `positive[i,j]` is h̃ⱼ(f[i]) and `negative[i,j]` is h̃ⱼ(-f[i]) on the nonnegative
 uniform grid `f`, in the same row order. Both are needed because the modes are complex in time.
@@ -77,7 +77,7 @@ function sum_modes(modes, coefficients)
     return h
 end
 
-function polarizations(
+function raw_polarizations(
     t::AbstractVector{<:Real},
     params,
     g::HigherModesWaveformGenerator{TimeDomain},
@@ -94,14 +94,14 @@ function assemble_td(r, params, g)
     return out
 end
 
-function hphc(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)
+function polarizations(params, g::HigherModesWaveformGenerator{TimeDomain}; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
     r = spherical_modes(params, g; dt)
     t = range(first(r.t); step = dt, length = length(r.t))
     return (; t, h = assemble_td(r, params, g))
 end
 
-function polarizations(
+function raw_polarizations(
     f::AbstractRange{<:Real},
     params,
     g::HigherModesWaveformGenerator{FrequencyDomain},

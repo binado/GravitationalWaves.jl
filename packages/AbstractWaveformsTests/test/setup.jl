@@ -43,7 +43,11 @@ using TestItems
     AbstractWaveforms.spin_support(::Shifted) = :aligned
     AbstractWaveforms.fmin(::Shifted) = 20.0
     AbstractWaveforms.fmax(::Shifted) = nothing
-    function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Shifted)
+    function AbstractWaveforms.raw_polarizations(
+        f::AbstractRange{<:Real},
+        params,
+        g::Shifted,
+    )
         checked(params, ())
         check_frequency_grid(f)
         lo, hi = frequency_bounds(g, f)
@@ -60,7 +64,7 @@ using TestItems
     AbstractWaveforms.spin_support(::Pulse) = :aligned
     AbstractWaveforms.fmin(::Pulse) = 0.0
     AbstractWaveforms.fmax(::Pulse) = nothing
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::Pulse,
@@ -80,7 +84,7 @@ using TestItems
     AbstractWaveforms.spin_support(::Dummy) = :aligned
     AbstractWaveforms.fmin(::Dummy) = 20.0
     AbstractWaveforms.fmax(g::Dummy) = g.maximum
-    function AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
+    function AbstractWaveforms.raw_polarizations(f::AbstractRange{<:Real}, params, g::Dummy)
         checked(params, (:mass_1, :mass_2))
         check_frequency_grid(f)
         f_min, f_max = frequency_bounds(g, f)

@@ -5,18 +5,18 @@ function validate_td_dt(dt)
     return dt64
 end
 
-function polarizations(
+function raw_polarizations(
     ::AbstractVector{<:Real},
     params,
     ::LALWaveformGenerator{TimeDomain};
     kwargs...,
 )
     throw(ArgumentError(
-        "LALWaveforms time-domain generators evaluate on LAL's own time span; call hphc(params, generator; dt)",
+        "LALWaveforms time-domain generators evaluate on LAL's own time span; call polarizations(params, generator; dt)",
     ))
 end
 
-function hphc(params, g::LALWaveformGenerator{TimeDomain}; dt::Real)
+function polarizations(params, g::LALWaveformGenerator{TimeDomain}; dt::Real)
     dt64 = validate_td_dt(dt)
     p = waveform_parameters(g, params)
     fns = lal()

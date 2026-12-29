@@ -144,7 +144,7 @@ end
                 cartesian = (
                     total_mass = ref["mks_M"],
                     luminosity_distance = ref["mks_dist_mpc"],
-                    mass_ratio = ref["mks_q"],
+                    Q = ref["mks_q"],
                     spin_1 = ref["mks_chiA"],
                     spin_2 = ref["mks_chiB"],
                     inclination = ref["mks_inclination"],
@@ -160,12 +160,12 @@ end
                 @test explicit ≈ out.h[2:(end - 1), :]
                 @test sampled ≈ explicit
                 irregular = collect(grid)[[1, 3, 8, 9]]
-                @test AbstractWaveforms.polarizations(irregular, params, gen) ≈
+                @test AbstractWaveforms.raw_polarizations(irregular, params, gen) ≈
                     explicit[[1, 3, 8, 9], :]
                 @testset "mutating fallback" begin
                     # Higher-mode generators have no native in-place kernel.
                     fallback = which(
-                        AbstractWaveforms.polarizations!,
+                        AbstractWaveforms.raw_polarizations!,
                         Tuple{
                             AbstractMatrix,
                             AbstractVector{<:Real},
@@ -174,7 +174,7 @@ end
                         },
                     )
                     @test which(
-                        AbstractWaveforms.polarizations!,
+                        AbstractWaveforms.raw_polarizations!,
                         Tuple{Matrix{Float64}, typeof(grid), typeof(params), typeof(gen)},
                     ) ===
                         fallback
@@ -182,14 +182,15 @@ end
                     @test AbstractWaveforms.hphc!(dest, grid, params, gen) === dest
                     @test dest == explicit
                     sparse = fill(NaN, length(irregular), 2)
-                    @test AbstractWaveforms.polarizations!(
+                    @test AbstractWaveforms.raw_polarizations!(
                         sparse,
                         irregular,
                         params,
                         gen,
                     ) ===
                         sparse
-                    @test sparse == AbstractWaveforms.polarizations(irregular, params, gen)
+                    @test sparse ==
+                        AbstractWaveforms.raw_polarizations(irregular, params, gen)
                     fill!(dest, NaN)
                     @test AbstractWaveforms.hphc!(dest, collect(grid), params, gen) === dest
                     @test dest == sampled
@@ -330,7 +331,7 @@ end
                     params = (
                         total_mass = p[1],
                         luminosity_distance = 400.0,
-                        mass_ratio = p[2],
+                        Q = p[2],
                         a_1 = p[3],
                         tilt_1 = p[4],
                         phi_12 = p[5],

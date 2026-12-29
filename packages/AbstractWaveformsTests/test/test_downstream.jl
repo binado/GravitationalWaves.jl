@@ -43,7 +43,7 @@ using TestItems
     AbstractWaveforms.fmin(::DirectQuadTD) = 0.0
     AbstractWaveforms.fmax(::DirectQuadTD) = nothing
     AbstractWaveforms.spin_support(::DirectQuadTD) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params,
         g::DirectQuadTD,
@@ -54,7 +54,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params, g::DirectQuadTD; dt::Real)
         t = range(-0.25, 0.25; step = dt)
-        return (; t, h = AbstractWaveforms.polarizations(t, params, g))
+        return (; t, h = AbstractWaveforms.raw_polarizations(t, params, g))
     end
     end
 

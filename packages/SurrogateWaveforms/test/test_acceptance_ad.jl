@@ -173,7 +173,7 @@ end
                         params = (
                             total_mass = p[1],
                             luminosity_distance = 400.0,
-                            mass_ratio = p[2],
+                            Q = p[2],
                             a_1 = p[3],
                             tilt_1 = p[4],
                             phi_12 = p[5],

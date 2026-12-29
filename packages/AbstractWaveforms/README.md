@@ -4,7 +4,7 @@ The shared interface for frequency- and time-domain gravitational-wave waveform 
 
 ## Usage
 
-Pass a uniform range or vector to `hphc`. The result is a `(length(x), 2)` matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator and real for a time-domain one.
+Pass a uniform range or vector to `polarizations`. The result is a `(length(x), 2)` matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator and real for a time-domain one.
 
 ```julia
 using AbstractWaveforms, PhenomWaveforms
@@ -12,15 +12,17 @@ using AbstractWaveforms, PhenomWaveforms
 g = IMRPhenomD()
 domain(g) == FrequencyDomain
 f = 0.0:0.25:1024.0                     # Hz
-H = hphc(f, params, g)                  # complex, merger at t = 0
-hphc!(H, f, params, g)                  # overwrite H
+H = polarizations(f, params, g)                  # complex, merger at t = 0
+polarizations!(H, f, params, g)                  # overwrite H
 
 model = IMRPhenomT()
 domain(model) == TimeDomain
 t = -0.5:1/4096:0.05                    # seconds relative to peak
-h = hphc(t, params, model)              # real
-span = hphc(params, model; dt = 1/4096) # (; t, h) over the model's native span
+h = polarizations(t, params, model)              # real
+span = polarizations(params, model; dt = 1/4096) # (; t, h) over the model's native span
 ```
+
+`hphc` and `hphc!` remain aliases for `polarizations` and `polarizations!`. Backend authors should move their former unchecked `polarizations` methods to `raw_polarizations` and `raw_polarizations!`.
 
 Arrays carry no coordinates, so keep `f` or `t` next to them. The parameters and the grid are checked on every call.
 
@@ -34,9 +36,9 @@ Every generator provides `approximant`, `fref`, `fmin`, and `fmax`, plus capabil
 using FFTW
 
 w = FourierTransformed(model; ntimes = 8192, taper = (0.2, 0.0))
-H = hphc(20.0:0.25:512.0, params, w)
+H = polarizations(20.0:0.25:512.0, params, w)
 long = range(-3.5; step = 1 / 4096, length = 16384)
-h = hphc(long, params, FourierTransformed(g))
+h = polarizations(long, params, FourierTransformed(g))
 ```
 
 A time-domain model needs the FFT length `ntimes = N`, because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
@@ -47,8 +49,8 @@ A time-domain model needs the FFT length `ntimes = N`, because a band alone does
 
 The `AbstractWaveformGenerator` docstring defines the full contract. Subtype `AbstractWaveformGenerator{D}` (with `D` = `FrequencyDomain` or `TimeDomain`) to derive `domain`, and choose one of three paths:
 
-- **Direct polarizations**: implement `AbstractWaveforms.polarizations(x, params, g)` returning a plain `(length(x), 2)` plus/cross matrix (and optionally `polarizations!` for in-place writes).
-- **FD aligned-spin quadrupole**: subtype `AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}` and implement `amplitude_phase(f, params, g) -> (; amplitude, phase)` (plus optionally `amplitude_phase!`). The inherited `polarizations` applies `(1 + cos(theta_jn)^2) / 2` and `-im * cos(theta_jn)`, with `theta_jn` from `mode_angles`.
+- **Direct polarizations**: implement `AbstractWaveforms.raw_polarizations(x, params, g)` returning a plain `(length(x), 2)` plus/cross matrix (and optionally `raw_polarizations!` for in-place writes).
+- **FD aligned-spin quadrupole**: subtype `AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}` and implement `amplitude_phase(f, params, g) -> (; amplitude, phase)` (plus optionally `amplitude_phase!`). The inherited `raw_polarizations` applies `(1 + cos(theta_jn)^2) / 2` and `-im * cos(theta_jn)`, with `theta_jn` from `mode_angles`.
 - **Higher modes (FD or TD)**: subtype `HigherModesWaveformGenerator{D}` and implement `spherical_modes`:
   - Time domain: `spherical_modes(t, params, g)` and `spherical_modes(params, g; dt)` returning `(; t, mode_indices, modes)`.
   - Frequency domain: `spherical_modes(f, params, g)` returning `(; mode_indices, positive, negative)` with both `+f` and `-f` branches.

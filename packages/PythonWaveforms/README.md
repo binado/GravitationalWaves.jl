@@ -40,7 +40,7 @@ path = SurrogateWaveforms.data_path(:NRSur7dq4)
 g = PyGWSurrogateGenerator(:NRSur7dq4; path, fref = 25.0)
 p = (mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
     phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-(; t, h) = hphc(p, g; dt = 1 / 4096)
+(; t, h) = polarizations(p, g; dt = 1 / 4096)
 ```
 
 - Spins are defined at `fref`. Precessing spins need `fref > 0`. Aligned spins also work with `fref = 0`, the start of the model.
@@ -55,7 +55,7 @@ using PythonWaveforms
 g = PySEOBNRGenerator(; fmin = 20.0, modes = ((2, 2), (3, 3)))
 p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
-(; t, h) = hphc(p, g; dt = 1 / 4096)
+(; t, h) = polarizations(p, g; dt = 1 / 4096)
 ```
 
 Other keywords go to pySEOBNR's `GenerateWaveform`. Evaluation is on upstream's own time grid.

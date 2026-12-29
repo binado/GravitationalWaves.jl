@@ -112,7 +112,7 @@ the LAL source frame, inclination and reference phase. Waveform generators do no
 function surrogate_parameters(p)
     return (
         total_mass = p.mass_1_msun + p.mass_2_msun,
-        mass_ratio = p.mass_1_msun / p.mass_2_msun,
+        Q = p.mass_1_msun / p.mass_2_msun,
         spin_1 = (p.spin_1x, p.spin_1y, p.spin_1z),
         spin_2 = (p.spin_2x, p.spin_2y, p.spin_2z),
         luminosity_distance = p.distance_mpc,

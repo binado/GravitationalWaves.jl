@@ -28,8 +28,8 @@ end
     # Bilby parameters of a Cartesian binary at the reference frequency `f_ref` (Hz), from the
     # definition of the angles: J is the 1PN orbital angular momentum plus the spins.
     function bilby_parameters(c, f_ref)
-        m1 = c.total_mass * c.mass_ratio / (1 + c.mass_ratio)
-        m2 = c.total_mass / (1 + c.mass_ratio)
+        m1 = c.total_mass * c.Q / (1 + c.Q)
+        m2 = c.total_mass / (1 + c.Q)
         base = (; mass_1 = m1, mass_2 = m2, c.luminosity_distance, phase = c.phi_ref)
         a, b = collect(c.spin_1), collect(c.spin_2)
         if iszero(a[1:2]) && iszero(b[1:2])
@@ -66,7 +66,7 @@ end
         metres = 299792458.0 * seconds
         r = SurrogateWaveforms.inertial_modes(
             g.surrogate,
-            c.mass_ratio,
+            c.Q,
             c.spin_1,
             c.spin_2;
             ℓmax = g.ℓmax,

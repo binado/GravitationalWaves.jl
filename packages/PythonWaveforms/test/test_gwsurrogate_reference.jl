@@ -59,7 +59,7 @@ end
                         SurrogateWaveforms.waveform_parameters(native, source),
                         PythonWaveforms.waveform_parameters(reference, source),
                     )
-                    @test p.mass_ratio ≈ cartesian.mass_ratio
+                    @test p.Q ≈ cartesian.Q
                     @test p.inclination ≈ cartesian.inclination
                     @test collect(p.spin_1) ≈ collect(cartesian.spin_1) atol = 1.0e-14
                     @test collect(p.spin_2) ≈ collect(cartesian.spin_2) atol = 1.0e-14

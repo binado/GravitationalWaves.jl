@@ -2,7 +2,7 @@
 using TestItems
 
 @testsnippet Setup_parameters begin
-    using AbstractWaveforms: mode_angles, polarizations, polarizations!
+    using AbstractWaveforms: mode_angles, raw_polarizations, raw_polarizations!
     using SurrogateWaveforms: waveform_parameters
     using FFTW
     using ForwardDiff
@@ -41,7 +41,7 @@ end
     @testset "aligned" begin
         p = (@inferred waveform_parameters(AT_START, ALIGNED))
         @test p.total_mass == 60
-        @test p.mass_ratio == 2
+        @test p.Q == 2
         @test p.spin_1 === (0.0, 0.0, 0.4)
         @test p.spin_2 === (0.0, 0.0, -0.3)
         @test p.inclination == ALIGNED.theta_jn
@@ -56,7 +56,7 @@ end
 
     @testset "precessing" begin
         p = (@inferred waveform_parameters(GENERATOR, PRECESSING))
-        @test p.mass_ratio == 2
+        @test p.Q == 2
         # lalsimulation 6.2.1, SimInspiralTransformPrecessingNewInitialConditions.
         iota = 0.3992168384980816
         spin_1 = (-0.44603497405390746, -0.14815255301710403, 0.37296598096239864)
@@ -67,7 +67,7 @@ end
         # The fixture conversion used below inverts the same LAL values.
         cartesian = (;
             total_mass = 60.0,
-            mass_ratio = 2.0,
+            Q = 2.0,
             spin_1,
             spin_2,
             luminosity_distance = 500.0,
@@ -109,8 +109,8 @@ end
         cartesian = AbstractWaveformsTests.surrogate_parameters(cases[id])
         params = bilby_parameters(cartesian, g.fref)
         p = waveform_parameters(g, params)
-        @test p.mass_ratio ≈ cartesian.mass_ratio
-        @test p.mass_ratio > 1
+        @test p.Q ≈ cartesian.Q
+        @test p.Q > 1
         @test p.inclination ≈ cartesian.inclination
         @test collect(p.spin_1) ≈ collect(cartesian.spin_1) atol = 1.0e-14
         @test collect(p.spin_2) ≈ collect(cartesian.spin_2) atol = 1.0e-14
@@ -148,7 +148,7 @@ end
         r = spherical_modes(params, g; dt = DT)
         @test t ≈ r.t
         @test h ≈ assembled(r, params, g) rtol = 1.0e-12
-        @test polarizations(irregular, params, g) ≈
+        @test raw_polarizations(irregular, params, g) ≈
             assembled(spherical_modes(irregular, params, g), params, g) rtol = 1.0e-12
     end
 end
@@ -163,8 +163,8 @@ end
         p -> SurrogateWaveforms.spherical_modes(p, GENERATOR),
         p -> SurrogateWaveforms.spherical_modes(p, GENERATOR; dt = DT),
         p -> SurrogateWaveforms.spherical_modes(t, p, GENERATOR),
-        p -> polarizations(t, p, GENERATOR),
-        p -> polarizations!(zeros(length(t), 2), t, p, GENERATOR),
+        p -> raw_polarizations(t, p, GENERATOR),
+        p -> raw_polarizations!(zeros(length(t), 2), t, p, GENERATOR),
         p -> hphc(p, GENERATOR; dt = DT),
         p -> hphc(t, p, GENERATOR),
         p -> hphc!(zeros(length(t), 2), t, p, GENERATOR),
@@ -264,7 +264,7 @@ end
     for params in untrained, p in (params, CBCParameters(params))
         @test_throws ArgumentError waveform_parameters(GENERATOR, p)
         @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
-        @test waveform_parameters(extrapolating, p).mass_ratio >= 1
+        @test waveform_parameters(extrapolating, p).Q >= 1
     end
     for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
         @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))

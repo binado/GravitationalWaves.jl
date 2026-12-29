@@ -191,12 +191,12 @@ function nrtidalv3_model(m1, m2, chi1, chi2, lambda1, lambda2)
     total = m1 + m2
     xa = m1 / total
     xb = m2 / total
-    q = xa / xb
+    Q = inverse_mass_ratio(xa, xb)
     pn = nrtidalv3_pn_coefficients(xa, xb)
     kappa = nrtidal_kappa(m1, m2, lambda1, lambda2)
-    s1 = 1.273000423 + (3.64169971e-3 + 1.7614438e-3 * q) * kappa
-    s2 = 2.78793291e1 + (1.18175396e-2 - 5.3999679e-3 * q) * kappa
-    s3 = 1.42449682e-1 + (-1.70505852e-5 + 3.38040594e-5 * q) * kappa
+    s1 = 1.273000423 + (3.64169971e-3 + 1.7614438e-3 * Q) * kappa
+    s2 = 2.78793291e1 + (1.18175396e-2 - 5.3999679e-3 * Q) * kappa
+    s3 = 1.42449682e-1 + (-1.70505852e-5 + 3.38040594e-5 * Q) * kappa
     exps2s3 = exp(s2 * s3)
     xa2 = xa * xa
     xa4 = xa2 * xa2
@@ -283,8 +283,8 @@ end
 # Merger frequency in Hz. `XLALSimNRTunedTidesMergerFrequency_v3` / Abac et al. Eq. (41).
 function nrtidalv3_merger_frequency(m1, m2, chi1, chi2, lambda1, lambda2)
     total = m1 + m2
-    q = m1 / m2
-    xa = q / (1 + q)
+    Q = inverse_mass_ratio(m1, m2)
+    xa = Q / (1 + Q)
     xb = 1 - xa
     nu = xa * xb
     kappa2eff = 3 * nu * (xa^3 * lambda1 + xb^3 * lambda2)

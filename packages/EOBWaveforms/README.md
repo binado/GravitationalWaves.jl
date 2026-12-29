@@ -13,8 +13,8 @@ g = SEOBNRv5HM(; fmin = 20.0, fref = 30.0)
 p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 
-span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the whole waveform
-h = hphc(-0.5:1/4096:0.05, p, g)         # (time, polarization) matrix
+span = polarizations(p, g; dt = 1 / 4096)         # (; t, h) over the whole waveform
+h = polarizations(-0.5:1/4096:0.05, p, g)         # (time, polarization) matrix
 r = spherical_modes(span.t, p, g)        # one complex column per mode
 ```
 
@@ -26,7 +26,7 @@ Wrap the generator in `FourierTransformed` with an FFT backend for frequency-dom
 using FFTW
 
 w = FourierTransformed(g; ntimes = 8192, taper = (0.2, 0.0))
-H = hphc(20.0:0.25:1024.0, p, w)
+H = polarizations(20.0:0.25:1024.0, p, w)
 ```
 
 ## Conventions and limits

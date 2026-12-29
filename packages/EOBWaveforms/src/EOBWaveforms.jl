@@ -49,6 +49,8 @@ import AbstractWaveforms:
     spherical_modes,
     spin_support
 
+using AbstractWaveforms: polarizations, polarizations!
+export polarizations, polarizations!
 export domain, TimeDomain, FrequencyDomain
 export SEOBNRv5HM
 export spherical_modes, hphc, hphc!, FourierTransformed

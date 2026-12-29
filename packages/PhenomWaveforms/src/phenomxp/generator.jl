@@ -13,7 +13,7 @@ the azimuths `phi_jl` and `phi_12`, all defined at the reference frequency. Alig
 
 Every call checks its input and throws `ArgumentError` for an invalid source.
 
-`AbstractWaveforms.polarizations(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
+`AbstractWaveforms.raw_polarizations(f, params, generator)` returns the `+` and `×` polarizations as the two columns of a
 complex matrix. The strain is zero outside `[fmin, min(fmax, cutoff)]`,
 where `cutoff = 0.3 / M_sec`, or `0.33 / M_sec` when the mass-weighted aligned spin component
 `(mass_1 s1z + mass_2 s2z) / M` exceeds 0.99, as in LALSimulation. A binary so heavy that the
@@ -55,7 +55,7 @@ struct IMRPhenomXPHM <: AbstractWaveformGenerator{FrequencyDomain}
     fmax::Union{Nothing, Float64}
 end
 
-function check_xp_frequencies(fref, fmin, fmax)
+function xp_frequencies(fref, fmin, fmax)
     isfinite(fref) && fref >= 0 ||
         throw(ArgumentError("fref must be finite and nonnegative, got $fref"))
     isfinite(fmin) && fmin > 0 ||
@@ -63,18 +63,23 @@ function check_xp_frequencies(fref, fmin, fmax)
     isnothing(fmax) ||
         isfinite(fmax) && fmax > fmin ||
         throw(ArgumentError("fmax must be finite and above fmin, got $fmax"))
-    return nothing
+    return Float64(fref), Float64(fmin), maximum_or_nothing(fmax)
 end
 
-for G in (:IMRPhenomXP, :IMRPhenomXPHM)
-    @eval function $G(;
-        fref::Real = 50.0,
-        fmin::Real = 20.0,
-        fmax::Union{Nothing, Real} = nothing,
-    )
-        check_xp_frequencies(fref, fmin, fmax)
-        return $G(Float64(fref), Float64(fmin), maximum_or_nothing(fmax))
-    end
+function IMRPhenomXP(;
+    fref::Real = 50.0,
+    fmin::Real = 20.0,
+    fmax::Union{Nothing, Real} = nothing,
+)
+    return IMRPhenomXP(xp_frequencies(fref, fmin, fmax)...)
+end
+
+function IMRPhenomXPHM(;
+    fref::Real = 50.0,
+    fmin::Real = 20.0,
+    fmax::Union{Nothing, Real} = nothing,
+)
+    return IMRPhenomXPHM(xp_frequencies(fref, fmin, fmax)...)
 end
 
 const XPGenerator = Union{IMRPhenomXP, IMRPhenomXPHM}
@@ -134,11 +139,16 @@ function lal_frame(::PrecessingSpins, source, f_ref)
     return spins_to_lal_frame(NamedTuple(source), f_ref)
 end
 
-function polarizations(f::AbstractRange{<:Real}, params, g::XPGenerator)
+function raw_polarizations(f::AbstractRange{<:Real}, params, g::XPGenerator)
     return _hphc_kernel(f, params, g)
 end
 
-function polarizations!(h::AbstractMatrix, f::AbstractRange{<:Real}, params, g::XPGenerator)
+function raw_polarizations!(
+    h::AbstractMatrix,
+    f::AbstractRange{<:Real},
+    params,
+    g::XPGenerator,
+)
     return _hphc_kernel!(h, f, params, g)
 end
 

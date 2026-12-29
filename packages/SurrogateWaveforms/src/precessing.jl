@@ -407,8 +407,8 @@ of sight. For aligned spins `iota = theta_jn` and the modes do not depend on `th
 For precessing spins they do: bilby's spin angles are relative to the total angular momentum and
 the line of sight, so changing `theta_jn` or `phase` changes the Cartesian spins.
 
-`hphc` takes uniform times, or `dt` for the model span.
-`AbstractWaveforms.polarizations(times, params, generator)` accepts irregular times.
+`polarizations` takes uniform times, or `dt` for the model span.
+`AbstractWaveforms.raw_polarizations(times, params, generator)` accepts irregular times.
 """
 spherical_modes(t::AbstractVector{<:Real}, params, g::PrecessingGenerator) = physical_modes(
     waveform_parameters(g, params),
@@ -423,7 +423,7 @@ spherical_modes(params, g::PrecessingGenerator; dt = nothing) = physical_modes(
 
 # The polarizations are linear in the modes, so sum the modes on the model grid and interpolate only
 # their sum.
-function AbstractWaveforms.polarizations(
+function AbstractWaveforms.raw_polarizations(
     t::AbstractVector{<:Real},
     params,
     g::PrecessingGenerator,
@@ -431,7 +431,7 @@ function AbstractWaveforms.polarizations(
     return summed_modes(params, g; times = t).h
 end
 
-function AbstractWaveforms.hphc(params, g::PrecessingGenerator; dt)
+function AbstractWaveforms.polarizations(params, g::PrecessingGenerator; dt)
     isfinite(dt) && dt > 0 || throw(ArgumentError("dt must be finite and positive"))
     r = summed_modes(params, g; dt)
     return (; t = range(first(r.t); step = dt, length = length(r.t)), r.h)
@@ -457,7 +457,7 @@ function physical_modes(values, g; angles = nothing, dt = nothing, times = nothi
     mode_indices = mode_labels(g)
     t_low, native = native_modes(
         g.surrogate,
-        values.mass_ratio,
+        values.Q,
         values.spin_1,
         values.spin_2;
         g.ℓmax,

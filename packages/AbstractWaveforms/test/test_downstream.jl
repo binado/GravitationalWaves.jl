@@ -13,7 +13,7 @@ using TestItems
     AbstractWaveforms.fmin(::DirectFD) = 10.0
     AbstractWaveforms.fmax(::DirectFD) = 100.0
     AbstractWaveforms.spin_support(::DirectFD) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         ::DirectFD,
@@ -31,7 +31,7 @@ using TestItems
     AbstractWaveforms.fmin(::CountingTD) = 0.0
     AbstractWaveforms.fmax(::CountingTD) = nothing
     AbstractWaveforms.spin_support(::CountingTD) = :precessing
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::CountingTD,
@@ -41,7 +41,7 @@ using TestItems
     end
     function AbstractWaveforms.hphc(params::NamedTuple, g::CountingTD; dt::Real)
         t = range(-0.5, 0.5; step = dt)
-        return (; t, h = AbstractWaveforms.polarizations(t, params, g))
+        return (; t, h = AbstractWaveforms.raw_polarizations(t, params, g))
     end
 
     mutable struct NativeWriteTD <: AbstractWaveformGenerator{TimeDomain}
@@ -54,7 +54,7 @@ using TestItems
     AbstractWaveforms.fmin(::NativeWriteTD) = 0.0
     AbstractWaveforms.fmax(::NativeWriteTD) = nothing
     AbstractWaveforms.spin_support(::NativeWriteTD) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::NativeWriteTD,
@@ -62,7 +62,7 @@ using TestItems
         g.alloc_calls += 1
         return hcat(params.a .* t, -params.a .* t)
     end
-    function AbstractWaveforms.polarizations!(
+    function AbstractWaveforms.raw_polarizations!(
         out::AbstractMatrix,
         t::AbstractVector{<:Real},
         params::NamedTuple,
@@ -96,7 +96,7 @@ using TestItems
     AbstractWaveforms.fmin(::QuadTD) = 0.0
     AbstractWaveforms.fmax(::QuadTD) = nothing
     AbstractWaveforms.spin_support(::QuadTD) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         ::QuadTD,
@@ -218,7 +218,7 @@ using TestItems
     @testset "frequency assembly does not leak into time-domain quadrupoles" begin
         p = (; theta_jn = 0.3, phase = 0.1)
         t = -0.25:0.125:0.25
-        @test_throws MethodError AbstractWaveforms.polarizations(t, p, iqtd)
+        @test_throws MethodError AbstractWaveforms.raw_polarizations(t, p, iqtd)
         @test_throws MethodError hphc(t, p, iqtd)
         @test hphc(t, (; a = 2.0), qtd) isa Matrix{Float64}
     end
@@ -255,7 +255,7 @@ using TestItems
     @testset "irregular times, model spans, grid mismatches, and metadata" begin
         irregular = [-0.2, -0.05, 0.0, 0.11]
         p = (; a = 1.5, theta_jn = 0.4, phase = 0.2)
-        mat = AbstractWaveforms.polarizations(irregular, p, ctd)
+        mat = AbstractWaveforms.raw_polarizations(irregular, p, ctd)
         @test size(mat) == (4, 2)
         @test_throws ArgumentError hphc(irregular, p, ctd)
 

@@ -107,8 +107,8 @@ end
 @testitem "matrix form derives the generator's domain" setup = [Common] begin
     fd, td = GridProbe(FrequencyDomain), GridProbe(TimeDomain)
     x = 0:0.5:4
-    @test AbstractWaveforms.polarizations(x, (;), fd) isa Matrix{ComplexF64}
-    @test AbstractWaveforms.polarizations(x, (;), td) isa Matrix{Float64}
+    @test AbstractWaveforms.raw_polarizations(x, (;), fd) isa Matrix{ComplexF64}
+    @test AbstractWaveforms.raw_polarizations(x, (;), td) isa Matrix{Float64}
     @test domain(fd) === FrequencyDomain
     @test domain(td) === TimeDomain
     # Without a model span, `dt` alone is not enough.
@@ -143,7 +143,7 @@ end
     f = 0:0.5:100
     test_generator_contract(g; params = p, source = Source(p), f)
     @test domain(g) == FrequencyDomain
-    @test hphc(f, p, g) == AbstractWaveforms.polarizations(f, p, g)
+    @test hphc(f, p, g) == AbstractWaveforms.raw_polarizations(f, p, g)
     @inferred hphc(f, p, g)
     @test_throws MethodError hphc(f, p, g; dt = 0.1)
 end

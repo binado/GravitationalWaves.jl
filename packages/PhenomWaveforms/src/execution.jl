@@ -109,7 +109,7 @@ function amplitude_phase(f::AbstractRange{<:Real}, params, g::AlignedGenerator)
     return _amplitude_phase(f, params, g)
 end
 
-function polarizations(f::AbstractRange{<:Real}, params, g::AlignedGenerator)
+function raw_polarizations(f::AbstractRange{<:Real}, params, g::AlignedGenerator)
     return _hphc_kernel(f, params, g)
 end
 
@@ -123,7 +123,7 @@ function amplitude_phase!(
     return _amplitude_phase!(amplitude, phase, f, params, g)
 end
 
-function polarizations!(
+function raw_polarizations!(
     h::AbstractMatrix,
     f::AbstractRange{<:Real},
     params,

@@ -13,7 +13,7 @@ using TestItems
         FrequencyDomain,
         spherical_modes,
         hphc,
-        polarizations
+        raw_polarizations
     using DifferentiationInterface
     using FiniteDifferences: central_fdm, grad
     using ForwardDiff: ForwardDiff
@@ -80,7 +80,7 @@ end
     for theta in (0.0, 0.7, Float64(π))
         check_gradients(
             x -> begin
-                h = polarizations(
+                h = raw_polarizations(
                     0.0:1.0:4.0,
                     (; x, theta_jn = x[3]),
                     ADModes{FrequencyDomain}(),
@@ -98,7 +98,7 @@ end
         )
         check_gradients(
             x -> begin
-                h = polarizations(
+                h = raw_polarizations(
                     0.0:1.0:4.0,
                     (; x = x[1:4], theta_jn = x[5]),
                     ADQuadrupole(),

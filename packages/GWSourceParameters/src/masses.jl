@@ -22,6 +22,9 @@ total_mass(m₁::Number, m₂::Number) = m₁ + m₂
 """
 mass_ratio(m₁::Number, m₂::Number) = m₂ / m₁
 
+"""Primary-to-secondary mass ratio Q = m₁/m₂ ≥ 1 for ordered masses."""
+inverse_mass_ratio(m₁::Number, m₂::Number) = m₁ / m₂
+
 """
     symmetric_mass_ratio(m₁, m₂)
 

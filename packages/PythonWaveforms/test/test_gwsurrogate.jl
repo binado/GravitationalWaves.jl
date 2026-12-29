@@ -8,7 +8,7 @@ using TestItems
     cartesian = (
         total_mass = 65.0,
         luminosity_distance = 500.0,
-        mass_ratio = 1.24,
+        Q = 1.24,
         spin_1 = (0.3, 0.2, 0.4),
         spin_2 = (-0.1, 0.5, -0.3),
         inclination = 0.4,

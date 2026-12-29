@@ -10,8 +10,10 @@
 | `matched_filter_snr` | `complex_snr` |
 | `AbstractSourceFrameDensity`, `TimeDelayed` | `AbstractRateDensity`, `DelayConvolvedRate` |
 | `source_frame_density(model, z, Λ)` | `rate_density(model, z, Λ)` |
-| `source_frame_density(d, z, Λ)` | `merger_rate_density(d, z)` at the parameters of `d`, or `formation_rate_density(d, z)` for the progenitors of a delayed distribution. For other parameters, evaluate the model: `rate_density(d.source_frame, z, Λ)`. |
-| `merger_rate(d, z)`, `total_merger_rate(d)` | `merger_rate_density(d, z)`, `observer_merger_rate(d)` |
+| `source_frame_density(d, z, Λ)` | `rate_density(d, z)` at the parameters of `d`. For other parameters, evaluate the model: `rate_density(d.source_frame, z, Λ)`. |
+| `differential_merger_rate(z, Rₘ, dVcdz)` | `differential_merger_rate(d, z)` |
+| `observer_merger_rate(z, weights, rates, cosmology)` | `observer_merger_rate(solve(cosmology; grid = z), weights, rates)` |
+| `merger_rate(d, z)`, `total_merger_rate(d)` | `rate_density(d, z)`, `observer_merger_rate(d)` |
 | Surrogate parameter `mass_ratio` | `Q = inverse_mass_ratio(m₁, m₂)`. The shared source coordinate remains `q = mass_ratio(m₁, m₂)`. |
 
 ## Earlier changes

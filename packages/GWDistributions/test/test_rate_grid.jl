@@ -92,7 +92,6 @@ end
         c = cosmology(params)
         rate = rate_density(MadauDickinson(), z, params)
         total = @inferred observer_merger_rate(solve(c; grid = z), weights, rate)
-        @test total ≈ observer_merger_rate(z, weights, rate, c) rtol = 1.0e-10
 
         # Independent integral of ψ/(1+z) · 4π (c/H₀) d_M²/E, with the units written out.
         reference, _ = quadgk(lo, hi; rtol = 1.0e-10) do x
@@ -122,23 +121,16 @@ end
     z, weights = _rg_nodes(0.1, 2.0, 24)
     params(v) = merge(_RG_PARAMS, (H₀ = v[1], Ωₘ = v[2], γ = v[3]))
     rate(p) = rate_density(MadauDickinson(), z, p)
-    from_solution(v) = observer_merger_rate(
+    total(v) = observer_merger_rate(
         solve(cosmology(params(v)); grid = z),
         weights,
         rate(params(v)),
     )
-    from_cosmology(v) = observer_merger_rate(
-        z,
-        weights,
-        rate(params(v)),
-        cosmology(params(v)),
-    )
     x = [67.66, 0.30966, 2.7]
-    gradient = ForwardDiff.gradient(from_solution, x)
+    gradient = ForwardDiff.gradient(total, x)
     @test all(!iszero, gradient)
-    @test gradient ≈ ForwardDiff.gradient(from_cosmology, x) rtol = 1.0e-8
     # The rate scales as H₀⁻³.
-    @test gradient[1] ≈ -3 * from_solution(x) / x[1] rtol = 1.0e-10
+    @test gradient[1] ≈ -3 * total(x) / x[1] rtol = 1.0e-10
 end
 
 @testitem "observer_merger_rate rejects bad inputs" setup = [Common, Setup_rate_grid] begin
@@ -150,8 +142,6 @@ end
     for n in (1, 3)
         @test_throws DimensionMismatch observer_merger_rate(sol, weights[1:n], rate)
         @test_throws DimensionMismatch observer_merger_rate(sol, weights, rate[1:n])
-        @test_throws DimensionMismatch observer_merger_rate(z, weights[1:n], rate, c)
-        @test_throws DimensionMismatch observer_merger_rate(z, weights, rate[1:n], c)
     end
     no_distance = solve(c, BackgroundSolver(; distance = false); grid = z)
     @test_throws ArgumentError observer_merger_rate(no_distance, weights, rate)

@@ -21,7 +21,7 @@ td = RedshiftDistribution(delayed; params)
 (;
     logpdf_z05 = logpdf(d, 0.5),
     total_rate = observer_merger_rate(d),
-    delayed_z0 = merger_rate_density(td, 0.0),
+    delayed_z0 = rate_density(td, 0.0),
     dL = Hubble.luminosity_distance(Hubble.cosmology(params), 0.5),
 )
 ```
@@ -35,8 +35,8 @@ To supply a custom model, subtype `AbstractRateDensity` and implement
 You can pass the model directly to `RedshiftDistribution` or wrap it in `DelayConvolvedRate`.
 
 `rate_density` evaluates a model at the parameters you pass. A `RedshiftDistribution` is bound
-to the parameters it was built with: `merger_rate_density(d, z)` and, for a delayed model,
-`formation_rate_density(d, z)` take only the redshift.
+to the parameters it was built with: `rate_density(d, z)` takes only the redshift, and
+`differential_merger_rate(d, z)` and `observer_merger_rate(d)` give the observed rate.
 
 ## Population
 
@@ -222,7 +222,7 @@ bns_u = OrderedGaussianMassPair(; μ = 1.33Msun, σ = 0.09Msun)
 (; plain = logpdf(bns, (1.4, 1.3)), quantity = logpdf(bns_u, (1.4, 1.3)))
 ```
 
-- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `merger_rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
+- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
 - Rate functions you supply receive `params` as given, including any quantities, and must return plain numbers in Gpc⁻³ yr⁻¹. Building a table from a rate that returns a quantity throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.

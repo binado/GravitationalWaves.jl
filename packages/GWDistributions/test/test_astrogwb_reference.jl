@@ -42,7 +42,7 @@ end
             -5.282544909878776,
         ] rtol = 1.0e-8
     @test observer_merger_rate(td) ≈ 0.000834697325064233 rtol = 1.0e-8
-    @test merger_rate_density.(td, zs) ≈
+    @test rate_density.(td, zs) ≈
         [
             20.019460801302156,
             34.07727904834067,

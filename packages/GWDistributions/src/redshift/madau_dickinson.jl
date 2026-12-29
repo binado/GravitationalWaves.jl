@@ -1,5 +1,5 @@
 using DynamicQuantities: ustrip
-using Hubble: AbstractCosmology, CosmologySolution, comoving_volume_element
+using Hubble: CosmologySolution, comoving_volume_element
 
 """
     madau_dickinson_rate(z, γ, κ, zₚ, R₀ = 1)
@@ -26,35 +26,18 @@ function _integrate_merger_rate(z, weights, merger_rate, volume)
                 "$(length(merger_rate)) merger rates",
         ))
     return 1.0e-9 *
-        sum(@. weights * differential_merger_rate(z, merger_rate, volume)) /
+        sum(@. weights * _differential_merger_rate(z, merger_rate, volume)) /
         JULIAN_YEAR_SEC
-end
-
-"""
-    observer_merger_rate(z, weights, merger_rate, c::AbstractCosmology) -> Real
-
-Total merger rate in mergers per second by quadrature over the nodes `z` with `weights`,
-`1e-9 Σⱼ wⱼ ψ(zⱼ)/(1+zⱼ) dV_c/dz(zⱼ) / yr`, where `merger_rate` is `ψ` at `z` in
-Gpc⁻³ yr⁻¹. The same quantity as `observer_merger_rate(::RedshiftDistribution)` with no
-distribution or table, and a plain number even when `c` carries units.
-"""
-function observer_merger_rate(
-    z::AbstractVector{<:Real},
-    weights::AbstractVector{<:Real},
-    merger_rate::AbstractVector{<:Real},
-    c::AbstractCosmology,
-)
-    volume = @. 4π * comoving_volume_element(ustrip(c), z)
-    return _integrate_merger_rate(z, weights, merger_rate, volume)
 end
 
 """
     observer_merger_rate(sol::CosmologySolution, weights, merger_rate) -> Real
 
-Total merger rate in mergers per second by quadrature over the nodes `sol.grid`, reusing the
-distances tabulated in `sol`. `weights` are for `dz`, including the Jacobian of any change of
-variable, and `merger_rate` is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number
-even when `sol` carries units. `sol` must have its distance integral.
+Total merger rate in mergers per second by quadrature over the nodes `sol.grid`,
+`1e-9 Σⱼ wⱼ ψ(zⱼ)/(1+zⱼ) dV_c/dz(zⱼ) / yr`, reusing the distances tabulated in `sol`.
+`weights` are for `dz`, including the Jacobian of any change of variable, and `merger_rate`
+is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number even when `sol` carries
+units. `sol` must have its distance integral.
 
     sol = solve(cosmology(params); grid = z)
     observer_merger_rate(sol, weights, rate_density(MadauDickinson(), z, params))

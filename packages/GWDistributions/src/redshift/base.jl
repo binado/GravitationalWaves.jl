@@ -57,13 +57,8 @@ function rate_density(
     return rate
 end
 
-"""
-    differential_merger_rate(z, Rₘ, dVcdz)
-
-Observer-frame dN/(dt dz). Supply the all-sky comoving volume element
-in the volume units of the source-frame rate density. Time units are unchanged.
-"""
-differential_merger_rate(z, Rₘ, dVcdz) = @. Rₘ / (1 + z) * dVcdz
+# Observer-frame dN/(dt dz), in the volume units of `Rₘ` and the all-sky `dVcdz`.
+_differential_merger_rate(z, Rₘ, dVcdz) = @. Rₘ / (1 + z) * dVcdz
 
 """
     RedshiftDistribution(model::AbstractRateDensity; params, minimum_redshift = 0.0,
@@ -111,7 +106,7 @@ function RedshiftDistribution(
     sol = solve(ustrip(cosmology(params)); grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
     rate = rate_density(model, z, params)
-    y = differential_merger_rate(z, rate, dVc)
+    y = _differential_merger_rate(z, rate, dVc)
     return RedshiftDistribution(model, params, InterpolatedDistribution(z, y))
 end
 
@@ -126,14 +121,15 @@ Distributions.quantile(d::RedshiftDistribution, q::Real) = quantile(d.dist, q)
 Random.rand(rng::AbstractRNG, d::RedshiftDistribution) = rand(rng, d.dist)
 
 """
-    merger_rate_density(d::RedshiftDistribution, z)
+    rate_density(d::RedshiftDistribution, z::Real)
+    rate_density(d::RedshiftDistribution, z::AbstractVector)
 
-Source-frame merger rate density in Gpc⁻³ yr⁻¹, evaluated at `z` with the
-parameters used to build `d`. If the model is [`DelayConvolvedRate`](@ref), this is the
-rate after applying the delay. To evaluate a model with other parameters, call
-[`rate_density`](@ref)`(model, z, params)`.
+Source-frame merger rate density in Gpc⁻³ yr⁻¹ at `z`, with the parameters used to build
+`d`. If the model is [`DelayConvolvedRate`](@ref), this is the rate after applying the delay.
+To evaluate a model with other parameters, call [`rate_density`](@ref)`(model, z, params)`.
 """
-merger_rate_density(d::RedshiftDistribution, z::Real) = rate_density(
+rate_density(d::RedshiftDistribution, z::Real) = rate_density(d.source_frame, z, d.params)
+rate_density(d::RedshiftDistribution, z::AbstractVector{<:Real}) = rate_density(
     d.source_frame,
     z,
     d.params,
@@ -149,3 +145,12 @@ Total merger rate in mergers per second, `1e-9 ∫ ψ(z)/(1+z) dV_c/dz dz / yr`,
 Gpc⁻³ yr⁻¹.
 """
 observer_merger_rate(d::RedshiftDistribution) = 1.0e-9 * normalizer(d) / JULIAN_YEAR_SEC
+
+"""
+    differential_merger_rate(d::RedshiftDistribution, z) -> Real
+
+Observer-frame merger rate per unit redshift, in mergers per second, from the table of `d`.
+It integrates over `z` to [`observer_merger_rate`](@ref)`(d)`.
+"""
+differential_merger_rate(d::RedshiftDistribution, z::Real) = observer_merger_rate(d) *
+    pdf(d, z)

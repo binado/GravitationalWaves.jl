@@ -55,7 +55,7 @@ using TestItems
     function _td_pointwise_table(d)
         z = redshift_grid(d)
         dVc = 4π .* comoving_volume_element(solve(ustrip(cosmology(d.params)); grid = z))
-        return merger_rate_density.(Ref(d), z) ./ (1 .+ z) .* dVc
+        return rate_density.(Ref(d), z) ./ (1 .+ z) .* dVc
     end
 end
 
@@ -94,11 +94,9 @@ end
         n_grid = 61,
     )
     @test d isa RedshiftDistribution{<:DelayConvolvedRate}
-    @test merger_rate_density(d, 0.0) ≈ _TD_PARAMS.R₀
-    @test merger_rate_density(d, 1.0) ≈ rate_density(model, 1.0, _TD_PARAMS)
-    # The distribution accessor returns the formation rate.
-    @test formation_rate_density(d, 1.0) == _td_ψ(1.0, _TD_PARAMS)
-    @test formation_rate_density(d, 1.0) != merger_rate_density(d, 1.0)
+    @test rate_density(d, 0.0) ≈ _TD_PARAMS.R₀
+    @test rate_density(d, 1.0) ≈ rate_density(model, 1.0, _TD_PARAMS)
+    @test rate_density(d, 1.0) != _td_ψ(1.0, _TD_PARAMS)
     @test observer_merger_rate(d) > 0
     @test cdf(d, quantile(d, 0.6)) ≈ 0.6 atol = 1.0e-12
     @test all(s -> insupport(d, s), rand(MersenneTwister(2), d, 20))
@@ -140,7 +138,7 @@ end
         for params in (plain_params, _td_quantity(plain_params))
             d = _td_table(params)
             @test d.dist.y ≈ _td_pointwise_table(d)
-            @test merger_rate_density.(Ref(d), redshift_grid(d)) ==
+            @test rate_density.(Ref(d), redshift_grid(d)) ==
                 rate_density.(
                     DelayConvolvedRate(MadauDickinson(), _TD_DELAY),
                     redshift_grid(d),

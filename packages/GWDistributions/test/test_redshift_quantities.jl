@@ -114,10 +114,8 @@ end
             n_grid = 5,
         )
         @test d.params === params
-        check_forwarding(params, merger_rate_density, d, 1.0)
+        check_forwarding(params, rate_density, d, 1.0)
     end
-    d = RedshiftDistribution(delayed; params, maximum_redshift = 3.0, n_grid = 5)
-    check_forwarding(params, formation_rate_density, d, 1.0)
     check_forwarding(other, rate_density, formation, 1.0, other)
     check_forwarding(params, rate_density, delayed, 1.0, params)
 end
@@ -131,7 +129,7 @@ end
         d -> pdf(d, 0.5),
         d -> cdf(d, 0.5),
         d -> quantile(d, 0.4),
-        d -> merger_rate_density(d, 0.5),
+        d -> rate_density(d, 0.5),
         normalizer,
         observer_merger_rate,
     )
@@ -146,18 +144,6 @@ end
         samples = rand(MersenneTwister(1234), d, 20)
         @test samples isa Vector{Float64}
         @test samples ≈ rand(MersenneTwister(1234), plain, 20)
-    end
-
-    # Quadrature on a cosmology, with no distribution.
-    z, weights, rates = [0.2, 0.5, 1.0], [0.1, 0.4, 0.3], [18.0, 25.0, 40.0]
-    for plain_params in _RQ_MODELS
-        plain = observer_merger_rate(z, weights, rates, Hubble.cosmology(plain_params))
-        for params in (_rq_symbolic(plain_params), _rq_expanded(plain_params))
-            c = Hubble.cosmology(params)
-            value = @inferred observer_merger_rate(z, weights, rates, c)
-            @test value isa Float64
-            @test value ≈ plain
-        end
     end
 end
 
@@ -234,11 +220,7 @@ end
             d = @inferred build(params)
             @test d.params === params
             @test eltype(d.dist.y) === Float64
-            for f in (
-                    d -> logpdf(d, 0.5),
-                    d -> merger_rate_density(d, 0.5),
-                    observer_merger_rate,
-                )
+            for f in (d -> logpdf(d, 0.5), d -> rate_density(d, 0.5), observer_merger_rate)
                 value = @inferred f(d)
                 @test value isa Float64
                 @test value ≈ f(plain) rtol = 1.0e-12
@@ -290,8 +272,8 @@ end
         value = rate_density(model, 1.0, params)
         @test rate_density(model, 1.0, other) ≈ 2 * value
         @test rate_density(model, 1.0, unit_params) ≈ value / 17
-        @test merger_rate_density(d, 1.0) === value
-        @test merger_rate_density(build(unit_params), 0.0) ≈ 1
+        @test rate_density(d, 1.0) === value
+        @test rate_density(build(unit_params), 0.0) ≈ 1
 
         doubled = build(other)
         @test observer_merger_rate(doubled) ≈ 2 * observer_merger_rate(d)
@@ -336,7 +318,7 @@ end
     R₀ = 17.0 * _RQ_RATE_UNIT
     d = _rq_direct(_rq_amplitude(_RQ_FLAT, R₀))
     @test rate_density(MadauDickinson(), 0.0, d.params) ≈ 17.0
-    @test merger_rate_density(d, 0.0) ≈ 17.0
+    @test rate_density(d, 0.0) ≈ 17.0
 
     # One factor 1e-9 for Mpc³ to Gpc³ and one Julian year.
     z = redshift_grid(d)
@@ -379,7 +361,7 @@ end
         end
     end
     plain = RedshiftDistribution(UnitRate(1.0); params = _RQ_FLAT, n_grid = 5)
-    @test merger_rate_density(plain, 1.0) == 2.0
+    @test rate_density(plain, 1.0) == 2.0
 end
 
 @testitem "ForwardDiff through a quantity merger rate" setup = [

@@ -1,7 +1,7 @@
 using TestItems
 
 @testsnippet Setup_redshift begin
-    using Hubble: cosmology, comoving_volume_element
+    using Hubble: cosmology, comoving_volume_element, solve
     using Distributions
     using ForwardDiff
     using Random
@@ -20,7 +20,6 @@ end
 end
 
 @testitem "RedshiftDistribution table" setup = [Common, Setup_redshift] begin
-    @test differential_merger_rate([0.0, 1.0], 10.0, [0.0, 4.0]) == [0.0, 20.0]
     d = @inferred RedshiftDistribution(
         MadauDickinson();
         params = _RS_PARAMS,
@@ -42,19 +41,26 @@ end
     @test observer_merger_rate(d) ≈
         1.0e-9 * GWDistributions._trapz(y, z) / JULIAN_YEAR_SEC rtol = 1.0e-9
 
-    # Quadrature version over the same nodes agrees up to the trapezoid weights.
+    # Quadrature over the same nodes agrees up to the trapezoid weights.
     nodes = collect(range(0.0, 2.0; length = 4001))
     weights = fill(nodes[2] - nodes[1], length(nodes))
     weights[[1, end]] ./= 2
     quad = observer_merger_rate(
-        nodes,
+        solve(c; grid = nodes),
         weights,
         madau_dickinson_rate.(nodes, 2.7, 3.0, 2.0, 17.0),
-        c,
     )
     @test quad ≈ observer_merger_rate(d) rtol = 1.0e-4
 
-    @test merger_rate_density(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
+    @test rate_density(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
+    @test rate_density(d, z) == rate_density(MadauDickinson(), z, _RS_PARAMS)
+
+    # The differential rate is per unit redshift and integrates to the total.
+    @test GWDistributions._trapz(differential_merger_rate.(d, z), z) ≈
+        observer_merger_rate(d)
+    @test differential_merger_rate(d, z[50]) ≈
+        1.0e-9 * y[50] / JULIAN_YEAR_SEC rtol = 1.0e-9
+    @test iszero(differential_merger_rate(d, 2.5))
     @test d isa RedshiftDistribution{MadauDickinson}
     @test_throws "R₀" RedshiftDistribution(
         MadauDickinson();

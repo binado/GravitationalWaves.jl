@@ -41,8 +41,8 @@ Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
 delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
 td = RedshiftDistribution(delayed; params)
-merger_rate_density(td, 0.0)        # local merger rate R₀, at the parameters of `td`
-formation_rate_density(td, 1.0)     # formation rate at z = 1, at the parameters of `td`
+rate_density(td, 0.0)               # local merger rate R₀, at the parameters of `td`
+differential_merger_rate(td, 1.0)   # observed mergers per second per unit redshift
 rate_density(delayed, 1.0, params)  # model alone: delayed merger rate at these parameters
 ```
 
@@ -184,7 +184,7 @@ OrderedGaussianMassPair(;
 )
 ```
 
-- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `merger_rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
+- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
 - Custom rate models receive `params` as given, including any quantities. Building a table from a model that returns a quantity, or evaluating it on a vector of redshifts, throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.

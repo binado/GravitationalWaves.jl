@@ -98,6 +98,12 @@ jobs:
           project: packages/${{ matrix.package }}
           coverage: 'false'
 
+      - name: Test numerical integration and gradients
+        if: contains(fromJSON('["AbstractWaveforms","PhenomWaveforms","EOBWaveforms","GWDetectors","GWMatchedFiltering","GWInference","SurrogateWaveforms"]'), matrix.package)
+        run: >-
+          julia --startup-file=no --check-bounds=yes --project=packages/${{ matrix.package }}
+          -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
+
   fatou:
     runs-on: ubuntu-latest
     steps:

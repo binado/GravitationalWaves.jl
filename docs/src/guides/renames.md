@@ -10,7 +10,7 @@
 | `matched_filter_snr` | `complex_snr` |
 | `AbstractSourceFrameDensity`, `TimeDelayed` | `AbstractRateDensity`, `DelayConvolvedRate` |
 | `source_frame_density(model, z, Λ)` | `rate_density(model, z, Λ)` |
-| `source_frame_density(d, z, Λ)` for a delayed distribution | `formation_rate_density(d, z, Λ)` for the progenitors. `rate_density(d, z, Λ)` includes the delay. |
+| `source_frame_density(d, z, Λ)` | `merger_rate_density(d, z)` at the parameters of `d`, or `formation_rate_density(d, z)` for the progenitors of a delayed distribution. For other parameters, evaluate the model: `rate_density(d.source_frame, z, Λ)`. |
 | `merger_rate(d, z)`, `total_merger_rate(d)` | `merger_rate_density(d, z)`, `observer_merger_rate(d)` |
 | Surrogate parameter `mass_ratio` | `Q = inverse_mass_ratio(m₁, m₂)`. The shared source coordinate remains `q = mass_ratio(m₁, m₂)`. |
 

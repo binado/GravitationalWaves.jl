@@ -54,12 +54,16 @@ function DelayConvolvedRate(
     )
 end
 
-"""Source-frame formation rate density before convolution with the delay distribution."""
+"""
+    formation_rate_density(d::RedshiftDistribution{<:DelayConvolvedRate}, z)
+
+Source-frame formation rate density in Gpc⁻³ yr⁻¹ before convolution with the delay
+distribution, evaluated at `z` with the parameters used to build `d`.
+"""
 formation_rate_density(
     d::RedshiftDistribution{<:DelayConvolvedRate},
     z::Real,
-    params,
-) = rate_density(d.source_frame.formation_rate, z, params)
+) = rate_density(d.source_frame.formation_rate, z, d.params)
 
 # `sol` carries the age of the universe, which every inversion at a delay node reuses.
 function _delayed_integral(

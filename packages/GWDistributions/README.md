@@ -41,9 +41,9 @@ Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
 delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
 td = RedshiftDistribution(delayed; params)
-merger_rate_density(td, 0.0)                   # local merger rate R₀
-formation_rate_density(td, 1.0, params)  # formation rate at z = 1
-rate_density(delayed, 1.0, params)  # delayed merger rate at z = 1
+merger_rate_density(td, 0.0)        # local merger rate R₀, at the parameters of `td`
+formation_rate_density(td, 1.0)     # formation rate at z = 1, at the parameters of `td`
+rate_density(delayed, 1.0, params)  # model alone: delayed merger rate at these parameters
 ```
 
 `DelayConvolvedRate` accepts `n_delay_nodes` and `maximum_formation_redshift`. Set the merger grid with `minimum_redshift`, `maximum_redshift` and `n_grid` on `RedshiftDistribution`.

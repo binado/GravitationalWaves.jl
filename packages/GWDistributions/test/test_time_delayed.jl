@@ -96,10 +96,9 @@ end
     @test d isa RedshiftDistribution{<:DelayConvolvedRate}
     @test merger_rate_density(d, 0.0) ≈ _TD_PARAMS.R₀
     @test merger_rate_density(d, 1.0) ≈ rate_density(model, 1.0, _TD_PARAMS)
-    @test rate_density(d, 1.0, _TD_PARAMS) == merger_rate_density(d, 1.0)
     # The distribution accessor returns the formation rate.
-    @test formation_rate_density(d, 1.0, _TD_PARAMS) == _td_ψ(1.0, _TD_PARAMS)
-    @test formation_rate_density(d, 1.0, _TD_PARAMS) != merger_rate_density(d, 1.0)
+    @test formation_rate_density(d, 1.0) == _td_ψ(1.0, _TD_PARAMS)
+    @test formation_rate_density(d, 1.0) != merger_rate_density(d, 1.0)
     @test observer_merger_rate(d) > 0
     @test cdf(d, quantile(d, 0.6)) ≈ 0.6 atol = 1.0e-12
     @test all(s -> insupport(d, s), rand(MersenneTwister(2), d, 20))

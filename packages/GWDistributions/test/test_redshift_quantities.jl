@@ -115,8 +115,10 @@ end
         )
         @test d.params === params
         check_forwarding(params, merger_rate_density, d, 1.0)
-        check_forwarding(other, rate_density, d, 1.0, other)
     end
+    d = RedshiftDistribution(delayed; params, maximum_redshift = 3.0, n_grid = 5)
+    check_forwarding(params, formation_rate_density, d, 1.0)
+    check_forwarding(other, rate_density, formation, 1.0, other)
     check_forwarding(params, rate_density, delayed, 1.0, params)
 end
 
@@ -130,7 +132,6 @@ end
         d -> cdf(d, 0.5),
         d -> quantile(d, 0.4),
         d -> merger_rate_density(d, 0.5),
-        d -> rate_density(d, 0.5, d.params),
         normalizer,
         observer_merger_rate,
     )
@@ -236,7 +237,6 @@ end
             for f in (
                     d -> logpdf(d, 0.5),
                     d -> merger_rate_density(d, 0.5),
-                    d -> rate_density(d, 0.5, d.params),
                     observer_merger_rate,
                 )
                 value = @inferred f(d)
@@ -286,10 +286,11 @@ end
     unit_params = Base.structdiff(_RQ_FLAT, (; R₀ = nothing))
     for build in (_rq_direct, _rq_delayed)
         d = build(params)
-        value = rate_density(d, 1.0, params)
-        @test rate_density(d, 1.0, other) ≈ 2 * value
-        @test rate_density(d, 1.0, unit_params) ≈ value / 17
-        @test rate_density(d, 1.0, params) === value
+        model = d.source_frame
+        value = rate_density(model, 1.0, params)
+        @test rate_density(model, 1.0, other) ≈ 2 * value
+        @test rate_density(model, 1.0, unit_params) ≈ value / 17
+        @test merger_rate_density(d, 1.0) === value
         @test merger_rate_density(build(unit_params), 0.0) ≈ 1
 
         doubled = build(other)
@@ -320,7 +321,11 @@ end
         @test_throws DimensionError _rq_direct(params)
         @test_throws DimensionError _rq_delayed(params)
         @test_throws DimensionError _rq_rate(1.0, params)
-        @test_throws DimensionError rate_density(_rq_direct(_RQ_FLAT), 1.0, params)
+        @test_throws DimensionError rate_density(
+            _rq_direct(_RQ_FLAT).source_frame,
+            1.0,
+            params,
+        )
     end
 end
 
@@ -331,7 +336,7 @@ end
     R₀ = 17.0 * _RQ_RATE_UNIT
     d = _rq_direct(_rq_amplitude(_RQ_FLAT, R₀))
     @test rate_density(MadauDickinson(), 0.0, d.params) ≈ 17.0
-    @test rate_density(d, 0.0, d.params) ≈ 17.0
+    @test merger_rate_density(d, 0.0) ≈ 17.0
 
     # One factor 1e-9 for Mpc³ to Gpc³ and one Julian year.
     z = redshift_grid(d)

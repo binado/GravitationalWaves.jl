@@ -55,7 +55,6 @@ end
     @test quad ≈ observer_merger_rate(d) rtol = 1.0e-4
 
     @test merger_rate_density(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
-    @test rate_density(d, 1.3, _RS_PARAMS) == merger_rate_density(d, 1.3)
     @test d isa RedshiftDistribution{MadauDickinson}
     @test_throws "R₀" RedshiftDistribution(
         MadauDickinson();

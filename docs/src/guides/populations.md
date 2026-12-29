@@ -34,6 +34,10 @@ To supply a custom model, subtype `AbstractRateDensity` and implement
 `GWDistributions.rate_density(model, z::Real, params)` in Gpc⁻³ yr⁻¹.
 You can pass the model directly to `RedshiftDistribution` or wrap it in `DelayConvolvedRate`.
 
+`rate_density` evaluates a model at the parameters you pass. A `RedshiftDistribution` is bound
+to the parameters it was built with: `merger_rate_density(d, z)` and, for a delayed model,
+`formation_rate_density(d, z)` take only the redshift.
+
 ## Population
 
 Pass joint laws as positional arguments and independent univariate laws as keywords.

@@ -126,28 +126,17 @@ Distributions.quantile(d::RedshiftDistribution, q::Real) = quantile(d.dist, q)
 Random.rand(rng::AbstractRNG, d::RedshiftDistribution) = rand(rng, d.dist)
 
 """
-    merger_rate_density(d, z)
+    merger_rate_density(d::RedshiftDistribution, z)
 
-Source-frame merger rate density `ψ(z)` in Gpc⁻³ yr⁻¹, evaluated at `z` with the
+Source-frame merger rate density in Gpc⁻³ yr⁻¹, evaluated at `z` with the
 parameters used to build `d`. If the model is [`DelayConvolvedRate`](@ref), this is the
-rate after applying the delay.
+rate after applying the delay. To evaluate a model with other parameters, call
+[`rate_density`](@ref)`(model, z, params)`.
 """
 merger_rate_density(d::RedshiftDistribution, z::Real) = rate_density(
     d.source_frame,
     z,
     d.params,
-)
-
-"""
-    rate_density(d::RedshiftDistribution, z, params)
-
-Evaluate the supplied source-frame rate in Gpc⁻³ yr⁻¹ with the given `params`.
-For delayed models this includes the delay convolution.
-"""
-rate_density(d::RedshiftDistribution, z::Real, params) = rate_density(
-    d.source_frame,
-    z,
-    params,
 )
 
 """Redshift grid the table was built on (the interpolant abscissa)."""

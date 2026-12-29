@@ -132,8 +132,7 @@ end
     gfd = SyntheticModes(FrequencyDomain, fd)
     outfd = AbstractWaveforms.raw_polarizations(f, p, gfd)
     @test gfd.calls[] == 1
-    checked = polarizations(f, p, gfd)
-    @test checked == outfd
+    @test polarizations(f, p, gfd) == outfd
     buffer = fill(complex(NaN, NaN), length(f), 2)
     @test hphc!(buffer, f, p, gfd) === buffer
     @test buffer == outfd

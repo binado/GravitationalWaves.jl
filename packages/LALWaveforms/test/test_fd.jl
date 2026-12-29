@@ -14,10 +14,10 @@ using TestItems
         return nothing
     end
     function replace_lal_function(fns, replacements)
-        return typeof(fns)((
+        return typeof(fns)(Tuple(
             get(replacements, field, getfield(fns, field))
             for field in fieldnames(typeof(fns))
-        )...)
+        ))
     end
 end
 

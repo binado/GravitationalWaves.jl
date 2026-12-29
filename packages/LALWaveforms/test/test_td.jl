@@ -178,10 +178,10 @@ end
         :XLALDestroyREAL8TimeSeries => destroy,
         :XLALDestroyDict => destroy_dict,
     )
-    broken = typeof(fns)((
+    broken = typeof(fns)(Tuple(
         get(replacements, field, getfield(fns, field))
         for field in fieldnames(typeof(fns))
-    )...)
+    ))
     generators = (
         LALWaveformGenerator{TimeDomain}("IMRPhenomT"),
         LALWaveformGenerator{TimeDomain}("TaylorF2"),

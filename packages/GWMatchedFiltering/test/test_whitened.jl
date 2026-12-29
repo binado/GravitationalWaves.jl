@@ -19,8 +19,8 @@ end
     @test inner(h, d, W, df) ≈ 12
     @test optimal_snr²(h, W, df) ≈ 6
     @test optimal_snr(h, W, df) ≈ sqrt(6)
-    @test matched_filter_snr(h, d, W, df) ≈ 2sqrt(6)
-    @test matched_filter_snr(h, im .* h, W, df) ≈ im * sqrt(6)
+    @test complex_snr(h, d, W, df) ≈ 2sqrt(6)
+    @test complex_snr(h, im .* h, W, df) ≈ im * sqrt(6)
     @test optimal_snr(zero(h), W, df) == 0
     @test_throws DomainError check_template(zero(h), W, df)
     @test_throws DimensionMismatch check_template(
@@ -29,7 +29,7 @@ end
         df,
     )
     @test check_template(h, W, df) === nothing
-    @test isnan(matched_filter_snr(zero(h), d, W, df))
+    @test isnan(complex_snr(zero(h), d, W, df))
     @test residual_squared(d, h, W, df) ≈ 6
     stats = likelihood_statistics(h, d, W, df)
     @test stats.h_inner_d ≈ 12 && stats.h_inner_h ≈ 6
@@ -68,10 +68,10 @@ end
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
     @test metric(h, data) ≈ 12
-    @test inner(h, data, metric) ≈ 12
+    @test inner(h, metric, data) ≈ 12
     @test optimal_snr²(h, metric) ≈ 6
     @test optimal_snr(h, metric) ≈ sqrt(6)
-    @test matched_filter_snr(h, data, metric) ≈ (2 + 3im) * sqrt(6)
+    @test complex_snr(h, data, metric) ≈ (2 + 3im) * sqrt(6)
     @test residual_squared(data, h, metric) ≈ 60
     @test likelihood_statistics(h, data, metric) == likelihood_statistics(h, data, W, df)
     @test log_likelihood_ratio(h, data, metric) ≈ 9
@@ -294,7 +294,8 @@ end
     a, b = label(x, f, order), label(y, f, order)
     swapped, offset = label(y, f, [:L1, :H1]), label(y, f .+ 1, order)
     product(u, v, m) = dot(u, m, v)
-    for g in (product, inner, matched_filter_snr, residual_squared, log_likelihood_ratio)
+    real_product(u, v, m) = inner(u, m, v)
+    for g in (product, real_product, complex_snr, residual_squared, log_likelihood_ratio)
         for metric in (plain, labelled)
             # Labels do not change the values, and plain partners are matched by position.
             @test g(a, b, metric) == g(a, y, metric) == g(x, b, metric) == g(x, y, plain)

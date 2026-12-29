@@ -49,7 +49,7 @@ events = rand(Xoshiro(42), pop, 20_000)
 (;
     n_events = length(events),
     columns = colnames(pop),
-    mergers_per_year = round(total_merger_rate(z_dist) * JULIAN_YEAR_SEC; digits = 1),
+    mergers_per_year = round(observer_merger_rate(z_dist) * JULIAN_YEAR_SEC; digits = 1),
     mean_m1 = round(mean(events.source_frame_mass_1); digits = 2),
     median_z = round(median(events.redshift); digits = 2),
 )

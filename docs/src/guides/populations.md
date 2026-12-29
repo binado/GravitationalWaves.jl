@@ -15,24 +15,24 @@ import Hubble
 params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 d = RedshiftDistribution(MadauDickinson(); params)
 
-delayed = TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
+delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
 td = RedshiftDistribution(delayed; params)
 
 (;
     logpdf_z05 = logpdf(d, 0.5),
-    total_rate = total_merger_rate(d),
-    delayed_z0 = merger_rate(td, 0.0),
+    total_rate = observer_merger_rate(d),
+    delayed_z0 = merger_rate_density(td, 0.0),
     dL = Hubble.luminosity_distance(Hubble.cosmology(params), 0.5),
 )
 ```
 
-`TimeDelayed` treats its first argument as a formation rate and integrates over
+`DelayConvolvedRate` treats its first argument as a formation rate and integrates over
 the delay distribution using fixed-order Gauss–Legendre quadrature. It rescales
 the result so that `R₀` remains the merger rate density at redshift zero.
 
-To supply a custom model, subtype `AbstractSourceFrameDensity` and implement
-`GWDistributions.source_frame_density(model, z::Real, params)` in Gpc⁻³ yr⁻¹.
-You can pass the model directly to `RedshiftDistribution` or wrap it in `TimeDelayed`.
+To supply a custom model, subtype `AbstractRateDensity` and implement
+`GWDistributions.rate_density(model, z::Real, params)` in Gpc⁻³ yr⁻¹.
+You can pass the model directly to `RedshiftDistribution` or wrap it in `DelayConvolvedRate`.
 
 ## Population
 
@@ -203,9 +203,9 @@ using DynamicQuantities: @us_str
 params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
     zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
 delay_u = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr")
-tdu = RedshiftDistribution(TimeDelayed(MadauDickinson(), delay_u); params = params_u)
+tdu = RedshiftDistribution(DelayConvolvedRate(MadauDickinson(), delay_u); params = params_u)
 
-(; plain = total_merger_rate(td), quantity = total_merger_rate(tdu))
+(; plain = observer_merger_rate(td), quantity = observer_merger_rate(tdu))
 ```
 
 Masses work the same way:
@@ -218,7 +218,7 @@ bns_u = OrderedGaussianMassPair(; μ = 1.33Msun, σ = 0.09Msun)
 (; plain = logpdf(bns, (1.4, 1.3)), quantity = logpdf(bns_u, (1.4, 1.3)))
 ```
 
-- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `total_merger_rate` is in mergers per second and `merger_rate` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
+- Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `merger_rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
 - Rate functions you supply receive `params` as given, including any quantities, and must return plain numbers in Gpc⁻³ yr⁻¹. Building a table from a rate that returns a quantity throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.

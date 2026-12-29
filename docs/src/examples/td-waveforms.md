@@ -7,7 +7,7 @@ polarizations through inspiral, merger, and ringdown.
 ## Generating the polarizations
 
 `IMRPhenomTHM` includes the $(2, \pm 2)$, $(2, \pm 1)$, $(3, \pm 3)$, $(4, \pm 4)$, and
-$(5, \pm 5)$ harmonics. Evaluating `hphc(t, params, generator)` returns a
+$(5, \pm 5)$ harmonics. Evaluating `polarizations(t, params, generator)` returns a
 matrix with the plus and cross polarizations as columns, at times relative to the peak at $t = 0$.
 
 ```@example td_waveforms
@@ -30,7 +30,7 @@ params = (;
 
 generator = IMRPhenomTHM(; fmin = 20.0, fref = 20.0)
 t = -0.6:(1 / 4096):0.04
-H = hphc(t, params, generator)
+H = polarizations(t, params, generator)
 
 (;
     approximant = approximant(generator),

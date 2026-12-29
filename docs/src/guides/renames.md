@@ -1,5 +1,21 @@
 # Renamed functions and keywords
 
+## Physics API migration
+
+| Previous API | Current API |
+|---|---|
+| `hphc`, `hphc!` | `polarizations`, `polarizations!` (old names remain aliases) |
+| Unchecked backend `polarizations`, `polarizations!` | `raw_polarizations`, `raw_polarizations!` |
+| `inner(a, b, metric)` | `inner(a, metric, b)` |
+| `matched_filter_snr` | `complex_snr` |
+| `AbstractSourceFrameDensity`, `TimeDelayed` | `AbstractRateDensity`, `DelayConvolvedRate` |
+| `source_frame_density(model, z, Λ)` | `rate_density(model, z, Λ)` |
+| `source_frame_density(d, z, Λ)` for a delayed distribution | `formation_rate_density(d, z, Λ)` for the progenitors. `rate_density(d, z, Λ)` includes the delay. |
+| `merger_rate(d, z)`, `total_merger_rate(d)` | `merger_rate_density(d, z)`, `observer_merger_rate(d)` |
+| Surrogate parameter `mass_ratio` | `Q = inverse_mass_ratio(m₁, m₂)`. The shared source coordinate remains `q = mass_ratio(m₁, m₂)`. |
+
+## Earlier changes
+
 These names changed in one breaking release of every package. The old names were removed
 without deprecations: a deprecated function cannot forward a renamed keyword or field.
 Results are unchanged, except for the array types, the `NoiseMetric` constructor and `DetectorSignal` below.

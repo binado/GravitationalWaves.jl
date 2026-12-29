@@ -6,7 +6,7 @@ holds fixed model configuration and can be reused across parameter draws.
 
 ## Shared interface
 
-Pass a uniform range or vector to `hphc`. The result is a `(length(x), 2)`
+Pass a uniform range or vector to `polarizations`. The result is a `(length(x), 2)`
 matrix with the plus and cross polarizations as columns, complex for a frequency-domain generator
 and real for a time-domain one. Arrays carry no coordinates, so keep `f` or `t` next to them.
 
@@ -22,8 +22,8 @@ params = (
 
 g = IMRPhenomD(; fmin = 20.0, fref = 50.0)
 f = 0.0:0.25:1024.0
-H = hphc(f, params, g)
-hphc!(H, f, params, g)
+H = polarizations(f, params, g)
+polarizations!(H, f, params, g)
 size(H), domain(g)
 ```
 
@@ -45,10 +45,10 @@ to switch between frequency and time domains:
 ```@example waveforms
 model = IMRPhenomT(; fmin = 20.0, fref = 30.0)
 t = -0.5:1/4096:0.05
-ht = hphc(t, params, model)
+ht = polarizations(t, params, model)
 
 w = FourierTransformed(model; ntimes = 8192, taper = (0.2, 0.0))
-Hf = hphc(20.0:0.25:1024.0, params, w)
+Hf = polarizations(20.0:0.25:1024.0, params, w)
 size(ht), size(Hf)
 ```
 
@@ -85,14 +85,14 @@ All six support ForwardDiff:
 ```@example waveforms
 using ForwardDiff
 
-loss(x) = sum(abs2, hphc(f, merge(params, (; mass_1 = x[1], mass_2 = x[2])), g)[:, 1])
+loss(x) = sum(abs2, polarizations(f, merge(params, (; mass_1 = x[1], mass_2 = x[2])), g)[:, 1])
 ForwardDiff.gradient(loss, [36.0, 29.0])
 ```
 
 The four aligned ones also support Mooncake, Enzyme (forward and reverse mode, allocating
 and in-place), and an optional Reactant CPU extension:
 
-| Backend | Allocating (`hphc`, `amplitude_phase`) | In-place (`hphc!`, `amplitude_phase!`) |
+| Backend | Allocating (`polarizations`, `amplitude_phase`) | In-place (`polarizations!`, `amplitude_phase!`) |
 |---|---|---|
 | ForwardDiff, Mooncake | yes | not covered by AD tests |
 | Enzyme (native, forward and reverse) | yes | yes |
@@ -104,7 +104,7 @@ Reactant.set_default_backend("cpu")
 
 parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], chi_1 = x[3], chi_2 = x[4],
     luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
-loss(x) = 1.0e44 * sum(abs2, hphc(f, parameters(x), g))
+loss(x) = 1.0e44 * sum(abs2, polarizations(f, parameters(x), g))
 derivative(x) = Enzyme.gradient(Enzyme.Reverse, loss, x)[1]
 
 input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
@@ -114,7 +114,7 @@ compiled = @allowscalar @compile derivative(input)
 Compiled Reactant functions bake in the grid, generator, and untracked constants. Traced calls
 skip the physical checks, because traced values are unknown while compiling: out-of-range inputs
 can return `NaN`/`Inf` instead of throwing. Check concrete values with an ordinary
-`hphc(f, params, g)` on the host before compiling and calling.
+`polarizations(f, params, g)` on the host before compiling and calling.
 
 ### Time-domain models
 
@@ -126,8 +126,8 @@ both below `1e-10`.
 Evaluation throws `ArgumentError` when the minimum or reference frequency of the generator lies
 above the peak frequency of the binary.
 
-Use `hphc(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
-individual modes, or `AbstractWaveforms.polarizations(t, params, g)` for irregular times.
+Use `polarizations(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
+individual modes, or `AbstractWaveforms.raw_polarizations(t, params, g)` for irregular times.
 
 ## EOBWaveforms
 
@@ -142,7 +142,7 @@ return by their positive-`m` labels, as in `PySEOBNRGenerator`, among `(2, 2)`, 
 using EOBWaveforms
 
 g = SEOBNRv5HM(; fmin = 20.0)
-(; t, h) = hphc(params, g; dt = 1 / 4096)
+(; t, h) = polarizations(params, g; dt = 1 / 4096)
 ```
 
 ForwardDiff and Mooncake (with `ChainRulesCore` loaded) give first derivatives. Higher ones are not
@@ -157,7 +157,7 @@ Direct `ccall` bindings to LALSimulation sharing the same interface. See
 using LALWaveforms
 
 generator = LALWaveformGenerator("IMRPhenomD"; fmin = 20.0)
-h = hphc(0.0:0.25:1024.0, params, generator)
+h = polarizations(0.0:0.25:1024.0, params, generator)
 ```
 
 Every call checks the source before the waveform call, because LAL can crash on invalid masses.
@@ -177,7 +177,7 @@ using SurrogateWaveforms
 sur = NRSur7dq4(; fref = 25.0)
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
     phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-(; t, h) = hphc(θ, sur; dt = 1 / 4096)
+(; t, h) = polarizations(θ, sur; dt = 1 / 4096)
 ```
 
 - The first call downloads and caches the model data; `path` selects another file. Every call reads
@@ -214,10 +214,10 @@ record and Field et al., [JOSS 10(107), 7073](https://joss.theoj.org/papers/10.2
 ```julia
 # Before
 validate_parameters(f, params, g)
-h = hphc(f, params, g)
+h = polarizations(f, params, g)
 
 # After
-h = hphc(f, params, g)
+h = polarizations(f, params, g)
 ```
 
 Negative `a_1` or `a_2` now throw: use the signed `chi_1` and `chi_2`. The surrogates also reject
@@ -231,10 +231,10 @@ binaries outside their trained range unless the generator has `extrapolate = tru
 ```julia
 # Before
 p = waveform_parameters(g, params)
-h = hphc(f, p, g)
+h = polarizations(f, p, g)
 
 # After
-h = hphc(f, params, g)
+h = polarizations(f, params, g)
 ```
 
 ### Surrogate constructors

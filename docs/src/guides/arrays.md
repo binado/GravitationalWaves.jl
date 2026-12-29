@@ -7,7 +7,7 @@ next to them.
 
 | Data | Shape |
 |---|---|
-| Polarizations from `hphc` | `(sample, 2)`, plus then cross |
+| Polarizations from `polarizations` | `(sample, 2)`, plus then cross |
 | Single-detector strain | `(sample,)` |
 | Network strain, independent PSDs | `(sample, detector)` |
 | Correlated PSDs and whitening factors | `(detector, detector, frequency)` |
@@ -71,7 +71,7 @@ using DimensionalData, GWMatchedFiltering
 
 data = DimArray(d, (Dim{:f}(f), Dim{:detector}([:H1, :L1])))
 swapped = DimArray(h, (Dim{:f}(f), Dim{:detector}([:L1, :H1])))
-inner(swapped, data, metric)  # DimensionMismatch
+inner(swapped, metric, data)  # DimensionMismatch
 ```
 
 A labelled array combined with a plain one is matched by position, and the start time is never

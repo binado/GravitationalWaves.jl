@@ -1,6 +1,6 @@
 name = "GWInference"
 uuid = "80edd02a-52a5-43ea-8ba0-7d6a25a4906e"
-version = "0.3.0"
+version = "0.3.1"
 
 [deps]
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
@@ -15,17 +15,17 @@ GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 PhenomWaveforms = {path = "../PhenomWaveforms"}
 
 [compat]
-AbstractWaveforms = "0.7"
+AbstractWaveforms = "0.8"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 FFTW = "1"
 FiniteDiff = "2"
 ForwardDiff = "1"
-GWDetectors = "0.4"
-GWMatchedFiltering = "0.4"
+GWDetectors = "0.4.1"
+GWMatchedFiltering = "0.5"
 LinearAlgebra = "1"
 Mooncake = "0.5"
-PhenomWaveforms = "0.1"
+PhenomWaveforms = "0.2"
 Random = "1"
 Test = "1"
 TestItemRunner = "1"

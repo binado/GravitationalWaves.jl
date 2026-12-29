@@ -1,7 +1,7 @@
 name = "GWDetectors"
 uuid = "925a6270-1375-4f25-9f91-47b2a6fb8ffd"
 authors = ["binado <bernardopveronese@gmail.com>"]
-version = "0.4.0"
+version = "0.4.1"
 
 [deps]
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"

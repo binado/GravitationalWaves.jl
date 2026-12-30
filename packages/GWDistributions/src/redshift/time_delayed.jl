@@ -134,3 +134,12 @@ end
 function rate_density(r::DelayConvolvedRate, z::Real, params; cosmology = Hubble.cosmology)
     return rate_density(_prepare_rate(r, params, cosmology), z, params)
 end
+
+function rate_density(
+    r::DelayConvolvedRate,
+    z::AbstractVector{<:Real},
+    params::NamedTuple;
+    cosmology = Hubble.cosmology,
+)
+    return _rate_grid(_prepare_rate(r, params, cosmology), z, params)
+end

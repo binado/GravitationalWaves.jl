@@ -26,6 +26,13 @@ using TestItems
     end
     GWDistributions.rate_density(::CountedRate, z::Real, params) = 20.0 * (1 + z)^params.γ
 
+    struct VectorRate <: AbstractRateDensity end
+    GWDistributions.rate_density(
+        ::VectorRate,
+        z::AbstractVector{<:Real},
+        params::NamedTuple,
+    ) = fill(params.R₀, length(z))
+
     struct QuantityRate <: AbstractRateDensity end
     GWDistributions.rate_density(::QuantityRate, z::Real, params) = (1 + z) *
         us"Constants.Gpc^-3 * yr^-1"
@@ -152,6 +159,8 @@ end
     params = merge(Base.structdiff(_RG_PARAMS, (; H₀ = nothing)), (; h = 0.6766))
     factory(Λ) = Hubble.FlatLCDM(100 * Λ.h, Λ.Ωₘ)
     z = [0.1, 0.5, 1.0]
+    vector = RedshiftDistribution(VectorRate(); params, cosmology = factory, n_grid = 32)
+    @test rate_density(vector, z) == fill(params.R₀, length(z))
     delayed = DelayConvolvedRate(MadauDickinson(), _RG_DELAY)
     for model in (MadauDickinson(), delayed)
         d = RedshiftDistribution(model; params, cosmology = factory, n_grid = 32)

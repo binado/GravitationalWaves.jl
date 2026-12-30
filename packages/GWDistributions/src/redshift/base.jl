@@ -53,9 +53,14 @@ function rate_density(
     model::AbstractRateDensity,
     z::AbstractVector{<:Real},
     params::NamedTuple;
-    cosmology = Hubble.cosmology,
+    cosmology = nothing,
 )
-    prepared = _prepare_rate(model, params, cosmology)
+    # Dispatch without keywords to preserve specialized vector methods on custom rates.
+    isnothing(cosmology) || return rate_density(model, z, params)
+    return _rate_grid(_prepare_rate(model, params), z, params)
+end
+
+function _rate_grid(prepared, z, params)
     rate = rate_density.(Ref(prepared), z, Ref(params))
     _check_plain_rates(rate)
     return rate

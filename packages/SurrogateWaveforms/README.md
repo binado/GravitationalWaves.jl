@@ -17,7 +17,7 @@ h = polarizations(range(-0.2; step = 1 / 4096, length = 800), θ, g)
 ```
 
 - `path` selects another HDF5 file. Every call reads the whole file (17 MB, or 78 MB for `NRSur7dq4v2`). To build many generators from one copy of the model, use `SurrogateWaveforms.PrecessingGenerator(model; fref)` with `model = SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4)`.
-- `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to the model's `q = mass_1 / mass_2`.
+- `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to `Q = mass_1 / mass_2`, which the model calls `q`.
 - Spins are defined at `fref`. Precessing spins need `fref > 0`. Aligned spins (`chi_1`, `chi_2`, or tilts of 0 or π) also work with `fref = 0`, the start of the model.
 - Precessing modes depend on `theta_jn` and `phase`, because bilby defines the spin angles relative to the total angular momentum and the line of sight. One set of modes therefore serves many viewing angles only for aligned spins.
 - Binaries with `mass_1 / mass_2 > 4` or a spin magnitude above 0.8 are outside the trained range and throw an `ArgumentError`. Pass `extrapolate = true` to the generator to allow `mass_1 / mass_2 ≤ 6` and any spin magnitude up to 1, with lower accuracy. The dimensionless kernels do not check the range.

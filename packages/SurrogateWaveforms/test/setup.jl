@@ -14,7 +14,7 @@ using TestItems
 end
 
 # References that share no conversion code with the package: Cartesian binaries as in
-# `AbstractWaveformsTests.surrogate_parameters` (q = m1/m2, spins in the LAL source frame), scaled
+# `AbstractWaveformsTests.surrogate_parameters` (Q = m1/m2, spins in the LAL source frame), scaled
 # and evaluated directly with the dimensionless kernel.
 @testsnippet CartesianReference begin
     using AbstractWaveforms

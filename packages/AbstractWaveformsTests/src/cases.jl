@@ -106,7 +106,7 @@ function fd_parameters(p)
 end
 
 """
-Cartesian form of a case for reference tests of surrogate kernels: total mass, q = m1/m2, spins in
+Cartesian form of a case for reference tests of surrogate kernels: total mass, Q = m1/m2, spins in
 the LAL source frame, inclination and reference phase. Waveform generators do not accept it.
 """
 function surrogate_parameters(p)

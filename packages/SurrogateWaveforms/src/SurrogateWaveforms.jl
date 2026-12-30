@@ -23,6 +23,7 @@ using StaticArrays: SVector
 import AbstractWaveforms
 using AbstractWaveforms: HigherModesWaveformGenerator, TimeDomain, hphc
 import AbstractWaveforms: spherical_modes
+using GWSourceParameters: inverse_mass_ratio
 using GWSourceParameters:
     AlignedSpins,
     Bilby,

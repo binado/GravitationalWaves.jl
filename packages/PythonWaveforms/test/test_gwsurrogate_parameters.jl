@@ -1,7 +1,7 @@
 using TestItems
 
 @testsnippet Setup_parameters begin
-    using AbstractWaveforms: hphc, hphc!, mode_angles, polarizations, polarizations!
+    using AbstractWaveforms: hphc, hphc!, mode_angles, raw_polarizations, raw_polarizations!
     using GWSourceParameters: PrecessingSpins
     using PythonCall: Py, pyconvert, pydict, pyimport, pylist
     using PythonWaveforms: waveform_parameters
@@ -57,7 +57,7 @@ end
     @testset "aligned" begin
         p = waveform_parameters(AT_START, ALIGNED)
         @test p.total_mass == 60
-        @test p.mass_ratio == 2
+        @test p.Q == 2
         @test p.spin_1 === (0.0, 0.0, 0.4)
         @test p.spin_2 === (0.0, 0.0, -0.3)
         @test p.inclination == ALIGNED.theta_jn
@@ -72,7 +72,7 @@ end
 
     @testset "precessing" begin
         p = waveform_parameters(GENERATOR, PRECESSING)
-        @test p.mass_ratio == 2
+        @test p.Q == 2
         @test p.inclination ≈ LAL_FRAME.inclination atol = 1.0e-12
         @test collect(p.spin_1) ≈ LAL_FRAME.spin_1 atol = 1.0e-12
         @test collect(p.spin_2) ≈ LAL_FRAME.spin_2 atol = 1.0e-12
@@ -151,7 +151,7 @@ end
     for params in untrained, p in (params, CBCParameters(params))
         @test_throws ArgumentError waveform_parameters(GENERATOR, p)
         @test_throws "extrapolate = true" waveform_parameters(GENERATOR, p)
-        @test waveform_parameters(extrapolating, p).mass_ratio >= 1
+        @test waveform_parameters(extrapolating, p).Q >= 1
     end
     for g in (GENERATOR, extrapolating), params in (ALIGNED, PRECESSING)
         @test_throws ArgumentError waveform_parameters(g, ratio(params, 7))
@@ -173,8 +173,8 @@ end
         p -> mode_angles(p, g),
         p -> spherical_modes(p, g),
         p -> spherical_modes(t, p, g),
-        p -> polarizations(t, p, g),
-        p -> polarizations!(zeros(length(t), 2), t, p, g),
+        p -> raw_polarizations(t, p, g),
+        p -> raw_polarizations!(zeros(length(t), 2), t, p, g),
         p -> hphc(p, g; dt = 1 / 2048),
         p -> hphc(t, p, g),
         p -> hphc!(zeros(length(t), 2), t, p, g),

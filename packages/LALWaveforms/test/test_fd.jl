@@ -14,10 +14,10 @@ using TestItems
         return nothing
     end
     function replace_lal_function(fns, replacements)
-        return typeof(fns)((
+        return typeof(fns)(Tuple(
             get(replacements, field, getfield(fns, field))
             for field in fieldnames(typeof(fns))
-        )...)
+        ))
     end
 end
 
@@ -44,7 +44,7 @@ end
     @testset "shape and masking" begin
         s = LALWaveformGenerator("IMRPhenomD"; fmin = 30.0, fmax = 500.0)
         h = hphc(f, p, s)
-        @test h == AbstractWaveforms.polarizations(f, p, s)
+        @test h == AbstractWaveforms.raw_polarizations(f, p, s)
         @test hphc(f[161:801], p, s) == h[161:801, :]
         @test length(h[:, 1]) == length(h[:, 2]) == length(f)
         out = (f .< 30.0) .| (f .> 500.0)
@@ -75,13 +75,13 @@ end
     @testset "mutating fallback" begin
         s = LALWaveformGenerator("IMRPhenomXPHM"; fmin = 30.0, fmax = 500.0)
         q = merge(p, (a_1 = 0.4, tilt_1 = 0.7, phi_jl = 0.3))
-        # No native in-place kernel: `polarizations!` resolves to the generic allocate-and-copy fallback.
+        # No native in-place kernel: `raw_polarizations!` resolves to the generic allocate-and-copy fallback.
         fallback = which(
-            AbstractWaveforms.polarizations!,
+            AbstractWaveforms.raw_polarizations!,
             Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
         )
         @test which(
-            AbstractWaveforms.polarizations!,
+            AbstractWaveforms.raw_polarizations!,
             Tuple{Matrix{ComplexF64}, typeof(f), typeof(q), typeof(s)},
         ) ===
             fallback
@@ -90,7 +90,7 @@ end
         @test hphc!(out, f, q, s) === out
         @test out == expected
         fill!(out, complex(NaN, NaN))
-        @test AbstractWaveforms.polarizations!(out, f, q, s) === out
+        @test AbstractWaveforms.raw_polarizations!(out, f, q, s) === out
         @test out == expected
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f), 1), f, q, s)
         @test_throws DimensionMismatch hphc!(zeros(ComplexF64, length(f) - 1, 2), f, q, s)

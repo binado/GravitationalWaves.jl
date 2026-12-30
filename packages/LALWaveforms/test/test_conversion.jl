@@ -235,10 +235,10 @@ end
             for name in ("IMRPhenomXPHM", "IMRPhenomT")
         ]
         try
-            LW.STATE[] = LW.LALFunctions((
+            LW.STATE[] = LW.LALFunctions(Tuple(
                 name in replaced ? fake : getfield(fns, name)
                 for name in fieldnames(LW.LALFunctions)
-            )...)
+            ))
             for g in generators
                 evaluate(p) = domain(g) == TimeDomain ? hphc(p, g; dt) : hphc(f, p, g)
                 spins = spin_support(g) === :precessing ? PRECESSING : (;)

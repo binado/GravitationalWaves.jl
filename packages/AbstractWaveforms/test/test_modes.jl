@@ -100,7 +100,7 @@ end
         for k in 1:n
     ]
     @test collect(out.t) == t
-    evaluated = AbstractWaveforms.polarizations(t, p, g)
+    evaluated = AbstractWaveforms.raw_polarizations(t, p, g)
     @test evaluated isa Matrix
     @test evaluated == out.h
     sampled = hphc(t, p, g)
@@ -130,10 +130,9 @@ end
     negative = hcat((dft(modes[:, j], -f) for j in eachindex(labels))...)
     fd = (; mode_indices = labels, positive, negative)
     gfd = SyntheticModes(FrequencyDomain, fd)
-    outfd = AbstractWaveforms.polarizations(f, p, gfd)
+    outfd = AbstractWaveforms.raw_polarizations(f, p, gfd)
     @test gfd.calls[] == 1
-    polarizations = hphc(f, p, gfd)
-    @test polarizations == outfd
+    @test polarizations(f, p, gfd) == outfd
     buffer = fill(complex(NaN, NaN), length(f), 2)
     @test hphc!(buffer, f, p, gfd) === buffer
     @test buffer == outfd
@@ -142,7 +141,7 @@ end
         positive = positive[:, collect(order)],
         negative = negative[:, collect(order)],
     )
-    reordered_out = AbstractWaveforms.polarizations(
+    reordered_out = AbstractWaveforms.raw_polarizations(
         f,
         p,
         SyntheticModes(FrequencyDomain, reordered),
@@ -158,10 +157,10 @@ end
         f = 0:0.5:100
         for theta_jn in (0.0, 0.4, π / 2, Float64(π)), phase in (0.0, 0.37, 1.2)
             p = (; theta_jn, phase)
-            r = AbstractWaveforms.polarizations(f, p, QuadrupoleModes())
+            r = AbstractWaveforms.raw_polarizations(f, p, QuadrupoleModes())
             a = amplitude_phase(f, p, DummyQuadrupole())
             h = a.amplitude .* cis.(a.phase)
-            quadrupole = AbstractWaveforms.polarizations(f, p, DummyQuadrupole())
+            quadrupole = AbstractWaveforms.raw_polarizations(f, p, DummyQuadrupole())
             @test r[:, 1] ≈ quadrupole[:, 1]
             @test r[:, 2] ≈ quadrupole[:, 2] atol = 1.0e-14 rtol = 1.0e-13
             @test r[:, 1] ≈ ((1 + cos(theta_jn)^2) / 2) .* h
@@ -184,7 +183,7 @@ end
             FrequencyDomain,
             (; mode_indices = ((2, 2), (2, -2)), positive = pos32, negative = neg32),
         )
-        h32 = AbstractWaveforms.polarizations(
+        h32 = AbstractWaveforms.raw_polarizations(
             f32,
             (; theta_jn = 0.4f0, azimuth = 0.2f0),
             g32,

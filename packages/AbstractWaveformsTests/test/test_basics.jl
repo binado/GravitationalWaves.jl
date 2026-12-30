@@ -230,7 +230,7 @@ end
     AbstractWaveforms.fref(::Parametrized) = 50.0
     AbstractWaveforms.fmin(::Parametrized) = 20.0
     AbstractWaveforms.fmax(::Parametrized) = nothing
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         p::NamedTuple,
         g::Parametrized,
@@ -260,7 +260,7 @@ end
     end
     AbstractWaveforms.spin_support(g::MockWaveform) = g.support
     AbstractWaveforms.supports_tides(g::MockWaveform) = g.tides
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         grid::AbstractVector{<:Real},
         p::NamedTuple,
         g::MockWaveform,
@@ -295,7 +295,7 @@ end
     # Central finite differences perturb the equal masses, unlike the AD evaluations.
     struct EqualMassOnly <: AbstractWaveformGenerator{FrequencyDomain} end
     AbstractWaveforms.spin_support(::EqualMassOnly) = :aligned
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         grid::AbstractVector{<:Real},
         p::NamedTuple,
         ::EqualMassOnly,
@@ -303,7 +303,7 @@ end
         if !(p.mass_1 isa ForwardDiff.Dual) && p.mass_1 != p.mass_2
             error("finite differences must not run on this boundary")
         end
-        return AbstractWaveforms.polarizations(
+        return AbstractWaveforms.raw_polarizations(
             grid,
             p,
             MockWaveform{FrequencyDomain}(:aligned, false),
@@ -366,9 +366,8 @@ end
         @test waveform_adapter(g, case, scales)(x) == fixture_parameters(g, case)
     end
     cartesian = AbstractWaveformsTests.surrogate_parameters(cases["bbh_unequal"])
-    @test cartesian.mass_ratio > 1
-    @test cartesian.total_mass / (1 + cartesian.mass_ratio) ≈
-        cases["bbh_unequal"].mass_2_msun
+    @test cartesian.Q > 1
+    @test cartesian.total_mass / (1 + cartesian.Q) ≈ cases["bbh_unequal"].mass_2_msun
     smooth = AbstractWaveformsTests.smooth_waveform_case
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_equal"]))
     @test !smooth(aligned, fixture_parameters(aligned, cases["bbh_unequal"]))

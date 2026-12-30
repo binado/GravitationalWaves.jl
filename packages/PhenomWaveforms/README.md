@@ -29,8 +29,8 @@ params = (
     a_1 = 0.5, a_2 = 0.3, tilt_1 = 0.0, tilt_2 = Float64(π),
 )
 
-h = hphc(f, params, generator)             # (frequency, polarization) matrix
-hphc!(h, f, params, generator)             # in place
+h = polarizations(f, params, generator)             # (frequency, polarization) matrix
+polarizations!(h, f, params, generator)             # in place
 (; amplitude, phase) = amplitude_phase(f, params, generator)
 ```
 
@@ -44,13 +44,13 @@ The intrinsic cutoff of every frequency-domain model except `TaylorF2` falls wit
 
 ### Precessing binaries
 
-For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `fref` (`0` selects `fmin`). Only `hphc` / `hphc!` are defined (no single `amplitude_phase`).
+For `IMRPhenomXP` and `IMRPhenomXPHM`, supply spin magnitudes and angles at `fref` (`0` selects `fmin`). Only `polarizations` / `polarizations!` are defined (no single `amplitude_phase`).
 
 ```julia
 precessing = merge(params, (; tilt_1 = 0.7, tilt_2 = 1.9, phi_12 = 1.1, phi_jl = 2.5))
 g = IMRPhenomXPHM(; fref = 50.0)
-h = hphc(f, precessing, g)
-hphc!(h, f, CBCParameters(precessing), g)
+h = polarizations(f, precessing, g)
+polarizations!(h, f, CBCParameters(precessing), g)
 ```
 
 ### Time-domain output
@@ -61,7 +61,7 @@ Wrap a generator in `FourierTransformed` with an FFT backend loaded:
 using FFTW
 
 t = range(-3.5; step = 1 / 2048, length = 8192)
-ht = hphc(t, params, FourierTransformed(generator))  # merger at t = 0
+ht = polarizations(t, params, FourierTransformed(generator))  # merger at t = 0
 ```
 
 ### Typed parameters
@@ -71,7 +71,7 @@ Typed `CBCParameters` (re-exported from [GWSourceParameters](../GWSourceParamete
 ```julia
 p = CBCParameters(params)
 p = CBCParameters(p; spins = AlignedSpins(p.spins))  # checks tilts are 0 or π
-h = hphc(f, p, generator)
+h = polarizations(f, p, generator)
 ```
 
 ## Time-domain models
@@ -84,15 +84,15 @@ p = (mass_1 = 40.0, mass_2 = 25.0, chi_1 = 0.3, chi_2 = -0.15,
     luminosity_distance = 500.0, theta_jn = 0.7, phase = 0.4)
 t = -0.5:1/4096:0.05
 
-h = hphc(t, p, g)                        # (time, polarization) matrix
-hphc!(h, t, p, g)                        # overwrite h
-span = hphc(p, g; dt = 1 / 4096)         # (; t, h) over the model's native span
+h = polarizations(t, p, g)                        # (time, polarization) matrix
+polarizations!(h, t, p, g)                        # overwrite h
+span = polarizations(p, g; dt = 1 / 4096)         # (; t, h) over the model's native span
 r = spherical_modes(t, p, g)             # complex (2,2) and (2,-2)
 ```
 
 In-plane spins, nonzero tides or eccentricity, and minimum or reference frequencies above the peak frequency of the binary throw `ArgumentError`.
 
-For irregular times, call `AbstractWaveforms.polarizations([-0.1, -0.02, 0.0], p, g)`. Substitute `IMRPhenomTHM` with the same keywords to add `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics.
+For irregular times, call `AbstractWaveforms.raw_polarizations([-0.1, -0.02, 0.0], p, g)`. Substitute `IMRPhenomTHM` with the same keywords to add `(2, ±1)`, `(3, ±3)`, `(4, ±4)`, and `(5, ±5)` harmonics.
 
 Wrap the generator in `FourierTransformed` for its spectrum. The FFT length `ntimes = N` is required, and the model span must fit in `N` samples at `dt = 1 / (N * step(f))`:
 
@@ -100,7 +100,7 @@ Wrap the generator in `FourierTransformed` for its spectrum. The FFT length `nti
 using FFTW
 
 w = FourierTransformed(g; ntimes = 8192, taper = (0.2, 0.0))
-H = hphc(20.0:0.25:1024.0, p, w)
+H = polarizations(20.0:0.25:1024.0, p, w)
 ```
 
 Conventions and differences from LAL:
@@ -118,7 +118,7 @@ All models support **ForwardDiff**. `IMRPhenomT` and `IMRPhenomTHM` also support
 ```julia
 using ForwardDiff
 
-loss(x) = sum(abs2, hphc(f, merge(params, (; chirp_mass = x[1], mass_ratio = x[2])), generator)[:, 1])
+loss(x) = sum(abs2, polarizations(f, merge(params, (; chirp_mass = x[1], mass_ratio = x[2])), generator)[:, 1])
 ForwardDiff.gradient(loss, [28.0, 0.8])
 ```
 
@@ -130,14 +130,14 @@ Reactant.set_default_backend("cpu")
 
 parameters(x) = (; chirp_mass = x[1], mass_ratio = x[2], a_1 = x[3], a_2 = x[4],
     luminosity_distance = x[5], theta_jn = x[6], phase = x[7])
-loss(x) = 1.0e44 * sum(abs2, hphc(f, parameters(x), generator))
+loss(x) = 1.0e44 * sum(abs2, polarizations(f, parameters(x), generator))
 derivative(x) = Enzyme.gradient(Enzyme.Reverse, loss, x)[1]
 
 input = Reactant.to_rarray([28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1])
 compiled = @allowscalar @compile derivative(input)
 ```
 
-Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with an ordinary `hphc` call on the host before compiling and calling. GPU execution is untested.
+Compiled Reactant functions bake in the grid, generator, and untracked constants; out-of-range inputs return `NaN`/`Inf` instead of throwing, so check concrete values with an ordinary `polarizations` call on the host before compiling and calling. GPU execution is untested.
 
 ## Scope and fidelity of the frequency-domain models
 

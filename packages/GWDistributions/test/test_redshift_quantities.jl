@@ -36,13 +36,13 @@ using TestItems
         n_grid = 31,
     )
     _rq_delayed(params) = RedshiftDistribution(
-        TimeDelayed(MadauDickinson(), _RQ_DELAY);
+        DelayConvolvedRate(MadauDickinson(), _RQ_DELAY);
         params,
         maximum_redshift = 3.0,
         n_grid = 31,
     )
-    _rq_rate(z, params; kwargs...) = source_frame_density(
-        TimeDelayed(MadauDickinson(), _RQ_DELAY; kwargs...),
+    _rq_rate(z, params; kwargs...) = rate_density(
+        DelayConvolvedRate(MadauDickinson(), _RQ_DELAY; kwargs...),
         z,
         params,
     )
@@ -70,21 +70,21 @@ using TestItems
         RealQuantity(rate * u"m/m"),
     )
 
-    struct UnitRate{U} <: AbstractSourceFrameDensity
+    struct UnitRate{U} <: AbstractRateDensity
         unit::U
     end
-    GWDistributions.source_frame_density(r::UnitRate, z::Real, params) = (1 + z) * r.unit
+    GWDistributions.rate_density(r::UnitRate, z::Real, params) = (1 + z) * r.unit
 
-    struct RecordedRate <: AbstractSourceFrameDensity
+    struct RecordedRate <: AbstractRateDensity
         seen::Vector{NamedTuple}
     end
-    function GWDistributions.source_frame_density(r::RecordedRate, z::Real, params)
+    function GWDistributions.rate_density(r::RecordedRate, z::Real, params)
         push!(r.seen, params)
-        return source_frame_density(MadauDickinson(), z, params)
+        return rate_density(MadauDickinson(), z, params)
     end
 
-    struct UncalledRate <: AbstractSourceFrameDensity end
-    GWDistributions.source_frame_density(::UncalledRate, z::Real, params) = error(
+    struct UncalledRate <: AbstractRateDensity end
+    GWDistributions.rate_density(::UncalledRate, z::Real, params) = error(
         "the rate model was called",
     )
 end
@@ -94,7 +94,7 @@ end
     Setup_redshift_quantities,
 ] begin
     formation = RecordedRate(NamedTuple[])
-    delayed = TimeDelayed(formation, _RQ_DELAY)
+    delayed = DelayConvolvedRate(formation, _RQ_DELAY)
     function check_forwarding(expected, f, args...; kwargs...)
         empty!(formation.seen)
         result = f(args...; kwargs...)
@@ -114,10 +114,10 @@ end
             n_grid = 5,
         )
         @test d.params === params
-        check_forwarding(params, merger_rate, d, 1.0)
-        check_forwarding(other, source_frame_density, d, 1.0, other)
+        check_forwarding(params, rate_density, d, 1.0)
     end
-    check_forwarding(params, source_frame_density, delayed, 1.0, params)
+    check_forwarding(other, rate_density, formation, 1.0, other)
+    check_forwarding(params, rate_density, delayed, 1.0, params)
 end
 
 @testitem "quantity H₀ keeps probabilities and rates numeric" setup = [
@@ -129,10 +129,9 @@ end
         d -> pdf(d, 0.5),
         d -> cdf(d, 0.5),
         d -> quantile(d, 0.4),
-        d -> merger_rate(d, 0.5),
-        d -> source_frame_density(d, 0.5, d.params),
+        d -> rate_density(d, 0.5),
         normalizer,
-        total_merger_rate,
+        observer_merger_rate,
     )
     for plain_params in _RQ_MODELS, build in (_rq_direct, _rq_delayed)
         d, plain = build(_rq_symbolic(plain_params)), build(plain_params)
@@ -145,18 +144,6 @@ end
         samples = rand(MersenneTwister(1234), d, 20)
         @test samples isa Vector{Float64}
         @test samples ≈ rand(MersenneTwister(1234), plain, 20)
-    end
-
-    # Quadrature on a cosmology, with no distribution.
-    z, weights, rates = [0.2, 0.5, 1.0], [0.1, 0.4, 0.3], [18.0, 25.0, 40.0]
-    for plain_params in _RQ_MODELS
-        plain = total_merger_rate(z, weights, rates, Hubble.cosmology(plain_params))
-        for params in (_rq_symbolic(plain_params), _rq_expanded(plain_params))
-            c = Hubble.cosmology(params)
-            value = @inferred total_merger_rate(z, weights, rates, c)
-            @test value isa Float64
-            @test value ≈ plain
-        end
     end
 end
 
@@ -186,13 +173,13 @@ end
 
 @testitem "H₀ with the wrong dimensions" setup = [Common, Setup_redshift_quantities] begin
     formation = UncalledRate()
-    delayed = TimeDelayed(formation, _RQ_DELAY)
+    delayed = DelayConvolvedRate(formation, _RQ_DELAY)
     wrong = (1.0us"km", 1.0u"km/s", 1.0u"m/m", RealQuantity(1.0u"m"))
     for H₀ in wrong
         params = _rq_with(_RQ_FLAT, H₀)
         @test_throws DimensionError RedshiftDistribution(formation; params)
         @test_throws DimensionError RedshiftDistribution(delayed; params)
-        @test_throws DimensionError source_frame_density(delayed, 0.5, params)
+        @test_throws DimensionError rate_density(delayed, 0.5, params)
     end
 end
 
@@ -207,7 +194,7 @@ end
 
     for plain_params in _RQ_MODELS
         # The all-sky volume, and so the total rate, scales as H₀⁻³.
-        total(params) = total_merger_rate(_rq_direct(params))
+        total(params) = observer_merger_rate(_rq_direct(params))
         slope = in_H₀(total, plain_params)
         @test slope ≈ in_plain_H₀(total, plain_params)
         @test slope ≈ -3 * total(plain_params) / h
@@ -233,12 +220,7 @@ end
             d = @inferred build(params)
             @test d.params === params
             @test eltype(d.dist.y) === Float64
-            for f in (
-                    d -> logpdf(d, 0.5),
-                    d -> merger_rate(d, 0.5),
-                    d -> source_frame_density(d, 0.5, d.params),
-                    total_merger_rate,
-                )
+            for f in (d -> logpdf(d, 0.5), d -> rate_density(d, 0.5), observer_merger_rate)
                 value = @inferred f(d)
                 @test value isa Float64
                 @test value ≈ f(plain) rtol = 1.0e-12
@@ -263,9 +245,9 @@ end
     amplitude = RealQuantity(uexpand(17.0 * _RQ_RATE_UNIT))
     @test ustrip(amplitude) < 1.0e-80
     for build in (_rq_direct, _rq_delayed)
-        total = total_merger_rate(build(_rq_amplitude(_RQ_FLAT, amplitude)))
+        total = observer_merger_rate(build(_rq_amplitude(_RQ_FLAT, amplitude)))
         @test total isa Float64
-        @test total ≈ total_merger_rate(build(_RQ_FLAT)) rtol = 1.0e-12
+        @test total ≈ observer_merger_rate(build(_RQ_FLAT)) rtol = 1.0e-12
     end
 end
 
@@ -274,7 +256,7 @@ end
     Setup_redshift_quantities,
 ] begin
     rate = MadauDickinson()
-    delayed = TimeDelayed(rate, _RQ_DELAY; n_delay_nodes = 8)
+    delayed = DelayConvolvedRate(rate, _RQ_DELAY; n_delay_nodes = 8)
     params = _rq_amplitude(_RQ_FLAT, 17.0 * _RQ_RATE_UNIT)
     prepared = GWDistributions._prepare_rate(rate, params)
     @test prepared.R₀ === 17.0
@@ -286,14 +268,15 @@ end
     unit_params = Base.structdiff(_RQ_FLAT, (; R₀ = nothing))
     for build in (_rq_direct, _rq_delayed)
         d = build(params)
-        value = source_frame_density(d, 1.0, params)
-        @test source_frame_density(d, 1.0, other) ≈ 2 * value
-        @test source_frame_density(d, 1.0, unit_params) ≈ value / 17
-        @test source_frame_density(d, 1.0, params) === value
-        @test merger_rate(build(unit_params), 0.0) ≈ 1
+        model = d.source_frame
+        value = rate_density(model, 1.0, params)
+        @test rate_density(model, 1.0, other) ≈ 2 * value
+        @test rate_density(model, 1.0, unit_params) ≈ value / 17
+        @test rate_density(d, 1.0) === value
+        @test rate_density(build(unit_params), 0.0) ≈ 1
 
         doubled = build(other)
-        @test total_merger_rate(doubled) ≈ 2 * total_merger_rate(d)
+        @test observer_merger_rate(doubled) ≈ 2 * observer_merger_rate(d)
         for z in (0.1, 0.5, 2.0)
             @test logpdf(doubled, z) ≈ logpdf(d, z)
         end
@@ -320,7 +303,11 @@ end
         @test_throws DimensionError _rq_direct(params)
         @test_throws DimensionError _rq_delayed(params)
         @test_throws DimensionError _rq_rate(1.0, params)
-        @test_throws DimensionError source_frame_density(_rq_direct(_RQ_FLAT), 1.0, params)
+        @test_throws DimensionError rate_density(
+            _rq_direct(_RQ_FLAT).source_frame,
+            1.0,
+            params,
+        )
     end
 end
 
@@ -330,8 +317,8 @@ end
 ] begin
     R₀ = 17.0 * _RQ_RATE_UNIT
     d = _rq_direct(_rq_amplitude(_RQ_FLAT, R₀))
-    @test source_frame_density(MadauDickinson(), 0.0, d.params) ≈ 17.0
-    @test source_frame_density(d, 0.0, d.params) ≈ 17.0
+    @test rate_density(MadauDickinson(), 0.0, d.params) ≈ 17.0
+    @test rate_density(d, 0.0) ≈ 17.0
 
     # One factor 1e-9 for Mpc³ to Gpc³ and one Julian year.
     z = redshift_grid(d)
@@ -342,7 +329,7 @@ end
         17.0 /
         JULIAN_YEAR_SEC *
         GWDistributions._trapz(shape ./ (1 .+ z) .* volume, z)
-    @test total_merger_rate(d) ≈ total rtol = 1.0e-9
+    @test observer_merger_rate(d) ≈ total rtol = 1.0e-9
 end
 
 @testitem "rate functions that return quantities are rejected" setup = [
@@ -360,7 +347,7 @@ end
     )
     for unit in units
         rate = UnitRate(unit)
-        for model in (rate, TimeDelayed(rate, _RQ_DELAY))
+        for model in (rate, DelayConvolvedRate(rate, _RQ_DELAY))
             @test_throws ArgumentError RedshiftDistribution(
                 model;
                 params = _RQ_FLAT,
@@ -374,7 +361,7 @@ end
         end
     end
     plain = RedshiftDistribution(UnitRate(1.0); params = _RQ_FLAT, n_grid = 5)
-    @test merger_rate(plain, 1.0) == 2.0
+    @test rate_density(plain, 1.0) == 2.0
 end
 
 @testitem "ForwardDiff through a quantity merger rate" setup = [
@@ -382,12 +369,8 @@ end
     Setup_redshift_quantities,
 ] begin
     # The dual goes inside a `Quantity`: dual times `RealQuantity` is ambiguous.
-    frame_rate(R₀) = source_frame_density(
-        MadauDickinson(),
-        1.0,
-        _rq_amplitude(_RQ_FLAT, R₀),
-    )
-    total(build) = x -> total_merger_rate(build(_rq_amplitude(_RQ_FLAT, x)))
+    frame_rate(R₀) = rate_density(MadauDickinson(), 1.0, _rq_amplitude(_RQ_FLAT, R₀))
+    total(build) = x -> observer_merger_rate(build(_rq_amplitude(_RQ_FLAT, x)))
     for f in (total(_rq_direct), total(_rq_delayed), frame_rate)
         slope = ForwardDiff.derivative(f, 17.0)
         @test slope ≈ f(17.0) / 17.0
@@ -403,7 +386,7 @@ end
     # In SI these rates are below the `Float32` range and are not integers.
     per_Mpc³ = dimension(us"Constants.Mpc^-3 * yr^-1")
     per_Myr = dimension(us"Constants.Gpc^-3 * Myr^-1")
-    amplitude(R₀) = source_frame_density(MadauDickinson(), 0.0, _rq_amplitude(_RQ_FLAT, R₀))
+    amplitude(R₀) = rate_density(MadauDickinson(), 0.0, _rq_amplitude(_RQ_FLAT, R₀))
     for (x, plain) in (
             (Quantity(17.0f-9, per_Mpc³), 1.0e9 * 17.0f-9),
             (Quantity(17.0f6, per_Myr), 17.0),
@@ -417,7 +400,7 @@ end
             for build in (_rq_direct, _rq_delayed)
                 d = build(_rq_amplitude(_RQ_FLAT, R₀))
                 expected = build(_rq_amplitude(_RQ_FLAT, plain))
-                @test total_merger_rate(d) ≈ total_merger_rate(expected)
+                @test observer_merger_rate(d) ≈ observer_merger_rate(expected)
             end
         end
     end
@@ -432,7 +415,7 @@ end
     Setup_redshift_quantities,
 ] begin
     delayed(params, low, high) = RedshiftDistribution(
-        TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, low, high));
+        DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, low, high));
         params,
         maximum_redshift = 3.0,
         n_grid = 31,
@@ -474,8 +457,8 @@ end
             )
             d = delayed(params, low, high)
             @test d.params === params
-            @test total_merger_rate(d) isa Float64
-            @test total_merger_rate(d) ≈ total_merger_rate(plain)
+            @test observer_merger_rate(d) isa Float64
+            @test observer_merger_rate(d) ≈ observer_merger_rate(plain)
             for z in (0.1, 0.5, 1.0, 2.5)
                 @test logpdf(d, z) isa Float64
                 @test logpdf(d, z) ≈ logpdf(plain, z)

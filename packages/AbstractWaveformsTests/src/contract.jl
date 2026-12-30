@@ -4,8 +4,8 @@ using AbstractWaveforms:
     amplitude_phase,
     amplitude_phase!,
     frequency_bounds,
-    polarizations,
-    polarizations!
+    raw_polarizations,
+    raw_polarizations!
 
 # Every contract evaluates two forms of one binary: the named tuple `params`, and the same binary as
 # the `source` value the backend accepts (`CBCParameters` for the CBC backends). Both must give the
@@ -118,9 +118,9 @@ end
 
 # The matrix form, allocating and in place.
 function test_polarizations(expected, x, params, g; kwargs...)
-    @test polarizations(x, params, g; kwargs...) == expected
+    @test raw_polarizations(x, params, g; kwargs...) == expected
     out = fill!(similar(expected), unwritten(eltype(expected)))
-    @test polarizations!(out, x, params, g; kwargs...) === out
+    @test raw_polarizations!(out, x, params, g; kwargs...) === out
     @test out == expected
     return nothing
 end
@@ -248,7 +248,7 @@ function test_modes_td_contract(
         # without them, the generator chooses its own span.
         t, out = if haskey(kwargs, :times)
             t = kwargs[:times]
-            evaluate = t isa AbstractRange ? hphc : polarizations
+            evaluate = t isa AbstractRange ? hphc : raw_polarizations
             h_t = evaluate(t, params, g; call_kwargs...)
             @test evaluate(t, source, g; call_kwargs...) == h_t
             (t, h_t)
@@ -285,10 +285,11 @@ function test_modes_td_contract(
         if length(t) >= 3
             # Irregular times reach the matrix form directly: drop the second sample.
             kept = [firstindex(t); (firstindex(t) + 2):lastindex(t)]
-            irregular = polarizations(collect(t)[kept], params, g; call_kwargs...)
+            irregular = raw_polarizations(collect(t)[kept], params, g; call_kwargs...)
             @test irregular isa AbstractMatrix{<:Real}
             @test irregular ≈ out[kept, :]
-            @test polarizations(collect(t)[kept], source, g; call_kwargs...) == irregular
+            @test raw_polarizations(collect(t)[kept], source, g; call_kwargs...) ==
+                irregular
         end
     end
 end

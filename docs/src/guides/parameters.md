@@ -165,5 +165,5 @@ Angles are not wrapped.
 
 Calls traced by Reactant skip these physical checks, because traced values are unknown while
 compiling. Check concrete values on the host before compiling and calling: `CBCParameters(θ)`
-checks the binary, and an ordinary `hphc(f, θ, g)` also checks what the model supports.
+checks the binary, and an ordinary `polarizations(f, θ, g)` also checks what the model supports.
 ForwardDiff duals carry concrete values and are checked.

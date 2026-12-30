@@ -66,8 +66,8 @@ end
         for (expected, call) in (
                 (h, () -> hphc(X, RAW, g)),
                 (h, () -> hphc!(similar(h), X, RAW, g)),
-                (h, () -> AbstractWaveforms.polarizations(X, RAW, g)),
-                (h, () -> AbstractWaveforms.polarizations!(similar(h), X, RAW, g)),
+                (h, () -> AbstractWaveforms.raw_polarizations(X, RAW, g)),
+                (h, () -> AbstractWaveforms.raw_polarizations!(similar(h), X, RAW, g)),
                 (spectrum, () -> hphc(X, RAW, w)),
                 (spectrum, () -> hphc!(similar(spectrum), X, RAW, w)),
             )

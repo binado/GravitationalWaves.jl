@@ -78,7 +78,7 @@ end
         f = DISPATCH_GRID
         f32 = 0.0f0:0.25f0:512.0f0
         fallback = which(
-            AbstractWaveforms.polarizations!,
+            AbstractWaveforms.raw_polarizations!,
             Tuple{AbstractMatrix, AbstractVector{<:Real}, Any, AbstractWaveformGenerator},
         )
         @test fallback.module === AbstractWaveforms
@@ -86,7 +86,7 @@ end
             @testset "$(approximant(g)) / $(nameof(typeof(p)))" begin
                 for (T, x) in ((ComplexF64, f), (ComplexF32, f32))
                     native = which(
-                        AbstractWaveforms.polarizations!,
+                        AbstractWaveforms.raw_polarizations!,
                         Tuple{Matrix{T}, typeof(x), typeof(p), typeof(g)},
                     )
                     @test native.module === PhenomWaveforms
@@ -325,7 +325,7 @@ end
     f_nondyadic = range(0.0, 100.0; length = 1001)
     g = IMRPhenomD()
     @test hphc(f_nondyadic, bbh64, g) ==
-        AbstractWaveforms.polarizations(f_nondyadic, bbh64, g)
+        AbstractWaveforms.raw_polarizations(f_nondyadic, bbh64, g)
 end
 
 @testitem "Precessing Float32, Int, and exact Float64 grids" setup = [

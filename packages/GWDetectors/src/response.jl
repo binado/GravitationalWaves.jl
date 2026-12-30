@@ -305,5 +305,14 @@ function _project!(
     return out
 end
 
-@inline project_bin(hp, hc, i, fp, fc, phase_scale, f0, df) = (fp * hp + fc * hc) *
-    exp(phase_scale * (f0 + df * (i - 1)))
+@inline detector_strain(h₊, hₓ, F₊, Fₓ, f, phase_scale) = (F₊ * h₊ + Fₓ * hₓ) *
+    exp(phase_scale * f)
+
+@inline project_bin(h₊, hₓ, i, F₊, Fₓ, phase_scale, f0, df) = detector_strain(
+    h₊,
+    hₓ,
+    F₊,
+    Fₓ,
+    f0 + df * (i - 1),
+    phase_scale,
+)

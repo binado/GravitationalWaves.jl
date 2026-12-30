@@ -17,7 +17,7 @@ channel each. The metric stores the whitening factor
 - `(nc, nc, nf)` lower triangular for correlated channels (`BlockFilter()`).
 
 `dot(a, metric, b)` computes the complex inner product `⟨a, b⟩ = 4Δf Σₖ (W aₖ)† (W bₖ)`,
-conjugating the first argument; `metric(a, b)` (or `inner(a, b, metric)`) returns its real part.
+conjugating the first argument; `metric(a, b)` (or `inner(a, metric, b)`) returns its real part.
 
 ## Signal models, likelihoods, and Fisher forecasts
 
@@ -36,7 +36,7 @@ struct SignalModel{G, N, F, T}
     start_time::T
 end
 function (m::SignalModel)(θ)
-    pol = hphc(m.frequencies, θ, m.generator)
+    pol = polarizations(m.frequencies, θ, m.generator)
     return project(pol, θ, m.network; m.frequencies, m.start_time)
 end
 

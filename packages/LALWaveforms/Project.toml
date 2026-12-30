@@ -1,6 +1,6 @@
 name = "LALWaveforms"
 uuid = "46d55bfd-a6ec-4788-a7e2-8ddbff47c71c"
-version = "0.7.0"
+version = "0.8.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -18,12 +18,12 @@ GWSourceParameters = {path = "../GWSourceParameters"}
 [compat]
 TestItems = "1"
 TestItemRunner = "1"
-AbstractWaveforms = "0.7"
-AbstractWaveformsTests = "0.5"
+AbstractWaveforms = "0.8"
+AbstractWaveformsTests = "0.6"
 Aqua = "0.8"
 FFTW = "1"
-GWMatchedFiltering = "0.4"
-GWSourceParameters = "0.3"
+GWMatchedFiltering = "0.5"
+GWSourceParameters = "0.3.1"
 JET = "0.12, 0.13"
 JSON = "0.21, 1"
 Libdl = "1"

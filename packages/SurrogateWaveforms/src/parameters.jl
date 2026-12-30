@@ -33,11 +33,11 @@ spin_magnitudes(spins::AlignedSpins) = (abs(spins.chi_1), abs(spins.chi_2))
 spin_magnitudes(spins::PrecessingSpins) = (spins.a_1, spins.a_2)
 
 # `CBCParameters` already bounds the spin magnitudes by one.
-function check_range(g::PrecessingGenerator, mass_ratio, spins)
+function check_range(g::PrecessingGenerator, Q, spins)
     name = "`mass_1 / mass_2`"
-    require(mass_ratio <= EXTRAPOLATED_MASS_RATIO, unsupported, name, mass_ratio, 6)
+    require(Q <= EXTRAPOLATED_MASS_RATIO, unsupported, name, Q, 6)
     g.extrapolate && return nothing
-    require(mass_ratio <= TRAINED_MASS_RATIO, untrained, name, mass_ratio, 4)
+    require(Q <= TRAINED_MASS_RATIO, untrained, name, Q, 4)
     spin_1, spin_2 = spin_magnitudes(spins)
     require(spin_1 <= TRAINED_SPIN, untrained, "the magnitude of spin 1", spin_1, 0.8)
     require(spin_2 <= TRAINED_SPIN, untrained, "the magnitude of spin 2", spin_2, 0.8)
@@ -48,11 +48,11 @@ function waveform_parameters(g::PrecessingGenerator, source::CBCParameters)
     # The surrogates model circular binary black holes: narrowing rejects anything else.
     NoTides(source.tides)
     QuasiCircular(source.orbit)
-    mass_ratio = source.mass_1 / source.mass_2
-    check_range(g, mass_ratio, source.spins)
+    Q = inverse_mass_ratio(source.mass_1, source.mass_2)
+    check_range(g, Q, source.spins)
     return (;
         total_mass = source.mass_1 + source.mass_2,
-        mass_ratio,
+        Q,
         source.luminosity_distance,
         ϕref = source.phase,
         reference_frame(source.spins, source, g.fref)...,

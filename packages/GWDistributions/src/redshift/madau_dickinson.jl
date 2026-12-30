@@ -1,5 +1,5 @@
 using DynamicQuantities: ustrip
-using Hubble: AbstractCosmology, CosmologySolution, comoving_volume_element
+using Hubble: CosmologySolution, comoving_volume_element
 
 """
     madau_dickinson_rate(z, γ, κ, zₚ, R₀ = 1)
@@ -25,39 +25,24 @@ function _integrate_merger_rate(z, weights, merger_rate, volume)
             "got $(length(z)) redshifts, $(length(weights)) weights and " *
                 "$(length(merger_rate)) merger rates",
         ))
-    return 1.0e-9 * sum(@. weights * merger_rate / (1 + z) * volume) / JULIAN_YEAR_SEC
+    return 1.0e-9 *
+        sum(@. weights * _differential_merger_rate(z, merger_rate, volume)) /
+        JULIAN_YEAR_SEC
 end
 
 """
-    total_merger_rate(z, weights, merger_rate, c::AbstractCosmology) -> Real
+    observer_merger_rate(sol::CosmologySolution, weights, merger_rate) -> Real
 
-Total merger rate in mergers per second by quadrature over the nodes `z` with `weights`,
-`1e-9 Σⱼ wⱼ ψ(zⱼ)/(1+zⱼ) dV_c/dz(zⱼ) / yr`, where `merger_rate` is `ψ` at `z` in
-Gpc⁻³ yr⁻¹. The same quantity as `total_merger_rate(::RedshiftDistribution)` with no
-distribution or table, and a plain number even when `c` carries units.
-"""
-function total_merger_rate(
-    z::AbstractVector{<:Real},
-    weights::AbstractVector{<:Real},
-    merger_rate::AbstractVector{<:Real},
-    c::AbstractCosmology,
-)
-    volume = @. 4π * comoving_volume_element(ustrip(c), z)
-    return _integrate_merger_rate(z, weights, merger_rate, volume)
-end
-
-"""
-    total_merger_rate(sol::CosmologySolution, weights, merger_rate) -> Real
-
-Total merger rate in mergers per second by quadrature over the nodes `sol.grid`, reusing the
-distances tabulated in `sol`. `weights` are for `dz`, including the Jacobian of any change of
-variable, and `merger_rate` is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number
-even when `sol` carries units. `sol` must have its distance integral.
+Total merger rate in mergers per second by quadrature over the nodes `sol.grid`,
+`1e-9 Σⱼ wⱼ ψ(zⱼ)/(1+zⱼ) dV_c/dz(zⱼ) / yr`, reusing the distances tabulated in `sol`.
+`weights` are for `dz`, including the Jacobian of any change of variable, and `merger_rate`
+is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number even when `sol` carries
+units. `sol` must have its distance integral.
 
     sol = solve(cosmology(params); grid = z)
-    total_merger_rate(sol, weights, source_frame_density(MadauDickinson(), z, params))
+    observer_merger_rate(sol, weights, rate_density(MadauDickinson(), z, params))
 """
-function total_merger_rate(
+function observer_merger_rate(
     sol::CosmologySolution,
     weights::AbstractVector{<:Real},
     merger_rate::AbstractVector{<:Real},
@@ -69,7 +54,7 @@ end
 """
     MadauDickinson()
 
-Madau–Dickinson source-frame rate model. [`source_frame_density`](@ref) reads
+Madau–Dickinson source-frame rate model. [`rate_density`](@ref) reads
 `γ`, `κ`, `zₚ` and optionally `R₀` (default 1) from `params`.
 
 `R₀` is the local rate in Gpc⁻³ yr⁻¹. It accepts a plain number or a
@@ -78,10 +63,10 @@ redshift table. The rate is always a plain number in Gpc⁻³ yr⁻¹.
 
     RedshiftDistribution(MadauDickinson(); params)
 """
-struct MadauDickinson <: AbstractSourceFrameDensity end
+struct MadauDickinson <: AbstractRateDensity end
 
-function source_frame_density(model::MadauDickinson, z::Real, params)
-    return source_frame_density(_prepare_rate(model, params), z, params)
+function rate_density(model::MadauDickinson, z::Real, params)
+    return rate_density(_prepare_rate(model, params), z, params)
 end
 
 # The Madau–Dickinson rate with its amplitude already converted to Gpc⁻³ yr⁻¹.
@@ -97,6 +82,6 @@ function _prepare_rate(::MadauDickinson, params)
     return _PreparedMadauDickinsonRate(amplitude)
 end
 
-function source_frame_density(p::_PreparedMadauDickinsonRate, z::Real, params)
+function rate_density(p::_PreparedMadauDickinsonRate, z::Real, params)
     return madau_dickinson_rate(z, params.γ, params.κ, params.zₚ, p.R₀)
 end

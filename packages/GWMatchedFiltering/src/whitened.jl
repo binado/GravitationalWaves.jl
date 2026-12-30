@@ -30,7 +30,7 @@ Use the keyword constructor to wrap an already-computed whitening factor `W` by 
 without recomputation. Do not pass `W` positionally: a real `W` would be read as a PSD
 without an error.
 
-Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (`inner(a, b, metric)`
+Call `metric(a, b)` for the real noise-weighted inner product `Re⟨a, b⟩` (`inner(a, metric, b)`
 after checking both shapes with `check_shape`), `dot(a, metric, b)` for the complex inner product
 `4df Σₖ (W aₖ)† (W bₖ)` (conjugating the first argument), and `whiten(d, metric)` /
 `whiten!(out, d, metric)` to apply `W`.
@@ -174,7 +174,7 @@ end
 function (metric::NoiseMetric)(a, b)
     check_shape(a, metric)
     check_shape(b, metric)
-    return inner(a, b, metric)
+    return inner(a, metric, b)
 end
 
 # Σ (W aₖ)† (W bₖ): whiten both inputs, then reduce. `whiten` is the only operation that depends on the
@@ -207,7 +207,7 @@ LinearAlgebra.dot(a, metric::NoiseMetric, b) = _dot(a, b, metric.W, metric.df)
 
 """Real noise-weighted inner product, the real part of [`dot`](@ref)."""
 inner(a, b, W, df) = real(_dot(a, b, W, df))
-inner(a, b, metric::NoiseMetric) = real(dot(a, metric, b))
+inner(a, metric::NoiseMetric, b) = real(dot(a, metric, b))
 """Squared optimal SNR `⟨h, h⟩`."""
 optimal_snr²(h, W, df) = inner(h, h, W, df)
 optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(h, metric.W, metric.df)

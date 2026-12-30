@@ -4,14 +4,14 @@
 
 Reverse the output domain of `generator`. Load an AbstractFFTs backend such as FFTW.
 
-For a time-domain model, `hphc(f, params, wrapper)` samples its own
+For a time-domain model, `polarizations(f, params, wrapper)` samples its own
 span at `dt = 1/(ntimes * step(f))`, optionally applies a [`planck_window`](@ref) of widths
 `(start_width, end_width)` in seconds, pads to `ntimes` samples and computes `dt * rfft`. The model
 must fit in the transform. The returned band is referenced to merger and masked to
 the model's frequency bounds. The FFT length `ntimes` is required: a band alone does not determine
 the sampling rate.
 
-For a frequency-domain model, `hphc(t, params, wrapper)` evaluates the dual spectrum
+For a frequency-domain model, `polarizations(t, params, wrapper)` evaluates the dual spectrum
 from DC, shifts to the first time and computes `irfft / dt`. Content longer than
 `length(t) * step(t)` wraps around.
 
@@ -66,7 +66,7 @@ spin_support(w::FourierTransformed) = spin_support(w.generator)
 supports_tides(w::FourierTransformed) = supports_tides(w.generator)
 isdifferentiable(w::FourierTransformed) = isdifferentiable(w.generator)
 
-function hphc(params, ::FourierTransformed; dt, kwargs...)
+function polarizations(params, ::FourierTransformed; dt, kwargs...)
     throw(ArgumentError("a Fourier transform needs explicit output coordinates"))
 end
 
@@ -80,7 +80,7 @@ end
 
 # Time domain → frequency domain
 
-function polarizations(
+function raw_polarizations(
     f::AbstractRange{<:Real},
     params,
     w::FourierTransformed{FrequencyDomain},
@@ -88,7 +88,7 @@ function polarizations(
     ntimes = w.ntimes::Int
     bins = rfftbins(f, ntimes)
     dt = inv(ntimes * step(f))
-    (; t, h) = hphc(params, w.generator; dt)
+    (; t, h) = polarizations(params, w.generator; dt)
     size(h, 1) <= ntimes ||
         throw(ArgumentError(
             "the model spans $(size(h, 1)) samples at dt = $dt, more than the $ntimes time samples of the frequency grid",
@@ -122,14 +122,18 @@ end
 
 # Frequency domain → time domain, sampled exactly on the peak-relative times `t`
 
-function polarizations(t::AbstractRange{<:Real}, params, w::FourierTransformed{TimeDomain})
+function raw_polarizations(
+    t::AbstractRange{<:Real},
+    params,
+    w::FourierTransformed{TimeDomain},
+)
     n = length(t)
     n >= 2 ||
         throw(ArgumentError(
             "the frequency-to-time transform needs at least two time samples, got $n",
         ))
     f = dual_frequencies(t)
-    spectrum = polarizations(f, params, w.generator)
+    spectrum = raw_polarizations(f, params, w.generator)
     # The inverse FFT starts at zero; the phase moves `t0` there.
     t0 = first(t)
     shifted = @. spectrum * cispi(2 * f * t0)

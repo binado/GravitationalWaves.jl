@@ -1,6 +1,6 @@
 name = "EOBWaveforms"
 uuid = "76d46f2e-dde5-4dff-b081-9fbed7a723c4"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]
@@ -34,17 +34,17 @@ EOBWaveformsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 
 [compat]
 ADTypes = "1"
-AbstractWaveforms = "0.7"
-AbstractWaveformsTests = "0.5"
+AbstractWaveforms = "0.8"
+AbstractWaveformsTests = "0.6"
 Aqua = "0.8"
 ChainRulesCore = "1"
 FFTW = "1"
 FastChebInterp = "1"
 FastInterpolations = "0.4"
 ForwardDiff = "1"
-GWMatchedFiltering = "0.4"
+GWMatchedFiltering = "0.5"
 GWNoise = "0.3"
-GWSourceParameters = "0.3"
+GWSourceParameters = "0.3.1"
 JET = "0.12, 0.13"
 LinearAlgebra = "1"
 Mooncake = "0.5"

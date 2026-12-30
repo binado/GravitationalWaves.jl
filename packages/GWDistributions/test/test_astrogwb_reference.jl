@@ -23,14 +23,14 @@ end
             -1.203173099105441,
             -4.6025482109387506,
         ] rtol = 1.0e-10
-    @test total_merger_rate(md) ≈ 0.0023610007237638503 rtol = 1.0e-10
+    @test observer_merger_rate(md) ≈ 0.0023610007237638503 rtol = 1.0e-10
     @test normalizer(md) ≈ 74507516440250.08 rtol = 1.0e-10
     @test quantile.(md, qs) ≈
         [1.042991124201453, 2.1384477336917347, 4.194063103626501] rtol = 1.0e-10
 
     # Hubble's lookback time is Gauss–Legendre rather than closed form.
     td = RedshiftDistribution(
-        TimeDelayed(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0));
+        DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0));
         params,
     )
     @test logpdf.(td, zs) ≈
@@ -41,8 +41,8 @@ end
             -1.36212533650176,
             -5.282544909878776,
         ] rtol = 1.0e-8
-    @test total_merger_rate(td) ≈ 0.000834697325064233 rtol = 1.0e-8
-    @test merger_rate.(td, zs) ≈
+    @test observer_merger_rate(td) ≈ 0.000834697325064233 rtol = 1.0e-8
+    @test rate_density.(td, zs) ≈
         [
             20.019460801302156,
             34.07727904834067,

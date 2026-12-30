@@ -6,7 +6,7 @@ plus and cross polarizations.
 
 ## Generating the polarizations
 
-`hphc` returns a complex matrix with the plus and cross polarizations as columns, one row per
+`polarizations` returns a complex matrix with the plus and cross polarizations as columns, one row per
 frequency in `f`. Select the active band with a mask on `f`.
 
 ```@example fd_waveforms
@@ -28,7 +28,7 @@ params = (;
 
 generator = IMRPhenomXAS(; fmin = 20.0, fmax = 1024.0)
 f = 0.0:0.25:1024.0
-H = hphc(f, params, generator)
+H = polarizations(f, params, generator)
 
 band = 20 .<= f .<= 512
 zoom = 20 .<= f .<= 100

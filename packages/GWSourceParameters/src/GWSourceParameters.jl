@@ -12,6 +12,7 @@ module GWSourceParameters
 
 using StaticArrays: @SMatrix, SVector
 
+export inverse_mass_ratio
 export chirp_mass, total_mass, mass_ratio, symmetric_mass_ratio, reduced_mass
 public masses_from_total,
     masses_from_chirp,

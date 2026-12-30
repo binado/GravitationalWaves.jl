@@ -12,6 +12,7 @@ end
         @test chirp_mass(30.0, 30.0) ≈ 30 * 2^(-1 / 5)
         @test total_mass(36.0, 29.0) == 65.0
         @test mass_ratio(40.0, 10.0) == 0.25
+        @test inverse_mass_ratio(40.0, 10.0) == 4.0
         @test symmetric_mass_ratio(30.0, 30.0) == 0.25
         @test reduced_mass(40.0, 10.0) == 8.0
         @test symmetric_mass_ratio(1.0, 1.0 + 1.0e-17) <= 0.25

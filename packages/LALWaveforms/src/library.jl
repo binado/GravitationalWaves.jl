@@ -46,10 +46,9 @@ const LIBSIM_SYMBOLS = (
     :XLALSimInspiralModeArrayActivateMode,
 )
 
-# One `Ptr{Cvoid}` field per symbol, so `lal().XLALFoo` is a type-stable field read.
-@eval struct LALFunctions
-    $((:($s::Ptr{Cvoid}) for s in (LIBLAL_SYMBOLS..., LIBSIM_SYMBOLS...))...)
-end
+# Keep each symbol lookup a type-stable pointer read.
+const LAL_SYMBOLS = (LIBLAL_SYMBOLS..., LIBSIM_SYMBOLS...)
+const LALFunctions = NamedTuple{LAL_SYMBOLS, NTuple{length(LAL_SYMBOLS), Ptr{Cvoid}}}
 
 const STATE = Ref{Union{Nothing, LALFunctions}}(nothing)
 const LOADED_FROM = Ref{String}("")
@@ -131,7 +130,7 @@ function load_library!(dir::AbstractString)
         (dlsym(liblal, s) for s in LIBLAL_SYMBOLS)...,
         (dlsym(libsim, s) for s in LIBSIM_SYMBOLS)...
     )
-    fns = LALFunctions(ptrs...)
+    fns = LALFunctions(ptrs)
     STATE[] = fns
     LOADED_FROM[] = String(dir)
     silent_errors!(fns)

@@ -41,7 +41,7 @@ using TestItems
     AbstractWaveforms.spin_support(::PulseTD) = :precessing
     AbstractWaveforms.supports_tides(::PulseTD) = true
     AbstractWaveforms.isdifferentiable(::PulseTD) = true
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         t::AbstractVector{<:Real},
         params::NamedTuple,
         g::PulseTD,
@@ -64,7 +64,7 @@ using TestItems
     AbstractWaveforms.fref(::PulseFD) = 20.0
     AbstractWaveforms.fmin(::PulseFD) = 0.0
     AbstractWaveforms.fmax(::PulseFD) = nothing
-    function AbstractWaveforms.polarizations(
+    function AbstractWaveforms.raw_polarizations(
         f::AbstractRange{<:Real},
         params::NamedTuple,
         g::PulseFD,

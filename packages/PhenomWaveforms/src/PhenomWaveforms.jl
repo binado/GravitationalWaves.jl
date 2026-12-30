@@ -3,14 +3,14 @@
 
 Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` that some of
 them build on, with the AbstractWaveforms interface. All models provide plus and cross
-polarizations through `hphc` and `hphc!`, for bilby-style named tuples and typed `CBCParameters`.
+polarizations through `polarizations` and `polarizations!`, for bilby-style named tuples and typed `CBCParameters`.
 They are ports of LALSimulation. `domain` tells the domain of a generator, and `FourierTransformed`
 evaluates it in the other one.
 
 Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`,
 `IMRPhenomXAS_NRTidalv3` (aligned spins, with analytic amplitude and phase), and `IMRPhenomXP` and
-`IMRPhenomXPHM` (precessing spins). They implement `AbstractWaveforms.polarizations` and
-`AbstractWaveforms.polarizations!` natively. All support ForwardDiff. The four aligned generators
+`IMRPhenomXPHM` (precessing spins). They implement `AbstractWaveforms.raw_polarizations` and
+`AbstractWaveforms.raw_polarizations!` natively. All support ForwardDiff. The four aligned generators
 also support Mooncake and Enzyme, and compile on CPU through the optional Reactant extension.
 
 Time domain, at times relative to the amplitude peak: `IMRPhenomT` and `IMRPhenomTHM` (aligned
@@ -21,6 +21,7 @@ module PhenomWaveforms
 using StaticArrays: @SMatrix, SMatrix, SVector
 using LinearAlgebra: dot, lu
 
+using GWSourceParameters: inverse_mass_ratio
 using GWSourceParameters: MRSUN_SI, MSUN_SI, MTSUN_SI, PC_SI, require, spins_to_lal_frame
 using GWSourceParameters:
     AbstractOrbit,
@@ -55,12 +56,14 @@ import AbstractWaveforms:
     hphc!,
     isdifferentiable,
     mode_angles,
-    polarizations,
-    polarizations!,
+    raw_polarizations,
+    raw_polarizations!,
     spherical_modes,
     spin_support,
     supports_tides
 
+using AbstractWaveforms: polarizations, polarizations!
+export polarizations, polarizations!
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export hphc, hphc!, FourierTransformed, amplitude_phase, amplitude_phase!

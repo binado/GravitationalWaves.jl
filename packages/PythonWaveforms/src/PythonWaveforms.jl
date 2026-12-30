@@ -17,6 +17,7 @@ import AbstractWaveforms:
     mode_angles,
     spherical_modes,
     spin_support
+using GWSourceParameters: inverse_mass_ratio
 using GWSourceParameters:
     AlignedSpins,
     Bilby,
@@ -29,6 +30,8 @@ using GWSourceParameters:
     spins_to_lal_frame
 using PythonCall: Py, pyconvert, pydict, pyimport, pylist
 
+using AbstractWaveforms: polarizations, polarizations!
+export polarizations, polarizations!
 export PyGWSurrogateGenerator, PySEOBNRGenerator, hphc, spherical_modes
 
 include("gwsurrogate.jl")

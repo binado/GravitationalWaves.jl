@@ -56,7 +56,6 @@ makedocs(;
             "Detectors and Noise" => "guides/detectors-and-noise.md",
             "Matched Filtering and Inference" => "guides/inference.md",
             "Populations" => "guides/populations.md",
-            "Renamed Functions" => "guides/renames.md",
         ],
         "API Reference" => [
             "AbstractWaveforms" => "api/abstract-waveforms.md",

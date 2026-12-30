@@ -4,7 +4,7 @@ Differentiable Julia ports of the `NRSur7dq4` and `NRSur7dq4v2` numerical-relati
 
 ## Usage
 
-`NRSur7dq4` and `NRSur7dq4v2` build generators that implement the [AbstractWaveforms](../AbstractWaveforms) time-domain higher-mode contract (`spherical_modes`, `AbstractWaveforms.hphc`, `hphc!`, and `FourierTransformed`). They take the same parameters as the other backends: a named tuple with bilby's names or a `CBCParameters` from [GWSourceParameters](../GWSourceParameters):
+`NRSur7dq4` and `NRSur7dq4v2` build generators that implement the [AbstractWaveforms](../AbstractWaveforms) time-domain higher-mode contract (`spherical_modes`, `AbstractWaveforms.polarizations`, `polarizations!`, and `FourierTransformed`). They take the same parameters as the other backends: a named tuple with bilby's names or a `CBCParameters` from [GWSourceParameters](../GWSourceParameters):
 
 ```julia
 using AbstractWaveforms, SurrogateWaveforms
@@ -12,12 +12,12 @@ using AbstractWaveforms, SurrogateWaveforms
 g = NRSur7dq4(; fref = 25.0)   # downloads and caches the model data on first use
 θ = (; mass_1 = 40.0, mass_2 = 20.0, a_1 = 0.6, a_2 = 0.5, tilt_1 = 0.9, tilt_2 = 2.0,
      phi_12 = 0.7, phi_jl = 1.1, luminosity_distance = 500.0, theta_jn = 0.6, phase = 0.4)
-(; t, h) = hphc(θ, g; dt = 1 / 4096)
-h = hphc(range(-0.2; step = 1 / 4096, length = 800), θ, g)
+(; t, h) = polarizations(θ, g; dt = 1 / 4096)
+h = polarizations(range(-0.2; step = 1 / 4096, length = 800), θ, g)
 ```
 
 - `path` selects another HDF5 file. Every call reads the whole file (17 MB, or 78 MB for `NRSur7dq4v2`). To build many generators from one copy of the model, use `SurrogateWaveforms.PrecessingGenerator(model; fref)` with `model = SurrogateWaveforms.PrecessingSurrogate(:NRSur7dq4)`.
-- `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to the model's `q = mass_1 / mass_2`.
+- `mass_ratio` is `mass_2 / mass_1 ≤ 1`, as everywhere in bilby. The generator converts it to `Q = mass_1 / mass_2`, which the model calls `q`.
 - Spins are defined at `fref`. Precessing spins need `fref > 0`. Aligned spins (`chi_1`, `chi_2`, or tilts of 0 or π) also work with `fref = 0`, the start of the model.
 - Precessing modes depend on `theta_jn` and `phase`, because bilby defines the spin angles relative to the total angular momentum and the line of sight. One set of modes therefore serves many viewing angles only for aligned spins.
 - Binaries with `mass_1 / mass_2 > 4` or a spin magnitude above 0.8 are outside the trained range and throw an `ArgumentError`. Pass `extrapolate = true` to the generator to allow `mass_1 / mass_2 ≤ 6` and any spin magnitude up to 1, with lower accuracy. The dimensionless kernels do not check the range.

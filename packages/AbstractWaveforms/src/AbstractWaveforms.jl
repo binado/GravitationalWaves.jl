@@ -3,7 +3,7 @@
 
 The interface shared by the waveform backends: the supertype
 [`AbstractWaveformGenerator`](@ref), whose docstring states the contract, the caller entry
-points [`hphc`](@ref) and [`hphc!`](@ref), the optional [`amplitude_phase`](@ref) and
+points [`polarizations`](@ref) and [`polarizations!`](@ref), the optional [`amplitude_phase`](@ref) and
 [`spherical_modes`](@ref), and the opt-in transform wrapper [`FourierTransformed`](@ref).
 Coordinates and results are plain arrays.
 """
@@ -14,13 +14,14 @@ using AbstractFFTs: AbstractFFTs, irfft, rfft
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export HigherModesWaveformGenerator, spherical_modes
 export domain, AbstractDomain, TimeDomain, FrequencyDomain
-export hphc, hphc!, FourierTransformed, amplitude_phase, amplitude_phase!
+export hphc, hphc!
+export polarizations, polarizations!, FourierTransformed, amplitude_phase, amplitude_phase!
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
-public polarizations, polarizations!, planck_window
+public raw_polarizations, raw_polarizations!, planck_window
 
 """Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
 abstract type AbstractDomain end
@@ -36,7 +37,7 @@ struct FrequencyDomain <: AbstractDomain end
 
 Supertype of waveform generators in domain `D` (`FrequencyDomain` or `TimeDomain`). Build a
 generator once and reuse its fixed configuration across parameter draws. Callers evaluate it with
-[`hphc`](@ref) or [`hphc!`](@ref), which check the grid and call the backend.
+[`polarizations`](@ref) or [`polarizations!`](@ref), which check the grid and call the backend.
 
 # Interface
 
@@ -51,12 +52,12 @@ which fixes [`domain`](@ref) to `D`, and defines
 | --- | --- | --- | --- |
 | Modes | [`HigherModesWaveformGenerator{D}`](@ref) | [`spherical_modes`](@ref) | sum over harmonics |
 | Amplitude and phase | [`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`](@ref) | [`amplitude_phase`](@ref) | inclination factors |
-| Direct | any | [`polarizations`](@ref) | nothing |
+| Direct | any | [`raw_polarizations`](@ref) | nothing |
 
-where `polarizations` has the domain-appropriate signature:
+where `raw_polarizations` has the domain-appropriate signature:
 
-    AbstractWaveforms.polarizations(f::AbstractRange{<:Real}, params, g::MyGenerator) -> Matrix
-    AbstractWaveforms.polarizations(t::AbstractVector{<:Real}, params, g::MyGenerator; kwargs...) -> Matrix
+    AbstractWaveforms.raw_polarizations(f::AbstractRange{<:Real}, params, g::MyGenerator) -> Matrix
+    AbstractWaveforms.raw_polarizations(t::AbstractVector{<:Real}, params, g::MyGenerator; kwargs...) -> Matrix
 
 These methods take raw coordinates and return a plain `(length(x), 2)` plus/cross matrix. They
 never transform between domains.
@@ -72,9 +73,9 @@ direct implementation, under the same condition.
 
 Optional methods:
 
-- `AbstractWaveforms.polarizations!(out, x, params, generator; kwargs...)` writes in place. The
+- `AbstractWaveforms.raw_polarizations!(out, x, params, generator; kwargs...)` writes in place. The
   fallback evaluates once and copies.
-- `hphc(params, generator; dt)` returns `(; t, h)` over the model's own span. Time-domain
+- `polarizations(params, generator; dt)` returns `(; t, h)` over the model's own span. Time-domain
   generators without one accept explicit times only, and cannot be wrapped in
   [`FourierTransformed`](@ref). Mode generators inherit it from `spherical_modes(params, g; dt)`.
 - [`supports_tides`](@ref) and [`isdifferentiable`](@ref).
@@ -89,35 +90,35 @@ abstract type AbstractWaveformGenerator{D <: AbstractDomain} end
 
 Generator for aligned-spin, quadrupole-only radiation in domain `D`. Frequency-domain generators
 (`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}`) implement [`amplitude_phase`](@ref)
-with the usual generator accessors to obtain the default [`polarizations`](@ref) assembly.
+with the usual generator accessors to obtain the default [`raw_polarizations`](@ref) assembly.
 The default evaluates it once and multiplies `A * exp(im * Φ)` by `(1 + cos(theta_jn)^2)/2` for
 plus and `-im * cos(theta_jn)` for cross.
 The inclination `theta_jn` is the first angle of [`mode_angles`](@ref),
 since the orbital and total angular momenta are aligned. The second angle is not used.
 Time-domain quadrupolar generators (`AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}`) supply
-their own [`polarizations`](@ref) matrix method.
+their own [`raw_polarizations`](@ref) matrix method.
 Generators retain fixed configuration; parameter-dependent coefficients are evaluated per call.
 """
 abstract type AlignedSpinQuadrupolarWaveformGenerator{D <: AbstractDomain} <:
     AbstractWaveformGenerator{D} end
 
 """
-    polarizations(x, params, generator; kwargs...) -> Matrix
+    raw_polarizations(x, params, generator; kwargs...) -> Matrix
 
 Evaluate raw plus and cross polarizations as a `(length(x), 2)` matrix without grid checks. Backends implement this method (or inherit it from [`amplitude_phase`](@ref) or
 [`spherical_modes`](@ref)). Frequency-domain generators take `f::AbstractRange{<:Real}`;
 time-domain generators take `t::AbstractVector{<:Real}` and may accept irregular times and
 keywords.
 """
-function polarizations end
+function raw_polarizations end
 
 """
-    polarizations!(out::AbstractMatrix, x, params, generator; kwargs...) -> out
+    raw_polarizations!(out::AbstractMatrix, x, params, generator; kwargs...) -> out
 
 Write raw plus and cross polarizations into a one-based `(length(x), 2)` matrix `out` and return
-it. The fallback checks the destination, evaluates [`polarizations`](@ref) once and copies.
+it. The fallback checks the destination, evaluates [`raw_polarizations`](@ref) once and copies.
 """
-function polarizations! end
+function raw_polarizations! end
 
 """
     amplitude_phase(f::AbstractRange{<:Real}, params,
@@ -133,9 +134,9 @@ Both arrays are zero at DC, outside the configured frequency bounds, and outside
 support. Phase is also zero wherever amplitude vanishes. This is a finite placeholder: phase
 and its derivatives there have no physical meaning. Never evaluate singular formulas at DC.
 
-Parameters and grid requirements follow [`hphc`](@ref). The arrays exclude
+Parameters and grid requirements follow [`polarizations`](@ref). The arrays exclude
 inclination factors; changing `theta_jn` does not change their values. Differentiable backends
-must support this method under the same conditions as their `hphc` implementation.
+must support this method under the same conditions as their `polarizations` implementation.
 """
 function amplitude_phase end
 
@@ -149,7 +150,7 @@ can represent the waveform's amplitude and phase. Available with native FD gener
 function amplitude_phase! end
 
 # Backends with native kernels write in place; the rest allocate and copy.
-function polarizations!(
+function raw_polarizations!(
     out::AbstractMatrix,
     x::AbstractVector{<:Real},
     params,
@@ -157,7 +158,7 @@ function polarizations!(
     kwargs...,
 )
     check_destination(out, length(x))
-    copyto!(out, polarizations(x, params, g; kwargs...))
+    copyto!(out, raw_polarizations(x, params, g; kwargs...))
     return out
 end
 
@@ -170,30 +171,30 @@ function check_destination(out::AbstractMatrix, n::Integer)
     return out
 end
 
-function assemble_hphc(amplitude, phase, theta_jn)
-    cfac = cos(theta_jn)
-    pfac = oftype(cfac, 0.5) * (one(cfac) + cfac * cfac)
-    T = promote_type(eltype(amplitude), eltype(phase), typeof(cfac), typeof(pfac))
+function quadrupole_polarizations(amplitude, phase, ι)
+    cosι = cos(ι)
+    A₊ = oftype(cosι, 0.5) * (one(cosι) + cosι * cosι)
+    T = promote_type(eltype(amplitude), eltype(phase), typeof(cosι), typeof(A₊))
     h = Matrix{Complex{T}}(undef, length(amplitude), 2)
     for i in eachindex(amplitude, phase)
         amp = amplitude[i]
         s, c = sincos(phase[i])
         re = amp * c
         im_part = amp * s
-        h[i, 1] = complex(pfac * re, pfac * im_part)
-        h[i, 2] = complex(cfac * im_part, -(cfac * re))
+        h[i, 1] = complex(A₊ * re, A₊ * im_part)
+        h[i, 2] = complex(cosι * im_part, -(cosι * re))
     end
     return h
 end
 
-function polarizations(
+function raw_polarizations(
     f::AbstractRange{<:Real},
     params,
     g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
 )
     a = amplitude_phase(f, params, g)
     theta_jn, _ = mode_angles(params, g)
-    return assemble_hphc(a.amplitude, a.phase, theta_jn)
+    return quadrupole_polarizations(a.amplitude, a.phase, theta_jn)
 end
 
 """
@@ -336,8 +337,8 @@ function check_coordinates(x, ::AbstractWaveformGenerator{TimeDomain})
 end
 
 """
-    hphc(x, params, generator; kwargs...) -> Matrix
-    hphc(params, generator; dt, kwargs...) -> (; t, h)
+    polarizations(x, params, generator; kwargs...) -> Matrix
+    polarizations(params, generator; dt, kwargs...) -> (; t, h)
 
 Evaluate plus and cross on an increasing uniform range or vector, as the columns of a
 `(length(x), 2)` matrix. [`domain`](@ref) determines the units and result: complex,
@@ -360,7 +361,7 @@ Every call checks the parameters and the grid.
 # Matrix form
 
 To evaluate the backend directly without grid checks, call the unexported public
-function `AbstractWaveforms.polarizations(x, params, generator; kwargs...)`, which returns a plain
+function `AbstractWaveforms.raw_polarizations(x, params, generator; kwargs...)`, which returns a plain
 `(length(x), 2)` plus/cross matrix. This is the method backends implement; see
 [`AbstractWaveformGenerator`](@ref). Time-domain backends may accept irregular times here.
 Frequency-domain output is zero outside
@@ -368,29 +369,34 @@ Frequency-domain output is zero outside
 means the last grid point ([`frequency_bounds`](@ref)). Grid requirements depend on the backend;
 [`check_frequency_grid`](@ref) checks the zero-start convention.
 """
-function hphc(x::AbstractVector{<:Real}, params, g::AbstractWaveformGenerator; kwargs...)
-    return polarizations(check_coordinates(x, g), params, g; kwargs...)
+function polarizations(
+    x::AbstractVector{<:Real},
+    params,
+    g::AbstractWaveformGenerator;
+    kwargs...,
+)
+    return raw_polarizations(check_coordinates(x, g), params, g; kwargs...)
 end
 
 # Generators with a model span add a method of their own.
-function hphc(params, g::AbstractWaveformGenerator{TimeDomain}; dt, kwargs...)
-    throw(MethodError(hphc, (params, g)))
+function polarizations(params, g::AbstractWaveformGenerator{TimeDomain}; dt, kwargs...)
+    throw(MethodError(polarizations, (params, g)))
 end
-function hphc(params, ::AbstractWaveformGenerator{FrequencyDomain}; dt, kwargs...)
+function polarizations(params, ::AbstractWaveformGenerator{FrequencyDomain}; dt, kwargs...)
     throw(ArgumentError("a frequency-domain generator needs explicit frequencies"))
 end
 
 """
-    hphc!(out::AbstractMatrix, x, params, generator; kwargs...)
+    polarizations!(out::AbstractMatrix, x, params, generator; kwargs...)
 
-Write [`hphc`](@ref) into a one-based `(length(x), 2)` matrix and return it. Transforms
+Write [`polarizations`](@ref) into a one-based `(length(x), 2)` matrix and return it. Transforms
 allocate a temporary result.
 
 To write the matrix form directly without grid checks, call
-`AbstractWaveforms.polarizations!(out, x, params, generator; kwargs...)`. Backends may implement
+`AbstractWaveforms.raw_polarizations!(out, x, params, generator; kwargs...)`. Backends may implement
 that method to write in place; the fallback checks the shape, evaluates once and copies.
 """
-function hphc!(
+function polarizations!(
     out::AbstractMatrix,
     x::AbstractVector{<:Real},
     params,
@@ -398,9 +404,13 @@ function hphc!(
     kwargs...,
 )
     check_destination(out, length(x))
-    polarizations!(out, check_coordinates(x, g), params, g; kwargs...)
+    raw_polarizations!(out, check_coordinates(x, g), params, g; kwargs...)
     return out
 end
+
+# Compatibility aliases for the checked interface.
+const hphc = polarizations
+const hphc! = polarizations!
 
 include("spherical_harmonics.jl")
 include("modes.jl")

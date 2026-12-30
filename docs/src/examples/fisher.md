@@ -55,7 +55,7 @@ struct SignalModel{G, N, F, T}
     start_time::T
 end
 function (m::SignalModel)(θ)
-    pol = hphc(m.frequencies, θ, m.generator)
+    pol = polarizations(m.frequencies, θ, m.generator)
     return project(pol, θ, m.network; m.frequencies, m.start_time)
 end
 

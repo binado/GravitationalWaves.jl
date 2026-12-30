@@ -1,14 +1,14 @@
 module GWDistributions
 
 export InterpolatedDistribution, normalizer
-export AbstractSourceFrameDensity,
+export AbstractRateDensity,
     RedshiftDistribution,
     MadauDickinson,
-    TimeDelayed,
+    DelayConvolvedRate,
     madau_dickinson_rate,
-    total_merger_rate,
-    merger_rate,
-    source_frame_density,
+    observer_merger_rate,
+    rate_density,
+    differential_merger_rate,
     redshift_grid
 export DefaultBBHPrimaryMass, DefaultBBHMassPair, planck_taper
 export MaxOfTwoNormals,

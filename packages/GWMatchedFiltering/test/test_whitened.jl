@@ -68,7 +68,7 @@ end
     @test dot(h, metric, data) ≈ 12 + 18im
     @test dot(data, metric, h) ≈ 12 - 18im
     @test metric(h, data) ≈ 12
-    @test inner(h, data, metric) ≈ 12
+    @test inner(h, metric, data) ≈ 12
     @test optimal_snr²(h, metric) ≈ 6
     @test optimal_snr(h, metric) ≈ sqrt(6)
     @test matched_filter_snr(h, data, metric) ≈ (2 + 3im) * sqrt(6)
@@ -294,7 +294,14 @@ end
     a, b = label(x, f, order), label(y, f, order)
     swapped, offset = label(y, f, [:L1, :H1]), label(y, f .+ 1, order)
     product(u, v, m) = dot(u, m, v)
-    for g in (product, inner, matched_filter_snr, residual_squared, log_likelihood_ratio)
+    real_product(u, v, m) = inner(u, m, v)
+    for g in (
+            product,
+            real_product,
+            matched_filter_snr,
+            residual_squared,
+            log_likelihood_ratio,
+        )
         for metric in (plain, labelled)
             # Labels do not change the values, and plain partners are matched by position.
             @test g(a, b, metric) == g(a, y, metric) == g(x, b, metric) == g(x, y, plain)

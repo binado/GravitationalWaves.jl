@@ -33,7 +33,7 @@ using TestItems
 end
 
 @testitem "input forms agree" setup = [Common, Setup_parameters] begin
-    import AbstractWaveforms: polarizations, polarizations!
+    import AbstractWaveforms: raw_polarizations, raw_polarizations!
 
     source = CBCParameters(BBH)
     aligned = CBCParameters(source; spins = AlignedSpins(source.spins))
@@ -45,11 +45,11 @@ end
     for (g, named, sources) in cases
         # Prepared values are internal: only the source itself is accepted.
         @test_throws MethodError hphc(F, PhenomWaveforms.waveform_parameters(g, named), g)
-        h = polarizations(F, named, g)
+        h = raw_polarizations(F, named, g)
         a = amplitude_phase(F, named, g)
         for p in (named, sources...)
-            @test (@inferred polarizations(F, p, g)) == h
-            @test (@inferred polarizations!(fill!(similar(h), NaN), F, p, g)) == h
+            @test (@inferred raw_polarizations(F, p, g)) == h
+            @test (@inferred raw_polarizations!(fill!(similar(h), NaN), F, p, g)) == h
             @test (@inferred amplitude_phase(F, p, g)) == a
             buffers = (fill(NaN, length(F)), fill(NaN, length(F)))
             @test (@inferred amplitude_phase!(buffers..., F, p, g)) == a

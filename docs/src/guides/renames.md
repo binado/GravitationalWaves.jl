@@ -7,7 +7,6 @@
 | `hphc`, `hphc!` | `polarizations`, `polarizations!` (old names remain aliases) |
 | Unchecked backend `polarizations`, `polarizations!` | `raw_polarizations`, `raw_polarizations!` |
 | `inner(a, b, metric)` | `inner(a, metric, b)` |
-| `matched_filter_snr` | `complex_snr` |
 | `AbstractSourceFrameDensity`, `TimeDelayed` | `AbstractRateDensity`, `DelayConvolvedRate` |
 | `source_frame_density(model, z, Λ)` | `rate_density(model, z, Λ)` |
 | `source_frame_density(d, z, Λ)` | `rate_density(d, z)` at the parameters of `d`. For other parameters, evaluate the model: `rate_density(d.source_frame, z, Λ)`. |

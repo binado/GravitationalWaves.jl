@@ -21,7 +21,7 @@ using TestItems
 
     function vector_loss(x)
         signal = x[1] .* VECTOR_DATA .* exp.(1.0im .* x[2] .* VECTOR_F)
-        return real(complex_snr(signal, VECTOR_DATA, VECTOR_W, VECTOR_DF)) +
+        return real(matched_filter_snr(signal, VECTOR_DATA, VECTOR_W, VECTOR_DF)) +
             log_likelihood_ratio(signal, VECTOR_DATA, VECTOR_W, VECTOR_DF) +
             residual_squared(VECTOR_DATA, signal, VECTOR_W, VECTOR_DF)
     end

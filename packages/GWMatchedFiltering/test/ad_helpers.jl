@@ -13,7 +13,7 @@ correlated_loss(x) = log_likelihood_ratio(ad_signal(x), AD_DATA, AD_BLOCKS, AD_D
 
 function statistics_loss(x)
     h = ad_signal(x)
-    rho = complex_snr(h, AD_DATA, AD_METRIC)
+    rho = matched_filter_snr(h, AD_DATA, AD_METRIC)
     overlap = dot(h, AD_METRIC, AD_DATA)
     return real(rho) +
         imag(rho) +

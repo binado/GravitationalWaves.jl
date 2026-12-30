@@ -215,9 +215,9 @@ optimal_snr²(h, metric::NoiseMetric) = optimal_snr²(h, metric.W, metric.df)
 optimal_snr(h, W, df) = sqrt(optimal_snr²(h, W, df))
 optimal_snr(h, metric::NoiseMetric) = sqrt(optimal_snr²(h, metric))
 """Complex scalar matched-filter SNR. Requires a nonzero template; run `check_template` on the host."""
-complex_snr(template, data, W, df) = _dot(template, data, W, df) /
+matched_filter_snr(template, data, W, df) = _dot(template, data, W, df) /
     sqrt(optimal_snr²(template, W, df))
-complex_snr(template, data, metric::NoiseMetric) = complex_snr(
+matched_filter_snr(template, data, metric::NoiseMetric) = matched_filter_snr(
     template,
     data,
     metric.W,

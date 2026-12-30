@@ -35,8 +35,8 @@ logpdf(d, 0.5)           # detector-frame log density at z = 0.5
 rand(d, 10)              # 10 redshift samples
 observer_merger_rate(d)     # mergers per second
 
-# Luminosity distance in Mpc
-Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
+# Luminosity distance in Mpc, in the cosmology of `d`
+Hubble.luminosity_distance(d.cosmology, 0.5)
 
 # Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
 delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
@@ -49,6 +49,18 @@ rate_density(delayed, 1.0, params)  # model alone: delayed merger rate at these 
 `DelayConvolvedRate` accepts `n_delay_nodes` and `maximum_formation_redshift`. Set the merger grid with `minimum_redshift`, `maximum_redshift` and `n_grid` on `RedshiftDistribution`.
 
 `DelayConvolvedRate` uses fixed-order Gauss–Legendre quadrature so ForwardDiff can differentiate through the delay integral.
+
+### Custom cosmology
+
+`cosmology` maps `params` to a Hubble cosmology and defaults to `Hubble.cosmology`, which reads `H₀` and `Ωₘ`. Pass another function to use a different parameterization or model. It sets both the volume element and the delay lookback times.
+
+```julia
+h_params = (h = 0.6766, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+flat(p) = Hubble.FlatLCDM(100 * p.h, p.Ωₘ)
+
+hd = RedshiftDistribution(delayed; params = h_params, cosmology = flat)
+rate_density(delayed, 1.0, h_params; cosmology = flat)
+```
 
 ### Rates on your own grid
 
@@ -78,6 +90,8 @@ end
 custom = RedshiftDistribution(PowerLawRate(); params)
 custom_delayed = RedshiftDistribution(DelayConvolvedRate(PowerLawRate(), PowerLawDelay(-1, 0.02, 13)); params)
 ```
+
+`rate_density` does not receive the `cosmology` function. A rate that depends on it, such as one that wraps a `DelayConvolvedRate`, must also implement `GWDistributions._prepare_rate(model, params, cosmology)` and return an object with its own scalar `rate_density` method. Otherwise the wrapped rate uses `Hubble.cosmology(params)`.
 
 ## Populations
 

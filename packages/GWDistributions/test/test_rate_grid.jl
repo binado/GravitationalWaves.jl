@@ -33,6 +33,16 @@ using TestItems
         params::NamedTuple,
     ) = fill(params.R₀, length(z))
 
+    # Forwards the cosmology to the rate it wraps.
+    struct DoubledRate{R} <: AbstractRateDensity
+        rate::R
+    end
+    GWDistributions._prepare_rate(r::DoubledRate, params, cosmology) = DoubledRate(
+        GWDistributions._prepare_rate(r.rate, params, cosmology),
+    )
+    GWDistributions.rate_density(r::DoubledRate, z::Real, params) = 2 *
+        rate_density(r.rate, z, params)
+
     struct QuantityRate <: AbstractRateDensity end
     GWDistributions.rate_density(::QuantityRate, z::Real, params) = (1 + z) *
         us"Constants.Gpc^-3 * yr^-1"
@@ -175,4 +185,27 @@ end
     end
     @test rate_density(delayed, 0.5, params; cosmology = factory) ≈
         rate_density(delayed, 0.5, _RG_PARAMS)
+end
+
+@testitem "custom rates receive the cosmology" setup = [Common, Setup_rate_grid] begin
+    # The factory disagrees with `H₀`, so ignoring it changes the delayed rate.
+    params = merge(_RG_PARAMS, (; H₀ = 50.0, h = 0.9))
+    factory(Λ) = Hubble.FlatLCDM(100 * Λ.h, Λ.Ωₘ)
+    z = [0.1, 0.5, 1.0]
+    delayed = DelayConvolvedRate(MadauDickinson(), _RG_DELAY)
+    doubled = DoubledRate(delayed)
+    @test !isapprox(
+        rate_density(delayed, 1.0, params; cosmology = factory),
+        rate_density(delayed, 1.0, params);
+        rtol = 0.01,
+    )
+    expected = 2 .* rate_density(delayed, z, params; cosmology = factory)
+    @test rate_density(doubled, z, params; cosmology = factory) ≈ expected
+    @test rate_density(doubled, z, params) ≈ 2 .* rate_density(delayed, z, params)
+
+    d = RedshiftDistribution(doubled; params, cosmology = factory, n_grid = 32)
+    ref = RedshiftDistribution(delayed; params, cosmology = factory, n_grid = 32)
+    @test rate_density(d, z) ≈ expected
+    @test rate_density.(Ref(d), z) ≈ expected
+    @test observer_merger_rate(d) ≈ 2 * observer_merger_rate(ref)
 end

@@ -27,6 +27,7 @@ function rate_density end
 
 # Work that depends on `params` but not on `z`, done once before evaluating a rate at many
 # redshifts. Evaluate the prepared model using rate_density with the same `params`.
+# Models that depend on the cosmology implement the method that takes the factory.
 _prepare_rate(model::AbstractRateDensity, params) = model
 _prepare_rate(model::AbstractRateDensity, params, cosmology) = _prepare_rate(model, params)
 
@@ -47,7 +48,8 @@ Gpc⁻³ yr⁻¹. Work that does not depend on redshift, such as the normalizati
 [`DelayConvolvedRate`](@ref), is done once per call. If the model returns a quantity, even a
 dimensionless one, this throws an `ArgumentError`.
 `cosmology(params)` supplies the lookback times for delayed rates. The scalar
-`DelayConvolvedRate` method accepts the same keyword.
+`DelayConvolvedRate` method accepts the same keyword. Custom models receive the factory only
+through `GWDistributions._prepare_rate(model, params, cosmology)`.
 """
 function rate_density(
     model::AbstractRateDensity,
@@ -55,9 +57,12 @@ function rate_density(
     params::NamedTuple;
     cosmology = nothing,
 )
-    # Dispatch without keywords to preserve specialized vector methods on custom rates.
-    isnothing(cosmology) || return rate_density(model, z, params)
-    return _rate_grid(_prepare_rate(model, params), z, params)
+    factory = isnothing(cosmology) ? Hubble.cosmology : cosmology
+    prepared = _prepare_rate(model, params, factory)
+    # A model with nothing to prepare may have its own vector method, which takes no keyword.
+    # `nothing` marks the call that comes back here when it has none.
+    prepared === model && !isnothing(cosmology) && return rate_density(model, z, params)
+    return _rate_grid(prepared, z, params)
 end
 
 function _rate_grid(prepared, z, params)
@@ -81,7 +86,8 @@ Detector-frame redshift distribution induced by a source-frame merger-rate densi
 tabulated on a linear grid and wrapped in an [`InterpolatedDistribution`](@ref), which owns
 the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
-The factory `cosmology(params)` sets the volume element and any delay lookback times.
+The factory `cosmology(params)` sets the volume element and any delay lookback times. A custom
+model that wraps a delayed rate must forward it, as described in [`rate_density`](@ref).
 The resolved cosmology is available as `d.cosmology`. By default,
 `params` is a `NamedTuple` holding the cosmology keys of Hubble (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus the rate model parameters. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with

@@ -7,6 +7,7 @@ using TestItems
     using Random
 
     const _RS_PARAMS = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+    _rs_table(p; kwargs...) = RedshiftDistribution(_madau(p), cosmology(p); kwargs...)
 end
 
 @testitem "madau_dickinson_rate" setup = [Common, Setup_redshift] begin
@@ -20,13 +21,11 @@ end
 end
 
 @testitem "RedshiftDistribution table" setup = [Common, Setup_redshift] begin
-    d = @inferred RedshiftDistribution(
-        MadauDickinson();
-        params = _RS_PARAMS,
-        maximum_redshift = 2.0,
-        n_grid = 101,
-    )
     c = cosmology(_RS_PARAMS)
+    model = _madau(_RS_PARAMS)
+    d = @inferred RedshiftDistribution(model, c; maximum_redshift = 2.0, n_grid = 101)
+    @test d.rate === model
+    @test d.cosmology === c
     z = collect(range(0.0, 2.0; length = 101))
     @test redshift_grid(d) == z
     @test length(redshift_grid(d)) == 101
@@ -53,7 +52,7 @@ end
     @test quad ≈ observer_merger_rate(d) rtol = 1.0e-4
 
     @test rate_density(d, 1.3) == madau_dickinson_rate(1.3, 2.7, 3.0, 2.0, 17.0)
-    @test rate_density(d, z) == rate_density(MadauDickinson(), z, _RS_PARAMS)
+    @test rate_density.(d, z) == rate_density.(model, z)
 
     # The differential rate is per unit redshift and integrates to the total.
     @test GWDistributions._trapz(differential_merger_rate.(d, z), z) ≈
@@ -61,11 +60,7 @@ end
     @test differential_merger_rate(d, z[50]) ≈
         1.0e-9 * y[50] / JULIAN_YEAR_SEC rtol = 1.0e-9
     @test iszero(differential_merger_rate(d, 2.5))
-    @test d isa RedshiftDistribution{MadauDickinson}
-    @test_throws "R₀" RedshiftDistribution(
-        MadauDickinson();
-        params = merge(_RS_PARAMS, (; local_merger_rate = 17.0)),
-    )
+    @test d isa RedshiftDistribution{<:MadauDickinson}
 
     # Support behaviour.
     @test isfinite(logpdf(d, 0.5))
@@ -78,12 +73,7 @@ end
 
 @testitem "RedshiftDistribution with w0waCDM" setup = [Common, Setup_redshift] begin
     p = merge(_RS_PARAMS, (w0 = -0.9, wa = 0.1))
-    d = RedshiftDistribution(
-        MadauDickinson();
-        params = p,
-        maximum_redshift = 2.0,
-        n_grid = 51,
-    )
+    d = _rs_table(p; maximum_redshift = 2.0, n_grid = 51)
     @test isfinite(normalizer(d))
     @test isfinite(logpdf(d, 1.0))
 end
@@ -91,12 +81,7 @@ end
 @testitem "RedshiftDistribution preserves AD" setup = [Common, Setup_redshift] begin
     f = Ωₘ -> begin
         p = (H₀ = 67.66, Ωₘ = Ωₘ, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
-        d = RedshiftDistribution(
-            MadauDickinson();
-            params = p,
-            maximum_redshift = 2.0,
-            n_grid = 51,
-        )
+        d = _rs_table(p; maximum_redshift = 2.0, n_grid = 51)
         observer_merger_rate(d)
     end
     g = ForwardDiff.derivative(f, 0.31)
@@ -104,24 +89,14 @@ end
 
     h = γ -> begin
         p = merge(_RS_PARAMS, (γ = γ,))
-        d = RedshiftDistribution(
-            MadauDickinson();
-            params = p,
-            maximum_redshift = 2.0,
-            n_grid = 51,
-        )
+        d = _rs_table(p; maximum_redshift = 2.0, n_grid = 51)
         logpdf(d, 0.7)
     end
     @test isfinite(ForwardDiff.derivative(h, 2.7))
     grad = ForwardDiff.gradient(
         v -> begin
             p = merge(_RS_PARAMS, (Ωₘ = v[1], γ = v[2]))
-            d = RedshiftDistribution(
-                MadauDickinson();
-                params = p,
-                maximum_redshift = 2.0,
-                n_grid = 51,
-            )
+            d = _rs_table(p; maximum_redshift = 2.0, n_grid = 51)
             logpdf(d, 0.7) + quantile(d, 0.4)
         end,
         [0.31, 2.7],
@@ -130,23 +105,20 @@ end
 end
 
 @testitem "MadauDickinson density" setup = [Common, Setup_redshift] begin
-    model = MadauDickinson()
+    model = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
     @test model isa AbstractRateDensity
-    @test rate_density(model, 0.0, _RS_PARAMS) ≈ _RS_PARAMS.R₀
-    for z in (0.0, 0.4, 1.7, 3.0)
-        @test rate_density(model, z, _RS_PARAMS) ==
-            madau_dickinson_rate(
-                z,
-                _RS_PARAMS.γ,
-                _RS_PARAMS.κ,
-                _RS_PARAMS.zₚ,
-                _RS_PARAMS.R₀,
-            )
-    end
+    @test rate_density(model, 0.0) ≈ 17.0
+    z = [0.0, 0.4, 1.7, 3.0]
+    @test rate_density.(model, z) == madau_dickinson_rate.(z, 2.7, 3.0, 2.0, 17.0)
+
+    # `R₀` defaults to 1 and the parameters are promoted.
+    @test rate_density(MadauDickinson(; γ = 2.7, κ = 3, zₚ = 2), 0.0) ≈ 1.0
+    @test MadauDickinson(; γ = 2, κ = 3, zₚ = 2, R₀ = 17) isa MadauDickinson{Float64}
+    @test_throws UndefKeywordError MadauDickinson(; γ = 2.7, κ = 3.0)
 
     g = ForwardDiff.derivative(
-        zp -> rate_density(model, 1.0, merge(_RS_PARAMS, (; zₚ = zp))),
-        _RS_PARAMS.zₚ,
+        zₚ -> rate_density(_madau((; γ = 2.7, κ = 3.0, zₚ)), 1.0),
+        2.0,
     )
     @test isfinite(g) && g != 0.0
 end

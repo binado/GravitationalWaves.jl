@@ -25,6 +25,7 @@ function _integrate_merger_rate(z, weights, merger_rate, volume)
             "got $(length(z)) redshifts, $(length(weights)) weights and " *
                 "$(length(merger_rate)) merger rates",
         ))
+    _check_plain_rates(merger_rate)
     return 1.0e-9 *
         sum(@. weights * _differential_merger_rate(z, merger_rate, volume)) /
         JULIAN_YEAR_SEC
@@ -39,8 +40,8 @@ Total merger rate in mergers per second by quadrature over the nodes `sol.grid`,
 is `ψ` at the nodes in Gpc⁻³ yr⁻¹. The result is a plain number even when `sol` carries
 units. `sol` must have its distance integral.
 
-    sol = solve(cosmology(params); grid = z)
-    observer_merger_rate(sol, weights, rate_density(MadauDickinson(), z, params))
+    sol = Hubble.solve(cosmology; grid = z)
+    observer_merger_rate(sol, weights, rate_density.(rate, z))
 """
 function observer_merger_rate(
     sol::CosmologySolution,
@@ -52,36 +53,31 @@ function observer_merger_rate(
 end
 
 """
-    MadauDickinson()
+    MadauDickinson(; γ, κ, zₚ, R₀ = 1.0)
 
-Madau–Dickinson source-frame rate model. [`rate_density`](@ref) reads
-`γ`, `κ`, `zₚ` and optionally `R₀` (default 1) from `params`.
+Madau–Dickinson source-frame rate, evaluated with [`rate_density`](@ref). See
+[`madau_dickinson_rate`](@ref) for the formula.
 
-`R₀` is the local rate in Gpc⁻³ yr⁻¹. It accepts a plain number or a
-DynamicQuantities quantity with the same dimensions, converted once per
-redshift table. The rate is always a plain number in Gpc⁻³ yr⁻¹.
+`R₀` is the local rate in Gpc⁻³ yr⁻¹. It accepts a plain number or a DynamicQuantities
+quantity with the same dimensions, which is converted here. The rate is always a plain
+number.
 
-    RedshiftDistribution(MadauDickinson(); params)
+    MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
 """
-struct MadauDickinson <: AbstractRateDensity end
-
-function rate_density(model::MadauDickinson, z::Real, params)
-    return rate_density(_prepare_rate(model, params), z, params)
-end
-
-# The Madau–Dickinson rate with its amplitude already converted to Gpc⁻³ yr⁻¹.
-struct _PreparedMadauDickinsonRate{T <: Real}
+struct MadauDickinson{T <: Real} <: AbstractRateDensity
+    γ::T
+    κ::T
+    zₚ::T
     R₀::T
 end
 
-function _prepare_rate(::MadauDickinson, params)
-    # `R₀` is optional, so the former name would otherwise be ignored and leave `R₀ = 1`.
-    haskey(params, :local_merger_rate) &&
-        throw(ArgumentError("`local_merger_rate` is now called `R₀`"))
-    amplitude = _to_unit(get(params, :R₀, 1.0), _RATE_UNIT)
-    return _PreparedMadauDickinsonRate(amplitude)
+function MadauDickinson(; γ::Real, κ::Real, zₚ::Real, R₀::_RealOrQuantity = 1.0)
+    return MadauDickinson(promote(
+        float(γ),
+        float(κ),
+        float(zₚ),
+        float(_to_unit(R₀, _RATE_UNIT)),
+    )...)
 end
 
-function rate_density(p::_PreparedMadauDickinsonRate, z::Real, params)
-    return madau_dickinson_rate(z, params.γ, params.κ, params.zₚ, p.R₀)
-end
+rate_density(r::MadauDickinson, z::Real) = madau_dickinson_rate(z, r.γ, r.κ, r.zₚ, r.R₀)

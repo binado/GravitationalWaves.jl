@@ -2,6 +2,7 @@ using TestItems
 
 @testsnippet Setup_population_workflow begin
     using Distributions
+    using Hubble: FlatLCDM
     import QuasiMonteCarlo
     using QuasiMonteCarlo: OwenScramble, SobolSample
     using Random
@@ -42,13 +43,13 @@ end
     Common,
     Setup_population_workflow,
 ] begin
-    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0)
+    rate = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0)
     intrinsic = Population(
         OrderedGaussianMassPair(; μ = 1.33, σ = 0.09);
         spin = UniformAlignedSpin(),
         inclination = UniformCosine(),
     )
-    sky = extrinsic(RedshiftDistribution(MadauDickinson(); params))
+    sky = extrinsic(RedshiftDistribution(rate, FlatLCDM(67.66, 0.30966)))
     pop = merge(intrinsic, sky)
     names = (
         :source_frame_mass_1,

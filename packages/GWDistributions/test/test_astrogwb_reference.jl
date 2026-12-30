@@ -2,6 +2,7 @@ using TestItems
 
 @testsnippet Setup_astrogwb_reference begin
     using Distributions
+    using Hubble: cosmology
 end
 
 @testitem "astrogwb reference values" tags = [:reference] setup = [
@@ -14,7 +15,9 @@ end
     zs = [0.1, 0.5, 1.0, 2.5, 7.0]
     qs = [0.1, 0.5, 0.9]
 
-    md = RedshiftDistribution(MadauDickinson(); params)
+    c = cosmology(params)
+    formation = _madau(params)
+    md = RedshiftDistribution(formation, c)
     @test logpdf.(md, zs) ≈
         [
             -5.929663624193438,
@@ -30,8 +33,8 @@ end
 
     # Hubble's lookback time is Gauss–Legendre rather than closed form.
     td = RedshiftDistribution(
-        DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0));
-        params,
+        DelayConvolvedRate(formation, PowerLawDelay(-1.0, 0.02, 13.0), c),
+        c,
     )
     @test logpdf.(td, zs) ≈
         [

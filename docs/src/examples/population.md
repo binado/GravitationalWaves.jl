@@ -14,6 +14,7 @@ and a `MadauDickinson` redshift distribution merged with `extrinsic(z_dist)`.
 using CairoMakie
 using Distributions
 using GWDistributions
+using Hubble: FlatLCDM
 using LaTeXStrings
 using Random
 using Statistics
@@ -38,8 +39,8 @@ masses = DefaultBBHMassPair(;
     m_high = 100.0,
 )
 spin = AlignedSpinChiSimple(; a_max = 0.8)
-z_params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
-z_dist = RedshiftDistribution(MadauDickinson(); params = z_params, maximum_redshift = 10.0)
+rate = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+z_dist = RedshiftDistribution(rate, FlatLCDM(67.66, 0.30966); maximum_redshift = 10.0)
 
 intrinsic = Population(masses; chi_1 = spin, chi_2 = spin, theta_jn = UniformCosine())
 pop = merge(intrinsic, extrinsic(z_dist))

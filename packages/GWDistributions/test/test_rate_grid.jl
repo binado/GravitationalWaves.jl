@@ -3,7 +3,7 @@ using TestItems
 @testsnippet Setup_rate_grid begin
     import Hubble
     using Hubble: BackgroundSolver, cosmology, solve
-    using DynamicQuantities: @us_str
+    using DynamicQuantities: @us_str, RealQuantity
     using FastGaussQuadrature: gausslegendre
     using ForwardDiff
     using QuadGK: quadgk
@@ -13,22 +13,11 @@ using TestItems
         _RG_PARAMS,
         (H₀ = 67.66us"km/s/Constants.Mpc", R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1"),
     )
-    const _RG_DELAY = PowerLawDelay(-1.0, 0.02, 13.0)
 
-    # Counts how often it is prepared.
-    struct CountedRate <: AbstractRateDensity
-        prepared::Base.RefValue{Int}
+    struct QuantityRate{U} <: AbstractRateDensity
+        unit::U
     end
-    CountedRate() = CountedRate(Ref(0))
-    function GWDistributions._prepare_rate(r::CountedRate, params)
-        r.prepared[] += 1
-        return r
-    end
-    GWDistributions.rate_density(::CountedRate, z::Real, params) = 20.0 * (1 + z)^params.γ
-
-    struct QuantityRate <: AbstractRateDensity end
-    GWDistributions.rate_density(::QuantityRate, z::Real, params) = (1 + z) *
-        us"Constants.Gpc^-3 * yr^-1"
+    GWDistributions.rate_density(r::QuantityRate, z::Real) = (1 + z) * r.unit
 
     # Gauss–Legendre nodes in the scale factor, with weights for dz.
     function _rg_nodes(lo, hi, n)
@@ -41,46 +30,6 @@ using TestItems
     end
 end
 
-@testitem "vector rate_density matches scalar calls" setup = [Common, Setup_rate_grid] begin
-    z = [1.0, 0.0, 0.3, 4.0]
-    for model in (
-            MadauDickinson(),
-            DelayConvolvedRate(MadauDickinson(), _RG_DELAY),
-            CountedRate(),
-            DelayConvolvedRate(CountedRate(), _RG_DELAY),
-        ), params in (_RG_PARAMS, _RG_QUANTITIES)
-        rate = @inferred rate_density(model, z, params)
-        @test rate isa Vector{Float64}
-        @test rate == [rate_density(model, zᵢ, params) for zᵢ in z]
-    end
-
-    for model in (
-            MadauDickinson(),
-            DelayConvolvedRate(MadauDickinson(), _RG_DELAY),
-            CountedRate(),
-        )
-        with_γ(γ) = merge(_RG_PARAMS, (; γ))
-        vector = ForwardDiff.derivative(γ -> rate_density(model, z, with_γ(γ)), 2.7)
-        scalar = [
-            ForwardDiff.derivative(γ -> rate_density(model, zᵢ, with_γ(γ)), 2.7)
-            for zᵢ in z
-        ]
-        @test vector ≈ scalar
-        @test any(!iszero, vector)
-    end
-end
-
-@testitem "vector rate_density prepares once" setup = [Common, Setup_rate_grid] begin
-    z = [0.1, 0.5, 1.0, 2.0]
-    direct, formation = CountedRate(), CountedRate()
-    rate_density(direct, z, _RG_PARAMS)
-    @test direct.prepared[] == 1
-    rate_density(DelayConvolvedRate(formation, _RG_DELAY), z, _RG_PARAMS)
-    @test formation.prepared[] == 1
-
-    @test_throws ArgumentError rate_density(QuantityRate(), z, _RG_PARAMS)
-end
-
 @testitem "observer_merger_rate from a CosmologySolution" setup = [
     Common,
     Setup_rate_grid,
@@ -90,7 +39,7 @@ end
     for extra in ((;), (; Ωₖ = 0.05), (; w0 = -0.9, wa = 0.2))
         params = merge(_RG_PARAMS, extra)
         c = cosmology(params)
-        rate = rate_density(MadauDickinson(), z, params)
+        rate = rate_density.(_madau(params), z)
         total = @inferred observer_merger_rate(solve(c; grid = z), weights, rate)
 
         # Independent integral of ψ/(1+z) · 4π (c/H₀) d_M²/E, with the units written out.
@@ -106,7 +55,7 @@ end
         unitful = @inferred observer_merger_rate(
             sol,
             weights,
-            rate_density(MadauDickinson(), z, quantity),
+            rate_density.(_madau(quantity), z),
         )
         @test unitful isa Float64
         @test unitful ≈ total rtol = 1.0e-12
@@ -120,7 +69,7 @@ end
 ] begin
     z, weights = _rg_nodes(0.1, 2.0, 24)
     params(v) = merge(_RG_PARAMS, (H₀ = v[1], Ωₘ = v[2], γ = v[3]))
-    rate(p) = rate_density(MadauDickinson(), z, p)
+    rate(p) = rate_density.(_madau(p), z)
     total(v) = observer_merger_rate(
         solve(cosmology(params(v)); grid = z),
         weights,
@@ -137,12 +86,15 @@ end
     z, weights = _rg_nodes(0.1, 2.0, 4)
     c = cosmology(_RG_PARAMS)
     sol = solve(c; grid = z)
-    rate = rate_density(MadauDickinson(), z, _RG_PARAMS)
+    rate = rate_density.(_madau(_RG_PARAMS), z)
     # Length-one vectors would otherwise broadcast.
     for n in (1, 3)
         @test_throws DimensionMismatch observer_merger_rate(sol, weights[1:n], rate)
         @test_throws DimensionMismatch observer_merger_rate(sol, weights, rate[1:n])
     end
+    # A `RealQuantity` is a `Real`, so only an explicit check rejects it.
+    unitful = QuantityRate(RealQuantity(us"Constants.Mpc^-3 * yr^-1"))
+    @test_throws ArgumentError observer_merger_rate(sol, weights, rate_density.(unitful, z))
     no_distance = solve(c, BackgroundSolver(; distance = false); grid = z)
     @test_throws ArgumentError observer_merger_rate(no_distance, weights, rate)
 end

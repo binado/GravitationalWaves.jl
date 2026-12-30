@@ -29,23 +29,21 @@ using TestItems
     _rq_symbolic(params) = _rq_with(params, params.H₀ * _RQ_KM_S_MPC)
     _rq_expanded(params) = _rq_with(params, uexpand(params.H₀ * _RQ_KM_S_MPC))
 
-    _rq_direct(params) = RedshiftDistribution(
-        MadauDickinson();
-        params,
+    _rq_delayed_rate(params; delay = _RQ_DELAY, kwargs...) = DelayConvolvedRate(
+        _madau(params),
+        delay,
+        Hubble.cosmology(params);
+        kwargs...,
+    )
+    _rq_table(rate, params) = RedshiftDistribution(
+        rate,
+        Hubble.cosmology(params);
         maximum_redshift = 3.0,
         n_grid = 31,
     )
-    _rq_delayed(params) = RedshiftDistribution(
-        DelayConvolvedRate(MadauDickinson(), _RQ_DELAY);
-        params,
-        maximum_redshift = 3.0,
-        n_grid = 31,
-    )
-    _rq_rate(z, params; kwargs...) = rate_density(
-        DelayConvolvedRate(MadauDickinson(), _RQ_DELAY; kwargs...),
-        z,
-        params,
-    )
+    _rq_direct(params) = _rq_table(_madau(params), params)
+    _rq_delayed(params; kwargs...) = _rq_table(_rq_delayed_rate(params; kwargs...), params)
+    _rq_rate(z, params; kwargs...) = rate_density(_rq_delayed_rate(params; kwargs...), z)
 
     const _RQ_RATE_UNIT = us"Constants.Gpc^-3 * yr^-1"
     _rq_amplitude(params, R₀) = merge(params, (; R₀))
@@ -73,51 +71,7 @@ using TestItems
     struct UnitRate{U} <: AbstractRateDensity
         unit::U
     end
-    GWDistributions.rate_density(r::UnitRate, z::Real, params) = (1 + z) * r.unit
-
-    struct RecordedRate <: AbstractRateDensity
-        seen::Vector{NamedTuple}
-    end
-    function GWDistributions.rate_density(r::RecordedRate, z::Real, params)
-        push!(r.seen, params)
-        return rate_density(MadauDickinson(), z, params)
-    end
-
-    struct UncalledRate <: AbstractRateDensity end
-    GWDistributions.rate_density(::UncalledRate, z::Real, params) = error(
-        "the rate model was called",
-    )
-end
-
-@testitem "rate models receive the original quantity params" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
-    formation = RecordedRate(NamedTuple[])
-    delayed = DelayConvolvedRate(formation, _RQ_DELAY)
-    function check_forwarding(expected, f, args...; kwargs...)
-        empty!(formation.seen)
-        result = f(args...; kwargs...)
-        @test !isempty(formation.seen)
-        @test all(p === expected for p in formation.seen)
-        return result
-    end
-
-    params, other = _rq_symbolic(_RQ_FLAT), _rq_expanded(_RQ_FLAT)
-    for model in (formation, delayed)
-        d = check_forwarding(
-            params,
-            RedshiftDistribution,
-            model;
-            params,
-            maximum_redshift = 3.0,
-            n_grid = 5,
-        )
-        @test d.params === params
-        check_forwarding(params, rate_density, d, 1.0)
-    end
-    check_forwarding(other, rate_density, formation, 1.0, other)
-    check_forwarding(params, rate_density, delayed, 1.0, params)
+    GWDistributions.rate_density(r::UnitRate, z::Real) = (1 + z) * r.unit
 end
 
 @testitem "quantity H₀ keeps probabilities and rates numeric" setup = [
@@ -172,14 +126,10 @@ end
 end
 
 @testitem "H₀ with the wrong dimensions" setup = [Common, Setup_redshift_quantities] begin
-    formation = UncalledRate()
-    delayed = DelayConvolvedRate(formation, _RQ_DELAY)
-    wrong = (1.0us"km", 1.0u"km/s", 1.0u"m/m", RealQuantity(1.0u"m"))
-    for H₀ in wrong
+    for H₀ in (1.0us"km", 1.0u"km/s", 1.0u"m/m", RealQuantity(1.0u"m"))
         params = _rq_with(_RQ_FLAT, H₀)
-        @test_throws DimensionError RedshiftDistribution(formation; params)
-        @test_throws DimensionError RedshiftDistribution(delayed; params)
-        @test_throws DimensionError rate_density(delayed, 0.5, params)
+        @test_throws DimensionError _rq_direct(params)
+        @test_throws DimensionError _rq_delayed_rate(params)
     end
 end
 
@@ -218,7 +168,6 @@ end
         for amplitude in _rq_rate_variants(17.0)
             params = _rq_amplitude(plain_params, amplitude)
             d = @inferred build(params)
-            @test d.params === params
             @test eltype(d.dist.y) === Float64
             for f in (d -> logpdf(d, 0.5), d -> rate_density(d, 0.5), observer_merger_rate)
                 value = @inferred f(d)
@@ -251,63 +200,24 @@ end
     end
 end
 
-@testitem "the amplitude is converted once per tuple" setup = [
+@testitem "MadauDickinson converts R₀ at construction" setup = [
     Common,
     Setup_redshift_quantities,
 ] begin
-    rate = MadauDickinson()
-    delayed = DelayConvolvedRate(rate, _RQ_DELAY; n_delay_nodes = 8)
-    params = _rq_amplitude(_RQ_FLAT, 17.0 * _RQ_RATE_UNIT)
-    prepared = GWDistributions._prepare_rate(rate, params)
-    @test prepared.R₀ === 17.0
-    # The nodes of a delayed rate all use the prepared formation rate.
-    @test GWDistributions._prepare_rate(delayed, params).formation_rate === prepared
-
-    # Another tuple brings its own amplitude. Without one the amplitude is 1.
-    other = _rq_amplitude(_RQ_FLAT, 34.0e-9us"Constants.Mpc^-3 * yr^-1")
-    unit_params = Base.structdiff(_RQ_FLAT, (; R₀ = nothing))
-    for build in (_rq_direct, _rq_delayed)
-        d = build(params)
-        model = d.source_frame
-        value = rate_density(model, 1.0, params)
-        @test rate_density(model, 1.0, other) ≈ 2 * value
-        @test rate_density(model, 1.0, unit_params) ≈ value / 17
-        @test rate_density(d, 1.0) === value
-        @test rate_density(build(unit_params), 0.0) ≈ 1
-
-        doubled = build(other)
-        @test observer_merger_rate(doubled) ≈ 2 * observer_merger_rate(d)
-        for z in (0.1, 0.5, 2.0)
-            @test logpdf(doubled, z) ≈ logpdf(d, z)
-        end
-    end
-end
-
-@testitem "MadauDickinson preserves amplitudes already in the model unit" setup = [
-    Common,
-    Setup_redshift_quantities,
-] begin
-    for value in (1 // 10, 2^53 + 1, 17.0f0)
+    # Amplitudes already in the model unit keep their value up to promotion.
+    for value in (1 // 10, 17, 17.0f0, 17.0)
         rate = Quantity(value, dimension(_RQ_RATE_UNIT))
         for R₀ in (rate, RealQuantity(rate))
-            params = _rq_amplitude(_RQ_FLAT, R₀)
-            prepared = GWDistributions._prepare_rate(MadauDickinson(), params)
-            @test prepared.R₀ === value
+            @test _madau(_rq_amplitude(_RQ_FLAT, R₀)).R₀ === Float64(value)
         end
     end
+    @test _madau(_rq_amplitude(_RQ_FLAT, 34.0e-9us"Constants.Mpc^-3 * yr^-1")).R₀ ≈ 34.0
 end
 
 @testitem "R₀ with the wrong dimensions" setup = [Common, Setup_redshift_quantities] begin
     for amplitude in _rq_wrong_rates(17.0)
         params = _rq_amplitude(_RQ_FLAT, amplitude)
-        @test_throws DimensionError _rq_direct(params)
-        @test_throws DimensionError _rq_delayed(params)
-        @test_throws DimensionError _rq_rate(1.0, params)
-        @test_throws DimensionError rate_density(
-            _rq_direct(_RQ_FLAT).source_frame,
-            1.0,
-            params,
-        )
+        @test_throws DimensionError _madau(params)
     end
 end
 
@@ -317,7 +227,6 @@ end
 ] begin
     R₀ = 17.0 * _RQ_RATE_UNIT
     d = _rq_direct(_rq_amplitude(_RQ_FLAT, R₀))
-    @test rate_density(MadauDickinson(), 0.0, d.params) ≈ 17.0
     @test rate_density(d, 0.0) ≈ 17.0
 
     # One factor 1e-9 for Mpc³ to Gpc³ and one Julian year.
@@ -336,6 +245,7 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
+    c = Hubble.cosmology(_RQ_FLAT)
     units = (
         _RQ_RATE_UNIT,
         uexpand(_RQ_RATE_UNIT),
@@ -347,20 +257,15 @@ end
     )
     for unit in units
         rate = UnitRate(unit)
-        for model in (rate, DelayConvolvedRate(rate, _RQ_DELAY))
-            @test_throws ArgumentError RedshiftDistribution(
-                model;
-                params = _RQ_FLAT,
-                n_grid = 5,
+        for build in (
+                () -> RedshiftDistribution(rate, c; n_grid = 5),
+                () -> DelayConvolvedRate(rate, _RQ_DELAY, c),
             )
-            @test_throws "plain number in Gpc⁻³ yr⁻¹" RedshiftDistribution(
-                model;
-                params = _RQ_FLAT,
-                n_grid = 5,
-            )
+            @test_throws ArgumentError build()
+            @test_throws "plain number in Gpc⁻³ yr⁻¹" build()
         end
     end
-    plain = RedshiftDistribution(UnitRate(1.0); params = _RQ_FLAT, n_grid = 5)
+    plain = RedshiftDistribution(UnitRate(1.0), c; n_grid = 5)
     @test rate_density(plain, 1.0) == 2.0
 end
 
@@ -369,7 +274,7 @@ end
     Setup_redshift_quantities,
 ] begin
     # The dual goes inside a `Quantity`: dual times `RealQuantity` is ambiguous.
-    frame_rate(R₀) = rate_density(MadauDickinson(), 1.0, _rq_amplitude(_RQ_FLAT, R₀))
+    frame_rate(R₀) = rate_density(_madau(_rq_amplitude(_RQ_FLAT, R₀)), 1.0)
     total(build) = x -> observer_merger_rate(build(_rq_amplitude(_RQ_FLAT, x)))
     for f in (total(_rq_direct), total(_rq_delayed), frame_rate)
         slope = ForwardDiff.derivative(f, 17.0)
@@ -386,7 +291,7 @@ end
     # In SI these rates are below the `Float32` range and are not integers.
     per_Mpc³ = dimension(us"Constants.Mpc^-3 * yr^-1")
     per_Myr = dimension(us"Constants.Gpc^-3 * Myr^-1")
-    amplitude(R₀) = rate_density(MadauDickinson(), 0.0, _rq_amplitude(_RQ_FLAT, R₀))
+    amplitude(R₀) = rate_density(_madau(_rq_amplitude(_RQ_FLAT, R₀)), 0.0)
     for (x, plain) in (
             (Quantity(17.0f-9, per_Mpc³), 1.0e9 * 17.0f-9),
             (Quantity(17.0f6, per_Myr), 17.0),
@@ -414,12 +319,7 @@ end
     Common,
     Setup_redshift_quantities,
 ] begin
-    delayed(params, low, high) = RedshiftDistribution(
-        DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, low, high));
-        params,
-        maximum_redshift = 3.0,
-        n_grid = 31,
-    )
+    delayed(params, low, high) = _rq_delayed(params; delay = PowerLawDelay(-1.0, low, high))
     primary = (α₁ = 1.5, α₂ = 4.0, λ₀ = 0.55, λ₁ = 0.25, βq = 1.2)
     masses = (
         m_break = 35.0,
@@ -456,7 +356,6 @@ end
                 ),
             )
             d = delayed(params, low, high)
-            @test d.params === params
             @test observer_merger_rate(d) isa Float64
             @test observer_merger_rate(d) ≈ observer_merger_rate(plain)
             for z in (0.1, 0.5, 1.0, 2.5)

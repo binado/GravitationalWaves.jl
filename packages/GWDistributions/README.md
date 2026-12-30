@@ -22,28 +22,40 @@ Pkg.add([
 
 ## Example
 
-A single `params` named tuple supplies the cosmology and source-frame rate parameters.
+Rates hold their own parameters, and the cosmology is a [Hubble.jl](https://github.com/binado/Hubble.jl) object.
 
 ```julia
 using Distributions, GWDistributions
 import Hubble
 
-params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+c = Hubble.FlatLCDM(67.66, 0.30966)
+rate = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+rate_density(rate, 1.0)     # source-frame rate at z = 1 in Gpc⁻³ yr⁻¹
 
-d = RedshiftDistribution(MadauDickinson(); params)
-logpdf(d, 0.5)           # detector-frame log density at z = 0.5
-rand(d, 10)              # 10 redshift samples
+d = RedshiftDistribution(rate, c)
+logpdf(d, 0.5)              # detector-frame log density at z = 0.5
+rand(d, 10)                 # 10 redshift samples
 observer_merger_rate(d)     # mergers per second
 
 # Luminosity distance in Mpc
-Hubble.luminosity_distance(Hubble.cosmology(params), 0.5)
+Hubble.luminosity_distance(d.cosmology, 0.5)
 
-# Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr
-delayed = DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0))
-td = RedshiftDistribution(delayed; params)
-rate_density(td, 0.0)               # local merger rate R₀, at the parameters of `td`
+# Mergers delayed by p(τ) ∝ 1/τ on [0.02, 13] Gyr. The lookback times need the cosmology.
+delayed = DelayConvolvedRate(rate, PowerLawDelay(-1.0, 0.02, 13.0), c)
+rate_density(delayed, 0.0)          # local merger rate R₀
+td = RedshiftDistribution(delayed, c)
 differential_merger_rate(td, 1.0)   # observed mergers per second per unit redshift
-rate_density(delayed, 1.0, params)  # model alone: delayed merger rate at these parameters
+```
+
+Pass the same cosmology to `DelayConvolvedRate` and `RedshiftDistribution`. For inference, write one function from your parameters to the rate and cosmology:
+
+```julia
+function redshifts(Λ)
+    c = Hubble.FlatLCDM(100 * Λ.h, Λ.Ωₘ)
+    formation = MadauDickinson(; Λ.γ, Λ.κ, Λ.zₚ, Λ.R₀)
+    return RedshiftDistribution(DelayConvolvedRate(formation, PowerLawDelay(Λ.α, 0.02, 13.0), c), c)
+end
+redshifts((; h = 0.6766, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0, α = -1.0))
 ```
 
 `DelayConvolvedRate` accepts `n_delay_nodes` and `maximum_formation_redshift`. Set the merger grid with `minimum_redshift`, `maximum_redshift` and `n_grid` on `RedshiftDistribution`.
@@ -52,31 +64,31 @@ rate_density(delayed, 1.0, params)  # model alone: delayed merger rate at these 
 
 ### Rates on your own grid
 
-To integrate on your own redshift nodes without building a distribution, evaluate the rate on the whole grid and reuse one cosmology solution. The weights are for `dz`.
+To integrate on your own redshift nodes without building a distribution, broadcast the rate over the grid and reuse one cosmology solution. The weights are for `dz`.
 
 ```julia
 z = range(0.1, 2.0; length = 200)
 weights = fill(step(z), length(z))  # trapezoid rule
 weights[[1, end]] ./= 2
 
-rate = rate_density(delayed, z, params)  # prepares the delay normalization once
-sol = Hubble.solve(Hubble.cosmology(params); grid = z)
-observer_merger_rate(sol, weights, rate)            # mergers per second
+sol = Hubble.solve(c; grid = z)
+observer_merger_rate(sol, weights, rate_density.(delayed, z))  # mergers per second
 ```
 
 ### Custom source-frame rates
 
-Subtype `AbstractRateDensity` and implement `rate_density(model, z::Real, params)`. Keep the `::Real`: an untyped `z` is ambiguous with the vector method. The method receives the original `params` and returns a plain number in Gpc⁻³ yr⁻¹.
+Subtype `AbstractRateDensity` and implement `rate_density(rate, z::Real)`, which returns a plain number in Gpc⁻³ yr⁻¹.
 
 ```julia
-struct PowerLawRate <: AbstractRateDensity end
-
-function GWDistributions.rate_density(::PowerLawRate, z::Real, params)
-    return params.R₀ * (1 + z)^params.γ
+struct PowerLawRate{T <: Real} <: AbstractRateDensity
+    R₀::T
+    γ::T
 end
+GWDistributions.rate_density(r::PowerLawRate, z::Real) = r.R₀ * (1 + z)^r.γ
 
-custom = RedshiftDistribution(PowerLawRate(); params)
-custom_delayed = RedshiftDistribution(DelayConvolvedRate(PowerLawRate(), PowerLawDelay(-1, 0.02, 13)); params)
+custom = PowerLawRate(17.0, 2.7)
+RedshiftDistribution(custom, c)
+RedshiftDistribution(DelayConvolvedRate(custom, PowerLawDelay(-1, 0.02, 13), c), c)
 ```
 
 ## Populations
@@ -117,8 +129,9 @@ logpdf(pop, row)                  # one event gives a number
 `extrinsic(z)` adds isotropic sky positions and orientations, in radians, to a redshift distribution. Merge it with the intrinsic parameters:
 
 ```julia
-z = RedshiftDistribution(MadauDickinson();
-    params = (H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0, zₚ = 2.0),
+z = RedshiftDistribution(
+    MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0),
+    Hubble.FlatLCDM(67.66, 0.30966),
 )
 full = merge(pop, extrinsic(z))   # adds redshift, right_ascension, declination,
                                   # polarization_angle and coa_phase
@@ -150,8 +163,8 @@ The fields below accept a plain number or a [DynamicQuantities.jl](https://githu
 
 | Fields | Unit of a plain number |
 | --- | --- |
-| `H₀` in `params` | km s⁻¹ Mpc⁻¹ |
-| `R₀` in `params` for `MadauDickinson` | Gpc⁻³ yr⁻¹ |
+| `H₀` of the cosmology | km s⁻¹ Mpc⁻¹ |
+| `R₀` of `MadauDickinson` | Gpc⁻³ yr⁻¹ |
 | `m_break`, `μ₁`, `σ₁`, `μ₂`, `σ₂`, `m₁_low`, `δm₁`, `m_high` of `DefaultBBHPrimaryMass` and `DefaultBBHMassPair` | solar mass |
 | `m₂_low`, `δm₂` of `DefaultBBHMassPair` | solar mass |
 | `μ`, `σ` of `OrderedGaussianMassPair` | solar mass |
@@ -164,16 +177,16 @@ These two models are equivalent:
 using DynamicQuantities: @us_str
 using GWDistributions
 
-params = (; H₀ = 67.66, Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    zₚ = 2.0, R₀ = 17.0)
-plain = RedshiftDistribution(DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 0.02, 13.0)); params)
+import Hubble
 
-params_u = (; H₀ = 67.66us"km/s/Constants.Mpc", Ωₘ = 0.30966, γ = 2.7, κ = 3.0,
-    zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
-quantity = RedshiftDistribution(
-    DelayConvolvedRate(MadauDickinson(), PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr"));
-    params = params_u,
-)
+c = Hubble.FlatLCDM(67.66, 0.30966)
+rate = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0)
+plain = RedshiftDistribution(DelayConvolvedRate(rate, PowerLawDelay(-1.0, 0.02, 13.0), c), c)
+
+c_u = Hubble.FlatLCDM(67.66us"km/s/Constants.Mpc", 0.30966)
+rate_u = MadauDickinson(; γ = 2.7, κ = 3.0, zₚ = 2.0, R₀ = 17.0e-9us"Constants.Mpc^-3 * yr^-1")
+delay_u = PowerLawDelay(-1.0, 20.0us"Myr", 13.0us"Gyr")
+quantity = RedshiftDistribution(DelayConvolvedRate(rate_u, delay_u, c_u), c_u)
 
 observer_merger_rate(quantity) ≈ observer_merger_rate(plain)  # true; mergers per second
 
@@ -185,7 +198,7 @@ OrderedGaussianMassPair(;
 ```
 
 - Results and evaluation points are plain numbers. Evaluate redshift distributions at a redshift, and mass and delay distributions in the units above. `observer_merger_rate` is in mergers per second and `rate_density` in Gpc⁻³ yr⁻¹. A delay built from 20 Myr has `minimum` 0.02, and its density is per Gyr.
-- Custom rate models receive `params` as given, including any quantities. Building a table from a model that returns a quantity, or evaluating it on a vector of redshifts, throws an `ArgumentError`.
+- Custom rates must return plain numbers. Building a table or a delayed rate from a rate that returns a quantity throws an `ArgumentError`.
 - A rate, mass or delay already in the unit listed above keeps its exact value until the constructor applies its usual numeric promotion. Other units and expanded inputs (`u"..."`) can round in the last digit, which matters when two bounds are meant to be equal.
 - One `Constants.M_sun` equals a plain mass of 1. DynamicQuantities and LAL use slightly different solar masses, so masses given in kg are offset by about 3.5e-10 (relative) from the LAL scale.
 - Units do not distinguish source-frame from detector-frame masses. These masses are source-frame.

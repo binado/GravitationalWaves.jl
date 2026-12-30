@@ -146,3 +146,24 @@ end
     no_distance = solve(c, BackgroundSolver(; distance = false); grid = z)
     @test_throws ArgumentError observer_merger_rate(no_distance, weights, rate)
 end
+
+@testitem "custom redshift cosmology" setup = [Common, Setup_rate_grid] begin
+    using Distributions: pdf
+    params = merge(Base.structdiff(_RG_PARAMS, (; H₀ = nothing)), (; h = 0.6766))
+    factory(Λ) = Hubble.FlatLCDM(100 * Λ.h, Λ.Ωₘ)
+    z = [0.1, 0.5, 1.0]
+    delayed = DelayConvolvedRate(MadauDickinson(), _RG_DELAY)
+    for model in (MadauDickinson(), delayed)
+        d = RedshiftDistribution(model; params, cosmology = factory, n_grid = 32)
+        ref = RedshiftDistribution(model; params = _RG_PARAMS, n_grid = 32)
+        @test d.params === params
+        @test pdf.(Ref(d), z) ≈ pdf.(Ref(ref), z)
+        @test observer_merger_rate(d) ≈ observer_merger_rate(ref)
+        expected = rate_density(model, z, _RG_PARAMS)
+        @test rate_density(model, z, params; cosmology = factory) ≈ expected
+        @test rate_density(d, z) ≈ expected
+        @test rate_density(d, first(z)) ≈ first(expected)
+    end
+    @test rate_density(delayed, 0.5, params; cosmology = factory) ≈
+        rate_density(delayed, 0.5, _RG_PARAMS)
+end

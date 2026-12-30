@@ -1,6 +1,6 @@
 import Hubble
 using DynamicQuantities: ustrip
-using Hubble: cosmology, solve
+using Hubble: solve
 using Distributions
 using Random
 
@@ -28,6 +28,7 @@ function rate_density end
 # Work that depends on `params` but not on `z`, done once before evaluating a rate at many
 # redshifts. Evaluate the prepared model using rate_density with the same `params`.
 _prepare_rate(model::AbstractRateDensity, params) = model
+_prepare_rate(model::AbstractRateDensity, params, cosmology) = _prepare_rate(model, params)
 
 # A table strips no units, so a rate that carries them would give a wrong normalizer.
 function _check_plain_rates(rates)
@@ -39,19 +40,22 @@ function _check_plain_rates(rates)
 end
 
 """
-    rate_density(model::AbstractRateDensity, z::AbstractVector, params)
+    rate_density(model::AbstractRateDensity, z::AbstractVector, params; cosmology = Hubble.cosmology)
 
 Source-frame rate density at each redshift in `z`, in order, as plain numbers in
 Gpc⁻³ yr⁻¹. Work that does not depend on redshift, such as the normalization of
 [`DelayConvolvedRate`](@ref), is done once per call. If the model returns a quantity, even a
 dimensionless one, this throws an `ArgumentError`.
+`cosmology(params)` supplies the lookback times for delayed rates. The scalar
+`DelayConvolvedRate` method accepts the same keyword.
 """
 function rate_density(
     model::AbstractRateDensity,
     z::AbstractVector{<:Real},
-    params::NamedTuple,
+    params::NamedTuple;
+    cosmology = Hubble.cosmology,
 )
-    prepared = _prepare_rate(model, params)
+    prepared = _prepare_rate(model, params, cosmology)
     rate = rate_density.(Ref(prepared), z, Ref(params))
     _check_plain_rates(rate)
     return rate
@@ -62,7 +66,7 @@ _differential_merger_rate(z, Rₘ, dVcdz) = @. Rₘ / (1 + z) * dVcdz
 
 """
     RedshiftDistribution(model::AbstractRateDensity; params, minimum_redshift = 0.0,
-                         maximum_redshift = 10.0, n_grid = 1000)
+                         maximum_redshift = 10.0, n_grid = 1000, cosmology = Hubble.cosmology)
 
 Detector-frame redshift distribution induced by a source-frame merger-rate density
 `ψ(z)`,
@@ -72,6 +76,8 @@ Detector-frame redshift distribution induced by a source-frame merger-rate densi
 tabulated on a linear grid and wrapped in an [`InterpolatedDistribution`](@ref), which owns
 the normalization, `logpdf`, `cdf`, `quantile` and `rand`.
 
+The factory `cosmology(params)` sets the volume element and any delay lookback times.
+The resolved cosmology is available as `d.cosmology`. By default,
 `params` is a `NamedTuple` holding the cosmology keys of Hubble (`H₀`, `Ωₘ`,
 optionally `w0`, `wa`) plus the rate model parameters. `H₀` is a plain number in km/s/Mpc or a DynamicQuantities quantity with
 inverse-time dimensions; every result is a plain number either way.
@@ -87,11 +93,13 @@ vanishes at `z = 0`.
 struct RedshiftDistribution{
     S <: AbstractRateDensity,
     P <: NamedTuple,
+    C <: Hubble.AbstractCosmology,
     D <: InterpolatedDistribution,
 } <:
     ContinuousUnivariateDistribution
     source_frame::S
     params::P
+    cosmology::C
     dist::D
 end
 
@@ -101,13 +109,15 @@ function RedshiftDistribution(
     minimum_redshift::Real = 0.0,
     maximum_redshift::Real = 10.0,
     n_grid::Integer = 1000,
+    cosmology = Hubble.cosmology,
 )
     z = collect(range(minimum_redshift, maximum_redshift, n_grid))
-    sol = solve(ustrip(cosmology(params)); grid = z)
+    c = ustrip(cosmology(params))
+    sol = solve(c; grid = z)
     dVc = 4π .* Hubble.comoving_volume_element(sol)
-    rate = rate_density(model, z, params)
+    rate = rate_density(model, z, params; cosmology = Returns(c))
     y = _differential_merger_rate(z, rate, dVc)
-    return RedshiftDistribution(model, params, InterpolatedDistribution(z, y))
+    return RedshiftDistribution(model, params, c, InterpolatedDistribution(z, y))
 end
 
 normalizer(d::RedshiftDistribution) = normalizer(d.dist)
@@ -128,11 +138,15 @@ Source-frame merger rate density in Gpc⁻³ yr⁻¹ at `z`, with the parameters
 `d`. If the model is [`DelayConvolvedRate`](@ref), this is the rate after applying the delay.
 To evaluate a model with other parameters, call [`rate_density`](@ref)`(model, z, params)`.
 """
-rate_density(d::RedshiftDistribution, z::Real) = rate_density(d.source_frame, z, d.params)
+function rate_density(d::RedshiftDistribution, z::Real)
+    prepared = _prepare_rate(d.source_frame, d.params, Returns(d.cosmology))
+    return rate_density(prepared, z, d.params)
+end
 rate_density(d::RedshiftDistribution, z::AbstractVector{<:Real}) = rate_density(
     d.source_frame,
     z,
-    d.params,
+    d.params;
+    cosmology = Returns(d.cosmology),
 )
 
 """Redshift grid the table was built on (the interpolant abscissa)."""

@@ -2,7 +2,6 @@ using DynamicQuantities: ustrip
 using Hubble:
     BackgroundSolver,
     CosmologySolution,
-    cosmology,
     lookback_time,
     redshift_at_lookback_time,
     solve
@@ -97,12 +96,12 @@ struct _PreparedDelayConvolvedRate{
     local_integral::I
 end
 
-function _prepare_rate(r::DelayConvolvedRate, params)
+function _prepare_rate(r::DelayConvolvedRate, params, cosmology = Hubble.cosmology)
     c = ustrip(cosmology(params))
     # Only the age is needed, so no integrals are tabulated and the grid is a placeholder.
     sol = solve(c, BackgroundSolver(; distance = false, lookback = false); grid = [0.0])
     t_cut = lookback_time(c, r.maximum_formation_redshift)
-    formation_rate = _prepare_rate(r.formation_rate, params)
+    formation_rate = _prepare_rate(r.formation_rate, params, Returns(c))
     local_rate = rate_density(formation_rate, 0.0, params)
     local_integral = _delayed_integral(
         r,
@@ -132,6 +131,6 @@ function rate_density(p::_PreparedDelayConvolvedRate, z::Real, params)
     return integral * p.local_rate / p.local_integral
 end
 
-function rate_density(r::DelayConvolvedRate, z::Real, params)
-    return rate_density(_prepare_rate(r, params), z, params)
+function rate_density(r::DelayConvolvedRate, z::Real, params; cosmology = Hubble.cosmology)
+    return rate_density(_prepare_rate(r, params, cosmology), z, params)
 end

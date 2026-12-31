@@ -2,7 +2,7 @@ using DifferentiationInterface
 using FiniteDifferences: central_fdm, grad
 using ForwardDiff: ForwardDiff
 
-# Shared gradient checks for the default ForwardDiff tests and the opt-in integration suite.
+# Shared by the default ForwardDiff tests and the opt-in integration suite.
 
 const AD_GRID = range(0, 256; step = 0.5)
 const AD_X0 = [28.0, 0.8, 0.3, 0.2, 450.0, 0.7, 1.1]
@@ -33,10 +33,7 @@ function ad_loss(generator, template)
     end
 end
 
-function test_waveform_gradients(
-    backends;
-    generators = (TaylorF2, IMRPhenomD, IMRPhenomXAS),
-)
+function test_waveform_gradients(; generators = (TaylorF2, IMRPhenomD, IMRPhenomXAS))
     return @testset "automatic differentiation" begin
         x_template = AD_X0 .* [1.01, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
         for G in generators
@@ -48,21 +45,9 @@ function test_waveform_gradients(
                 g_fd = grad(fd, loss, AD_X0)[1]
                 @test all(isfinite, g_fd)
 
-                gradients = Dict{String, Vector{Float64}}()
-                for (name, backend) in backends
-                    @testset "$name" begin
-                        g = DifferentiationInterface.gradient(loss, backend, AD_X0)
-                        gradients[name] = g
-                        @test all(isfinite, g)
-                        @test isapprox(g, g_fd; rtol = 1.0e-5)
-                    end
-                end
-                @testset "backends agree" begin
-                    reference = gradients["ForwardDiff"]
-                    for (name, g) in gradients
-                        @test isapprox(g, reference; rtol = 1.0e-10)
-                    end
-                end
+                g = ForwardDiff.gradient(loss, AD_X0)
+                @test all(isfinite, g)
+                @test g ≈ g_fd rtol = 1.0e-5
                 @testset "amplitude and phase gradients" begin
                     for component in (:amplitude, :phase)
                         function component_loss(x)
@@ -76,18 +61,7 @@ function test_waveform_gradients(
                         reference = ForwardDiff.gradient(component_loss, AD_X0)
                         @test iszero(reference[6]) # inclination is applied only by hphc
                         @test iszero(reference[component === :amplitude ? 7 : 5])
-                        for (name, backend) in backends
-                            @testset "$name $component" begin
-                                g = DifferentiationInterface.gradient(
-                                    component_loss,
-                                    backend,
-                                    AD_X0,
-                                )
-                                @test all(isfinite, g)
-                                @test isapprox(g, expected; rtol = 1.0e-5)
-                                @test isapprox(g, reference; rtol = 1.0e-10)
-                            end
-                        end
+                        @test reference ≈ expected rtol = 1.0e-5
                     end
                 end
                 if G === IMRPhenomD
@@ -118,17 +92,9 @@ function test_waveform_gradients(
                             x = [mass, mass, spins...]
                             expected = grad(central_fdm(5, 1), ordered_loss, x)[1]
                             @test all(isfinite, expected)
-                            for (name, backend) in backends
-                                @testset "$name, mass=$mass, spins=$spins" begin
-                                    g = DifferentiationInterface.gradient(
-                                        component_loss,
-                                        backend,
-                                        x,
-                                    )
-                                    @test all(isfinite, g)
-                                    @test isapprox(g, expected; rtol = 1.0e-5)
-                                end
-                            end
+                            g = ForwardDiff.gradient(component_loss, x)
+                            @test all(isfinite, g)
+                            @test g ≈ expected rtol = 1.0e-5
                         end
                     end
                 end

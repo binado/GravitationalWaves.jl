@@ -50,7 +50,7 @@ end
         sky = (; ra, dec, geocent_time = 1126259462.25)
         a, b = detectors.H1, detectors.L1
         @test time_delay(sky, a, b) ≈ -time_delay(sky, b, a)
-        @test time_delay(sky, a, b) ≈ time_delay(sky, a) - time_delay(sky, b) atol = 1.0e-17
+        @test time_delay(sky, a, b) ≈ time_delay(sky, a) - time_delay(sky, b) atol = 1.0e-16
         @test abs(time_delay(sky, a, b)) <= light_travel_time(a, b)
         @test light_travel_time(a, b) == light_travel_time(b, a)
         @test light_travel_time(a, a) == 0

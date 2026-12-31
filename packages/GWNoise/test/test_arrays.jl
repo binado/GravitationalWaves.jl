@@ -287,20 +287,20 @@ end
         buf = Array{eltype(noise)}(undef, size(noise))
         for _ in 1:draws
             n = rand!(rng, noise, buf)
-            white = whiten(n, W)
-            @test size(white) == size(n)
-            energy += sum(abs2, white)
             # Euclidean sum of whitened components reproduces the 4df-weighted product.
+            energy += sum(abs2, whiten(n, W))
         end
-        # Each active (bin, channel) component carries E|z|² = 1/(2df).
-        @test energy / draws ≈ nactive / (2df) rtol = 0.01
+        @test size(whiten(buf, W)) == size(buf)
+        # Each active (bin, channel) component carries E|z|² = 1/(2df). The mean over all draws has a
+        # relative standard deviation of 1/√(nactive * draws) = 0.0035.
+        @test energy / draws ≈ nactive / (2df) rtol = 0.02
     end
     # ⟨n, n⟩ = 4df Σ |W n|² has mean 2 per active complex component (chi-squared, 2 dof).
     for (noise, W, nactive) in cases
         buf = Array{eltype(noise)}(undef, size(noise))
         mean_snr2 = sum(optimal_snr²(rand!(rng, noise, buf), W, df) for _ in 1:draws) /
             draws
-        @test mean_snr2 ≈ 2nactive rtol = 0.01
+        @test mean_snr2 ≈ 2nactive rtol = 0.02
     end
     # The matched-filter statistic ⟨h, n⟩/√⟨h, h⟩ has E|ρ|² = 2 (unit variance in Re and Im).
     noise_b = cases[2][1]
@@ -363,10 +363,9 @@ end
         energy_v = 0.0
         for _ in 1:draws
             n_v = rand!(rng_v, noise_v, buf_v)
-            white_v = whiten(n_v, Wv)
-            @test size(white_v) == size(n_v)
-            energy_v += sum(abs2, white_v)
+            energy_v += sum(abs2, whiten(n_v, Wv))
         end
+        @test size(whiten(buf_v, Wv)) == size(buf_v)
         @test energy_v / draws ≈ 2 / (2df) rtol = 0.03
         mean_snr2_v = sum(
             optimal_snr²(rand!(rng_v, noise_v, buf_v), Wv, df)

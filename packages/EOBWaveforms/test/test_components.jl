@@ -226,15 +226,24 @@ end
     @test !isnothing(E.evolve(x..., below).inspiral)
     @test isnothing(E.evolve(x..., above).inspiral)
     @test hphc(GRID, PARAMS, below) ≈ hphc(GRID, PARAMS, above) rtol = 5.0e-3
-    # Heavy binaries start near the last stable orbit when the spins are opposite to the orbit.
-    full = SEOBNRv5HM(; fmin = 20.0, postadiabatic = false)
-    for q in (1.0, 3.0, 8.0, 20.0, 50.0), chi in (-0.99, -0.9, 0.0, 0.9), total in (
-            100.0,
-            200.0,
+    # Heavy binaries start near the last stable orbit when the spins are opposite to the orbit. An
+    # inspiral from a lower frequency settles before it reaches the same radius, which gives the true
+    # time left there. The start has to come closer to it than a circular orbit does; the eighth
+    # order does not.
+    for q in (1.0, 8.0, 50.0), chi in (-0.99, 0.9)
+        heavy = (200.0 * q / (1 + q), 200.0 / (1 + q), chi, chi)
+        time_left(e) = e.t_attach - e.solution.t[1]
+        start = E.evolve(heavy..., SEOBNRv5HM(fmin = 20.0))
+        circular = E.evolve(heavy..., SEOBNRv5HM(fmin = 20.0, postadiabatic = false))
+        settled = E.evolve(
+            heavy...,
+            SEOBNRv5HM(; fmin = 4.0, fref = 4.0, postadiabatic = false),
         )
-        heavy = (total * q / (1 + q), total / (1 + q), chi, chi)
-        @test E.evolve(heavy..., SEOBNRv5HM(fmin = 20.0)).t_attach ≈
-            E.evolve(heavy..., full).t_attach atol = 20
+        p = (; settled.H, settled.modes, r = first(circular.solution.u[1]))
+        span = (settled.solution.t[1], settled.t_attach)
+        expected = settled.t_attach -
+            E.crossing_time(E.radius_excess, settled.solution, span, p)
+        @test abs(time_left(start) - expected) < abs(time_left(circular) - expected) / 2
     end
     @test hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0)) ≈
         hphc(GRID, PARAMS, SEOBNRv5HM(fmin = 10.0, postadiabatic = false)) rtol = 0.03

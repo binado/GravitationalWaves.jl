@@ -47,10 +47,9 @@ end
 
     @testset "automatic differentiation" begin
         d(f, x) = ForwardDiff.derivative(f, x)
-        # ∂Mc/∂m1 at fixed m2, against a central difference.
-        h = 1.0e-6
-        fd = (chirp_mass(36.0 + h, 29.0) - chirp_mass(36.0 - h, 29.0)) / 2h
-        @test d(m -> chirp_mass(m, 29.0), 36.0) ≈ fd rtol = 1.0e-8
+        # ∂Mc/∂m1 = Mc (2m1 + 3m2) / (5 m1 (m1 + m2)) at fixed m2.
+        exact = chirp_mass(36.0, 29.0) * (2 * 36.0 + 3 * 29.0) / (5 * 36.0 * (36.0 + 29.0))
+        @test d(m -> chirp_mass(m, 29.0), 36.0) ≈ exact rtol = 1.0e-12
         for f in (
                 m -> total_mass(m, 29.0),
                 m -> mass_ratio(m, 29.0),

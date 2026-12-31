@@ -8,6 +8,12 @@ on:
 
 permissions:
   contents: read
+  # Lets julia-actions/cache delete the caches it replaces.
+  actions: write
+
+env:
+  # Runners have different CPUs, and Julia rejects precompiled code built for another one.
+  JULIA_CPU_TARGET: haswell,-rdrnd
 
 concurrency:
   group: documentation-${{ github.event.pull_request.number || 'pages' }}
@@ -38,6 +44,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:

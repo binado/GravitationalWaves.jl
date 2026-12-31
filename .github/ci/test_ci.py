@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from ci import PACKAGES, check_status, select_matrix, select_packages
+from ci import INTEGRATION, PACKAGES, SPLIT, check_status, select_matrix, select_packages, test_jobs as jobs_for
 
 
 CONVERSION_AFFECTED = ["AbstractWaveforms", "LALWaveforms", "GWSourceParameters", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"]
@@ -131,18 +131,29 @@ class SelectionTests(unittest.TestCase):
     def test_event_matrices(self):
         self.assertEqual(
             select_matrix("pull_request", '["README.md"]'),
-            {"packages": [], "julia": ["1.13"]},
+            {"packages": [], "jobs": [], "julia": ["1.13"]},
         )
         for event in ("push", "workflow_dispatch"):
             self.assertEqual(
                 select_matrix(event, ""),
-                {"packages": list(PACKAGES), "julia": ["1.13"]},
+                {"packages": list(PACKAGES), "jobs": jobs_for(PACKAGES), "julia": ["1.13"]},
             )
+
+    def test_every_suite_runs_once(self):
+        self.assertLessEqual(SPLIT, INTEGRATION)
+        ran = [
+            (job["package"], suite)
+            for job in jobs_for(PACKAGES)
+            for suite in ("default", "integration")
+            if job["suite"] in (suite, "all")
+        ]
+        expected = [(p, "default") for p in PACKAGES] + [(p, "integration") for p in INTEGRATION]
+        self.assertCountEqual(ran, expected)
 
     def test_large_pr_falls_back_to_full_matrix(self):
         self.assertEqual(
             select_matrix("pull_request", '["README.md"]', 3001),
-            {"packages": list(PACKAGES), "julia": ["1.13"]},
+            {"packages": list(PACKAGES), "jobs": jobs_for(PACKAGES), "julia": ["1.13"]},
         )
 
     def test_invalid_input_fails(self):

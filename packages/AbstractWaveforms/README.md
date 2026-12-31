@@ -13,6 +13,10 @@ g = IMRPhenomD()
 domain(g) == FrequencyDomain
 f = 0.0:0.25:1024.0                     # Hz
 H = polarizations(f, params, g)                  # complex, merger at t = 0
+A = amplitude(f, params, g)                     # distance-normalized strain amplitude
+ϕ = phase(f, params, g)                         # unwrapped phase in radians
+both = amplitude_phase(f, params, g)            # one call for both arrays
+duration = chirp_time(20.0, params, g)           # seconds, for supported generators
 polarizations!(H, f, params, g)                  # overwrite H
 
 model = IMRPhenomT()

@@ -31,22 +31,22 @@ params = (
 
 h = polarizations(f, params, generator)             # (frequency, polarization) matrix
 polarizations!(h, f, params, generator)             # in place
-(; amplitude, phase) = amplitude_phase(f, params, generator)
+components = amplitude_phase(f, params, generator)
 ```
 
 All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly.
 
-### IMRPhenomD chirp time
+### Amplitude, phase and chirp time
 
-`phenomd_chirp_time` takes a starting frequency in Hz and detector-frame masses in
-solar masses. It returns seconds. For a frequency grid, prepare the coefficients once.
+`amplitude(f, params, generator)` and `phase(f, params, generator)` return the
+corresponding field of `amplitude_phase`. Use the combined call when you want both.
+
+For IMRPhenomD, `chirp_time` accepts a positive starting frequency or a range in Hz
+and returns seconds. A range prepares the binary once.
 
 ```julia
-using PhenomWaveforms: phenomd_chirp_time, IMRPhenomDCoefficients
-
-duration = phenomd_chirp_time(20.0, 36.8, 29.7)
-coeffs = IMRPhenomDCoefficients(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
-times = phenomd_chirp_time.(20.0:300.0, Ref(coeffs); reference = :peak)
+duration = chirp_time(20.0, params, generator)
+times = chirp_time(20.0:300.0, params, generator; reference = :peak)
 ```
 
 The default reproduces [LALSimulation's chirp-time routine](https://git.ligo.org/lscsoft/lalsuite/-/blob/master/lalsimulation/lib/LALSimIMRPhenomD.c#L595)

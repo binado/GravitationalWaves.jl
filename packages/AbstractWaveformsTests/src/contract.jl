@@ -1,9 +1,11 @@
 using Test
 using AbstractWaveforms:
     AlignedSpinQuadrupolarWaveformGenerator,
+    amplitude,
     amplitude_phase,
     amplitude_phase!,
     frequency_bounds,
+    phase,
     raw_polarizations,
     raw_polarizations!
 
@@ -148,6 +150,10 @@ function test_amplitude_phase_contract(g; params, source, f)
     return @testset "amplitude/phase contract" begin
         a = amplitude_phase(f, params, g)
         @test amplitude_phase(f, source, g) == a
+        for p in (params, source)
+            @test amplitude(f, p, g) == a.amplitude
+            @test phase(f, p, g) == a.phase
+        end
         buffers = map(similar, a)
         # The in-place form is optional, but where it exists it takes every input.
         if hasmethod(amplitude_phase!, typeof((buffers..., f, params, g)))

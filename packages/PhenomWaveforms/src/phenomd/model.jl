@@ -656,8 +656,7 @@ Frequency-independent IMRPhenomD coefficients for detector-frame masses `m1 ≥ 
 in solar masses and aligned spins `chi1`, `chi2`. The orbital phase is `phi0` at
 reference frequency `f_ref` in Hz. This low-level constructor assumes checked inputs.
 
-Reuse the coefficients with [`phenomd_amplitude`](@ref), [`phenomd_phase`](@ref)
-and [`phenomd_chirp_time`](@ref).
+Reuse the coefficients with [`chirp_time`](@ref) for repeated scalar evaluations.
 """
 struct IMRPhenomDCoefficients{A, P, N, PF, C, T}
     M_sec::T
@@ -731,18 +730,6 @@ function IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
 end
 
 """
-    phenomd_amplitude(coeffs::IMRPhenomDCoefficients, Mf)
-
-IMRPhenomD amplitude at the geometric frequency `Mf` (the factor multiplying `amp0` in
-`h̃ = amp0 · A(Mf) e^{-iΨ(Mf)}`).
-"""
-phenomd_amplitude(coeffs::IMRPhenomDCoefficients, Mf) = _phenomd_amplitude(
-    coeffs.amp,
-    Mf,
-    useful_powers(Mf),
-)
-
-"""
     phenomd_phase(coeffs::IMRPhenomDCoefficients, Mf)
 
 IMRPhenomD phase Ψ(Mf) before the alignment at the reference frequency.
@@ -764,12 +751,13 @@ function phenomd_phase_derivative(m::IMRPhenomDCoefficients, Mf)
 end
 
 """
-    phenomd_chirp_time(f, mass_1, mass_2; chi_1=0, chi_2=0, reference=:lal)
-    phenomd_chirp_time(f, coeffs::IMRPhenomDCoefficients; reference=:lal)
+    chirp_time(f, params, generator::IMRPhenomD; reference=:lal)
+    chirp_time(f, coeffs::IMRPhenomDCoefficients; reference=:lal)
 
-IMRPhenomD chirp duration in seconds from frequency `f` in Hz. Component masses are
-detector-frame solar masses and spins are dimensionless aligned components. Reuse
-[`IMRPhenomDCoefficients`](@ref) for repeated frequencies.
+IMRPhenomD chirp duration in seconds from a positive frequency or range in Hz.
+The generator accepts the same source parameters as [`amplitude_phase`](@ref).
+A range prepares the coefficients once. Generator frequency bounds do not clip
+these durations. Frequencies here are starting points, not strain samples.
 
 `reference=:lal` reproduces `XLALSimIMRPhenomDChirpTime` in LALSuite 8.0.2,
 including its division of the peak frequency in Hz by the mass in seconds.
@@ -778,7 +766,7 @@ model's merger-ringdown amplitude peak, use `reference=:peak`. This uses the
 geometric peak frequency directly and assigns zero time at and above the peak.
 Both conventions use the same phase derivative at the starting frequency.
 """
-function phenomd_chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :lal)
+function chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :lal)
     require(f > 0, "starting frequency must be positive")
     Mf = m.M_sec * f
     peak = m.amp.f_max_calc
@@ -795,30 +783,14 @@ function phenomd_chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbo
         (2π)
 end
 
-function phenomd_chirp_time(
-    f::Real,
-    mass_1::Real,
-    mass_2::Real;
-    chi_1::Real = 0.0,
-    chi_2::Real = 0.0,
+function chirp_time(
+    f::Union{Real, AbstractRange{<:Real}},
+    params,
+    g::IMRPhenomD;
     reference::Symbol = :lal,
 )
-    if mass_2 > mass_1
-        mass_1, mass_2 = mass_2, mass_1
-        chi_1, chi_2 = chi_2, chi_1
-    end
-    # Distance, inclination and reference phase cancel in the phase-slope difference.
-    source = (;
-        mass_1,
-        mass_2,
-        chi_1,
-        chi_2,
-        luminosity_distance = 1.0,
-        theta_jn = 0.0,
-        phase = 0.0,
-    )
-    prepared = waveform_parameters(IMRPhenomD(), source)
-    return phenomd_chirp_time(f, prepared.model.coefficients; reference)
+    coeffs = waveform_parameters(g, params).model.coefficients
+    return chirp_time.(f, Ref(coeffs); reference)
 end
 
 # --- driver -----------------------------------------------------------------------------

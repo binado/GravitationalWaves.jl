@@ -46,9 +46,11 @@ using AbstractWaveforms:
     sylm_m2
 import AbstractWaveforms: FrequencyDomain, TimeDomain, domain
 import AbstractWaveforms:
+    amplitude,
     amplitude_phase,
     amplitude_phase!,
     approximant,
+    chirp_time,
     fmax,
     fmin,
     fref,
@@ -56,6 +58,7 @@ import AbstractWaveforms:
     hphc!,
     isdifferentiable,
     mode_angles,
+    phase,
     raw_polarizations,
     raw_polarizations!,
     spherical_modes,
@@ -67,6 +70,7 @@ export polarizations, polarizations!
 export domain, TimeDomain, FrequencyDomain
 export AbstractWaveformGenerator, AlignedSpinQuadrupolarWaveformGenerator
 export hphc, hphc!, FourierTransformed, amplitude_phase, amplitude_phase!
+export amplitude, phase, chirp_time
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 export IMRPhenomXP, IMRPhenomXPHM
@@ -84,12 +88,7 @@ export CBCParameters,
     Eccentric
 
 # Building blocks for later interfaces: one-frequency evaluation of the models.
-public taylorf2_pn_phasing,
-    taylorf2_phasing,
-    IMRPhenomDCoefficients,
-    phenomd_amplitude,
-    phenomd_phase,
-    phenomd_chirp_time
+public taylorf2_pn_phasing, taylorf2_phasing, IMRPhenomDCoefficients
 
 include("constants.jl")
 include("utils.jl")

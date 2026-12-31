@@ -88,7 +88,8 @@ public taylorf2_pn_phasing,
     taylorf2_phasing,
     phenomd_model,
     phenomd_amplitude,
-    phenomd_phase
+    phenomd_phase,
+    phenomd_chirp_time
 
 include("constants.jl")
 include("utils.jl")

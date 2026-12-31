@@ -36,6 +36,25 @@ polarizations!(h, f, params, generator)             # in place
 
 All models share the same generator types as [LALWaveforms](../LALWaveforms), so callers can switch backends cleanly.
 
+### IMRPhenomD chirp time
+
+`phenomd_chirp_time` takes a starting frequency in Hz and detector-frame masses in
+solar masses. It returns seconds. For a frequency grid, prepare the coefficients once.
+
+```julia
+using PhenomWaveforms: phenomd_chirp_time, phenomd_model
+
+duration = phenomd_chirp_time(20.0, 36.8, 29.7)
+model = phenomd_model(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
+times = phenomd_chirp_time.(20.0:300.0, Ref(model); reference = :peak)
+```
+
+The default reproduces [LALSimulation's chirp-time routine](https://git.ligo.org/lscsoft/lalsuite/-/blob/master/lalsimulation/lib/LALSimIMRPhenomD.c#L595)
+as shipped with LALSuite 8.0.2. Its frequency conversion gives a nonzero time at the
+merger-ringdown amplitude peak. Use `reference = :peak` for crossing times relative
+to that peak. Frequencies at and above it then share time zero. Below the peak the
+two conventions give identical time differences for a fixed binary.
+
 ### Checks
 
 Every call checks the source, the grid and the destination, and throws before writing samples. Keys of `params` that do not describe the source, such as sky position, are ignored.

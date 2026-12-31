@@ -743,6 +743,74 @@ IMRPhenomD phase Ψ(Mf) before the alignment at the reference frequency.
 """
 phenomd_phase(model::PhenomDModel, Mf) = _phenomd_phase(model, Mf, useful_powers(Mf))
 
+# Derivative with respect to Mf, including the linear phase connections.
+function phenomd_phase_derivative(m::PhenomDModel, Mf)
+    if Mf < PHI_FJOIN_INS
+        return dphi_ins_ansatz_int(Mf, m.phi, m.pn)
+    elseif Mf >= m.conn.f_mrd_join
+        return dphi_mrd(Mf, m.phi) + m.conn.c2_mrd
+    end
+    return dphi_int_ansatz(Mf, m.phi) + m.conn.c2_int
+end
+
+"""
+    phenomd_chirp_time(f, mass_1, mass_2; chi_1=0, chi_2=0, reference=:lal)
+    phenomd_chirp_time(f, model::PhenomDModel; reference=:lal)
+
+IMRPhenomD chirp duration in seconds from frequency `f` in Hz. Component masses are
+detector-frame solar masses and spins are dimensionless aligned components. Reuse a
+[`phenomd_model`](@ref) for repeated frequencies.
+
+`reference=:lal` reproduces `XLALSimIMRPhenomDChirpTime` in LALSuite 8.0.2,
+including its division of the peak frequency in Hz by the mass in seconds.
+It can give a nonzero duration at the amplitude peak. For time relative to the
+model's merger-ringdown amplitude peak, use `reference=:peak`. This uses the
+geometric peak frequency directly and assigns zero time at and above the peak.
+Both conventions use the same phase derivative at the starting frequency.
+"""
+function phenomd_chirp_time(f::Real, m::PhenomDModel; reference::Symbol = :lal)
+    require(f > 0, "starting frequency must be positive")
+    Mf = m.M_sec * f
+    peak = m.amp.f_max_calc
+    if reference === :peak
+        Mf >= peak && return zero(Mf)
+        endpoint = peak
+    else
+        require(reference === :lal, "reference must be :lal or :peak")
+        # LAL converts the geometric peak to Hz and then divides by M_sec again.
+        endpoint = (peak / m.M_sec) / m.M_sec
+    end
+    return m.M_sec *
+        (phenomd_phase_derivative(m, endpoint) - phenomd_phase_derivative(m, Mf)) /
+        (2π)
+end
+
+function phenomd_chirp_time(
+    f::Real,
+    mass_1::Real,
+    mass_2::Real;
+    chi_1::Real = 0.0,
+    chi_2::Real = 0.0,
+    reference::Symbol = :lal,
+)
+    if mass_2 > mass_1
+        mass_1, mass_2 = mass_2, mass_1
+        chi_1, chi_2 = chi_2, chi_1
+    end
+    # Distance, inclination and reference phase cancel in the phase-slope difference.
+    source = (;
+        mass_1,
+        mass_2,
+        chi_1,
+        chi_2,
+        luminosity_distance = 1.0,
+        theta_jn = 0.0,
+        phase = 0.0,
+    )
+    prepared = waveform_parameters(IMRPhenomD(), source)
+    return phenomd_chirp_time(f, prepared.model.coefficients; reference)
+end
+
 # --- driver -----------------------------------------------------------------------------
 
 struct PhenomDKernel{M, T, C}

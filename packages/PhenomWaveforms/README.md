@@ -42,11 +42,11 @@ All models share the same generator types as [LALWaveforms](../LALWaveforms), so
 solar masses. It returns seconds. For a frequency grid, prepare the coefficients once.
 
 ```julia
-using PhenomWaveforms: phenomd_chirp_time, phenomd_model
+using PhenomWaveforms: phenomd_chirp_time, IMRPhenomDCoefficients
 
 duration = phenomd_chirp_time(20.0, 36.8, 29.7)
-model = phenomd_model(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
-times = phenomd_chirp_time.(20.0:300.0, Ref(model); reference = :peak)
+coeffs = IMRPhenomDCoefficients(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
+times = phenomd_chirp_time.(20.0:300.0, Ref(coeffs); reference = :peak)
 ```
 
 The default reproduces [LALSimulation's chirp-time routine](https://git.ligo.org/lscsoft/lalsuite/-/blob/master/lalsimulation/lib/LALSimIMRPhenomD.c#L595)

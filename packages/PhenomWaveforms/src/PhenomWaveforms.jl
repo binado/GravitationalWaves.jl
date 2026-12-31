@@ -86,7 +86,7 @@ export CBCParameters,
 # Building blocks for later interfaces: one-frequency evaluation of the models.
 public taylorf2_pn_phasing,
     taylorf2_phasing,
-    phenomd_model,
+    IMRPhenomDCoefficients,
     phenomd_amplitude,
     phenomd_phase,
     phenomd_chirp_time

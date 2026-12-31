@@ -650,12 +650,16 @@ function subtract_3pn_ss(m1, m2, M, eta, chi1, chi2)
 end
 
 """
-    PhenomDModel
+    IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
 
-Everything the IMRPhenomD strain needs that does not depend on the frequency, built once per
-waveform by [`phenomd_model`](@ref).
+Frequency-independent IMRPhenomD coefficients for detector-frame masses `m1 ≥ m2`
+in solar masses and aligned spins `chi1`, `chi2`. The orbital phase is `phi0` at
+reference frequency `f_ref` in Hz. This low-level constructor assumes checked inputs.
+
+Reuse the coefficients with [`phenomd_amplitude`](@ref), [`phenomd_phase`](@ref)
+and [`phenomd_chirp_time`](@ref).
 """
-struct PhenomDModel{A, P, N, PF, C, T}
+struct IMRPhenomDCoefficients{A, P, N, PF, C, T}
     M_sec::T
     amp::A
     phi::P
@@ -675,15 +679,7 @@ function nudged_eta(m1, m2)
     return ifelse(eta > 0.25, oftype(eta, 0.25), eta)
 end
 
-"""
-    phenomd_model(m1, m2, chi1, chi2, f_ref, phi0) -> PhenomDModel
-
-Set up IMRPhenomD for component masses `m1 ≥ m2` (solar masses) with aligned
-spins `chi1`, `chi2`, fixing the orbital phase `phi0` at the reference frequency `f_ref`
-(Hz). The inputs are trusted; `prepare_model` checks the final spin first.
-"""
-function phenomd_model(m1_in, m2_in, chi1_in, chi2_in, f_ref, phi0)
-    m1, m2, chi1, chi2 = m1_in, m2_in, chi1_in, chi2_in
+function IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
     M = m1 + m2
     eta = nudged_eta(m1, m2)
     M_sec = M * MTSUN_SI
@@ -721,30 +717,44 @@ function phenomd_model(m1_in, m2_in, chi1_in, chi2_in, f_ref, phi0)
     phif_ref = _phenomd_phase(m0, mf_ref, pm_ref)
     # Factor of 2 because phi0 is the orbital phase.
     phi_precalc = 2.0 * phi0 + phif_ref
-    return PhenomDModel(M_sec, amp, phi, pn, phi_pre, conn, t0, phi_precalc, mf_ref)
+    return IMRPhenomDCoefficients(
+        M_sec,
+        amp,
+        phi,
+        pn,
+        phi_pre,
+        conn,
+        t0,
+        phi_precalc,
+        mf_ref,
+    )
 end
 
 """
-    phenomd_amplitude(model::PhenomDModel, Mf)
+    phenomd_amplitude(coeffs::IMRPhenomDCoefficients, Mf)
 
 IMRPhenomD amplitude at the geometric frequency `Mf` (the factor multiplying `amp0` in
 `h̃ = amp0 · A(Mf) e^{-iΨ(Mf)}`).
 """
-phenomd_amplitude(model::PhenomDModel, Mf) = _phenomd_amplitude(
-    model.amp,
+phenomd_amplitude(coeffs::IMRPhenomDCoefficients, Mf) = _phenomd_amplitude(
+    coeffs.amp,
     Mf,
     useful_powers(Mf),
 )
 
 """
-    phenomd_phase(model::PhenomDModel, Mf)
+    phenomd_phase(coeffs::IMRPhenomDCoefficients, Mf)
 
 IMRPhenomD phase Ψ(Mf) before the alignment at the reference frequency.
 """
-phenomd_phase(model::PhenomDModel, Mf) = _phenomd_phase(model, Mf, useful_powers(Mf))
+phenomd_phase(coeffs::IMRPhenomDCoefficients, Mf) = _phenomd_phase(
+    coeffs,
+    Mf,
+    useful_powers(Mf),
+)
 
 # Derivative with respect to Mf, including the linear phase connections.
-function phenomd_phase_derivative(m::PhenomDModel, Mf)
+function phenomd_phase_derivative(m::IMRPhenomDCoefficients, Mf)
     if Mf < PHI_FJOIN_INS
         return dphi_ins_ansatz_int(Mf, m.phi, m.pn)
     elseif Mf >= m.conn.f_mrd_join
@@ -755,11 +765,11 @@ end
 
 """
     phenomd_chirp_time(f, mass_1, mass_2; chi_1=0, chi_2=0, reference=:lal)
-    phenomd_chirp_time(f, model::PhenomDModel; reference=:lal)
+    phenomd_chirp_time(f, coeffs::IMRPhenomDCoefficients; reference=:lal)
 
 IMRPhenomD chirp duration in seconds from frequency `f` in Hz. Component masses are
-detector-frame solar masses and spins are dimensionless aligned components. Reuse a
-[`phenomd_model`](@ref) for repeated frequencies.
+detector-frame solar masses and spins are dimensionless aligned components. Reuse
+[`IMRPhenomDCoefficients`](@ref) for repeated frequencies.
 
 `reference=:lal` reproduces `XLALSimIMRPhenomDChirpTime` in LALSuite 8.0.2,
 including its division of the peak frequency in Hz by the mass in seconds.
@@ -768,7 +778,7 @@ model's merger-ringdown amplitude peak, use `reference=:peak`. This uses the
 geometric peak frequency directly and assigns zero time at and above the peak.
 Both conventions use the same phase derivative at the starting frequency.
 """
-function phenomd_chirp_time(f::Real, m::PhenomDModel; reference::Symbol = :lal)
+function phenomd_chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :lal)
     require(f > 0, "starting frequency must be positive")
     Mf = m.M_sec * f
     peak = m.amp.f_max_calc
@@ -836,7 +846,7 @@ function prepare_model(p, g::IMRPhenomD)
         "final spin > 1.0 is not supported",
     )
     f_ref = phenom_reference_frequency(g, start_frequency(g, g.fmin))
-    coefficients = phenomd_model(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
+    coefficients = IMRPhenomDCoefficients(m1, m2, p.chi_1, p.chi_2, f_ref, p.phase)
     amp0 = phenom_amplitude_scale(m1, m2, p.luminosity_distance)
     f_cut = F_CUT / ((m1 + m2) * MTSUN_SI)
     return (; coefficients, amp0, f_cut)

@@ -17,6 +17,7 @@ export HigherModesWaveformGenerator, spherical_modes
 export domain, AbstractDomain, TimeDomain, FrequencyDomain
 export hphc, hphc!
 export polarizations, polarizations!, FourierTransformed, amplitude_phase, amplitude_phase!
+export amplitude, phase, chirp_time
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 export AbstractWindow, TophatWindow, HannWindow, SineWindow, PlanckWindow
@@ -73,8 +74,12 @@ A generator may override an inherited method, for example to avoid temporaries. 
 equal the inherited assembly up to rounding. Modes or amplitude and phase may also accompany a
 direct implementation, under the same condition.
 
+`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}` generators inherit [`amplitude`](@ref)
+and [`phase`](@ref) from their `amplitude_phase`, with the same inputs and normalization.
+
 Optional methods:
 
+- [`chirp_time`](@ref) gives a model-specific duration from a starting frequency.
 - `AbstractWaveforms.raw_polarizations!(out, x, params, generator; kwargs...)` writes in place. The
   fallback evaluates once and copies.
 - `polarizations(params, generator; dt)` returns `(; t, h)` over the model's own span. Time-domain
@@ -141,6 +146,40 @@ inclination factors; changing `theta_jn` does not change their values. Different
 must support this method under the same conditions as their `polarizations` implementation.
 """
 function amplitude_phase end
+
+"""
+    amplitude(f::AbstractRange{<:Real}, params,
+              generator::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain})
+
+Return the distance-normalized amplitude from [`amplitude_phase`](@ref).
+Call `amplitude_phase` directly when both components are needed.
+"""
+amplitude(
+    f::AbstractRange{<:Real},
+    params,
+    g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
+) = amplitude_phase(f, params, g).amplitude
+
+"""
+    phase(f::AbstractRange{<:Real}, params,
+          generator::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain})
+
+Return the aligned, unwrapped phase in radians from [`amplitude_phase`](@ref),
+including zeros outside waveform support.
+"""
+phase(
+    f::AbstractRange{<:Real},
+    params,
+    g::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain},
+) = amplitude_phase(f, params, g).phase
+
+"""
+    chirp_time(f, params, generator; kwargs...)
+
+Duration in seconds from a positive starting frequency in Hz. The generator
+specifies the endpoint convention. This operation is optional.
+"""
+function chirp_time end
 
 """
     amplitude_phase!(amplitude, phase, f, params, generator) -> (; amplitude, phase)

@@ -75,6 +75,14 @@ units, and conventions.
 | `IMRPhenomXPHM()` | Precessing binary black hole with (2,1), (2,2), (3,2), (3,3), and (4,4) modes |
 | `IMRPhenomXAS_NRTidalv3()` | PhenomXAS with NRTidalv3 tides (Abac et al. 2023); optional `lambda_1`, `lambda_2` |
 
+`amplitude(f, params, g)` and `phase(f, params, g)` return the two parts of `amplitude_phase`
+for the aligned-spin frequency-domain models. For `IMRPhenomD`, `chirp_time` gives the time in
+seconds from a starting frequency to the model's merger-ringdown amplitude peak:
+
+```@example waveforms
+chirp_time(20.0, params, g)
+```
+
 Before writing any sample, evaluation throws `ArgumentError` when the end of the grid, the
 configured `fmax` or the model cutoff does not exceed the starting frequency. The
 cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff

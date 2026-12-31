@@ -301,11 +301,7 @@ end
         @test all(iszero, h_bbh[f .> 67.5, :])
 
         # Explicit fmax composes with cutoff = :default as min(fmax, f_cut).
-        h_low = hphc(
-            f,
-            p,
-            LALWaveformGenerator("TaylorF2"; fmax = 50.0, cutoff = :default),
-        )
+        h_low = hphc(f, p, LALWaveformGenerator("TaylorF2"; fmax = 50.0, cutoff = :default))
         @test !iszero(h_low[searchsortedfirst(f, 50.0), 1])
         @test all(iszero, h_low[f .> 50.0, :])
         h_high = hphc(

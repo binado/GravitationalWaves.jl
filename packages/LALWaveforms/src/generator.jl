@@ -111,12 +111,11 @@ function LALWaveformGenerator{D}(
         throw(ArgumentError("invalid cutoff $(repr(cutoff)): expected :default or nothing"))
     if fmax !== nothing
         fmax_val = Float64(fmax)
-        isfinite(fmax_val) && fmax_val > 0 || throw(
-            ArgumentError(
+        isfinite(fmax_val) && fmax_val > 0 ||
+            throw(ArgumentError(
                 "fmax must be finite and positive; " *
-                "pass cutoff = :default to use LAL's f_max = 0 cutoff",
-            ),
-        )
+                    "pass cutoff = :default to use LAL's f_max = 0 cutoff",
+            ))
     end
     fns = lal()
     silent_errors!(fns)
@@ -129,12 +128,10 @@ function LALWaveformGenerator{D}(
     native = ccall(fn, Cint, (Cint,), code) != 0
     cutoff === :default &&
         !native &&
-        throw(
-            ArgumentError(
-                "cutoff = :default is only supported for " *
+        throw(ArgumentError(
+            "cutoff = :default is only supported for " *
                 "native frequency-domain LAL approximants",
-            ),
-        )
+        ))
     spin = ccall(fns.XLALSimInspiralGetSpinSupportFromApproximant, Cint, (Cint,), code)
 
     dict = new_dict(

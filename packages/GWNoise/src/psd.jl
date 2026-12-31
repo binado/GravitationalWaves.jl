@@ -90,3 +90,57 @@ end
 
 """`asd(f, curve::InterpolatedPSD; outside = :error)` evaluates the square root of `curve(f; outside)`."""
 asd(f::Real, curve::InterpolatedPSD; outside = :error) = sqrt(curve(f; outside))
+
+# Integral of `curve(f)^2` from `low` to `high`. Simpson's rule between the points of the table is
+# exact for linear interpolation, where the integrand is a parabola.
+function _integrate_square(curve::InterpolatedPSD, low, high)
+    x = curve.frequencies
+    edges = [low; x[(searchsortedlast(x, low) + 1):(searchsortedfirst(x, high) - 1)]; high]
+    squares = abs2.(curve.(edges))
+    middles = abs2.(curve.((edges[begin:(end - 1)] .+ edges[(begin + 1):end]) ./ 2))
+    return sum(
+        diff(edges) .*
+            (squares[begin:(end - 1)] .+ 4 .* middles .+ squares[(begin + 1):end]),
+    ) /
+        6
+end
+
+"""
+    smooth_psd(curve::InterpolatedPSD, frequencies, width) -> InterpolatedPSD
+
+Average `curve` over a window of `width` Hz around each of the increasing `frequencies`, as the
+root mean square
+
+```math
+\\bar S(f) = \\left[\\frac{1}{w}\\int_{f-w/2}^{f+w/2} S(f')^2\\,df'\\right]^{1/2}.
+```
+
+Use it to predict the noise of data averaged over frequency bins centered on `frequencies`. The
+variance of a cross-correlation averaged over a bin is the mean of ``S_a S_b``, which is
+``\\bar S^2`` for two detectors with the same curve, so narrow lines raise the noise of their bin by
+the power they hold. The mean of ``S`` itself is too small there. For different curves,
+``\\bar S_a \\bar S_b`` is an upper bound.
+
+`width` is one number, or one per frequency for bins of different widths. The result is tabulated
+at `frequencies` and interpolated linearly in between, where it is not an average. Frequencies whose
+window the table of `curve` does not cover are left out, so the result does not cover them either.
+
+It describes the average, not the noise itself: draw simulated noise from `curve`.
+"""
+function smooth_psd(curve::InterpolatedPSD, frequencies, width)
+    widths = Float64.(width)
+    all(isfinite, widths) && all(>(0), widths) ||
+        throw(ArgumentError("width must be positive and finite"))
+    windows = tuple.(Float64.(frequencies), widths)
+    covered = filter(Base.Fix1(_covers, curve), windows)
+    length(covered) >= 2 ||
+        throw(ArgumentError("the curve must cover the windows of at least two frequencies"))
+    values = map(covered) do (f, w)
+        sqrt(_integrate_square(curve, f - w / 2, f + w / 2) / w)
+    end
+    return InterpolatedPSD(first.(covered), values)
+end
+
+function _covers(curve::InterpolatedPSD, (f, w))
+    return first(curve.frequencies) <= f - w / 2 && f + w / 2 <= last(curve.frequencies)
+end

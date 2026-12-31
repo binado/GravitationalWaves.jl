@@ -60,3 +60,52 @@ end
     @test_throws ArgumentError InterpolatedPSD(IOBuffer("1,2\n3,-4\n"), ',')
     @test_throws ArgumentError InterpolatedPSD(IOBuffer("1,Inf\n3,4\n"), ','; kind = :asd)
 end
+
+@testitem "smoothed PSD curves" begin
+    @testset "power laws and constants" begin
+        flat = InterpolatedPSD([1, 100], [3, 3])
+        @test smooth_psd(flat, 5:10, 1).values ≈ fill(3, 6)
+        # The mean of f² over a window of width w is f² + w²/12.
+        linear = InterpolatedPSD([0, 100], [0, 100])
+        smooth = smooth_psd(linear, [10, 20, 40], [2, 4, 8])
+        @test smooth.frequencies == [10, 20, 40]
+        @test smooth.values ≈ sqrt.([10, 20, 40].^2 .+ [2, 4, 8].^2 ./ 12)
+        loglog = InterpolatedPSD([1, 100], [1, 1.0e-4]; interpolation = :loglog)
+        @test smooth_psd(loglog, [10, 20], 0.5)(10) ≈
+            sqrt((9.75^-3 - 10.25^-3) / 1.5) rtol = 1.0e-6
+    end
+
+    @testset "a narrow line counts wherever it lies in the window" begin
+        # Triangular line of half-width 0.01 Hz and height 1000 on a constant floor of 1.
+        line(center) = InterpolatedPSD(
+            [1, center - 0.01, center, center + 0.01, 50],
+            [1, 1, 1001, 1, 1],
+        )
+        expected = sqrt(1 + 0.02 * 1000 + 0.02 / 3 * 1000^2)
+        for center in (9.7, 10.0, 10.3)
+            @test smooth_psd(line(center), 9:11, 1).values ≈ [1, expected, 1]
+        end
+    end
+
+    @testset "coverage and invalid input" begin
+        curve = InterpolatedPSD([5, 20], [1, 1])
+        smooth = smooth_psd(curve, 4:21, 1)
+        @test smooth.frequencies == 6:19
+        @test smooth(5; outside = :inf) == Inf
+        @test_throws DomainError smooth(5)
+        @test_throws ArgumentError smooth_psd(curve, 1:3, 1)
+        @test_throws ArgumentError smooth_psd(curve, 6:8, 0)
+        @test_throws ArgumentError smooth_psd(curve, 6:8, NaN)
+        @test_throws DimensionMismatch smooth_psd(curve, 6:8, [1, 2])
+    end
+
+    @testset "bundled curve against a fine grid" begin
+        curve = InterpolatedPSD(:ET_COBA_10km)
+        bins = 5.0:1.0:200.0
+        smooth = smooth_psd(curve, bins, 1.0)
+        offsets = ((1:20_000) .- 0.5) ./ 20_000 .- 0.5
+        reference = [sqrt(sum(abs2, curve.(f .+ offsets)) / 20_000) for f in bins]
+        @test smooth.values ≈ reference rtol = 1.0e-5
+        @test smooth(166.0) > 100 * curve(166.0)
+    end
+end

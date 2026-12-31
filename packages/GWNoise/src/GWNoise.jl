@@ -7,7 +7,7 @@ using Random: AbstractRNG, default_rng, randn
 import Random: rand, rand!
 
 export available_psds, psd_path
-export InterpolatedPSD, asd
+export InterpolatedPSD, asd, smooth_psd
 export GaussianNoise, whitening_factor
 
 include("psd.jl")

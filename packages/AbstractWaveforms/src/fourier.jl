@@ -99,7 +99,9 @@ function raw_polarizations(
     # The FFT places the first sample at zero; the phase puts it back at `t0`, so merger is at zero.
     t0 = first(t)
     lo, hi = frequency_bounds(w, f)
-    return @. dt * band * cispi(-2 * f * t0) * (lo <= f <= hi)
+    # Both polarizations share the factor, so it is computed once.
+    factor = @. dt * cispi(-2 * f * t0) * (lo <= f <= hi)
+    return band .* factor
 end
 
 # Rows of the band `f` in the real FFT of `n` samples, whose first row is zero frequency.
@@ -136,8 +138,8 @@ function raw_polarizations(
     spectrum = raw_polarizations(f, params, w.generator)
     # The inverse FFT starts at zero; the phase moves `t0` there.
     t0 = first(t)
-    shifted = @. spectrum * cispi(2 * f * t0)
-    return n * step(f) .* column_irfft(shifted, n)
+    phase = @. cispi(2 * f * t0)
+    return n * step(f) .* column_irfft(spectrum .* phase, n)
 end
 
 # Frequencies of the real FFT of samples at the times `t`.

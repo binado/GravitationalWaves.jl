@@ -17,9 +17,10 @@ end
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
             g = G()
+            case_ids = G === TaylorF2 ? filter(!=("bbh_heavy"), ids) : ids
             test_waveform_ad(
                 g,
-                applicable_cases(g; ids);
+                applicable_cases(g; ids = case_ids);
                 grids = (0.0:1.0:512.0,),
                 backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)),
             )
@@ -68,11 +69,12 @@ end
         end
         # Cross spline segments, waveform regions and cutoff bins.
         cache = Mooncake.prepare_gradient_cache(loss, [36.0, 29.0, 0.3, 0.2])
+        heavy_x = G === TaylorF2 ? [100.0, 80.0, 0.3, 0.2] : [180.0, 120.0, 0.3, 0.2]
         for x in (
                 [36.0, 29.0, 0.3, 0.2],
                 [30.0, 30.0, 0.6, 0.3],
                 [40.0, 12.0, 0.2, 0.3],
-                [180.0, 120.0, 0.3, 0.2],
+                heavy_x,
             )
             expected = ForwardDiff.gradient(loss, x)
             _, tangents = Mooncake.value_and_gradient!!(cache, loss, x)

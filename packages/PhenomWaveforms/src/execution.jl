@@ -17,8 +17,17 @@ function check_evaluation(f, p, g)
     return nothing
 end
 
-# TaylorF2 has no intrinsic cutoff. The other models stop at a frequency set by the total mass.
-check_cutoff(p, ::TaylorF2, f_start) = nothing
+# Every model with an intrinsic cutoff stops at a frequency set by the total mass.
+function check_cutoff(p, g::TaylorF2, f_start)
+    g.cutoff === nothing && return nothing
+    return require(
+        p.model.f_cut > f_start,
+        _empty_band,
+        "model cutoff",
+        p.model.f_cut,
+        f_start,
+    )
+end
 function check_cutoff(p, g, f_start)
     return require(
         p.model.f_cut > f_start,

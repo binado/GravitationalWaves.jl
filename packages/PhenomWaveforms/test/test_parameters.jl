@@ -111,12 +111,11 @@ end
     end
     # The intrinsic cutoffs of a binary this heavy lie below the 20 Hz starting frequency.
     heavy = merge(BBH, (; mass_1 = 5000.0, mass_2 = 5000.0))
-    taylorf2, phenoms... = generators()
-    @test any(!iszero, hphc(F, heavy, taylorf2))
-    for g in phenoms
+    @test any(!iszero, hphc(F, heavy, TaylorF2(; fmin = 20.0, cutoff = nothing)))
+    for g in generators()
         rejects(F, heavy, g)
         # A grid between the cutoff and the configured maximum misses the band.
-        p = merge(BBH, (; mass_1 = 180.0, mass_2 = 120.0))
+        p = g isa TaylorF2 ? BBH : merge(BBH, (; mass_1 = 180.0, mass_2 = 120.0))
         @test all(iszero, hphc(300.0:1.0:400.0, p, g))
     end
     for model in (
@@ -146,11 +145,13 @@ end
     fixed = (; luminosity_distance = 500.0, theta_jn = 0.4, phase = 1.3)
     for g in generators()
         n = supports_tides(g) ? 6 : 4
-        function power(x)
-            p = merge(NamedTuple{names[1:n]}(Tuple(x)), fixed)
-            return 1.0e44 * sum(abs2, hphc(F, p, g))
-        end
         for x in ([30.0, 30.0, 0.0, 0.0, 0.0, 0.0], [1000.0, 1.0, 0.0, 0.0, 0.0, 0.0])
+            # 1000 + 1 M☉ has f_ISCO ≈ 4.39 Hz < 20 Hz; lower fmin so TaylorF2 is in band.
+            gen = g isa TaylorF2 && x[1] + x[2] > 200 ? TaylorF2(; fmin = 2.0) : g
+            function power(y)
+                p = merge(NamedTuple{names[1:n]}(Tuple(y)), fixed)
+                return 1.0e44 * sum(abs2, hphc(F, p, gen))
+            end
             for sign in (1, -1)
                 @test all(
                     isfinite,

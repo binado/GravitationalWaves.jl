@@ -25,6 +25,9 @@ end
         @test spin_support(g) === :aligned
         @test isdifferentiable(g)
         @test TaylorF2(; fref = 20).fref === 20.0
+        @test TaylorF2().cutoff === :isco
+        @test TaylorF2(; cutoff = nothing).cutoff === nothing
+        @test_throws ArgumentError TaylorF2(; cutoff = :other)
         @test_throws ArgumentError TaylorF2(; pn_amplitude_order = 1)
         @test_throws ArgumentError TaylorF2(; pn_phase_order = 10)
         @test_throws ArgumentError TaylorF2(; pn_spin_order = -2)
@@ -139,6 +142,34 @@ end
     end
 
     @testset "cutoff edges" begin
+        # TaylorF2 keeps the final frequency at its Schwarzschild ISCO by default.
+        f_isco_bbh = PhenomWaveforms.taylorf2_isco(
+            Float64(π) * (base.mass_1 + base.mass_2) * PhenomWaveforms.MTSUN_SI,
+        )
+        f_exact = range(0.0; step = f_isco_bbh / 64, length = 130)
+        ht = hphc(f_exact, base, TaylorF2())
+        @test !iszero(ht[65, 1])
+        @test all(iszero, ht[66:end, :])
+        apt = amplitude_phase(f_exact, base, TaylorF2())
+        @test apt.amplitude[65] > 0
+        @test all(iszero, apt.amplitude[66:end]) && all(iszero, apt.phase[66:end])
+
+        # For 1.4 + 1.4 M☉, ISCO is ~1570.42 Hz.
+        bns14 = merge(base, (; mass_1 = 1.4, mass_2 = 1.4))
+        fbns = 0.0:1.0:2048.0
+        hbns = hphc(fbns, bns14, TaylorF2())
+        @test !iszero(hbns[1571, 1])
+        @test all(iszero, hbns[1572:end, :])
+
+        # Explicit fmax composes with cutoff = :isco and runs past ISCO without a cutoff.
+        @test hphc(f, base, TaylorF2(; fmax = 400.0)) == hphc(f, base, TaylorF2())
+        h_below = hphc(f, base, TaylorF2(; fmax = 50.0))
+        @test !iszero(h_below[searchsortedfirst(f, 50.0), 1])
+        @test all(iszero, h_below[f .> 50.0, :])
+        h_past = hphc(f, base, TaylorF2(; fmax = 400.0, cutoff = nothing))
+        @test !iszero(h_past[searchsortedfirst(f, 400.0), 1])
+        @test all(iszero, h_past[f .> 400.0, :])
+
         # IMRPhenomXAS keeps the final frequency at 0.3 / M_sec.
         p = (
             mass_1 = 180.0,
@@ -179,17 +210,31 @@ end
     end
 
     @testset "masking and f_max" begin
-        for G in (IMRPhenomD, TaylorF2, IMRPhenomXAS)
-            h = hphc(f, base, G(; fmin = 30, fmax = 200))
+        for g_bounded in (
+                IMRPhenomD(; fmin = 30, fmax = 200),
+                TaylorF2(; fmin = 30, fmax = 200, cutoff = nothing),
+                IMRPhenomXAS(; fmin = 30, fmax = 200),
+            )
+            h = hphc(f, base, g_bounded)
             below = f .< 30
             above = f .> 200
             inside = .!(below .| above)
             @test all(iszero, h[:, 1][below]) && all(iszero, h[:, 2][below])
             @test all(iszero, h[:, 1][above]) && all(iszero, h[:, 2][above])
             @test all(!iszero, h[:, 1][inside][1:(end - 1)])
+        end
+        for (g_default, g_explicit) in (
+                (IMRPhenomD(; fmin = 30), IMRPhenomD(; fmin = 30, fmax = last(f))),
+                (TaylorF2(; fmin = 30), TaylorF2(; fmin = 30, fmax = last(f))),
+                (
+                    TaylorF2(; fmin = 30, cutoff = nothing),
+                    TaylorF2(; fmin = 30, fmax = last(f), cutoff = nothing),
+                ),
+                (IMRPhenomXAS(; fmin = 30), IMRPhenomXAS(; fmin = 30, fmax = last(f))),
+            )
             # `fmax = nothing` means the last frequency of the grid.
-            h_default = hphc(f, base, G(; fmin = 30))
-            h_explicit = hphc(f, base, G(; fmin = 30, fmax = last(f)))
+            h_default = hphc(f, base, g_default)
+            h_explicit = hphc(f, base, g_explicit)
             @test h_default[:, 1] == h_explicit[:, 1]
             @test h_default[:, 2] == h_explicit[:, 2]
         end

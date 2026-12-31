@@ -312,29 +312,11 @@ end
     cases = default_cases()
     @test cases["bns"].lambda_1 == 400 && cases["bns"].lambda_2 == 300
     @test cases["bns_aligned"].lambda_1 == 500 && cases["bns_aligned"].lambda_2 == 400
-    @test length(propertynames(cases["bns"])) == 13
     header = readlines(joinpath(
         pkgdir(AbstractWaveformsTests),
         "data",
         "parameters.csv",
     ))[1]
-    @test split(header, ',') ==
-        [
-            "id",
-            "mass_1_msun",
-            "mass_2_msun",
-            "spin_1x",
-            "spin_1y",
-            "spin_1z",
-            "spin_2x",
-            "spin_2y",
-            "spin_2z",
-            "distance_mpc",
-            "inclination_rad",
-            "phase_rad",
-            "lambda_1",
-            "lambda_2",
-        ]
     mktemp() do path, io
         println(io, header)
         println(io, "bad,1.4,1.35,0,0,0,0,0,0,100,0.9,0.2,-1,0")

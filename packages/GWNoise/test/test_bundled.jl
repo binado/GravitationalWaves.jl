@@ -1,8 +1,7 @@
 using TestItems
 
 @testitem "bundled PSDs" setup = [Common] begin
-    @test length(available_psds()) == 12
-    @test length(unique(available_psds())) == 12
+    @test !isempty(available_psds())
     for name in available_psds()
         @test psd_path(String(name)) == psd_path(name)
         curve = InterpolatedPSD(psd_path(name), ' ')

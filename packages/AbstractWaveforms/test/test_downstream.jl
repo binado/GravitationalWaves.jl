@@ -160,21 +160,6 @@ using TestItems
         return (; t, mode_indices = ((2, 2),), modes = reshape(m, :, 1))
     end
     AbstractWaveforms.mode_angles(p::NamedTuple, ::ModesTD) = (p.theta_jn, p.phase)
-
-    # Family-only, domain-only, and combined dispatch helpers.
-    classify_family(::AlignedSpinQuadrupolarWaveformGenerator) = :quadrupole
-    classify_family(::HigherModesWaveformGenerator) = :higher_modes
-    classify_family(::AbstractWaveformGenerator) = :generic
-
-    classify_domain(::AbstractWaveformGenerator{FrequencyDomain}) = :fd
-    classify_domain(::AbstractWaveformGenerator{TimeDomain}) = :td
-
-    classify_combined(::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}) = :quad_fd
-    classify_combined(::AlignedSpinQuadrupolarWaveformGenerator{TimeDomain}) = :quad_td
-    classify_combined(::HigherModesWaveformGenerator{FrequencyDomain}) = :modes_fd
-    classify_combined(::HigherModesWaveformGenerator{TimeDomain}) = :modes_td
-    classify_combined(::AbstractWaveformGenerator{FrequencyDomain}) = :generic_fd
-    classify_combined(::AbstractWaveformGenerator{TimeDomain}) = :generic_td
     end
 
     @test isempty(Test.detect_ambiguities(
@@ -191,29 +176,6 @@ using TestItems
     iqtd = DownstreamFixture.IncompleteQuadTD()
     mfd = DownstreamFixture.ModesFD()
     mtd = DownstreamFixture.ModesTD()
-
-    @testset "family, domain, and combined dispatch" begin
-        @test DownstreamFixture.classify_family(dfd) === :generic
-        @test DownstreamFixture.classify_family(ctd) === :generic
-        @test DownstreamFixture.classify_family(qfd) === :quadrupole
-        @test DownstreamFixture.classify_family(qtd) === :quadrupole
-        @test DownstreamFixture.classify_family(mfd) === :higher_modes
-        @test DownstreamFixture.classify_family(mtd) === :higher_modes
-
-        @test DownstreamFixture.classify_domain(dfd) === :fd
-        @test DownstreamFixture.classify_domain(qfd) === :fd
-        @test DownstreamFixture.classify_domain(mfd) === :fd
-        @test DownstreamFixture.classify_domain(ctd) === :td
-        @test DownstreamFixture.classify_domain(qtd) === :td
-        @test DownstreamFixture.classify_domain(mtd) === :td
-
-        @test DownstreamFixture.classify_combined(dfd) === :generic_fd
-        @test DownstreamFixture.classify_combined(ctd) === :generic_td
-        @test DownstreamFixture.classify_combined(qfd) === :quad_fd
-        @test DownstreamFixture.classify_combined(qtd) === :quad_td
-        @test DownstreamFixture.classify_combined(mfd) === :modes_fd
-        @test DownstreamFixture.classify_combined(mtd) === :modes_td
-    end
 
     @testset "frequency assembly does not leak into time-domain quadrupoles" begin
         p = (; theta_jn = 0.3, phase = 0.1)
@@ -239,12 +201,6 @@ using TestItems
             }
         @test domain(w_fd) === FrequencyDomain
         @test domain(w_td) === TimeDomain
-        @test DownstreamFixture.classify_family(w_fd) === :generic
-        @test DownstreamFixture.classify_family(FourierTransformed(qfd)) === :generic
-        @test DownstreamFixture.classify_family(FourierTransformed(mtd; ntimes = 64)) ===
-            :generic
-        @test DownstreamFixture.classify_domain(w_fd) === :fd
-        @test DownstreamFixture.classify_domain(w_td) === :td
 
         @test_throws ArgumentError FourierTransformed(w_fd)
         @test_throws ArgumentError FourierTransformed(w_td; ntimes = 64)

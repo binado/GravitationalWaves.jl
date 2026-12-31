@@ -47,16 +47,26 @@ maximum(abs ∘ imag, h0) < 1.0e-12  # x is even about t = 0
 
 [`FourierTransformed`](../api/abstract-waveforms.md) does this for a waveform generator.
 
-## Tapers
+## Windows
 
-`AbstractWaveforms.planck_window` returns a vector of weights:
+Broadcast one of the windows of [`AbstractWaveforms`](../api/abstract-waveforms.md) over the elapsed
+fraction of the time series. `PlanckWindow` tapers the edges, with widths as fractions of the
+duration:
 
 ```@example arrays
-using AbstractWaveforms: planck_window
+using AbstractWaveforms: HannWindow, PlanckWindow
 
-w = planck_window(n, dt; start_width = 0.1, end_width = 0.1)
+w = PlanckWindow(0.1, 0.1).((0:(n - 1)) ./ n)
 tapered = w .* x
 extrema(w)
+```
+
+`TophatWindow`, `HannWindow` and `SineWindow` window whole data segments. Divide a power spectrum by
+the mean square of the weights:
+
+```@example arrays
+weights = HannWindow().((0:(n - 1)) ./ n)
+sum(abs2, weights) / n
 ```
 
 ## Labelled arrays

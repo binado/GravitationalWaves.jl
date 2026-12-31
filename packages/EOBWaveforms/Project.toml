@@ -34,7 +34,7 @@ EOBWaveformsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 
 [compat]
 ADTypes = "1"
-AbstractWaveforms = "0.8"
+AbstractWaveforms = "0.9"
 AbstractWaveformsTests = "0.6"
 Aqua = "0.8"
 ChainRulesCore = "1"

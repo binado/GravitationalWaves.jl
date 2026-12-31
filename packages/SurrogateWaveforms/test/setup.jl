@@ -83,7 +83,7 @@ end
 # compared by their mismatch in third-generation noise instead of sample by sample. Nothing is
 # maximized: a shift in time or phase counts as a difference.
 @testsnippet DetectorMismatch begin
-    using AbstractWaveforms: planck_window
+    using AbstractWaveforms: PlanckWindow
     using AbstractWaveformsTests: detector_whitening, mismatch
     using FFTW: rfft
     using GWNoise: InterpolatedPSD
@@ -93,7 +93,7 @@ end
     # `h` has one column per polarization, on a uniform time grid of step `dt` (s).
     function test_mismatch(actual, expected, dt)
         n = size(expected, 1)
-        window = planck_window(n, dt; start_width = 0.1 * n * dt, end_width = 0.005)
+        window = PlanckWindow(0.1, 0.005 / (n * dt)).((0:(n - 1)) ./ n)
         f = range(0.0; step = inv(n * dt), length = n ÷ 2 + 1)
         a, b = rfft(window .* actual, 1), rfft(window .* expected, 1)
         @testset "$name" for name in (:ET_COBA_15km, :cosmic_explorer_strain)

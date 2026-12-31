@@ -3,7 +3,7 @@ using TestItems
 @testsnippet Setup_gwsurrogate_reference begin
     using Test
     using FFTW
-    using AbstractWaveforms: planck_window
+    using AbstractWaveforms: PlanckWindow
     import SurrogateWaveforms
     import PythonWaveforms
     using AbstractWaveformsTests
@@ -24,12 +24,10 @@ using TestItems
     const MODE_RTOL = 0.05
     # Peak-relative times: the inspiral's last 0.1 s, merger and a short ringdown.
     const TIMES = range(-0.1, 0.01; step = 1 / 2048)
-    const WINDOW = planck_window(
-        length(TIMES),
-        step(TIMES);
-        start_width = 0.02,
-        end_width = 0.005,
-    )
+    const WINDOW = PlanckWindow(
+        0.02 / (length(TIMES) * step(TIMES)),
+        0.005 / (length(TIMES) * step(TIMES)),
+    ).((0:(length(TIMES) - 1)) ./ length(TIMES))
 end
 
 @testitem "SurrogateWaveforms against gwsurrogate" tags = [

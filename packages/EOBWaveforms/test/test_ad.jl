@@ -10,7 +10,7 @@ end
     # multiplied through. The masses are not ordered, which finite differences would need, so the
     # derivative is compared with the one of a slightly unequal binary.
     gradient_at(mass_1) = ForwardDiff.gradient(
-        x -> sum(abs2, hphc(GRID, binary_parameters(x), GENERATOR)) * 1.0e42,
+        x -> sum(abs2, hphc(GRID, binary_parameters(x), PRECISE)) * 1.0e42,
         [mass_1, 30.0, 0.5, -0.3, 0.7, 0.4, 500.0],
     )
     @test all(isfinite, gradient_at(30.0))

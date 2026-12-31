@@ -5,7 +5,7 @@
 Reverse the output domain of `generator`. Load an AbstractFFTs backend such as FFTW.
 
 For a time-domain model, `polarizations(f, params, wrapper)` samples its own
-span at `dt = 1/(ntimes * step(f))`, optionally applies a [`planck_window`](@ref) of widths
+span at `dt = 1/(ntimes * step(f))`, optionally applies a [`PlanckWindow`](@ref) of widths
 `(start_width, end_width)` in seconds, pads to `ntimes` samples and computes `dt * rfft`. The model
 must fit in the transform. The returned band is referenced to merger and masked to
 the model's frequency bounds. The FFT length `ntimes` is required: a band alone does not determine
@@ -166,39 +166,12 @@ end
 # The window depends only on the sample count and the host-constant `dt`, never on dual numbers.
 taper!(h, ::Nothing, dt) = h
 function taper!(h, (start_width, end_width)::NTuple{2, Float64}, dt)
-    return h .*= planck_window(size(h, 1), dt; start_width, end_width)
+    n = size(h, 1)
+    start_width + end_width <= n * dt ||
+        throw(ArgumentError("taper widths must fit in the model span of $(n * dt) s"))
+    window = PlanckWindow(start_width / (n * dt), end_width / (n * dt))
+    return h .*= window.((0:(n - 1)) ./ n)
 end
-
-"""
-    planck_window(n, dt; start_width, end_width) -> Vector
-
-Planck taper for `n` samples spaced by `dt`. Widths are transition durations in seconds, anchored
-at the first and last samples; zero disables an edge. Their sum must not exceed `(n - 1) * dt`.
-Apply it as `window .* x`.
-"""
-function planck_window(n::Integer, dt::Real; start_width::Real, end_width::Real)
-    dt, start, stop = promote(float(dt), start_width, end_width)
-    isfinite(start) && start >= 0 && isfinite(stop) && stop >= 0 ||
-        throw(ArgumentError("taper widths must be finite and nonnegative"))
-    start + stop <= max(n - 1, 0) * dt ||
-        throw(ArgumentError("taper widths must fit between the first and last samples"))
-    return [planck_edge(i - 1, dt, start) * planck_edge(n - i, dt, stop) for i in 1:n]
-end
-
-# Rising Planck transition, with endpoint guards and an overflow-safe logistic.
-function planck_transition(x)
-    x <= 0 && return zero(x)
-    x >= 1 && return one(x)
-    z = inv(x) - inv(one(x) - x)
-    if z > 0
-        e = exp(-z)
-        return e / (one(e) + e)
-    end
-    return inv(one(z) + exp(z))
-end
-
-# Weight `k` samples from an edge whose transition lasts `width` seconds.
-planck_edge(k, dt, width) = iszero(width) ? one(dt) : planck_transition(k * dt / width)
 
 # Real FFTs
 

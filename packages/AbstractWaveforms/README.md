@@ -43,7 +43,16 @@ h = polarizations(long, params, FourierTransformed(g))
 
 A time-domain model needs the FFT length `ntimes = N`, because a band alone does not determine `dt`. The model span must fit in `N` samples at `dt = 1 / (N * step(f))`. Frequency-to-time transforms evaluate the dual spectrum from DC and invert; signals longer than `length(t) * step(t)` wrap around.
 
-`AbstractWaveforms.planck_window(n, dt; start_width, end_width)` returns the taper as a vector, to apply to other time-domain data as `window .* x`.
+## Windows
+
+`TophatWindow()`, `HannWindow()`, `SineWindow()` and `PlanckWindow(start_width, end_width)` weight a time series before its Fourier transform. They take the elapsed fraction of its duration and are zero outside `0 <= x < 1`:
+
+```julia
+weights = HannWindow().((0:(n - 1)) ./ n)
+power = abs2.(rfft(weights .* strain) .* dt) ./ (sum(abs2, weights) / n)
+```
+
+The widths of `PlanckWindow` are fractions of the duration; those of `taper` above are in seconds. For segments that overlap by half, the squared sine windows add up to a constant and the squared Hann windows do not.
 
 ## Implementing a backend
 

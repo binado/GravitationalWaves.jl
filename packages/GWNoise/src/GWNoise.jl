@@ -1,4 +1,4 @@
-"""Read one-sided spectral densities, sample stationary Gaussian noise and window data segments."""
+"""Read one-sided spectral densities and sample stationary Gaussian noise on plain arrays."""
 module GWNoise
 
 using DelimitedFiles: readdlm
@@ -9,12 +9,9 @@ import Random: rand, rand!
 export available_psds, psd_path
 export InterpolatedPSD, asd
 export GaussianNoise, whitening_factor
-export AbstractWindow, TophatWindow, HannWindow, SineWindow
-public window_weight
 
 include("psd.jl")
 include("bundled.jl")
 include("arrays.jl")
-include("windows.jl")
 
 end

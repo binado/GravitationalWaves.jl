@@ -1,6 +1,6 @@
 name = "GWNoise"
 uuid = "364a1f13-170e-48c9-a1df-e80dad50e028"
-version = "0.3.1"
+version = "0.3.0"
 authors = ["binado <bernardopveronese@gmail.com>"]
 
 [deps]

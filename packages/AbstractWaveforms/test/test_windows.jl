@@ -1,6 +1,6 @@
 using TestItems
 
-@testitem "Segment windows" setup = [Common] begin
+@testitem "Windows" setup = [Common] begin
     windows = (TophatWindow(), HannWindow(), SineWindow())
     n = 64
     x = (0:(n - 1)) ./ n
@@ -22,6 +22,22 @@ using TestItems
             @test @inferred(window(0.25f0)) isa Float32
             @test @inferred(window(2.0f0)) isa Float32
         end
+    end
+
+    @testset "Planck window" begin
+        window = PlanckWindow(0.25, 0.125)
+        @test window(0) == window(1) == 0
+        @test all(isone, window.(x[0.25 .<= x .<= 0.875]))
+        @test window(0.125) ≈ window(1 - 0.0625) ≈ 0.5
+        @test issorted(window.(x[x .<= 0.25]))
+        @test PlanckWindow(0.25, 0).(x) == PlanckWindow(0.25, 1.0e-9).(x)
+        @test PlanckWindow(0, 0).(x) == TophatWindow().(x)
+        @test @inferred(PlanckWindow(0.1f0, 0)(0.05f0)) isa Float32
+        @test @inferred(PlanckWindow(0.1, 0.1)(2.0f0)) isa Float64
+        for widths in ((-0.1, 0.0), (0.0, Inf), (NaN, 0.0))
+            @test_throws "finite and nonnegative" PlanckWindow(widths...)
+        end
+        @test_throws "at most one" PlanckWindow(0.6, 0.5)
     end
 
     @testset "overlapping copies" begin

@@ -1,6 +1,6 @@
 # GWNoise
 
-Read one-sided PSD/ASD tables as callable interpolators, sample stationary Gaussian strain noise on plain arrays, and window data segments. PSD estimation and continuous streaming are out of scope.
+Read one-sided PSD/ASD tables as callable interpolators and sample stationary Gaussian strain noise on plain arrays. PSD estimation and continuous streaming are out of scope.
 
 ## Usage
 
@@ -36,17 +36,6 @@ curve = InterpolatedPSD(:AplusDesign)
 h1 = InterpolatedPSD(sensitivities.H1)
 curve(100.0)
 ```
-
-## Segment windows
-
-`TophatWindow()`, `HannWindow()` and `SineWindow()` weight a data segment before its Fourier transform. They take the elapsed fraction of the segment and are zero outside `0 <= x < 1`:
-
-```julia
-weights = HannWindow().((0:(n - 1)) ./ n)
-power = abs2.(rfft(weights .* strain) .* dt) ./ (sum(abs2, weights) / n)
-```
-
-For segments that overlap by half, the squared sine windows add up to a constant and the squared Hann windows do not.
 
 ## Plain-array conventions
 

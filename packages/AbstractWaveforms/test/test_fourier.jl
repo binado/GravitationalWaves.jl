@@ -157,12 +157,8 @@ end
         H = hphc(f, P, w)
         # Compose a Planck window, zero padding, physical rfft and rephasing.
         (; t, h) = hphc(P, g; dt)
-        window = AbstractWaveforms.planck_window(
-            length(t),
-            dt;
-            start_width = widths[1],
-            end_width = widths[2],
-        )
+        span = length(t) * dt
+        window = PlanckWindow((widths ./ span)...).((0:(length(t) - 1)) ./ length(t))
         padded = vcat(window .* h, zeros(n - length(t), 2))
         offset = round(Int, first(f) / step(f))
         spectrum = rfft(padded, 1)[(offset + 1):(offset + length(f)), :] .* dt
@@ -364,25 +360,4 @@ end
         @test_throws ArgumentError hphc(f, P, w)
     end
     @test g.calls[] == 0
-end
-
-@testitem "planck_window" setup = [Common] begin
-    using AbstractWaveforms: planck_window
-    w = planck_window(17, 1 / 8; start_width = 0.5, end_width = 0.75)
-    @test w isa Vector{Float64} && length(w) == 17
-    @test iszero(w[1]) && iszero(w[end]) && all(isone, w[5:11])
-    @test w[3] ≈ 0.5 && w[14] ≈ 0.5
-    @test issorted(w[1:5]) && issorted(w[11:17]; rev = true)
-    @test all(isone, planck_window(5, 0.1; start_width = 0, end_width = 0))
-    @test planck_window(9, 0.125f0; start_width = 0.25f0, end_width = 0.0f0) isa
-        Vector{Float32}
-    @test_throws "must fit" planck_window(17, 1 / 8; start_width = 1.5, end_width = 0.75)
-    for bad in (-0.1, Inf, NaN)
-        @test_throws "finite and nonnegative" planck_window(
-            9,
-            0.1;
-            start_width = bad,
-            end_width = 0,
-        )
-    end
 end

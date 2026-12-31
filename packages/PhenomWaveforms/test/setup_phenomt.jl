@@ -36,8 +36,9 @@ end
         dt = inv(n * step(f))
         (; t, h) = hphc(params, w.generator; dt)
         if w.taper !== nothing
-            (start_width, end_width) = w.taper
-            h = AbstractWaveforms.planck_window(length(t), dt; start_width, end_width) .* h
+            m = length(t)
+            window = AbstractWaveforms.PlanckWindow((w.taper ./ (m * dt))...)
+            h = window.((0:(m - 1)) ./ m) .* h
         end
         spectrum = dt .* rfft(vcat(h, zeros(n - length(t), 2)), 1)
         rows = round(Int, first(f) / step(f)) .+ eachindex(f)

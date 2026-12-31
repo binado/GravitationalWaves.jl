@@ -4,7 +4,8 @@
 The interface shared by the waveform backends: the supertype
 [`AbstractWaveformGenerator`](@ref), whose docstring states the contract, the caller entry
 points [`polarizations`](@ref) and [`polarizations!`](@ref), the optional [`amplitude_phase`](@ref) and
-[`spherical_modes`](@ref), and the opt-in transform wrapper [`FourierTransformed`](@ref).
+[`spherical_modes`](@ref), the opt-in transform wrapper [`FourierTransformed`](@ref), and the time-domain windows
+([`AbstractWindow`](@ref)).
 Coordinates and results are plain arrays.
 """
 module AbstractWaveforms
@@ -18,10 +19,11 @@ export hphc, hphc!
 export polarizations, polarizations!, FourierTransformed, amplitude_phase, amplitude_phase!
 export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
+export AbstractWindow, TophatWindow, HannWindow, SineWindow, PlanckWindow
 
 # Helpers for backend implementers. See AbstractWaveformsTests for shared contract checks.
 public check_frequency_grid, frequency_bounds, mode_angles, mode_sum, sylm_m2
-public raw_polarizations, raw_polarizations!, planck_window
+public raw_polarizations, raw_polarizations!, window_weight
 
 """Supertype of output domains. Domains are singleton types, so they dispatch and compare by type."""
 abstract type AbstractDomain end
@@ -414,6 +416,7 @@ const hphc! = polarizations!
 
 include("spherical_harmonics.jl")
 include("modes.jl")
+include("windows.jl")
 include("fourier.jl")
 
 end

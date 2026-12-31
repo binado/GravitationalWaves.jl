@@ -15,7 +15,7 @@ GWMatchedFiltering = {path = "../GWMatchedFiltering"}
 PhenomWaveforms = {path = "../PhenomWaveforms"}
 
 [compat]
-AbstractWaveforms = "0.8"
+AbstractWaveforms = "0.9"
 Aqua = "0.8"
 DifferentiationInterface = "0.7"
 FFTW = "1"

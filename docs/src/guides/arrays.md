@@ -59,6 +59,16 @@ tapered = w .* x
 extrema(w)
 ```
 
+To window whole data segments instead of the edges of a waveform, broadcast one of the windows of
+[`GWNoise`](../api/gw-noise.md) over the elapsed fraction of the segment:
+
+```@example arrays
+using GWNoise: HannWindow
+
+weights = HannWindow().((0:(n - 1)) ./ n)
+sum(abs2, weights) / n  # divide a power spectrum by this
+```
+
 ## Labelled arrays
 
 To have frequencies and channels compared, wrap your arrays in

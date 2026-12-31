@@ -41,23 +41,24 @@ All models share the same generator types as [LALWaveforms](../LALWaveforms), so
 `amplitude(f, params, generator)` and `phase(f, params, generator)` return the
 corresponding field of `amplitude_phase`. Use the combined call when you want both.
 
-For IMRPhenomD, `chirp_time` accepts a positive starting frequency or a range in Hz
-and returns seconds. A range prepares the binary once.
+For IMRPhenomD, `chirp_time` takes a starting frequency, or an array of them, in Hz and
+returns seconds. An array prepares the binary once.
 
 ```julia
 duration = chirp_time(20.0, params, generator)
-times = chirp_time(20.0:300.0, params, generator; reference = :peak)
+times = chirp_time(20.0:300.0, params, generator)
 ```
 
-The default reproduces [LALSimulation's chirp-time routine](https://git.ligo.org/lscsoft/lalsuite/-/blob/master/lalsimulation/lib/LALSimIMRPhenomD.c#L595)
-as shipped with LALSuite 8.0.2. Its frequency conversion gives a nonzero time at the
-merger-ringdown amplitude peak. Use `reference = :peak` for crossing times relative
-to that peak. Frequencies at and above it then share time zero. Below the peak the
-two conventions give identical time differences for a fixed binary.
+Times are relative to the model's merger-ringdown amplitude peak, and zero at and above
+it. `reference = :lal` instead reproduces
+[LALSimulation's chirp-time routine](https://git.ligo.org/lscsoft/lalsuite/-/blob/lalsuite-v8.0.2/lalsimulation/lib/LALSimIMRPhenomD.c#L595)
+from LALSuite 8.0.2, for comparisons with it. Its frequency conversion means the values
+are not always physical durations: they are nonzero at the peak, can be negative, and
+for total masses above about 1e5 solar masses are negative well below the peak.
 
 ### Checks
 
-Every call checks the source, the grid and the destination, and throws before writing samples. Keys of `params` that do not describe the source, such as sky position, are ignored.
+Every call checks the source, the grid and the destination, and throws before writing samples. `chirp_time` has no grid or destination; it checks the source, the starting frequency and `reference`. Keys of `params` that do not describe the source, such as sky position, are ignored.
 
 The intrinsic cutoff of every frequency-domain model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
 

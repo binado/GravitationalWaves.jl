@@ -74,8 +74,8 @@ A generator may override an inherited method, for example to avoid temporaries. 
 equal the inherited assembly up to rounding. Modes or amplitude and phase may also accompany a
 direct implementation, under the same condition.
 
-Generators implementing `amplitude_phase` inherit [`amplitude`](@ref) and [`phase`](@ref)
-with the same inputs and normalization.
+`AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain}` generators inherit [`amplitude`](@ref)
+and [`phase`](@ref) from their `amplitude_phase`, with the same inputs and normalization.
 
 Optional methods:
 
@@ -148,7 +148,8 @@ must support this method under the same conditions as their `polarizations` impl
 function amplitude_phase end
 
 """
-    amplitude(f, params, generator)
+    amplitude(f::AbstractRange{<:Real}, params,
+              generator::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain})
 
 Return the distance-normalized amplitude from [`amplitude_phase`](@ref).
 Call `amplitude_phase` directly when both components are needed.
@@ -160,7 +161,8 @@ amplitude(
 ) = amplitude_phase(f, params, g).amplitude
 
 """
-    phase(f, params, generator)
+    phase(f::AbstractRange{<:Real}, params,
+          generator::AlignedSpinQuadrupolarWaveformGenerator{FrequencyDomain})
 
 Return the aligned, unwrapped phase in radians from [`amplitude_phase`](@ref),
 including zeros outside waveform support.

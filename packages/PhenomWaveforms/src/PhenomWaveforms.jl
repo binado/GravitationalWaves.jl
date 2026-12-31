@@ -87,7 +87,7 @@ export CBCParameters,
     QuasiCircular,
     Eccentric
 
-# Building blocks for later interfaces: one-frequency evaluation of the models.
+# Building blocks for later interfaces.
 public taylorf2_pn_phasing, taylorf2_phasing, IMRPhenomDCoefficients
 
 include("constants.jl")

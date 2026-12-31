@@ -43,8 +43,10 @@ using TestItems
             )
             coeffs = IMRPhenomDCoefficients(a, b, s, t, 50.0, 0.0)
             for (f, ref) in zip((20.0, 80.0, 180.0), expected)
-                @test (@inferred chirp_time(f, coeffs)) ≈ ref rtol = 1.0e-11
-                @test chirp_time(f, source(a, b, s, t), g) ≈ ref rtol = 1.0e-11
+                lal(c) = chirp_time(f, c; reference = :lal)
+                @test (@inferred lal(coeffs)) ≈ ref rtol = 1.0e-11
+                @test chirp_time(f, source(a, b, s, t), g; reference = :lal) ≈
+                    ref rtol = 1.0e-11
             end
         end
     end
@@ -53,22 +55,48 @@ using TestItems
         coeffs = IMRPhenomDCoefficients(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
         params = source(36.8, 29.7)
         grid = 10.0:300.0
-        expected = chirp_time.(grid, Ref(coeffs); reference = :peak)
+        expected = chirp_time.(grid, coeffs)
         for p in (params, CBCParameters(Bilby(), params))
-            @test chirp_time(grid, p, g; reference = :peak) ≈ expected
+            @test chirp_time(grid, p, g) ≈ expected
+            @test chirp_time(collect(grid), p, g) ≈ expected
         end
         peak = coeffs.amp.f_max_calc / coeffs.M_sec
         slope(f) = derivative(x -> phenomd_phase(coeffs, x * coeffs.M_sec), f)
         for f in (20.0, 80.0, 180.0)
-            @test chirp_time(f, coeffs; reference = :peak) ≈
-                (slope(peak) - slope(f)) / (2π) rtol = 1.0e-11
+            @test chirp_time(f, coeffs) ≈ (slope(peak) - slope(f)) / (2π) rtol = 1.0e-11
         end
-        @test chirp_time(peak, coeffs) ≈ 0.004556346649455423 rtol = 1.0e-11
-        @test iszero(chirp_time(peak, coeffs; reference = :peak))
-        @test iszero(chirp_time(300.0, source(36.8, 29.7), g; reference = :peak))
-        @test isfinite(derivative(m -> chirp_time(20.0, source(m, 20.0), g), 20.0))
-        @test_throws ArgumentError chirp_time(0.0, coeffs)
+        # The LAL convention does not vanish at the model's peak.
+        @test chirp_time(peak, coeffs; reference = :lal) ≈
+            0.004556346649455423 rtol = 1.0e-11
+        @test iszero(chirp_time(peak, coeffs))
+        @test iszero(chirp_time(300.0, params, g))
+    end
+
+    @testset "derivatives" begin
+        central(fun, x, h) = (fun(x + h) - fun(x - h)) / (2h)
+        for reference in (:peak, :lal), f in (20.0, 80.0, 180.0)
+            of_mass(m) = chirp_time(f, source(m, 20.0), g; reference)
+            of_f(x) = chirp_time(x, source(36.8, 29.7), g; reference)
+            @test derivative(of_mass, 30.0) ≈ central(of_mass, 30.0, 1.0e-5) rtol = 1.0e-5
+            @test derivative(of_f, f) ≈ central(of_f, f, 1.0e-5) rtol = 1.0e-5
+        end
+    end
+
+    @testset "inputs" begin
+        params = source(36.8, 29.7)
+        coeffs = IMRPhenomDCoefficients(36.8, 29.7, 0.0, 0.0, 50.0, 0.0)
+        single = IMRPhenomDCoefficients(36.8f0, 29.7f0, 0.0f0, 0.0f0, 50.0f0, 0.0f0)
+        @test chirp_time(20.0, single) ≈ chirp_time(20.0, coeffs) rtol = 1.0e-6
+        bounded = IMRPhenomD(; fmin = 40.0, fmax = 100.0)
+        @test chirp_time(20.0, params, bounded) ≈ chirp_time(20.0, params, g)
+        for f in (0.0, -1.0, Inf, NaN)
+            @test_throws ArgumentError chirp_time(f, coeffs)
+            @test_throws ArgumentError chirp_time(f, params, g)
+        end
         @test_throws ArgumentError chirp_time(20.0, coeffs; reference = :unknown)
+        for f in (20.0, 20.0:19.0)
+            @test_throws ArgumentError chirp_time(f, params, g; reference = :unknown)
+        end
         @test_throws ArgumentError chirp_time(20.0, source(30.0, 20.0, 1.1), g)
     end
 end

@@ -652,11 +652,15 @@ end
 """
     IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
 
-Frequency-independent IMRPhenomD coefficients for detector-frame masses `m1 ≥ m2`
-in solar masses and aligned spins `chi1`, `chi2`. The orbital phase is `phi0` at
-reference frequency `f_ref` in Hz. This low-level constructor assumes checked inputs.
+Frequency-independent IMRPhenomD coefficients for detector-frame masses in solar masses
+and aligned spins `chi1`, `chi2`. The orbital phase is `phi0` at reference frequency
+`f_ref` in Hz.
 
-Reuse the coefficients with [`chirp_time`](@ref) for repeated scalar evaluations.
+This low-level constructor does not check its inputs. It requires `m1 ≥ m2 > 0`,
+`abs(chi1) ≤ 1`, `abs(chi2) ≤ 1`, a final spin of at most 1 and `f_ref > 0`. Use
+`chirp_time(f, params, generator)` for checked evaluation.
+
+The coefficients broadcast as a scalar, as in `chirp_time.(f, coeffs)`.
 """
 struct IMRPhenomDCoefficients{A, P, N, PF, C, T}
     M_sec::T
@@ -670,6 +674,8 @@ struct IMRPhenomDCoefficients{A, P, N, PF, C, T}
     mf_ref::T
 end
 
+Base.broadcastable(coeffs::IMRPhenomDCoefficients) = Ref(coeffs)
+
 # Symmetric mass ratio with `PhenomInternal_nudge`: eta is snapped to 1/4 if it exceeds it only
 # through rounding.
 function nudged_eta(m1, m2)
@@ -678,7 +684,11 @@ function nudged_eta(m1, m2)
     return ifelse(eta > 0.25, oftype(eta, 0.25), eta)
 end
 
-function IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
+function IMRPhenomDCoefficients(m1_in, m2_in, chi1_in, chi2_in, f_ref_in, phi0_in)
+    m1, m2, chi1, chi2, f_ref, phi0 = map(
+        _promote_double,
+        (m1_in, m2_in, chi1_in, chi2_in, f_ref_in, phi0_in),
+    )
     M = m1 + m2
     eta = nudged_eta(m1, m2)
     M_sec = M * MTSUN_SI
@@ -729,11 +739,7 @@ function IMRPhenomDCoefficients(m1, m2, chi1, chi2, f_ref, phi0)
     )
 end
 
-"""
-    phenomd_phase(coeffs::IMRPhenomDCoefficients, Mf)
-
-IMRPhenomD phase Ψ(Mf) before the alignment at the reference frequency.
-"""
+# IMRPhenomD phase Ψ(Mf) before the alignment at the reference frequency.
 phenomd_phase(coeffs::IMRPhenomDCoefficients, Mf) = _phenomd_phase(
     coeffs,
     Mf,
@@ -751,30 +757,35 @@ function phenomd_phase_derivative(m::IMRPhenomDCoefficients, Mf)
 end
 
 """
-    chirp_time(f, params, generator::IMRPhenomD; reference=:lal)
-    chirp_time(f, coeffs::IMRPhenomDCoefficients; reference=:lal)
+    chirp_time(f, params, generator::IMRPhenomD; reference=:peak)
+    chirp_time(f::Real, coeffs::IMRPhenomDCoefficients; reference=:peak)
 
-IMRPhenomD chirp duration in seconds from a positive frequency or range in Hz.
-The generator accepts the same source parameters as [`amplitude_phase`](@ref).
-A range prepares the coefficients once. Generator frequency bounds do not clip
-these durations. Frequencies here are starting points, not strain samples.
+IMRPhenomD chirp duration in seconds from a starting frequency in Hz, which must be
+positive and finite. With `params`, `f` may also be an array of starting frequencies,
+and the coefficients are prepared once. The coefficients method takes one frequency;
+broadcast it for more. The source parameters are those of [`amplitude_phase`](@ref).
+Generator frequency bounds do not clip these durations.
 
-`reference=:lal` reproduces `XLALSimIMRPhenomDChirpTime` in LALSuite 8.0.2,
-including its division of the peak frequency in Hz by the mass in seconds.
-It can give a nonzero duration at the amplitude peak. For time relative to the
-model's merger-ringdown amplitude peak, use `reference=:peak`. This uses the
-geometric peak frequency directly and assigns zero time at and above the peak.
-Both conventions use the same phase derivative at the starting frequency.
+`reference=:peak` gives the time relative to the model's merger-ringdown amplitude
+peak, and zero at and above the peak.
+
+`reference=:lal` reproduces `XLALSimIMRPhenomDChirpTime` in LALSuite 8.0.2, for
+comparisons with it. That routine divides the peak frequency in Hz by the mass in
+seconds, so its values are not always physical durations: they are nonzero at the
+peak, can be negative, and for total masses above about 1e5 solar masses are negative
+well below the peak.
+
+Below the peak, both conventions give the same time differences for a fixed binary.
 """
-function chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :lal)
-    require(f > 0, "starting frequency must be positive")
+function chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :peak)
+    require_chirp_reference(reference)
+    require(isfinite(f) && f > 0, "starting frequency must be positive and finite")
     Mf = m.M_sec * f
     peak = m.amp.f_max_calc
     if reference === :peak
         Mf >= peak && return zero(Mf)
         endpoint = peak
     else
-        require(reference === :lal, "reference must be :lal or :peak")
         # LAL converts the geometric peak to Hz and then divides by M_sec again.
         endpoint = (peak / m.M_sec) / m.M_sec
     end
@@ -784,14 +795,21 @@ function chirp_time(f::Real, m::IMRPhenomDCoefficients; reference::Symbol = :lal
 end
 
 function chirp_time(
-    f::Union{Real, AbstractRange{<:Real}},
+    f::Union{Real, AbstractArray{<:Real}},
     params,
     g::IMRPhenomD;
-    reference::Symbol = :lal,
+    reference::Symbol = :peak,
 )
+    # Checked here too, so that an empty array does not accept an unknown convention.
+    require_chirp_reference(reference)
     coeffs = waveform_parameters(g, params).model.coefficients
-    return chirp_time.(f, Ref(coeffs); reference)
+    return chirp_time.(f, coeffs; reference)
 end
+
+require_chirp_reference(reference) = require(
+    reference === :peak || reference === :lal,
+    "reference must be :peak or :lal",
+)
 
 # --- driver -----------------------------------------------------------------------------
 

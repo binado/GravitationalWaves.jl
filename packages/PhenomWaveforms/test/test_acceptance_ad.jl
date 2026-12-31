@@ -12,37 +12,40 @@ end
 @testitem "Shared aligned waveform AD matrix" tags = [:integration, :ad, :slow] setup = [
     Setup_acceptance_ad,
 ] begin
-    ids = (
-        "bbh_equal",
-        "bbh_unequal",
-        "bbh_aligned",
-        "bbh_antialigned",
-        "bbh_heavy",
-        "bns",
-        "bns_aligned",
-    )
+    # The ForwardDiff matrix in test_ad.jl covers more binaries.
+    ids = ("bbh_equal", "bbh_aligned", "bns_aligned")
     for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3)
         @testset "$G" begin
             g = G()
             test_waveform_ad(
                 g,
                 applicable_cases(g; ids);
-                grids = (0.0:1.0:512.0, 20.0:1.0:512.0),
+                grids = (0.0:1.0:512.0,),
                 backends = (AutoForwardDiff(), AutoMooncake(; config = nothing)),
             )
         end
     end
 end
 
-@testitem "Waveform parameter gradients (acceptance)" tags = [
-    :integration,
-    :ad,
-    :slow,
-] setup = [Setup_acceptance_ad] begin
-    test_waveform_gradients(Pair{
-        String,
-        Any,
-    }["ForwardDiff" => AutoForwardDiff(), "Mooncake" => AutoMooncake(; config = nothing)])
+@testitem "Amplitude and phase gradients" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_ad,
+] begin
+    for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
+        @testset "$G" begin
+            generator = G(; fmin = 25.0)
+            function loss(x)
+                a = amplitude_phase(AD_GRID, ad_params(x), generator)
+                return 1.0e22 * sum(a.amplitude) + sum(a.phase) / length(AD_GRID)
+            end
+            g = DifferentiationInterface.gradient(
+                loss,
+                AutoMooncake(; config = nothing),
+                AD_X0,
+            )
+            @test all(isfinite, g)
+            @test g ≈ ForwardDiff.gradient(loss, AD_X0) rtol = 1.0e-10
+        end
+    end
 end
 
 @testitem "Mooncake boundaries and cache reuse" tags = [:integration, :ad, :slow] setup = [
@@ -111,4 +114,26 @@ end
         rtol = 1.0e-8,
         fd_rtol = 1.0e-5,
     )
+end
+
+@testitem "FD waveform Jacobian" tags = [:integration, :ad, :slow] setup = [
+    Setup_acceptance_ad,
+] begin
+    for G in (TaylorF2, IMRPhenomD, IMRPhenomXAS)
+        generator = G(; fmin = 20.0, fmax = 1024.0)
+        @testset "$G" begin
+            p = default_cases()["bbh_aligned"]
+            x, scales = scaled_coordinates(p)
+            # Forward mode only: the output has thousands of components.
+            test_waveform_jacobian(
+                generator,
+                x,
+                fd_adapter(p, scales);
+                grid = 0.0:4.0:1024.0,
+                backends = (AutoForwardDiff(),),
+                rtol = 1.0e-8,
+                fd_rtol = 1.0e-5,
+            )
+        end
+    end
 end

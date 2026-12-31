@@ -7,7 +7,7 @@ using TestItems
 end
 
 @testitem "Waveform parameter gradients" tags = [:ad] setup = [Common, Setup_ad] begin
-    test_waveform_gradients(["ForwardDiff" => AutoForwardDiff()])
+    test_waveform_gradients()
 end
 
 @testitem "Shared waveform AD matrix" tags = [:ad] setup = [Common, Setup_ad] begin

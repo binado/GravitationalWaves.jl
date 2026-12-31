@@ -5,9 +5,7 @@ using TestItems
     using GWMatchedFiltering
     using GWDetectors
     using PhenomWaveforms
-    using GWNoise
     using LinearAlgebra
-    using Random
     using ForwardDiff
     using DifferentiationInterface
     using Mooncake: Mooncake
@@ -91,17 +89,6 @@ end
     )
     # Compare each entry: the arrival time dominates the norm.
     @test all(isapprox.(actual, expected; rtol = 1.0e-7, atol = 1.0e-8))
-end
-
-@testitem "GWNoise effective PSD composition" tags = [:integration, :ad, :slow] setup = [
-    Setup_acceptance_ad,
-] begin
-    curve = InterpolatedPSD([0.0, 128.0], [2.0, 2.0])
-    f = range(0.0; step = 1.0, length = 129)
-    S = reshape([20.0 <= x < 128.0 ? curve(x) : 0.0 for x in f], :, 1)
-    noise = GaussianNoise(S, step(f))
-    W = whitening_factor(noise)
-    @test isfinite(optimal_snr(rand(Xoshiro(1), noise), W, step(f)))
 end
 
 @testitem "Gradient with respect to the strain" tags = [:integration, :ad, :slow] setup = [

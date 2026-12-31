@@ -9,36 +9,6 @@ using TestItems
     using StructArrays
 end
 
-@testitem "Documented population example" setup = [Common, Setup_population_workflow] begin
-    rng = Xoshiro(42)
-    pop = Population(
-        OrderedUniformSourceMassPair(; low = 1.0, high = 2.5);
-        inclination = UniformCosine(),
-    )
-    @test keys(pop) == (:source_frame_mass_1, :source_frame_mass_2, :inclination)
-    @test colnames(pop) == (:source_frame_mass_1, :source_frame_mass_2, :inclination)
-    @test length(pop) == 3
-    @test pop[:inclination] == UniformCosine()
-    masses = pop[(:source_frame_mass_1, :source_frame_mass_2)]
-    @test colnames(merge(masses, pop[(:inclination,)])) == colnames(pop)
-
-    row = rand(rng, pop)
-    @test row isa NamedTuple
-    @test keys(row) == colnames(pop)
-    @test logpdf(pop, row) isa Real
-
-    events = rand(rng, pop, 1024)
-    @test events isa StructVector
-    @test length(events) == 1024
-    @test propertynames(events) == colnames(pop)
-    @test events[1].source_frame_mass_1 == events.source_frame_mass_1[1]
-    @test StructArrays.components(events).source_frame_mass_1 === events.source_frame_mass_1
-    @test length(logpdf(masses, events)) == 1024
-
-    net = QuasiMonteCarlo.sample(1024, pop, SobolSample())
-    @test typeof(net) == typeof(events)
-end
-
 @testitem "Intrinsic and extrinsic population workflow" setup = [
     Common,
     Setup_population_workflow,

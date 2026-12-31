@@ -90,112 +90,110 @@ end
 @testitem "Surrogate dynamics and waveform AD" tags = [:integration, :ad, :slow] setup = [
     Setup_acceptance_ad,
 ] begin
-    for model in (:NRSur7dq4, :NRSur7dq4v2)
-        @testset "$model" begin
-            sur = G.PrecessingSurrogate(model)
-            a2 = (0.3, 0.2, 0.4)
-            b2 = (-0.1, 0.5, -0.3)
+    # Both models run the same code, on different data.
+    sur = G.PrecessingSurrogate(:NRSur7dq4)
+    a2 = (0.3, 0.2, 0.4)
+    b2 = (-0.1, 0.5, -0.3)
 
-            @testset "coorbital modes" begin
-                nt = length(sur.coorbital.t)
-                s = range(0, 1; length = nt)
-                base = [0.3 .* cos.(3 .* s) 0.2 .* sin.(2 .* s) 0.4 .* ones(nt)]
-                check_gradients(
-                    p -> begin
-                        h = G.coorbital_modes(
-                            sur.coorbital,
-                            p[1],
-                            p[2] .* base,
-                            p[3] .* base;
-                            ℓmax = 3,
-                        )
-                        sum(abs2, h) + sum(real, h[:, 5])
-                    end,
-                    [2.2, 1.0, 0.7],
+    @testset "coorbital modes" begin
+        nt = length(sur.coorbital.t)
+        s = range(0, 1; length = nt)
+        base = [0.3 .* cos.(3 .* s) 0.2 .* sin.(2 .* s) 0.4 .* ones(nt)]
+        check_gradients(
+            p -> begin
+                h = G.coorbital_modes(
+                    sur.coorbital,
+                    p[1],
+                    p[2] .* base,
+                    p[3] .* base;
+                    ℓmax = 3,
                 )
-            end
+                sum(abs2, h) + sum(real, h[:, 5])
+            end,
+            [2.2, 1.0, 0.7],
+        )
+    end
 
-            @testset "dynamics, t_ref = $t_ref" for t_ref in (nothing, -100.0)
-                check_gradients(
-                    p -> begin
-                        out = G.dynamics(
-                            sur.dynamics,
-                            p[1],
-                            (p[2], p[3], p[4]),
-                            (p[5], 0.5, -0.3);
-                            t_ref,
-                        )
-                        sum(out.quat[end, :] .* (1, 2, 3, 4)) +
-                            out.orbphase[end] +
-                            sum(out.chiA[end, :] .* (1, -1, 2)) +
-                            sum(out.chiB[end, :])
-                    end,
-                    [2.0, 0.3, 0.2, 0.4, -0.1],
+    @testset "dynamics, t_ref = $t_ref" for t_ref in (nothing, -100.0)
+        check_gradients(
+            p -> begin
+                out = G.dynamics(
+                    sur.dynamics,
+                    p[1],
+                    (p[2], p[3], p[4]),
+                    (p[5], 0.5, -0.3);
+                    t_ref,
                 )
-            end
+                sum(out.quat[end, :] .* (1, 2, 3, 4)) +
+                    out.orbphase[end] +
+                    sum(out.chiA[end, :] .* (1, -1, 2)) +
+                    sum(out.chiB[end, :])
+            end,
+            [2.0, 0.3, 0.2, 0.4, -0.1],
+        )
+    end
 
-            @testset "inertial modes and strain, fixed t_ref" begin
-                objective(p) = begin
-                    out = G.inertial_modes(
-                        sur,
-                        p[1],
-                        (p[2], p[3], p[4]),
-                        (p[5], p[6], p[7]);
-                        ℓmax = 3,
-                        t_ref = -100.0,
-                        times = range(-1000.0, 90.0; length = 40),
-                    )
-                    h = G.mode_sum(out.modes, 3, p[8], p[9])
-                    sum(real, h) + 2 * sum(imag, h)
-                end
-                x = [2.2, a2..., b2..., 0.7, 0.3]
-                check_gradients(objective, x)
-
-                # The spin norm has a kink at zero, so check finiteness without finite differences.
-                z = (0.0, 0.0, 0.0)
-                @testset "$name zero spin ($a, $b)" for (name, backend) in BACKENDS, (
-                        a,
-                        b,
-                    ) in ((z, z), (z, b2), (a2, z))
-                    g = DifferentiationInterface.gradient(
-                        objective,
-                        backend,
-                        [2.2, a..., b..., 0.7, 0.3],
-                    )
-                    @test all(isfinite, g)
-                end
-            end
-
-            @testset "SI strain with fref and dt" begin
-                gen = G.PrecessingGenerator(sur; ℓmax = 3, fref = 25.0)
-                check_gradients(
-                    p -> begin
-                        params = (
-                            total_mass = p[1],
-                            luminosity_distance = 400.0,
-                            mass_ratio = p[2],
-                            a_1 = p[3],
-                            tilt_1 = p[4],
-                            phi_12 = p[5],
-                            a_2 = p[6],
-                            tilt_2 = 2.0,
-                            phi_jl = 1.1,
-                            theta_jn = p[7],
-                            phase = p[8],
-                        )
-                        out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024).h
-                        n = size(out, 1)
-                        acc = zero(eltype(out))
-                        for k in 1:n
-                            acc += out[k, 1] * (1 + (k - 1) / (n - 1)) + 2 * out[k, 2]
-                        end
-                        1.0e21 * acc
-                    end,
-                    [60.0, 0.45, 0.5, 0.9, 0.7, 0.6, 0.7, 0.3];
-                    rtol = 1.0e-5,
-                    atol = 1.0e-5,
-                )
-            end
+    @testset "inertial modes and strain, fixed t_ref" begin
+        objective(p) = begin
+            out = G.inertial_modes(
+                sur,
+                p[1],
+                (p[2], p[3], p[4]),
+                (p[5], p[6], p[7]);
+                ℓmax = 3,
+                t_ref = -100.0,
+                times = range(-1000.0, 90.0; length = 40),
+            )
+            h = G.mode_sum(out.modes, 3, p[8], p[9])
+            sum(real, h) + 2 * sum(imag, h)
         end
+        x = [2.2, a2..., b2..., 0.7, 0.3]
+        check_gradients(objective, x)
+
+        # The spin norm has a kink at zero, so check finiteness without finite differences.
+        z = (0.0, 0.0, 0.0)
+        @testset "$name zero spin ($a, $b)" for (name, backend) in BACKENDS, (a, b) in (
+                (z, z),
+                (z, b2),
+                (a2, z),
+            )
+            g = DifferentiationInterface.gradient(
+                objective,
+                backend,
+                [2.2, a..., b..., 0.7, 0.3],
+            )
+            @test all(isfinite, g)
+        end
+    end
+
+    @testset "SI strain with fref and dt" begin
+        gen = G.PrecessingGenerator(sur; ℓmax = 3, fref = 25.0)
+        check_gradients(
+            p -> begin
+                params = (
+                    total_mass = p[1],
+                    luminosity_distance = 400.0,
+                    mass_ratio = p[2],
+                    a_1 = p[3],
+                    tilt_1 = p[4],
+                    phi_12 = p[5],
+                    a_2 = p[6],
+                    tilt_2 = 2.0,
+                    phi_jl = 1.1,
+                    theta_jn = p[7],
+                    phase = p[8],
+                )
+                out = G.AbstractWaveforms.hphc(params, gen; dt = 1 / 1024).h
+                n = size(out, 1)
+                acc = zero(eltype(out))
+                for k in 1:n
+                    acc += out[k, 1] * (1 + (k - 1) / (n - 1)) + 2 * out[k, 2]
+                end
+                1.0e21 * acc
+            end,
+            [60.0, 0.45, 0.5, 0.9, 0.7, 0.6, 0.7, 0.3];
+            rtol = 1.0e-5,
+            atol = 1.0e-5,
+        )
     end
 end

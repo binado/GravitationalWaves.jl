@@ -10,6 +10,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+  # Lets julia-actions/cache delete the caches it replaces.
+  actions: write
+
+env:
+  # Runners have different CPUs, and Julia rejects precompiled code built for another one.
+  JULIA_CPU_TARGET: haswell,-rdrnd
+
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -18,6 +27,7 @@ jobs:
       pull-requests: read
     outputs:
       packages: ${{ steps.select.outputs.packages }}
+      jobs: ${{ steps.select.outputs.jobs }}
       julia: ${{ steps.select.outputs.julia }}
     steps:
       - uses: actions/checkout@v4
@@ -42,43 +52,43 @@ jobs:
   test:
     needs: changes
     if: needs.changes.outputs.packages != '[]'
-    name: ${{ matrix.package }} - Julia ${{ matrix.julia }} - ${{ matrix.os }}
+    name: ${{ matrix.job.package }} (${{ matrix.job.suite }}) - Julia ${{ matrix.julia }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         julia: ${{ fromJSON(needs.changes.outputs.julia) }}
-        package: ${{ fromJSON(needs.changes.outputs.packages) }}
+        job: ${{ fromJSON(needs.changes.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-        if: matrix.package != 'GWInference' && matrix.package != 'GWDistributions' && matrix.package != 'AbstractWaveforms' && matrix.package != 'GWNoise' && matrix.package != 'AbstractWaveformsTests' && matrix.package != 'EOBWaveforms'
+        if: matrix.job.package != 'GWInference' && matrix.job.package != 'GWDistributions' && matrix.job.package != 'AbstractWaveforms' && matrix.job.package != 'GWNoise' && matrix.job.package != 'AbstractWaveformsTests' && matrix.job.package != 'EOBWaveforms'
       - name: Set up Python reference environment
-        if: matrix.package != 'GWInference' && matrix.package != 'GWDistributions' && matrix.package != 'AbstractWaveforms' && matrix.package != 'GWNoise' && matrix.package != 'AbstractWaveformsTests' && matrix.package != 'EOBWaveforms' && matrix.package != 'SurrogateWaveforms'
+        if: matrix.job.package != 'GWInference' && matrix.job.package != 'GWDistributions' && matrix.job.package != 'AbstractWaveforms' && matrix.job.package != 'GWNoise' && matrix.job.package != 'AbstractWaveformsTests' && matrix.job.package != 'EOBWaveforms' && matrix.job.package != 'SurrogateWaveforms'
         run: uv sync --project python --locked
       - name: Generate bilby reference fixtures
-        if: matrix.package == 'LALWaveforms' || matrix.package == 'GWSourceParameters'
+        if: matrix.job.package == 'LALWaveforms' || matrix.job.package == 'GWSourceParameters'
         run: uv run --project python python python/generate.py
       - name: Generate detector reference fixtures
-        if: matrix.package == 'GWDetectors'
+        if: matrix.job.package == 'GWDetectors'
         run: uv run --project python python python/generate_detectors.py
       - name: Generate inference reference fixtures
-        if: matrix.package == 'GWMatchedFiltering'
+        if: matrix.job.package == 'GWMatchedFiltering'
         run: uv run --project python python python/generate_inference.py
       - uses: actions/cache@v4
-        if: matrix.package == 'SurrogateWaveforms'
+        if: matrix.job.package == 'SurrogateWaveforms'
         with:
           path: ${{ runner.temp }}/surrogate-data
           key: surrogate-data-v1
       - name: Generate surrogate reference fixtures
-        if: matrix.package == 'SurrogateWaveforms'
+        if: matrix.job.package == 'SurrogateWaveforms'
         run: |
           uv sync --project python/surrogates --locked
           uv run --project python/surrogates python python/generate_surrogates.py --data-dir "$RUNNER_TEMP/surrogate-data" --download
           echo "GWSURROGATES_DATA_DIR=$RUNNER_TEMP/surrogate-data" >> "$GITHUB_ENV"
       - name: Locate LAL libraries
-        if: matrix.package == 'LALWaveforms' || matrix.package == 'PhenomWaveforms'
+        if: matrix.job.package == 'LALWaveforms' || matrix.job.package == 'PhenomWaveforms'
         run: |
           libdir="$(uv run --project python --locked python python/libdir.py)"
           test -d "$libdir"
@@ -86,22 +96,27 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.julia }}
+          show-versioninfo: 'true'
       - name: Test reference selectors
-        if: matrix.package == 'PhenomWaveforms'
+        if: matrix.job.suite != 'integration' && matrix.job.package == 'PhenomWaveforms'
         run: julia --startup-file=no .github/ci/test_selectors.jl
       - uses: julia-actions/cache@v2
+        with:
+          cache-name: julia-cache;workflow=CI;julia=${{ matrix.julia }};package=${{ matrix.job.package }};suite=${{ matrix.job.suite }}
+          include-matrix: 'false'
       - uses: julia-actions/julia-buildpkg@v1
         with:
-          project: packages/${{ matrix.package }}
+          project: packages/${{ matrix.job.package }}
       - uses: julia-actions/julia-runtest@v1
+        if: matrix.job.suite != 'integration'
         with:
-          project: packages/${{ matrix.package }}
+          project: packages/${{ matrix.job.package }}
           coverage: 'false'
 
       - name: Test numerical integration and gradients
-        if: contains(fromJSON('["AbstractWaveforms","PhenomWaveforms","EOBWaveforms","GWDetectors","GWMatchedFiltering","GWInference","SurrogateWaveforms"]'), matrix.package)
+        if: matrix.job.suite != 'default'
         run: >-
-          julia --startup-file=no --check-bounds=yes --project=packages/${{ matrix.package }}
+          julia --startup-file=no --check-bounds=yes --project=packages/${{ matrix.job.package }}
           -e 'using Pkg; Pkg.test(; test_args = ["integration"])'
 
   fatou:

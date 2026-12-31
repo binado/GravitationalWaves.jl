@@ -18,6 +18,9 @@ PACKAGES = (
     "SurrogateWaveforms",
     "AbstractWaveformsTests",
 )
+# Packages with integration tests. Those in `SPLIT` run them in a job of their own.
+INTEGRATION = {"AbstractWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWDetectors", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms"}
+SPLIT = {"PhenomWaveforms", "EOBWaveforms", "SurrogateWaveforms"}
 AFFECTED = {
     "AbstractWaveforms": {"AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "EOBWaveforms", "GWNoise", "GWMatchedFiltering", "GWInference", "SurrogateWaveforms", "AbstractWaveformsTests"},
     "LALWaveforms": {"AbstractWaveforms", "LALWaveforms", "PhenomWaveforms", "GWNoise", "GWMatchedFiltering", "SurrogateWaveforms", "AbstractWaveformsTests"},
@@ -72,16 +75,28 @@ def select_packages(paths):
     return [package for package in PACKAGES if package in selected]
 
 
+def test_jobs(packages):
+    jobs = []
+    for package in packages:
+        if package in SPLIT:
+            jobs += [{"package": package, "suite": suite} for suite in ("default", "integration")]
+        else:
+            suite = "all" if package in INTEGRATION else "default"
+            jobs.append({"package": package, "suite": suite})
+    return jobs
+
+
 def select_matrix(event, changed_files, changed_count=0):
     if event == "pull_request":
         packages = select_packages(json.loads(changed_files))
         # GitHub's PR files API returns at most 3,000 files. Never use a partial diff.
         if changed_count > 3000:
             packages = list(PACKAGES)
-        return {"packages": packages, "julia": ["1.13"]}
-    if event in {"push", "workflow_dispatch"}:
-        return {"packages": list(PACKAGES), "julia": ["1.13"]}
-    raise ValueError(f"Unsupported CI event: {event}")
+    elif event in {"push", "workflow_dispatch"}:
+        packages = list(PACKAGES)
+    else:
+        raise ValueError(f"Unsupported CI event: {event}")
+    return {"packages": packages, "jobs": test_jobs(packages), "julia": ["1.13"]}
 
 
 def check_status(needs):

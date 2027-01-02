@@ -1,7 +1,7 @@
-# TaylorT3: nonspinning post-Newtonian inspiral, explicit in time.
+# TaylorT3: post-Newtonian inspiral for aligned spins, explicit in time.
 #
 # Blanchet, Faye, Henry, Larrouturou & Trestini, PRL 131, 121402 (2023), arXiv:2304.11185, give
-# x(τ) to 4.5PN order in Eq. (6), for
+# x(τ) without spins to 4.5PN order in Eq. (6), for
 #
 #     τ = ν (t₀ - t) / (5M),    x = (π M f)^(2/3),
 #
@@ -14,28 +14,27 @@
 # and the phase integrates it term by term. Frequency and phase are therefore exactly consistent at
 # every order. The origin t₀ is the paper's, which has no term θ⁸ without a logarithm in x(τ).
 
-const TAYLORT3_MAX_ORDER = 9
-const TAYLORT3_ORDERS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-
-# Coefficients `a`, `b` and the only nonzero `c`, at θ⁸, up to `order`.
-function taylort3_frequency_coefficients(ν, order)
-    kept = TAYLORT3_ORDERS .<= order
-    return (;
-        a = taylort3_frequency_terms(ν) .* kept,
-        b = taylort3_frequency_log_terms(ν) .* kept,
-        c = taylort3_frequency_log2_term(ν) * (order >= 8),
+# Coefficients `a`, `b` and the only nonzero `c`, at θ⁸.
+function taylort3_frequency_coefficients(source, phase_order, spin_order)
+    (; ν, δ, S, Σ) = source
+    return pn_series(
+        (taylort3_frequency_terms(ν), taylort3_frequency_spin_terms(ν, δ, S, Σ)),
+        (taylort3_frequency_log_terms(ν), taylort3_frequency_spin_log_terms(ν, δ, S, Σ)),
+        taylort3_frequency_log2_term(ν),
+        phase_order,
+        spin_order,
     )
 end
 
 # ψ = 5/ν (Σₖ (Aₖ + Bₖ log θ) θᵏ⁻⁵ + C θ³ log²θ), by parts from the coefficients above. The term of
 # order 5 integrates to a logarithm and has no constant here.
 function taylort3_phase_coefficients((; a, b, c))
-    q = TAYLORT3_ORDERS .- 5
-    c8 = (TAYLORT3_ORDERS .== 8) .* c
+    q = PN_ORDERS .- 5
+    c8 = (PN_ORDERS .== 8) .* c
     return (;
-        A = taylort3_phase_constant.(q, a, b, c8),
-        B = taylort3_phase_log.(q, a, b, c8),
-        C = c / 3,
+        a = taylort3_phase_constant.(q, a, b, c8),
+        b = taylort3_phase_log.(q, a, b, c8),
+        c = c / 3,
     )
 end
 
@@ -43,20 +42,16 @@ taylort3_phase_constant(q, a, b, c) = q == 0 ? zero(a) : a / q - b / q^2 + 2c / 
 taylort3_phase_log(q, a, b, c) = q == 0 ? a : b / q - 2c / q^2
 
 # Coefficients of one binary, for dimensionless times t / M before the coalescence at 0.
-function taylort3_series(ν, order)
-    frequency = taylort3_frequency_coefficients(ν, order)
-    return (; ν, frequency, phase = taylort3_phase_coefficients(frequency))
+function taylort3_series(source, phase_order, spin_order)
+    frequency = taylort3_frequency_coefficients(source, phase_order, spin_order)
+    return (; source.ν, frequency, phase = taylort3_phase_coefficients(frequency))
 end
 
 taylort3_theta(t, ν) = inv(sqrt(sqrt(sqrt(-ν * t / 5))))
 taylort3_time(θ, ν) = -5 / (ν * θ^8)
 
 # G, the frequency relative to its leading order.
-function taylort3_relative_frequency(θ, s)
-    (; a, b, c) = s.frequency
-    l = log(θ)
-    return evalpoly(θ, a) + l * (evalpoly(θ, b) + l * c * θ^8)
-end
+taylort3_relative_frequency(θ, s) = pn_sum(θ, s.frequency)
 
 # Orbital angular frequency M dψ/dt.
 taylort3_frequency(θ, s) = θ^3 / 8 * taylort3_relative_frequency(θ, s)
@@ -65,18 +60,14 @@ taylort3_frequency(θ, s) = θ^3 / 8 * taylort3_relative_frequency(θ, s)
 function taylort3_slope(θ, s)
     (; a, b, c) = s.frequency
     l = log(θ)
-    k = TAYLORT3_ORDERS .+ 3
+    k = PN_ORDERS .+ 3
     return θ^2 /
         8 *
         (evalpoly(θ, k .* a .+ b) + l * (evalpoly(θ, k .* b) + (2 + 11 * l) * c * θ^8))
 end
 
 # Orbital phase ψ, up to a constant.
-function taylort3_phase(θ, s)
-    (; A, B, C) = s.phase
-    l = log(θ)
-    return 5 / (s.ν * θ^5) * (evalpoly(θ, A) + l * (evalpoly(θ, B) + l * C * θ^8))
-end
+taylort3_phase(θ, s) = 5 / (s.ν * θ^5) * pn_sum(θ, s.phase)
 
 const ISCO_ORBITAL_FREQUENCY = 1 / (6 * sqrt(6.0))
 
@@ -125,7 +116,7 @@ end
 Check `params` and compute every value that does not depend on the time grid. `params` is a
 `NamedTuple` with bilby's names and units, or a `CBCParameters`.
 
-Throws `ArgumentError` for nonzero spins, tides or eccentricity, and when the generator's minimum
+Throws `ArgumentError` for misaligned spins, tides or eccentricity, and when the generator's minimum
 or reference frequency is not below the validity limit of the model for this binary.
 """
 function waveform_parameters(g::TaylorT3, params::NamedTuple)
@@ -137,14 +128,13 @@ function waveform_parameters(g::TaylorT3, source::CBCParameters)
     NoTides(source.tides)
     QuasiCircular(source.orbit)
     spins = AlignedSpins(source.spins)
-    require((spins.chi_1 == 0) & (spins.chi_2 == 0), "TaylorT3 does not support spins")
 
     m1, m2 = source.mass_1, source.mass_2
     mass = m1 + m2
     seconds = mass * MTSUN_SI
-    delta = (m1 - m2) / mass
-    ν = (1 - delta^2) / 4
-    s = taylort3_series(ν, g.pn_phase_order == -1 ? TAYLORT3_MAX_ORDER : g.pn_phase_order)
+    variables = pn_variables(m1, m2, spins.chi_1, spins.chi_2)
+    s = taylort3_series(variables, pn_orders(g)...)
+    ν = s.ν
     limit = taylort3_limit(s)
     # Orbital angular frequency in units of the total mass, per Hz of the (2,2) mode.
     unit = Float64(π) * seconds

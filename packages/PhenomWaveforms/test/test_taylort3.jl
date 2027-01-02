@@ -22,7 +22,11 @@ using TestItems
     end
 end
 
-@testitem "TaylorT3: 4.5PN flux balance" setup = [Common, Setup_flux_balance] begin
+@testitem "TaylorT3: 4.5PN flux balance" setup = [
+    Common,
+    Setup_pn_variables,
+    Setup_flux_balance,
+] begin
     # dx/dt dE/dx + F relative to F, with M = 1.
     function residual(θ, s)
         ω = PhenomWaveforms.taylort3_frequency(θ, s)
@@ -33,19 +37,19 @@ end
     end
 
     for ν in (0.05, 0.16, 0.25)
-        s = PhenomWaveforms.taylort3_series(ν, 9)
+        s = PhenomWaveforms.taylort3_series(pn_source(ν), 9, 8)
         # Omitted terms are O(θ¹⁰ log²θ). An error δ of the coefficient at order k leaves about δ θᵏ,
         # which this bound amplifies by 20^(9 - k).
         @test abs(residual(0.05, s)) < 0.5 * 0.05^9
         # It also detects the absence of the last term.
-        lower = PhenomWaveforms.taylort3_series(ν, 8)
+        lower = PhenomWaveforms.taylort3_series(pn_source(ν), 8, 8)
         @test abs(residual(0.05, lower)) > 0.05^9
     end
 end
 
 # The balance does not fix the time origin, and bounds the last coefficient only loosely. These values
 # come from expanding Eq. (6) of arXiv:2304.11185 in exact arithmetic with Symbolics.jl.
-@testitem "TaylorT3: 4.5PN coefficients" setup = [Common] begin
+@testitem "TaylorT3: 4.5PN coefficients" setup = [Common, Setup_pn_variables] begin
     expected = (
         (
             0.16,
@@ -105,18 +109,22 @@ end
         ),
     )
     for (ν, a, b, c) in expected
-        s = PhenomWaveforms.taylort3_frequency_coefficients(ν, 9)
+        s = PhenomWaveforms.taylort3_frequency_coefficients(pn_source(ν), 9, 8)
         @test all(isapprox.(s.a, a; rtol = 1.0e-12))
         @test all(isapprox.(s.b, b; rtol = 1.0e-12))
         @test s.c ≈ c rtol = 1.0e-12
     end
 end
 
-@testitem "TaylorT3: phase and frequency" setup = [Common, Setup_taylort3] begin
+@testitem "TaylorT3: phase and frequency" setup = [
+    Common,
+    Setup_pn_variables,
+    Setup_taylort3,
+] begin
     using ForwardDiff: derivative
 
-    for order in (0, 2:9...), ν in (0.05, 0.25), θ in (0.1, 0.5)
-        s = PhenomWaveforms.taylort3_series(ν, order)
+    for order in (0, 2:9...), ν in (0.05, 0.25), χ in (0.0, 0.8), θ in (0.1, 0.5)
+        s = PhenomWaveforms.taylort3_series(pn_source(ν, χ, -χ / 2), order, 8)
         phase(θ) = PhenomWaveforms.taylort3_phase(θ, s)
         frequency(θ) = PhenomWaveforms.taylort3_frequency(θ, s)
         # dψ/dt, with dt/dθ = 40 / (ν θ⁹).
@@ -224,7 +232,7 @@ end
     g = TaylorT3(; fmin = 40.0, fref = 50.0, fmax = 100.0)
     @test (fmin(g), fref(g), fmax(g)) == (40.0, 50.0, 100.0)
     @test approximant(g) == "TaylorT3"
-    @test spin_support(g) == :none
+    @test spin_support(g) == :aligned
     @test domain(g) == TimeDomain
     @test fref(TaylorT3(; fmin = 30)) === 30.0
     @test isnothing(fmax(TaylorT3()))
@@ -243,9 +251,40 @@ end
             (; pn_phase_order = 1),
             (; pn_phase_order = 10),
             (; pn_phase_order = -2),
+            (; pn_spin_order = 9),
+            (; pn_spin_order = -2),
         )
         @test_throws ArgumentError TaylorT3(; kwargs...)
     end
+end
+
+@testitem "TaylorT3: aligned spins" setup = [Common, Setup_taylort3] begin
+    spinning = merge(PARAMS, (chi_1 = 0.6, chi_2 = -0.3))
+    g = TaylorT3(; fmin = 40.0, fref = 50.0)
+    settings = (; params = spinning, source = CBCParameters(spinning))
+    test_modes_td_contract(g; settings..., times = GRID)
+    test_modes_td_contract(g; settings..., dt = 1 / 2048)
+    h = polarizations(GRID, spinning, g)
+    @test h != polarizations(GRID, PARAMS, g)
+    @test h ==
+        polarizations(
+            GRID,
+            spinning,
+            TaylorT3(; fmin = 40.0, fref = 50.0, pn_spin_order = 8),
+        )
+    @test polarizations(
+        GRID,
+        spinning,
+        TaylorT3(; fmin = 40.0, fref = 50.0, pn_spin_order = 0),
+    ) ==
+        polarizations(GRID, PARAMS, g)
+    # Aligned spins lengthen the inspiral and raise the validity limit.
+    spans = map((-0.5, 0.0, 0.5)) do χ
+        p = PhenomWaveforms.waveform_parameters(g, merge(PARAMS, (chi_1 = χ, chi_2 = χ)))
+        (p.start, frequency(p.stop, p))
+    end
+    @test issorted(first.(spans); rev = true)
+    @test issorted(last.(spans))
 end
 
 @testitem "TaylorT3: source checks" setup = [Common, Setup_taylort3] begin
@@ -261,8 +300,7 @@ end
     @test polarizations(GRID, merge(PARAMS, zeros_allowed), g) == h
     heavy = merge(PARAMS, (mass_1 = 50.0, mass_2 = 30.0))
     for params in (
-            merge(PARAMS, (chi_1 = 0.1,)),
-            merge(PARAMS, (chi_2 = -0.1,)),
+            merge(PARAMS, (a_1 = 0.5, tilt_1 = 0.4)),
             merge(PARAMS, (lambda_1 = 1.0,)),
             merge(PARAMS, (eccentricity = 0.1,)),
             heavy,
@@ -300,10 +338,16 @@ end
     @test count(later) + n == length(long.t)
 end
 
-@testitem "TaylorT3: span ends" setup = [Common, Setup_taylort3] begin
+@testitem "TaylorT3: span ends" setup = [Common, Setup_pn_variables, Setup_taylort3] begin
     isco = PhenomWaveforms.ISCO_ORBITAL_FREQUENCY
-    for order in (0, 2:9...), ν in (1.0e-3, 0.01, 0.05, 0.1, 0.16, 0.2, 0.25)
-        s = PhenomWaveforms.taylort3_series(ν, order)
+    for order in (0, 2:9...), ν in (1.0e-3, 0.01, 0.05, 0.1, 0.16, 0.2, 0.25), χ in (
+            -0.99,
+            -0.5,
+            0.0,
+            0.5,
+            0.99,
+        )
+        s = PhenomWaveforms.taylort3_series(pn_source(ν, χ, χ), order, 8)
         limit = PhenomWaveforms.taylort3_limit(s)
         # The frequency rises up to the limit, where it reaches the ISCO or its maximum.
         frequencies = PhenomWaveforms.taylort3_frequency.(
@@ -370,11 +414,16 @@ end
             theta_jn = x[3],
             phase = x[4],
             luminosity_distance = x[5],
+            chi_1 = x[6],
+            chi_2 = x[7],
         )
         h = AbstractWaveforms.raw_polarizations([-0.3, -0.21, -0.12], params, AD_GENERATOR)
         return 1.0e21 * sum(h)
     end
-    const AD_POINTS = ([5.0, 3.0, 0.7, 0.4, 100.0], [6.0, 2.0, 0.7, 0.4, 100.0])
+    const AD_POINTS = (
+        [5.0, 3.0, 0.7, 0.4, 100.0, 0.0, 0.0],
+        [6.0, 2.0, 0.7, 0.4, 100.0, 0.5, -0.3],
+    )
 end
 
 @testitem "TaylorT3: ForwardDiff" tags = [:ad] setup = [
@@ -392,7 +441,10 @@ end
         )
     end
     # Finite differences cannot cross equal masses, where the larger mass must stay the first.
-    @test all(isfinite, ForwardDiff.gradient(ad_objective, [4.0, 4.0, 0.7, 0.4, 100.0]))
+    @test all(
+        isfinite,
+        ForwardDiff.gradient(ad_objective, [4.0, 4.0, 0.7, 0.4, 100.0, 0.1, 0.2]),
+    )
     test_waveform_ad(
         AD_GENERATOR,
         applicable_cases(AD_GENERATOR; ids = ("bbh_light",));

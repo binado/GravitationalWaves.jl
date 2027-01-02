@@ -68,7 +68,7 @@ units, and conventions.
 
 | Generator | Model |
 |---|---|
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, 4.5PN phase, aligned spins to 3.5PN; `pn_phase_order = 7` for LAL's 3.5PN phase |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral: phase to 4.5PN without spins and to 4PN with aligned spins, beyond LAL |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
@@ -137,11 +137,11 @@ above the peak frequency of the binary.
 Use `polarizations(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.raw_polarizations(t, params, g)` for irregular times.
 
-`TaylorT3` is a nonspinning post-Newtonian inspiral with a 4.5PN phase and leading-order amplitude,
-for low-frequency bands of light binaries. Its `fmax` keyword stops at the upper band edge. Times are
+`TaylorT3` is a post-Newtonian inspiral with the phase orders of `TaylorF2` and a leading-order
+amplitude, for low-frequency bands of light binaries. Its `fmax` keyword stops at the upper band edge. Times are
 relative to the formal coalescence, and neither they nor the phase at `fref` depend on the band.
 It ends at the ISCO frequency or where its frequency stops rising, at about `1700 / M` Hz for equal
-masses and a total mass of `M` solar masses.
+masses without spins and a total mass of `M` solar masses.
 
 ## EOBWaveforms
 

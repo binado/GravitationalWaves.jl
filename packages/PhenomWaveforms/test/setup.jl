@@ -7,6 +7,14 @@ using TestItems
 end
 
 # The inputs of the post-Newtonian phases, to test them against dE/dt = -F.
+# Mass and spin variables of the post-Newtonian series, for unit total mass.
+@testsnippet Setup_pn_variables begin
+    function pn_source(ν, χ1 = 0.0, χ2 = 0.0)
+        δ = sqrt(1 - 4ν)
+        return PhenomWaveforms.pn_variables((1 + δ) / 2, (1 - δ) / 2, χ1, χ2)
+    end
+end
+
 @testsnippet Setup_flux_balance begin
     using Base.MathConstants: eulergamma as γ
 

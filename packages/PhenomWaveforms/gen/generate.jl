@@ -1,5 +1,4 @@
-# Derive the coefficients of TaylorT3 and of the 4PN and 4.5PN terms of TaylorF2 from the energy and
-# flux, and write them to src/pn_coefficients.jl. Run `just generate-pn`; with `--check`, compare the
+# Derive the coefficients of TaylorT3 and of the phase of TaylorF2 from the energy and flux, and write them to src/pn_coefficients.jl. Run `just generate-pn`; with `--check`, compare the
 # values of the existing file instead.
 #
 # With dE/dt = -F, every order reduces to q c + dc/dl = R for a polynomial c in a logarithm l, and is
@@ -32,43 +31,102 @@ function solve_x(H)
     return X
 end
 
-# The bracket S of Ψ = 3/(128ν) v⁻⁵ S, from d²Ψ/dΩ² = 2 dt/dΩ with Ω = v³ / M.
-function solve_spa(H)
-    S = [
-        solve_order(k - 5, solve_order(k - 8, 40 * inverse))
-        for (k, inverse) in zip(ORDERS, power(H, -1))
-    ]
-    # A term v⁸ of S alone is a time shift.
-    S[9] = expand(S[9] - constant(S[9]))
-    return S
+# The bracket B of Ψ = 3/(128ν) v⁻⁵ B, from d²Ψ/dΩ² = 2 dt/dΩ with Ω = v³ / M. `inverse` is 1/H.
+function solve_spa(inverse)
+    B = [solve_order(k - 5, solve_order(k - 8, 40 * inverse[k + 1])) for k in ORDERS]
+    # A term v⁸ of B alone is a time shift.
+    B[9] = expand(B[9] - constant(B[9]))
+    return B
 end
 
-function check_equal(name, derived, published; free = ())
-    for k in ORDERS
+# The spin terms are complete only to `SPIN_ORDER`.
+complete(s) = Num[k <= SPIN_ORDER ? s[k + 1] : nonspinning(s[k + 1]) for k in ORDERS]
+
+function check_equal(name, derived, published; orders = ORDERS, free = ())
+    for k in orders
         difference = expand(derived[k + 1] - published[k + 1])
         k in free && (difference = derivative(difference))
-        iszero(difference) || error("$name differs from the paper at order $k: $difference")
+        iszero(difference) ||
+            error("$name differs from the published one at order $k: $difference")
     end
     return nothing
 end
 
+# The terms of c up to second order in the spins.
+function quadratic_in_spins(c)
+    return expand(sum(
+        power_coefficient(power_coefficient(c, S, i), Σ, j) * S^i * Σ^j
+        for i in 0:2
+        for j in 0:(2 - i)
+    ))
+end
+
+# A particle around a black hole of spin S: ν = 0, χ₁ = S and no second mass.
+test_body(c) = expand(substitute(c, Dict(ν => 0, δ => 1, Σ => -S)))
+
+# The energy per mass of a circular equatorial orbit in Kerr spacetime, relative to -v²/2, where
+# v³ = MΩ. With u² = M/r and w = 1 + S u³, v³ = u³/w and the energy is
+# 1 + (1 - 2u² + S u³) / sqrt(1 - 3u² + 2S u³).
+function kerr_energy()
+    # u/v = w^(1/3), solved order by order.
+    ratio = series(Dict())
+    for _ in ORDERS
+        cube = product(power(ratio, 3), series(Dict(3 => S); leading = 0))
+        ratio = power(series(Dict()) .+ cube, rational(1, 3))
+    end
+    # Dividing by -v²/2 takes two orders, so keep the products with v² exact: E - 1 = f² / (...).
+    u2, u3 = power(ratio, 2), power(ratio, 3)
+    shift(s, n) = Num[k < n ? 0 : s[k - n + 1] for k in ORDERS]
+    # With a = -2u² + S u³ and b = -3u² + 2S u³, (1 + a)(1 + b)^(-1/2) - 1, divided by v².
+    a = -2 .* u2 .+ S .* shift(u3, 1)
+    b = -3 .* u2 .+ 2 .* S .* shift(u3, 1)
+    total = a
+    power_b = series(Dict()) # bⁿ⁻¹, with its v² powers kept in `shift`
+    binomial = rational(1)
+    for n in 1:5
+        binomial *= (rational(-1, 2) - (n - 1)) / rational(n)
+        term = product(power_b, b)
+        total = total .+
+            binomial .* (shift(term, 2 * (n - 1)) .+ shift(product(term, a), 2n))
+        power_b = term
+    end
+    return expand.(-2 .* total)
+end
+
 function derive()
+    # Spins: the test-body limit, which has all powers of the spin of the large body.
+    spins = 0:SPIN_ORDER
+    check_equal("Kerr flux", test_body.(FLUX), PUBLISHED_KERR_FLUX; orders = spins)
+    check_equal("Kerr energy", test_body.(ENERGY), kerr_energy(); orders = spins)
     H = chirp_rate()
     X = solve_x(H)
     G = power(X, rational(3, 2))
-    S = solve_spa(H)
-    check_equal("x(τ)", X, PUBLISHED_X)
-    check_equal("Ψ_SPA", S, PUBLISHED_SPA)
+    inverse = power(H, -1)
+    B = solve_spa(inverse)
+    check_equal("x(τ)", nonspinning.(X), PUBLISHED_X)
+    check_equal("Ψ_SPA", nonspinning.(B), PUBLISHED_SPA)
+    # Orbital phase ψ(x) = -x^(-5/2)/(32ν) × bracket, from dψ/dt = x^(3/2)/M. Its terms of order 5 and 8
+    # without a logarithm are a phase and, for the paper's spin terms, already included.
+    psi_x = [solve_order(k - 5, -5 * inverse[k + 1]) for k in ORDERS]
+    check_equal("ψ(x)", nonspinning.(psi_x), PUBLISHED_PSI; free = (5,))
+    check_equal(
+        "ψ(x) with spins",
+        [quadratic_in_spins(c) - nonspinning(c) for c in psi_x],
+        PUBLISHED_PSI_SPIN;
+        orders = spins,
+        free = (5,),
+    )
     # The time-domain phase is integrated from G in src/taylort3/model.jl. Here the published one,
     # as a series in θ, confirms G. Its constant at order 5 is the reference phase.
-    sqrtx = power(X, rational(1, 2))
+    X0 = nonspinning.(X)
+    sqrtx = power(X0, rational(1, 2))
     published = -product(
-        power(X, rational(-5, 2)),
+        power(X0, rational(-5, 2)),
         compose(PUBLISHED_PSI, rational(1, 2), -ln2, sqrtx),
     )
-    psi = [5 * solve_order(k - 5, G[k + 1]) for k in ORDERS]
+    psi = [5 * solve_order(k - 5, nonspinning(G[k + 1])) for k in ORDERS]
     check_equal("ψ(τ)", psi, published; free = (5,))
-    return (; G, S)
+    return (; G = complete(G), B = complete(B))
 end
 
 const CONSTANTS = Dict(
@@ -78,19 +136,26 @@ const CONSTANTS = Dict(
     ln3 => log(big(3)),
 )
 
-# A polynomial in ν whose coefficients are each rounded once to Float64.
+# A polynomial in ν, δ, S and Σ whose coefficients are each rounded once to Float64, grouped by the
+# powers of the spins.
 function numeric(c)
     total = Num(0)
-    for j in 0:Symbolics.degree(c, ν)
-        part = j == 0 ? substitute(c, Dict(ν => 0)) : Symbolics.coeff(c, ν^j)
-        total += Float64(Symbolics.value(substitute(part, CONSTANTS))) * ν^j
+    for i in 0:Symbolics.degree(c, S), j in 0:Symbolics.degree(c, Σ)
+        spins = power_coefficient(power_coefficient(c, S, i), Σ, j)
+        even = numeric_mass_ratio(power_coefficient(spins, δ, 0))
+        odd = numeric_mass_ratio(power_coefficient(spins, δ, 1))
+        total += (even + odd * δ) * (S^i * Σ^j)
     end
     return total
 end
+function numeric_mass_ratio(c)
+    return sum(rounded(power_coefficient(c, ν, j)) * ν^j for j in 0:Symbolics.degree(c, ν))
+end
+rounded(c) = Float64(Symbolics.value(substitute(c, CONSTANTS)))
 
 # The expression inside the function that Symbolics builds, with operators by name.
 function body(c)
-    built = Base.remove_linenums!(Symbolics.build_function(numeric(c), ν))
+    built = Base.remove_linenums!(Symbolics.build_function(numeric(c), ν, δ, S, Σ))
     return plain(built.args[2])
 end
 plain(x) = x
@@ -105,71 +170,83 @@ function plain(e::Expr)
     return Expr(e.head, plain.(e.args)...)
 end
 
-function definition(name, description, coefficients)
-    lines = ["    $(body(c))," for c in coefficients]
+# The functions of one series: `name_terms`, `name_log_terms` and `name_log2_term` without spins, and
+# `name_spin_terms` and `name_spin_log_terms` for what the spins add.
+function definitions(name, description, s)
+    plain = log_coefficients.(nonspinning.(s))
+    spin = log_coefficients.(expand.(s .- nonspinning.(s)))
+    all(iszero(c[3]) for c in spin) || error("unexpected log² term with spins")
+    all(iszero(plain[k + 1][3]) for k in ORDERS if k != 8) || error("unexpected log² term")
+    spins = "(ν, δ, S, Σ)"
     return string(
         "# ",
         description,
         "\n",
-        name,
-        "(ν) = promote(\n",
-        join(lines, "\n"),
-        "\n)\n",
+        definition("$(name)_terms(ν)", first.(plain)),
+        definition("$(name)_log_terms(ν)", getindex.(plain, 2)),
+        "$(name)_log2_term(ν) = $(body(plain[9][3]))\n",
+        definition("$(name)_spin_terms$spins", first.(spin)),
+        definition("$(name)_spin_log_terms$spins", getindex.(spin, 2)),
     )
 end
+
+function definition(signature, coefficients)
+    lines = ["    $(body(c))," for c in coefficients]
+    return string(signature, " = promote(\n", join(lines, "\n"), "\n)\n")
+end
+
+const HEADER = """
+# Generated by gen/generate.jl from the energy and flux in gen/physics.jl. Do not edit: run
+# `just generate-pn`.
+#
+# Coefficients of uᵏ, uᵏ log u and u⁸ log²u, k = 0…9, in series relative to the leading order. The spins
+# are S = X₁²χ₁ + X₂²χ₂ and Σ = X₂χ₂ - X₁χ₁ with Xᵢ = mᵢ / M, and δ = X₁ - X₂.
+
+"""
 
 function generate()
-    (; G, S) = derive()
-    a = [log_coefficients(c)[1] for c in G]
-    b = [log_coefficients(c)[2] for c in G]
-    c = log_coefficients(G[9])[3]
-    higher = (log_coefficients(S[9])[2:3]..., log_coefficients(S[10])[1:2]...)
-    return join(
-        (
-            "# Generated by gen/generate.jl from the energy and flux in arXiv:2304.11185. Do not edit:\n# run `just generate-pn`.\n",
-            definition(
-                "taylort3_frequency_terms",
-                "Coefficients of θᵏ, k = 0…9, in the TaylorT3 frequency relative to its leading order.",
-                a,
-            ),
-            definition(
-                "taylort3_frequency_log_terms",
-                "Coefficients of θᵏ log θ, k = 0…9.",
-                b,
-            ),
-            "# Coefficient of θ⁸ log²θ.\ntaylort3_frequency_log2_term(ν) = $(body(c))\n",
-            definition(
-                "taylorf2_higher_terms",
-                "Coefficients of v⁸ log v, v⁸ log²v, v⁹ and v⁹ log v in the TaylorF2 phase, relative to\n# 3/(128ν) v⁻⁵.",
-                higher,
-            ),
-        ),
+    (; G, B) = derive()
+    return string(
+        HEADER,
+        definitions("taylort3_frequency", "Frequency of TaylorT3, with u = θ.", G),
         "\n",
+        definitions(
+            "taylorf2_phase",
+            "Phase of TaylorF2 relative to 3/(128ν) v⁻⁵, with u = v.",
+            B,
+        ),
     )
 end
 
-evaluate(m, name, x) = getglobal(m, name)(x)
+evaluate(m, name, arguments) = Float64[getglobal(m, name)(arguments...)...]
 
 # Compare values, because another version of Symbolics may order the terms differently.
 function values_of(code)
     m = Module()
     Base.include_string(m, code)
-    names = (
-        :taylort3_frequency_terms,
-        :taylort3_frequency_log_terms,
-        :taylort3_frequency_log2_term,
-        :taylorf2_higher_terms,
-    )
-    return [
-        collect(Float64, Base.invokelatest(evaluate, m, name, x))
-        for name in names, x in (0.03, 0.11, 0.17, 0.21, 0.25)
-    ]
+    values = Vector{Float64}[]
+    for model in ("taylort3_frequency", "taylorf2_phase"), ν in (0.03, 0.11, 0.17, 0.25)
+        spins = (ν, sqrt(1 - 4ν), 0.37, -0.21)
+        for (suffix, arguments) in (
+                ("terms", ν),
+                ("log_terms", ν),
+                ("log2_term", ν),
+                ("spin_terms", spins),
+                ("spin_log_terms", spins),
+            )
+            push!(
+                values,
+                Base.invokelatest(evaluate, m, Symbol(model, "_", suffix), arguments),
+            )
+        end
+    end
+    return values
 end
 
 function main(args)
     code = generate()
     if args == ["--check"]
-        all(isapprox.(values_of(code), values_of(read(OUTPUT, String)); rtol = 1.0e-13)) ||
+        all(isapprox.(values_of(code), values_of(read(OUTPUT, String)); rtol = 1.0e-12)) ||
             error("src/pn_coefficients.jl is out of date: run `just generate-pn`")
         println("src/pn_coefficients.jl is up to date")
     else

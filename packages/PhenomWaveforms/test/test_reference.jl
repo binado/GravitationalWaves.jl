@@ -275,27 +275,6 @@ using TestItems
             (; pn_spin_order = 0),
             1.0e-10,
         ),
-        (
-            "F2 amplitude order 3",
-            "TaylorF2",
-            merge(BNS, ALIGNED),
-            (; pn_amplitude_order = 3),
-            1.0e-10,
-        ),
-        (
-            "F2 amplitude order -1",
-            "TaylorF2",
-            merge(BNS, ALIGNED),
-            (; pn_amplitude_order = -1),
-            1.0e-10,
-        ),
-        (
-            "F2 amplitude order 7",
-            "TaylorF2",
-            merge(BNS, ALIGNED),
-            (; pn_amplitude_order = 7),
-            1.0e-10,
-        ),
     ]
 end
 

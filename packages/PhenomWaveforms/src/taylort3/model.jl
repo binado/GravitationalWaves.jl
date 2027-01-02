@@ -135,9 +135,6 @@ function waveform_parameters(g::TaylorT3, source::CBCParameters)
     variables = pn_variables(m1, m2, spins.chi_1, spins.chi_2)
     phase_order, spin_order = pn_orders(g)
     s = taylort3_series(variables, phase_order, spin_order)
-    amplitude_order = g.pn_amplitude_order == -1 ?
-        MAX_TAYLORT3_AMPLITUDE_ORDER :
-        g.pn_amplitude_order
     ν = s.ν
     limit = taylort3_limit(s)
     # Orbital angular frequency in units of the total mass, per Hz of the (2,2) mode.
@@ -158,7 +155,7 @@ function waveform_parameters(g::TaylorT3, source::CBCParameters)
         series = s,
         relative_amplitude = taylort3_amplitude_series(
             variables,
-            amplitude_order,
+            pn_amplitude_order(g),
             spin_order,
         ),
         seconds,

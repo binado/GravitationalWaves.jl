@@ -4,12 +4,25 @@
 const PN_ORDERS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 const MAX_PN_PHASE_ORDER = 9
 const MAX_PN_SPIN_ORDER = 8
+const MAX_PN_AMPLITUDE_ORDER = 8
 
 # Orders of the phase and of its spin terms, with -1 for the highest ones.
 function pn_orders(g)
     phase = g.pn_phase_order == -1 ? MAX_PN_PHASE_ORDER : g.pn_phase_order
     spin = g.pn_spin_order == -1 ? MAX_PN_SPIN_ORDER : g.pn_spin_order
     return phase, spin
+end
+
+# The same for the amplitude of the (2,2) mode.
+pn_amplitude_order(g) = g.pn_amplitude_order == -1 ?
+    MAX_PN_AMPLITUDE_ORDER :
+    g.pn_amplitude_order
+
+function check_pn_amplitude_order(order)
+    # There is no 0.5PN term.
+    order in (-1, 0, 2, 3, 4, 5, 6, 7, 8) ||
+        throw(ArgumentError("invalid pn_amplitude_order $order"))
+    return nothing
 end
 
 # Arguments of the generated coefficients: the mass ratio, the mass difference and the spins.

@@ -4,8 +4,8 @@
 Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` and
 `TaylorT3`, with the AbstractWaveforms interface. All models provide plus and cross
 polarizations through `polarizations` and `polarizations!`, for bilby-style named tuples and typed `CBCParameters`.
-They are ports of LALSimulation, except `TaylorT3`, which extends LAL's to 4.5PN order from the
-published expressions. `domain` tells the domain of a generator, and `FourierTransformed`
+They are ports of LALSimulation, except that `TaylorF2` and `TaylorT3` extend LAL's phases to 4.5PN
+order from the published expressions. `domain` tells the domain of a generator, and `FourierTransformed`
 evaluates it in the other one.
 
 Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`,

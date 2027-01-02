@@ -68,7 +68,7 @@ units, and conventions.
 
 | Generator | Model |
 |---|---|
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, aligned spins |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, 4.5PN phase, aligned spins to 3.5PN; `pn_phase_order = 7` for LAL's 3.5PN phase |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |

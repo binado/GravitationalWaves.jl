@@ -4,6 +4,8 @@
 # `XLALSimInspiralTaylorF2Core` / `XLALSimInspiralTaylorF2` (LALSimInspiralTaylorF2.c) from
 # LALSimulation (lalsuite 7.26), GPL-2.0-or-later. Tidal terms are dropped (the tidal
 # deformabilities are zero) and so are the testing-GR deviations of the phasing coefficients.
+#
+# LAL stops at 3.5PN order. `TaylorF2HigherPhasing` adds the 4PN and 4.5PN terms of arXiv:2304.11185.
 
 """
     TaylorF2Phasing(v, vlogv5, vlogv6)
@@ -162,7 +164,7 @@ end
 """
     truncate_phasing(pn::TaylorF2Phasing, phase_order) -> TaylorF2Phasing
 
-Drop the terms above `phase_order` (in whole post-Newtonian orders, `-1` or `7` keep all), as
+Drop the terms above `phase_order` (twice the post-Newtonian order; `-1` and `7` or more keep all), as
 `XLALSimInspiralTaylorF2Core` does.
 """
 function truncate_phasing(pn::TaylorF2Phasing{T}, phase_order::Integer) where {T}
@@ -195,6 +197,86 @@ function taylorf2_phasing(pn::TaylorF2Phasing, v)
     phasing += pn.v[2] * v
     phasing += pn.v[1]
     return phasing / v5
+end
+
+# --- 4PN and 4.5PN terms ----------------------------------------------------------------
+
+"""
+    TaylorF2HigherPhasing(m1, m2, phase_order)
+
+Nonspinning terms of the SPA phase beyond the 3.5PN order of [`TaylorF2Phasing`](@ref), from Eq. (9)
+of Blanchet, Faye, Henry, Larrouturou & Trestini, PRL 131, 121402 (2023), arXiv:2304.11185. They are
+`vlogv8 v^8 log v + vlog2v8 v^8 log² v + v9 v^9 + vlogv9 v^9 log v`, including the overall
+`3 / (128 η)` and zero above `phase_order`. A term `v^8` alone is a time shift, absorbed in the
+coalescence time.
+
+They are kept apart because the models calibrated on `TaylorF2Phasing` must not include them.
+"""
+struct TaylorF2HigherPhasing{T}
+    vlogv8::T
+    vlog2v8::T
+    v9::T
+    vlogv9::T
+end
+
+function TaylorF2HigherPhasing(m1, m2, phase_order::Integer)
+    mtot = m1 + m2
+    eta = m1 * m2 / mtot / mtot
+    po = phase_order == -1 ? 9 : phase_order
+    pfa_8 = (po >= 8) * 3 / (128 * eta)
+    pfa_9 = (po >= 9) * 3 / (128 * eta)
+    return TaylorF2HigherPhasing(
+        taylorf2_phasing_8pn_log(eta) * pfa_8,
+        taylorf2_phasing_8pn_log2(eta) * pfa_8,
+        taylorf2_phasing_9pn(eta) * pfa_9,
+        taylorf2_phasing_9pn_log(eta) * pfa_9,
+    )
+end
+
+function taylorf2_phasing_8pn_log(eta)
+    pi2 = Float64(π) * Float64(π)
+    return evalpoly(
+        eta,
+        (
+            -2550713843998885153 / 276808510218240 +
+                90490 / 189 * pi2 +
+                36812 / 63 * GAMMA +
+                1011020 / 1323 * log(2.0) +
+                78975 / 196 * log(3.0),
+            680712846248317 / 42247941120 -
+                109295 / 224 * pi2 +
+                3911888 / 1323 * GAMMA +
+                9964112 / 1323 * log(2.0) -
+                78975 / 49 * log(3.0),
+            -7510073635 / 3048192 + 11275 / 144 * pi2,
+            -1292395 / 12096,
+            5975 / 96,
+        ),
+    )
+end
+taylorf2_phasing_8pn_log2(eta) = 18406 / 63 + 1955944 / 1323 * eta
+function taylorf2_phasing_9pn(eta)
+    pi2 = Float64(π) * Float64(π)
+    return Float64(π) *
+        evalpoly(
+            eta,
+            (
+                105344279473163 / 18776862720 -
+                    640 / 3 * pi2 -
+                    13696 / 21 * (GAMMA + log(4.0)),
+                -1492917260735 / 134120448 + 2255 / 6 * pi2,
+                45293335 / 127008,
+                10323755 / 199584,
+            ),
+        )
+end
+taylorf2_phasing_9pn_log(eta) = -13696 / 21 * Float64(π)
+
+# Their contribution to the SPA phase, which is relative to v⁻⁵.
+function taylorf2_phasing(pn::TaylorF2HigherPhasing, v)
+    logv = log(v)
+    v3 = v * v * v
+    return v3 * ((pn.vlogv8 + pn.vlog2v8 * logv) * logv + (pn.v9 + pn.vlogv9 * logv) * v)
 end
 
 # --- amplitude, SPA corrections to the Newtonian amplitude ------------------------------
@@ -330,9 +412,10 @@ function gps_time_shift(delta_f)
     return 2 * Float64(π) * (seconds + 1.0e-9 * nanoseconds)
 end
 
-struct TaylorF2Kernel{P, A, T}
+struct TaylorF2Kernel{P, H, A, T}
     pi_m::T
     pn::P
+    higher::H
     correction::A
     amp0::T
     shft::Float64
@@ -344,7 +427,7 @@ end
 
 function (k::TaylorF2Kernel)(frequency)
     v = cbrt(k.pi_m * frequency)
-    phasing = taylorf2_phasing(k.pn, v)
+    phasing = taylorf2_phasing(k.pn, v) + taylorf2_phasing(k.higher, v)
     amp = k.amp0 * taylorf2_amplitude_factor(k.correction, v) * v
     x = (phasing + ((k.shft * frequency - 2.0 * k.phase) - k.ref_phasing)) - PI_4
     return canonical_amplitude_phase(amp, -x)
@@ -366,16 +449,31 @@ function prepare_model(p, g::TaylorF2)
         taylorf2_pn_phasing(m1, m2, p.chi_1, p.chi_2; spin_order = g.pn_spin_order),
         g.pn_phase_order,
     )
+    higher = TaylorF2HigherPhasing(m1, m2, g.pn_phase_order)
     correction = TaylorF2Amplitude(eta, g.pn_amplitude_order)
     amp0 = -4.0 * m1 * m2 / r * MRSUN_SI * MTSUN_SI * sqrt(Float64(π) / 12.0)
-    ref_phasing = f_ref != 0 ? taylorf2_phasing(pn, cbrt(pi_m * f_ref)) : zero(amp0)
-    return (; pi_m, pn, correction, amp0, ref_phasing)
+    ref_phasing = if f_ref != 0
+        v_ref = cbrt(pi_m * f_ref)
+        taylorf2_phasing(pn, v_ref) + taylorf2_phasing(higher, v_ref)
+    else
+        zero(amp0)
+    end
+    return (; pi_m, pn, higher, correction, amp0, ref_phasing)
 end
 
 # Grids may start above zero; the kernel never evaluates the model at `f = 0`. The coalescence
 # time shift is the only part that depends on the grid.
 function build_kernel(f::AbstractRange{<:Real}, p, ::TaylorF2, f_max)
-    (; pi_m, pn, correction, amp0, ref_phasing) = p.model
+    (; pi_m, pn, higher, correction, amp0, ref_phasing) = p.model
     shft = gps_time_shift(step(f))
-    return TaylorF2Kernel(pi_m, pn, correction, amp0, shft, p.values.phase, ref_phasing)
+    return TaylorF2Kernel(
+        pi_m,
+        pn,
+        higher,
+        correction,
+        amp0,
+        shft,
+        p.values.phase,
+        ref_phasing,
+    )
 end

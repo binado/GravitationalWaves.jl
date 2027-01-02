@@ -23,7 +23,12 @@ using TestItems
         return LALWaveformGenerator(approximant(g); common..., options...)
     end
 
-    generator(name; kw...) = getproperty(PhenomWaveforms, Symbol(name))(; kw...)
+    # LAL's TaylorF2 stops at 3.5PN order, the native default at 4.5PN.
+    reference_options(name) = name == "TaylorF2" ? (; pn_phase_order = 7) : (;)
+    function generator(name; kw...)
+        options = merge(reference_options(name), values(kw))
+        return getproperty(PhenomWaveforms, Symbol(name))(; options...)
+    end
     struct FixtureParameters{G}
         generator::G
     end
@@ -218,10 +223,10 @@ using TestItems
         ),
         ("F2 maximum frequency", "TaylorF2", BNS, (; fmax = 400.0), 1.0e-10),
         (
-            "F2 phase order -1",
+            "F2 phase order 7",
             "TaylorF2",
             merge(BNS, ALIGNED),
-            (; pn_phase_order = -1),
+            (; pn_phase_order = 7),
             1.0e-10,
         ),
         (

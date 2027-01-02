@@ -5,7 +5,7 @@ Pure-Julia, differentiable phenomenological compact-binary waveforms implementin
 | Generator | Model |
 |---|---|
 | **Frequency domain** | |
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, aligned spins, optional SPA amplitude corrections |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral with 4.5PN phase ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)), aligned spins to 3.5PN, optional SPA amplitude corrections |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
@@ -180,7 +180,8 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 - **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `fmax` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
 - **Aligned models**: `amplitude_phase` returns nonnegative amplitude and unwrapped phase with zero outside support (TaylorF2 absorbs its sign into a π phase shift). `IMRPhenomXAS_NRTidalv3` adds NRTidalv3 phase, NRTidalv2 amplitude, and spin-tidal terms following Ripple (including its grid-dependent alignment).
 - **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
-- **Fidelity**: `TaylorF2` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
+- **`TaylorF2` orders**: the default phase includes the nonspinning 4PN and 4.5PN terms, which LAL does not have. Pass `pn_phase_order = 7` for LAL's 3.5PN phase. `IMRPhenomD` and NRTidalv3 keep the 3.5PN phasing they were calibrated on.
+- **Fidelity**: `TaylorF2(; pn_phase_order = 7)` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
 
 ## Tests
 

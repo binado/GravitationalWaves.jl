@@ -124,6 +124,7 @@ include("phenomt/higher_modes.jl")
 include("phenomt/parameters.jl")
 include("phenomt/execution.jl")
 include("taylort3/generator.jl")
+include("taylort3/amplitude.jl")
 include("taylort3/model.jl")
 
 end

@@ -116,6 +116,116 @@ end
     end
 end
 
+# Values of Eq. (11) of arXiv:2304.11185 and of the ancillary file of arXiv:2209.00374, parsed from the
+# sources of both papers.
+@testitem "TaylorT3: amplitude series" setup = [Common] begin
+    amplitude(
+        v,
+        ν,
+        S,
+        Σ,
+        order = 8,
+        spin_order = 8,
+    ) = PhenomWaveforms.taylort3_relative_amplitude(
+        v,
+        PhenomWaveforms.taylort3_amplitude_series(
+            (; ν, δ = sqrt(1 - 4ν), S, Σ),
+            order,
+            spin_order,
+        ),
+    )
+    cases = (
+        (
+            0.2,
+            0.25,
+            0.1,
+            -0.3,
+            0.9549992604247917 - 0.0011042526381567336im,
+            -0.0016795150699434602 - 8.533333333333339e-6im,
+        ),
+        (
+            0.35,
+            0.16,
+            0.37,
+            -0.21,
+            0.9198587775486127 - 0.0061958560735335295im,
+            -0.03065679059530646 - 0.0009068777083333329im,
+        ),
+        (
+            0.3,
+            0.05,
+            -0.5,
+            0.4,
+            0.9181239671935523 + 0.004218977406418417im,
+            0.029755847598897045 + 0.00048599999999999994im,
+        ),
+    )
+    for (v, ν, S, Σ, nonspinning, spins) in cases
+        @test amplitude(v, ν, 0.0, 0.0) ≈ nonspinning rtol = 1.0e-14
+        @test amplitude(v, ν, S, Σ) - amplitude(v, ν, 0.0, 0.0) ≈ spins rtol = 1.0e-12
+        @test amplitude(v, ν, S, Σ, 8, 0) == amplitude(v, ν, 0.0, 0.0)
+        @test amplitude(v, ν, S, Σ, 0) == 1
+    end
+end
+
+# Black-hole perturbation theory: |H₂₂| = E |T₂₂| ρ² for a test body, with the energy E of a circular orbit
+# around a Schwarzschild black hole, the tail factor T₂₂ and ρ₂₂ of Damour, Iyer & Nagar,
+# arXiv:0811.2069.
+@testitem "TaylorT3: amplitude of a test body" setup = [Common] begin
+    using Base.MathConstants: eulergamma
+
+    function perturbation_theory(v)
+        k = 4 * v^3
+        tail = sqrt(2π * k / (1 - exp(-2π * k)) * (1 + k^2) * (4 + k^2)) / 2
+        energy = (1 - 2 * v^2) / sqrt(1 - 3 * v^2)
+        l = eulergamma + log(4 * v)
+        ρ = 1 -
+            43 / 42 * v^2 -
+            20555 / 10584 * v^4 +
+            (1556919113 / 122245200 - 428 / 105 * l) * v^6 +
+            (-387216563023 / 160190110080 + 9202 / 2205 * l) * v^8
+        return energy * tail * ρ^2
+    end
+    source = (; ν = 0.0, δ = 1.0, S = 0.0, Σ = 0.0)
+    function residual(v, order)
+        s = PhenomWaveforms.taylort3_amplitude_series(source, order, 8)
+        return abs(PhenomWaveforms.taylort3_relative_amplitude(v, s)) -
+            perturbation_theory(v)
+    end
+    for v in (0.02, 0.05)
+        # The omitted terms are O(v⁹ log v).
+        @test abs(residual(v, 8)) < 400 * v^9
+        @test abs(residual(v, 7)) > 1000 * v^9
+    end
+end
+
+@testitem "TaylorT3: amplitude of the modes" setup = [Common, Setup_taylort3] begin
+    params = merge(PARAMS, (chi_1 = 0.6, chi_2 = -0.3))
+    modes(; kwargs...) = first(eachcol(
+        spherical_modes(
+            GRID,
+            params,
+            TaylorT3(; fmin = 40.0, fref = 50.0, kwargs...),
+        ).modes,
+    ))
+    leading = modes(; pn_amplitude_order = 0)
+    p = PhenomWaveforms.waveform_parameters(TaylorT3(; fmin = 40.0), params)
+    v = [cbrt(π * p.seconds * frequency(t, p)) for t in GRID]
+    for order in 2:8
+        series = PhenomWaveforms.taylort3_amplitude_series(
+            PhenomWaveforms.pn_variables(5.0, 3.0, 0.6, -0.3),
+            order,
+            8,
+        )
+        ratio = PhenomWaveforms.taylort3_relative_amplitude.(v, Ref(series))
+        inside = .!iszero.(leading)
+        @test any(inside)
+        @test modes(; pn_amplitude_order = order)[inside] ≈
+            (leading .* ratio)[inside] rtol = 1.0e-12
+    end
+    @test modes() == modes(; pn_amplitude_order = 8)
+end
+
 @testitem "TaylorT3: phase and frequency" setup = [
     Common,
     Setup_pn_variables,
@@ -207,7 +317,7 @@ end
         ),
     )
     for case in cases
-        g = TaylorT3(; case.fmin, case.pn_phase_order)
+        g = TaylorT3(; case.fmin, case.pn_phase_order, pn_amplitude_order = 0)
         (; h) = polarizations(case.params, g; dt = 1 / case.rate)
         # LAL stops at the first sample whose frequency does not exceed the previous one, which can
         # be one sample after the maximum.
@@ -253,6 +363,9 @@ end
             (; pn_phase_order = -2),
             (; pn_spin_order = 9),
             (; pn_spin_order = -2),
+            (; pn_amplitude_order = 1),
+            (; pn_amplitude_order = 9),
+            (; pn_amplitude_order = -2),
         )
         @test_throws ArgumentError TaylorT3(; kwargs...)
     end

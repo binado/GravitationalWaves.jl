@@ -85,7 +85,9 @@ Pkg.add([
 
 Loading is lazy: creating an `LALWaveformGenerator` loads the libraries and reports how to configure them if they are missing.
 
-## Development and tests
+## Development
+
+### Tests
 
 From the repository root, use `just` (see [justfile](justfile) for all recipes; set `JULIA='julia +1.12'` to pick a Julia version):
 
@@ -109,6 +111,10 @@ Every package uses TestItems and accepts a single optional `test_args` tag selec
 | `["reference"]` | All items tagged `:reference` |
 | `["all"]` | Every item in the package |
 
+Missing reference fixtures warn locally and fail when `CI=true`. On Linux, Julia loads `libopenlibm` globally, so LAL's math calls differ at the ulp level from glibc. The reference bounds allow for this, so no `LD_PRELOAD` is needed.
+
+### MCP server
+
 [.mcp.json](.mcp.json) registers [JuliaMCP.jl](https://github.com/julia-vscode/JuliaMCP.jl) for MCP clients such as Claude Code. Install it once per machine (Julia 1.12 or newer):
 
 ```julia
@@ -117,8 +123,6 @@ Pkg.Apps.add(url = "https://github.com/julia-vscode/JuliaMCP.jl")
 ```
 
 The server runs with the `julia` on your `PATH`; set `JULIA_APPS_JULIA_CMD` to the path of another executable to override it. The first start precompiles and can exceed the client's startup timeout; reconnect once it finishes.
-
-Missing reference fixtures warn locally and fail when `CI=true`. On Linux, Julia loads `libopenlibm` globally, so LAL's math calls differ at the ulp level from glibc. The reference bounds allow for this, so no `LD_PRELOAD` is needed.
 
 ## License
 

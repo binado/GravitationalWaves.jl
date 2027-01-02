@@ -36,7 +36,7 @@ Aligned cases use signed `chi_1` and `chi_2`. Precessing bilby angles generated 
 
 ## Running heavy suites
 
-Reference and AD suites are tagged `:integration` / `:reference` in consuming packages and run locally via the root `just test-integration-*` and `just test-reference-*` recipes (see [Development and tests](../../README.md#development-and-tests)). Shared SNR preparation lives at `test/support/snr.jl` and can be included by consumer test setups that have `GWNoise` and `GWMatchedFiltering` available.
+Reference and AD suites are tagged `:integration` / `:reference` in consuming packages and run locally via the root `just test-integration-*` and `just test-reference-*` recipes (see [Tests](../../README.md#tests)). Shared SNR preparation lives at `test/support/snr.jl` and can be included by consumer test setups that have `GWNoise` and `GWMatchedFiltering` available.
 
 There is no JET test in this package because contract checks intentionally call method-less interface functions.
 

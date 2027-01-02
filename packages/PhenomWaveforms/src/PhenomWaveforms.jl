@@ -1,10 +1,11 @@
 """
     PhenomWaveforms
 
-Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` that some of
-them build on, with the AbstractWaveforms interface. All models provide plus and cross
+Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` and
+`TaylorT3`, with the AbstractWaveforms interface. All models provide plus and cross
 polarizations through `polarizations` and `polarizations!`, for bilby-style named tuples and typed `CBCParameters`.
-They are ports of LALSimulation. `domain` tells the domain of a generator, and `FourierTransformed`
+They are ports of LALSimulation, except that `TaylorF2` and `TaylorT3` extend LAL's phases to 4.5PN
+order from the published expressions. `domain` tells the domain of a generator, and `FourierTransformed`
 evaluates it in the other one.
 
 Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`,
@@ -14,7 +15,8 @@ Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenom
 also support Mooncake and Enzyme, and compile on CPU through the optional Reactant extension.
 
 Time domain, at times relative to the amplitude peak: `IMRPhenomT` and `IMRPhenomTHM` (aligned
-spins), which also provide `spherical_modes`. They support ForwardDiff and Mooncake.
+spins), which also provide `spherical_modes`, and `TaylorT3` (no spins), at times relative to the
+coalescence. They support ForwardDiff and Mooncake.
 """
 module PhenomWaveforms
 
@@ -75,7 +77,7 @@ export approximant, fref, fmin, fmax
 export spin_support, supports_tides, isdifferentiable
 export IMRPhenomXP, IMRPhenomXPHM
 export IMRPhenomT, IMRPhenomTHM, spherical_modes
-export TaylorF2, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
+export TaylorF2, TaylorT3, IMRPhenomD, IMRPhenomXAS, IMRPhenomXAS_NRTidalv3
 export CBCParameters,
     AbstractSpins,
     AlignedSpins,
@@ -118,5 +120,7 @@ include("phenomt/higher_fits.jl")
 include("phenomt/higher_modes.jl")
 include("phenomt/parameters.jl")
 include("phenomt/execution.jl")
+include("taylort3/generator.jl")
+include("taylort3/model.jl")
 
 end

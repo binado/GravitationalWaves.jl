@@ -26,7 +26,7 @@ end
         @test isdifferentiable(g)
         @test TaylorF2(; fref = 20).fref === 20.0
         @test_throws ArgumentError TaylorF2(; pn_amplitude_order = 1)
-        @test_throws ArgumentError TaylorF2(; pn_phase_order = 8)
+        @test_throws ArgumentError TaylorF2(; pn_phase_order = 10)
         @test_throws ArgumentError TaylorF2(; pn_spin_order = -2)
         @test_throws ArgumentError IMRPhenomD(; pn_amplitude_order = 1)
         # Options a model does not use are not fields of its generator.

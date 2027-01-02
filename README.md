@@ -11,7 +11,7 @@ Composable Julia packages for gravitational-wave modeling — waveforms, detecto
 | Package | Purpose | License |
 |---------|---------|---------|
 | [AbstractWaveforms](packages/AbstractWaveforms) | Shared waveform-generator interface and harmonic assembly | MIT |
-| [PhenomWaveforms](packages/PhenomWaveforms) | Native differentiable IMRPhenomD, IMRPhenomX, NRTidalv3, IMRPhenomT, and TaylorF2 waveforms | GPL-2.0-or-later |
+| [PhenomWaveforms](packages/PhenomWaveforms) | Native differentiable IMRPhenomD, IMRPhenomX, NRTidalv3, IMRPhenomT, TaylorF2, and TaylorT3 waveforms | GPL-2.0-or-later |
 | [EOBWaveforms](packages/EOBWaveforms) | Native differentiable SEOBNRv5HM waveforms | GPL-3.0-or-later |
 | [LALWaveforms](packages/LALWaveforms) | Direct `ccall` bindings to LALSimulation waveforms | GPL-2.0-or-later |
 | [SurrogateWaveforms](packages/SurrogateWaveforms) | Differentiable NRSur7dq4 / NRSur7dq4v2 time-domain surrogates | MIT |

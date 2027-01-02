@@ -1,11 +1,11 @@
 # PhenomWaveforms
 
-Pure-Julia, differentiable phenomenological compact-binary waveforms implementing [AbstractWaveforms](../AbstractWaveforms) with [bilby](https://bilby-dev.github.io/bilby/)'s parameter names, units, and conventions. No LAL installation is required. `TaylorF2` is included because `IMRPhenomD` and NRTidalv3 build on its phasing.
+Pure-Julia, differentiable phenomenological compact-binary waveforms implementing [AbstractWaveforms](../AbstractWaveforms) with [bilby](https://bilby-dev.github.io/bilby/)'s parameter names, units, and conventions. No LAL installation is required. `TaylorF2` is included because `IMRPhenomD` and NRTidalv3 build on its phasing, and `TaylorT3` as a fast low-frequency inspiral.
 
 | Generator | Model |
 |---|---|
 | **Frequency domain** | |
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral, aligned spins, optional SPA amplitude corrections |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral with 4.5PN phase ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)), aligned spins to 3.5PN, optional SPA amplitude corrections |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
@@ -131,9 +131,25 @@ Conventions and differences from LAL:
 - Follows the three-region reconstruction of [LALSimulation](https://git.ligo.org/lscsoft/lalsuite/-/tree/master/lalsimulation/lib) and [IMRPhenomT](https://arxiv.org/abs/2012.11923), using continuous matching times and a unified time coordinate during frequency inversion (early start times and reference phases can differ slightly from LAL while remaining continuous).
 - For AD, use fixed times away from moving support boundaries. ForwardDiff and Mooncake match finite differences on `FourierTransformed` spectra.
 
+### TaylorT3
+
+`TaylorT3` evaluates phase and frequency directly in time, so a low band costs only its own samples. `fmax` stops the waveform at the upper band edge:
+
+```julia
+g = TaylorT3(; fmin = 4.1, fref = 20.0, fmax = 20.0)
+p = (mass_1 = 2.8, mass_2 = 2.8, luminosity_distance = 2200.0, theta_jn = 0.7, phase = 1.1)
+(; t, h) = polarizations(p, g; dt = 1 / 48)
+```
+
+- Times are relative to the formal coalescence, not to an amplitude peak. This origin and the phase at `fref` do not depend on the band, so waveforms of one binary in several bands line up when they share `fref`, which may lie outside them.
+- As in LALSimulation, the waveform ends at the Schwarzschild ISCO frequency or where the frequency stops rising, whichever comes first. LAL tests consecutive samples and can return one more.
+- At 4.5PN order the frequency stops rising at about `1700 / M` Hz for equal masses and total mass `M` in solar masses, 0.40 times the ISCO frequency, and lower for unequal masses. At 3.5PN order it reaches 0.51 times. Minimum and reference frequencies above the limit throw `ArgumentError`, so the model does not suit heavy binaries.
+- `pn_phase_order = 7` gives LALSimulation's 3.5PN model. LAL has no higher orders.
+- Spins, tides and eccentricity must be zero.
+
 ## Automatic differentiation
 
-All models support **ForwardDiff**. `IMRPhenomT` and `IMRPhenomTHM` also support **Mooncake**. The four aligned frequency-domain models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function.
+All models support **ForwardDiff**. `IMRPhenomT`, `IMRPhenomTHM` and `TaylorT3` also support **Mooncake**. The four aligned frequency-domain models also support **Mooncake**, **Enzyme** (forward and reverse mode, allocating and in-place), and an optional **Reactant** CPU extension. Keep grids and generators outside the differentiated function.
 
 ```julia
 using ForwardDiff
@@ -164,7 +180,8 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 - **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `fmax` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
 - **Aligned models**: `amplitude_phase` returns nonnegative amplitude and unwrapped phase with zero outside support (TaylorF2 absorbs its sign into a π phase shift). `IMRPhenomXAS_NRTidalv3` adds NRTidalv3 phase, NRTidalv2 amplitude, and spin-tidal terms following Ripple (including its grid-dependent alignment).
 - **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
-- **Fidelity**: `TaylorF2` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
+- **`TaylorF2` orders**: the default phase includes the nonspinning 4PN and 4.5PN terms, which LAL does not have. Pass `pn_phase_order = 7` for LAL's 3.5PN phase. `IMRPhenomD` and NRTidalv3 keep the 3.5PN phasing they were calibrated on.
+- **Fidelity**: `TaylorF2(; pn_phase_order = 7)` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
 
 ## Tests
 
@@ -185,6 +202,6 @@ See [Tests](../../README.md#tests) for LAL fixture setup.
 
 ## License
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation.
+GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation, except `TaylorT3`, which follows the published expressions.
 
 The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts LALSuite code. The MIT notice for code originating in Ripple is kept in [`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and upstream LALSuite copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite) (Geraint Pratten, Marta Colleoni, Cecilio García Quirós, and Katerina Chatziioannou / Sebastian Khan). See [Ripple's source notices](https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md).

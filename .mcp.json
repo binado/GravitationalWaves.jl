@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "julia": {
+      "command": "${HOME}/.julia/bin/juliamcp",
+      "env": {
+        "JULIA_APPS_JULIA_CMD": "${JULIA_APPS_JULIA_CMD:-julia}"
+      }
+    }
+  }
+}

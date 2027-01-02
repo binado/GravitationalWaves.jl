@@ -30,7 +30,7 @@ Parameters are a `NamedTuple` with bilby's names (keys that do not describe the 
 
 ## Tests
 
-From the repository root (see [Development and tests](../../README.md#development-and-tests) for fixture details):
+From the repository root (see [Tests](../../README.md#tests) for fixture details):
 
 ```sh
 just test-pkg LALWaveforms

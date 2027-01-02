@@ -181,7 +181,7 @@ One reference test also compares both domains with a surrogate. It downloads the
 
 LAL's reference orbital phase for `IMRPhenomT` and `IMRPhenomTHM` can be off by about 3e-3 rad, because its solver for the reference time sometimes stops early. The comparison fits and bounds that phase before checking the waveforms.
 
-See [Development and tests](../../README.md#development-and-tests) for LAL fixture setup.
+See [Tests](../../README.md#tests) for LAL fixture setup.
 
 ## License
 

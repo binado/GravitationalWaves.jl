@@ -300,3 +300,150 @@ const FLUX_SPIN = series(
 const SPIN_ORDER = 8
 const ENERGY = ENERGY_NONSPINNING .+ ENERGY_SPIN
 const FLUX = FLUX_NONSPINNING .+ FLUX_SPIN
+
+# The amplitude H₂₂ of the (2,2) mode, relative to its leading order. It is an input, which the energy and
+# flux do not determine. Without spins: Eq. (11) of arXiv:2304.11185, to 4PN.
+const H22_REAL_NONSPINNING = series(Dict(
+    2 => -rational(107, 42) + rational(55, 42) * ν,
+    3 => 2 * π̂,
+    4 => -rational(2173, 1512) - rational(1069, 216) * ν + rational(2047, 1512) * ν^2,
+    5 => (-rational(107, 21) + rational(34, 21) * ν) * π̂,
+    6 =>
+        rational(27027409, 646800) -
+            rational(856, 105) * γ +
+            rational(2, 3) * π̂^2 +
+            (-rational(278185, 33264) + rational(41, 96) * π̂^2) * ν -
+            rational(20261, 2772) * ν^2 +
+            rational(114635, 99792) * ν^3 -
+            rational(428, 105) * (4ln2 + 2l),
+    7 => (-rational(2173, 756) - rational(2495, 378) * ν + rational(40, 27) * ν^2) * π̂,
+    8 =>
+        -rational(846557506853, 12713500800) +
+            rational(45796, 2205) * γ -
+            rational(107, 63) * π̂^2 +
+            rational(22898, 2205) * (4ln2 + 2l) +
+            (
+                -rational(336005827477, 4237833600) +
+                    rational(15284, 441) * γ -
+                    rational(9755, 32256) * π̂^2 +
+                    rational(7642, 441) * (4ln2 + 2l)
+            ) *
+                ν +
+            (rational(256450291, 7413120) - rational(1025, 1008) * π̂^2) * ν^2 -
+            rational(81579187, 15567552) * ν^3 +
+            rational(26251249, 31135104) * ν^4,
+))
+const H22_IMAGINARY_NONSPINNING = series(
+    Dict(
+        5 => -24 * ν,
+        6 => rational(428, 105) * π̂,
+        7 => rational(14333, 162) * ν - rational(4066, 945) * ν^2,
+        8 => -(rational(22898, 2205) + rational(219314, 2205) * ν) * π̂,
+    );
+    leading = 0,
+)
+
+# With spins: Henry, Marsat & Khalil, PRD 106, 124018 (2022), arXiv:2209.00374, to 3.5PN. λp and λm are
+# the sum and difference of the octupole constants, those of black holes.
+const λp = 2
+const λm = 0
+const H22_REAL_SPIN = series(
+    Dict(
+        3 => -2 * S - rational(2, 3) * δ * Σ,
+        4 =>
+            (2 + κp) * S^2 +
+                (2 * δ - κm + δ * κp) * S * Σ +
+                (-rational(1, 2) * δ * κm + rational(1, 2) * κp - 2 * ν - κp * ν) * Σ^2,
+        5 =>
+            (-rational(163, 63) - rational(92, 63) * ν) * S +
+                (-rational(1, 21) + rational(20, 63) * ν) * δ * Σ,
+        6 =>
+            -4 * π̂ * S -
+                rational(4, 3) * π̂ * δ * Σ +
+                (
+                    -rational(404, 63) +
+                        rational(55, 42) * δ * κm -
+                        rational(31, 42) * κp +
+                        rational(68, 21) * ν +
+                        rational(34, 21) * κp * ν
+                ) *
+                    S^2 +
+                (
+                    -rational(481, 63) * δ +
+                        rational(43, 21) * κm -
+                        rational(43, 21) * δ * κp +
+                        rational(68, 21) * δ * ν -
+                        rational(48, 7) * κm * ν +
+                        rational(34, 21) * δ * κp * ν
+                ) *
+                    S *
+                    Σ +
+                (
+                    -rational(5, 3) +
+                        rational(43, 42) * δ * κm -
+                        rational(43, 42) * κp +
+                        rational(172, 21) * ν -
+                        rational(89, 42) * δ * κm * ν +
+                        rational(25, 6) * κp * ν -
+                        rational(68, 21) * ν^2 -
+                        rational(34, 21) * κp * ν^2
+                ) *
+                    Σ^2,
+        7 =>
+            (rational(1061, 84) + rational(4043, 84) * ν + rational(499, 84) * ν^2) * S +
+                (
+                    rational(3931, 756) +
+                        rational(7813, 378) * ν +
+                        rational(1025, 252) * ν^2
+                ) *
+                    δ *
+                    Σ +
+                π̂ *
+                    (
+                        (4 + 2 * κp) * S^2 +
+                            (4 * δ - 2 * κm + 2 * δ * κp) * S * Σ +
+                            (-δ * κm + κp - 4 * ν - 2 * κp * ν) * Σ^2
+                    ) +
+                (rational(32, 3) - rational(2, 3) * κp - 2 * λp) * S^3 +
+                (
+                    rational(52, 3) * δ -
+                        rational(7, 3) * κm -
+                        rational(1, 3) * δ * κp +
+                        3 * λm -
+                        3 * δ * λp
+                ) *
+                    S^2 *
+                    Σ +
+                (
+                    rational(20, 3) -
+                        3 * δ * κm +
+                        3 * κp +
+                        3 * δ * λm -
+                        3 * λp -
+                        rational(112, 3) * ν -
+                        rational(2, 3) * κp * ν +
+                        6 * λp * ν
+                ) *
+                    S *
+                    Σ^2 +
+                (
+                    -rational(5, 3) * κm +
+                        rational(5, 3) * δ * κp +
+                        λm -
+                        δ * λp -
+                        rational(20, 3) * δ * ν +
+                        rational(11, 3) * κm * ν -
+                        rational(1, 3) * δ * κp * ν -
+                        3 * λm * ν +
+                        δ * λp * ν
+                ) *
+                    Σ^3,
+    );
+    leading = 0,
+)
+const H22_IMAGINARY_SPIN = series(Dict(6 => -rational(4, 3) * S); leading = 0)
+
+const AMPLITUDE_ORDER = 8
+const AMPLITUDE_SPIN_ORDER = 7
+const H22_REAL = H22_REAL_NONSPINNING .+ H22_REAL_SPIN
+const H22_IMAGINARY = H22_IMAGINARY_NONSPINNING .+ H22_IMAGINARY_SPIN

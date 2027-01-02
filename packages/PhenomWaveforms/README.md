@@ -5,7 +5,7 @@ Pure-Julia, differentiable phenomenological compact-binary waveforms implementin
 | Generator | Model |
 |---|---|
 | **Frequency domain** | |
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral for black holes: phase to 4.5PN without spins ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)) and to 4PN with aligned spins ([Cho, Porto & Yang 2022](https://arxiv.org/abs/2201.05138)), optional SPA amplitude corrections |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral for black holes: phase to 4.5PN without spins ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)) and to 4PN with aligned spins ([Cho, Porto & Yang 2022](https://arxiv.org/abs/2201.05138)), optional amplitude of the (2, ±2) modes to 4PN (3.5PN for spins) |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
@@ -184,11 +184,12 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 - **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
 - **Post-Newtonian phase**: `TaylorF2` and `TaylorT3` share one energy and flux. Without spins they are complete to 4.5PN order. For aligned spins they have all terms to 4PN order, including those cubic and quartic in the spins, for black holes. The energy absorbed by the black holes is not included, and the spin terms at 4.5PN are not known.
 - **Difference from LAL**: LAL's `TaylorF2` stops at 3.5PN and lacks the quadratic and cubic spin terms of that order. `TaylorF2(; pn_phase_order = 7, pn_spin_order = 6)` selects terms that both have. `IMRPhenomD` and NRTidalv3 keep LAL's phasing, which they were calibrated with.
+- **Post-Newtonian amplitude**: `TaylorF2(; pn_amplitude_order = -1)` uses the stationary-phase amplitude `x |H₂₂| / sqrt(dx/dt)` of the (2, ±2) modes, expanded to 4PN order, and 3.5PN for spins. The default `0` is the leading order, because the expansion loses accuracy towards the ISCO frequency, most of all for unequal masses with anti-aligned spins, and breaks down above it: keep `cutoff = :isco` with higher orders. LAL's option of the same name corrects only `dx/dt`, without spins, and lowers the start frequency.
 - **Fidelity**: `TaylorF2` at the orders above and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
 
 ## Generated coefficients
 
-The phase coefficients of `TaylorF2` and `TaylorT3` are derived from the post-Newtonian energy and flux by [`gen/generate.jl`](gen/generate.jl). It uses Symbolics in its own environment, checks the result exactly against published series and the flux from a particle around a Kerr black hole, and writes `src/pn_coefficients.jl`. From this directory:
+The phase coefficients of `TaylorF2` and `TaylorT3`, and the amplitude of `TaylorF2`, are derived from the post-Newtonian energy, flux and (2,2) mode by [`gen/generate.jl`](gen/generate.jl). It uses Symbolics in its own environment, checks the result exactly against published series and the flux from a particle around a Kerr black hole, and writes `src/pn_coefficients.jl`. From this directory:
 
 ```sh
 just generate-pn         # rewrite the file
@@ -214,6 +215,6 @@ See [Tests](../../README.md#tests) for LAL fixture setup.
 
 ## License
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation, except for the phases of `TaylorF2` and `TaylorT3`, which follow the published expressions.
+GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation, except for the phases and amplitudes of `TaylorF2` and `TaylorT3`, which follow the published expressions.
 
 The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts LALSuite code. The MIT notice for code originating in Ripple is kept in [`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and upstream LALSuite copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite) (Geraint Pratten, Marta Colleoni, Cecilio García Quirós, and Katerina Chatziioannou / Sebastian Khan). See [Ripple's source notices](https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md).

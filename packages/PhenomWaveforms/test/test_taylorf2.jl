@@ -157,3 +157,113 @@ end
     @test phase(; pn_spin_order = 0) == amplitude_phase(f, plain, TaylorF2()).phase
     @test_throws ArgumentError TaylorF2(; pn_spin_order = 9)
 end
+
+# The inspiral amplitude of IMRPhenomXAS is the same series to 3PN without spins. With spins, that of
+# IMRPhenomD lacks two parts of the (2,2) mode: the terms quadratic in one spin at 2PN, and those linear in
+# the spins at 2.5PN.
+@testitem "TaylorF2: amplitude of the Phenom models" setup = [Common] begin
+    series(m1, m2, χ1, χ2) = PhenomWaveforms.taylorf2_amplitude_series(
+        PhenomWaveforms.pn_variables(m1, m2, χ1, χ2),
+        8,
+        8,
+    )
+    for m1 in (0.5, 0.6, 0.85)
+        m2 = 1 - m1
+        ν, δ = m1 * m2, m1 - m2
+        s = series(m1, m2, 0.0, 0.0)
+        xas = PhenomWaveforms.xas_pn_amplitude(ν, δ, 0.0, 0.0)
+        for k in 0:6
+            @test s.a[k + 1] * π^(k / 3) ≈ xas[k + 1] rtol = 1.0e-12 atol = 1.0e-12
+            @test abs(s.b[k + 1]) < 1.0e-12
+        end
+        for (χ1, χ2) in ((0.5, -0.3), (-0.9, 0.7))
+            s = series(m1, m2, χ1, χ2)
+            d = PhenomWaveforms.amp_ins_prefactors(
+                ν,
+                χ1,
+                χ2,
+                χ1^2,
+                χ2^2,
+                ν^2,
+                ν^3,
+                δ,
+                1 + δ,
+            )
+            (; S, Σ) = PhenomWaveforms.pn_variables(m1, m2, χ1, χ2)
+            self_spin = (m1 * χ1)^2 + (m2 * χ2)^2
+            spin_orbit = (-163 / 63 - 92 / 63 * ν) * S + (-1 / 21 + 20 / 63 * ν) * δ * Σ
+            @test s.a[3] * π^(2 / 3) ≈ d.two_thirds rtol = 1.0e-12
+            @test s.a[4] * π ≈ d.one rtol = 1.0e-12
+            @test s.a[5] - self_spin ≈ d.four_thirds / π^(4 / 3) rtol = 1.0e-12
+            @test s.a[6] - spin_orbit ≈ d.five_thirds / π^(5 / 3) rtol = 1.0e-12
+        end
+    end
+end
+
+# In the SPA, the square of the amplitude is that of the mode over the rate of its frequency.
+@testitem "TaylorF2: amplitude of TaylorT3" setup = [Common, Setup_pn_variables] begin
+    function difference(θ, source, order)
+        s = PhenomWaveforms.taylort3_series(source, 9, 8)
+        ω = PhenomWaveforms.taylort3_frequency(θ, s)
+        v = cbrt(ω)
+        # dω/dt relative to its leading order, 96ν/5 v¹¹.
+        rate = PhenomWaveforms.taylort3_slope(θ, s) *
+            source.ν *
+            θ^9 /
+            40 /
+            (96 / 5 * source.ν * v^11)
+        mode = PhenomWaveforms.taylort3_relative_amplitude(
+            v,
+            PhenomWaveforms.taylort3_amplitude_series(source, 8, 8),
+        )
+        f2 = PhenomWaveforms.taylorf2_amplitude_series(source, order, 8)
+        return PhenomWaveforms.taylorf2_relative_amplitude(v, f2) - abs(mode) / sqrt(rate)
+    end
+    for ν in (0.05, 0.16, 0.25), (χ1, χ2) in ((0.0, 0.0), (0.9, 0.9), (0.8, -0.5))
+        source = pn_source(ν, χ1, χ2)
+        # The first spin terms missing from the amplitude are those of 4PN order.
+        order = iszero(χ1) ? 9 : 8
+        coarse, fine = difference(0.1, source, 8), difference(0.05, source, 8)
+        @test abs(fine) < abs(coarse) / 2^(order - 0.5)
+        # The 3.5PN term is small for equal masses without spins, so leave out the 3PN one too.
+        @test abs(difference(0.05, source, 5)) > 100 * abs(fine)
+    end
+end
+
+@testitem "TaylorF2: amplitude orders" setup = [Common] begin
+    f = 20.0:0.25:400.0
+    params = (
+        mass_1 = 2.0,
+        mass_2 = 1.4,
+        chi_1 = 0.5,
+        chi_2 = -0.2,
+        luminosity_distance = 100.0,
+        theta_jn = 0.7,
+        phase = 0.4,
+    )
+    wave(; kwargs...) = amplitude_phase(f, params, TaylorF2(; kwargs...))
+    leading = wave()
+    @test leading == wave(; pn_amplitude_order = 0)
+    @test leading.amplitude ≈ leading.amplitude[1] .* (f ./ f[1]).^(-7 / 6)
+    @test wave(; pn_amplitude_order = -1) == wave(; pn_amplitude_order = 8)
+    for order in 2:8
+        corrected = wave(; pn_amplitude_order = order)
+        @test corrected.phase == leading.phase
+        lower = wave(; pn_amplitude_order = order == 2 ? 0 : order - 1)
+        @test corrected.amplitude != lower.amplitude
+        @test corrected.amplitude ≈ leading.amplitude rtol = 0.1
+        # Nothing starts below the minimum frequency.
+        low = amplitude_phase(
+            10.0:0.25:40.0,
+            params,
+            TaylorF2(; pn_amplitude_order = order),
+        )
+        @test all(iszero, low.amplitude[10.0:0.25:40.0 .< 20])
+    end
+    plain = merge(params, (chi_1 = 0.0, chi_2 = 0.0))
+    @test wave(; pn_amplitude_order = 8, pn_spin_order = 0).amplitude ==
+        amplitude_phase(f, plain, TaylorF2(; pn_amplitude_order = 8)).amplitude
+    for order in (-2, 1, 9)
+        @test_throws ArgumentError TaylorF2(; pn_amplitude_order = order)
+    end
+end

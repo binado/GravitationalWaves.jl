@@ -1,8 +1,7 @@
 const MAX_FREQUENCY_ISCO_MESSAGE = "fmax must be positive; pass cutoff = :isco on " *
     "TaylorF2 for its ISCO cutoff"
 
-# `XLALSimInspiralfLow2fStart`: the amplitude corrections of
-# TaylorF2 start earlier than the requested frequency.
+# `XLALSimInspiralfLow2fStart`: amplitude corrections start earlier than the requested frequency.
 function f_low_to_f_start(f_low, amplitude_order::Integer)
     amp_order = amplitude_order == -1 ? 6 : amplitude_order # MAX_NONPRECESSING_AMP_PN_ORDER
     return f_low * 2.0 / (amp_order + 2)

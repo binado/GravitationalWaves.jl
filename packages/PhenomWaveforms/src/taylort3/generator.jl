@@ -60,8 +60,7 @@ function TaylorT3(;
     pn_phase_order in (-1, 0, 2, 3, 4, 5, 6, 7, 8, 9) ||
         throw(ArgumentError("invalid pn_phase_order $pn_phase_order"))
     check_pn_orders(; pn_spin_order)
-    pn_amplitude_order in (-1, 0, 2, 3, 4, 5, 6, 7, 8) ||
-        throw(ArgumentError("invalid pn_amplitude_order $pn_amplitude_order"))
+    check_pn_amplitude_order(pn_amplitude_order)
     return TaylorT3(
         Float64(fmin),
         Float64(fref),

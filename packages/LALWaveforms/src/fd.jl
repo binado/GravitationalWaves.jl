@@ -37,6 +37,7 @@ function raw_polarizations(
     silent_errors!(fns)
 
     f_min, f_max = frequency_bounds(g, f64)
+    lal_f_max = g.cutoff === :default ? 0.0 : f_max
     f_ref = g.fref
     approx = g.code
 
@@ -105,7 +106,7 @@ function raw_polarizations(
             0.0,
             df,
             start_frequency,
-            f_max,
+            lal_f_max,
             f_ref,
             dict_ptr,
             approx,

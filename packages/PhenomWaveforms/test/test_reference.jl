@@ -16,7 +16,12 @@ using TestItems
     function lal_twin(g)
         common = (; fref = fref(g), fmin = fmin(g), fmax = fmax(g))
         options = g isa TaylorF2 ?
-            (; g.pn_spin_order, g.pn_phase_order, g.pn_amplitude_order) :
+            (;
+                g.pn_spin_order,
+                g.pn_phase_order,
+                g.pn_amplitude_order,
+                cutoff = g.cutoff === :isco ? :default : nothing,
+            ) :
             g isa Union{IMRPhenomXP, IMRPhenomXPHM} ?
                 (; lal_dict = Dict("ThresholdMband" => 0.0, "PrecThresholdMband" => 0.0)) :
                 (; pn_amplitude_order = g.pn_amplitude_order)
@@ -217,6 +222,10 @@ using TestItems
             1.0e-10,
         ),
         ("F2 maximum frequency", "TaylorF2", BNS, (; fmax = 400.0), 1.0e-10),
+        ("F2 BBH past ISCO", "TaylorF2", BBH, (; fmax = 400.0, cutoff = nothing), 1.0e-10),
+        ("F2 BBH no cutoff", "TaylorF2", BBH, (; cutoff = nothing), 1.0e-10),
+        ("F2 BBH ISCO with higher fmax", "TaylorF2", BBH, (; fmax = 400.0), 1.0e-10),
+        ("F2 BBH ISCO with lower fmax", "TaylorF2", BBH, (; fmax = 50.0), 1.0e-10),
         (
             "F2 phase order 7",
             "TaylorF2",
@@ -329,6 +338,21 @@ end
                     exact_support = true,
                 )
             end
+        end
+
+        @testset "TaylorF2 BNS ISCO cutoff" begin
+            bns14 = merge(BNS, (; mass_1 = 1.4, mass_2 = 1.4))
+            g = generator("TaylorF2")
+            test_reference(
+                g,
+                lal_twin(g),
+                [("BNS 1.4+1.4 ISCO", bns14)];
+                grid = range(0.0, 2048.0; step = 0.25),
+                parameters = identity,
+                max_mismatch = MAX_MISMATCH,
+                rtol = 1.0e-10,
+                exact_support = true,
+            )
         end
 
         @testset "other grids" begin

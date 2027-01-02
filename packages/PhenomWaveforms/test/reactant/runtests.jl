@@ -32,7 +32,13 @@ function test_compiled(g)
 end
 
 @testset "Reactant CPU" begin
-    for g in (TaylorF2(), IMRPhenomD(), IMRPhenomXAS(), IMRPhenomXAS_NRTidalv3())
+    for g in (
+            TaylorF2(),
+            TaylorF2(; cutoff = nothing),
+            IMRPhenomD(),
+            IMRPhenomXAS(),
+            IMRPhenomXAS_NRTidalv3(),
+        )
         @testset "$(typeof(g))" begin
             test_compiled(g)
         end

@@ -38,8 +38,13 @@ Defaults are those of bilby's `lal_binary_black_hole`.
 
 # Keywords
 - `fref = 50.0`, `fmin = 20.0` (Hz)
-- `fmax = nothing`: the last frequency of the grid (rejected with
-  `ArgumentError` for `TimeDomain` generators)
+- `fmax = nothing`: positive upper frequency bound (Hz), or `nothing` for the last
+  frequency of the grid (rejected with `ArgumentError` for `TimeDomain` generators)
+- `cutoff = nothing`: pass `:default` to send `f_max = 0` to
+  `XLALSimInspiralChooseFDWaveform` so LAL applies the approximant's intrinsic ending
+  frequency (such as Schwarzschild ISCO or tidal contact frequency for `TaylorF2`), while
+  still masking to `fmin ≤ f ≤ fmax`. Only supported for native `FrequencyDomain`
+  approximants.
 - `pn_spin_order = -1`, `pn_tidal_order = -1`, `pn_phase_order = -1`,
   `pn_amplitude_order = 0`
 - `mode_array = nothing`: vector of `(l, m)` tuples restricting the modes used
@@ -55,6 +60,7 @@ struct LALWaveformGenerator{D <: AbstractDomain} <: AbstractWaveformGenerator{D}
     fref::Float64
     fmin::Float64
     fmax::Union{Nothing, Float64}
+    cutoff::Union{Nothing, Symbol}
     pn_amplitude_order::Int
     dict::LALDictHandle
 end
@@ -86,6 +92,7 @@ function LALWaveformGenerator{D}(
     fref::Real = 50.0,
     fmin::Real = 20.0,
     fmax::Union{Nothing, Real} = nothing,
+    cutoff::Union{Nothing, Symbol} = nothing,
     pn_spin_order::Integer = -1,
     pn_tidal_order::Integer = -1,
     pn_phase_order::Integer = -1,
@@ -97,6 +104,19 @@ function LALWaveformGenerator{D}(
     D === TimeDomain &&
         fmax !== nothing &&
         throw(ArgumentError("fmax is not supported for time-domain LALWaveformGenerator"))
+    D === TimeDomain &&
+        cutoff !== nothing &&
+        throw(ArgumentError("cutoff is not supported for time-domain LALWaveformGenerator"))
+    (cutoff === nothing || cutoff === :default) ||
+        throw(ArgumentError("invalid cutoff $(repr(cutoff)): expected :default or nothing"))
+    if fmax !== nothing
+        fmax_val = Float64(fmax)
+        isfinite(fmax_val) && fmax_val > 0 ||
+            throw(ArgumentError(
+                "fmax must be finite and positive; " *
+                    "pass cutoff = :default to use LAL's f_max = 0 cutoff",
+            ))
+    end
     fns = lal()
     silent_errors!(fns)
     name = String(approximant)
@@ -106,6 +126,12 @@ function LALWaveformGenerator{D}(
         fns.XLALSimInspiralImplementedFDApproximants :
         fns.XLALSimInspiralImplementedTDApproximants
     native = ccall(fn, Cint, (Cint,), code) != 0
+    cutoff === :default &&
+        !native &&
+        throw(ArgumentError(
+            "cutoff = :default is only supported for " *
+                "native frequency-domain LAL approximants",
+        ))
     spin = ccall(fns.XLALSimInspiralGetSpinSupportFromApproximant, Cint, (Cint,), code)
 
     dict = new_dict(
@@ -134,6 +160,7 @@ function LALWaveformGenerator{D}(
         fref,
         fmin,
         fmax === nothing ? nothing : Float64(fmax),
+        cutoff,
         amplitude_order,
         dict,
     )

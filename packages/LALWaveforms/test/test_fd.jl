@@ -146,6 +146,18 @@ end
             "IMRPhenomT";
             fmax = 100,
         )
+        @test_throws ArgumentError LALWaveformGenerator{TimeDomain}(
+            "IMRPhenomT";
+            cutoff = :default,
+        )
+        @test_throws ArgumentError LALWaveformGenerator{FrequencyDomain}(
+            "IMRPhenomT";
+            cutoff = :default,
+        )
+        @test_throws ArgumentError LALWaveformGenerator("TaylorF2"; cutoff = :isco)
+        for bad_fmax in (0, -10.0, Inf, NaN)
+            @test_throws ArgumentError LALWaveformGenerator("TaylorF2"; fmax = bad_fmax)
+        end
         fns = LW.lal()
         for opts in (
                 Dict{String, Any}(
@@ -264,5 +276,45 @@ end
         )
         @test_throws LALError LW.tidal_dict(failing, g, p_tidal)
         @test destroyed_dicts[] == 1
+    end
+
+    @testset "LAL default cutoff (f_max = 0)" begin
+        bns = merge(p, (mass_1 = 1.4, mass_2 = 1.4))
+        fbns = range(0.0, 2048.0; step = 1.0)
+        g_full = LALWaveformGenerator("TaylorF2")
+        g_isco = LALWaveformGenerator("TaylorF2"; cutoff = :default)
+        @test g_full.cutoff === nothing
+        @test g_isco.cutoff === :default
+        @test fmax(g_isco) === nothing
+
+        h_full = hphc(fbns, bns, g_full)
+        h_isco = hphc(fbns, bns, g_isco)
+        # 1.4 + 1.4 M☉ Schwarzschild ISCO is ~1570.42 Hz.
+        @test !iszero(h_full[end, 1])
+        @test !iszero(h_isco[1571, 1]) # f = 1570 Hz
+        @test all(iszero, h_isco[1572:end, :])
+        @test h_isco[1:1571, :] == h_full[1:1571, :]
+
+        # BBH 36 + 29 M☉ Schwarzschild ISCO is ~67.65 Hz.
+        h_bbh = hphc(f, p, g_isco)
+        @test !iszero(h_bbh[searchsortedfirst(f, 67.5), 1])
+        @test all(iszero, h_bbh[f .> 67.5, :])
+
+        # Explicit fmax composes with cutoff = :default as min(fmax, f_cut).
+        h_low = hphc(f, p, LALWaveformGenerator("TaylorF2"; fmax = 50.0, cutoff = :default))
+        @test !iszero(h_low[searchsortedfirst(f, 50.0), 1])
+        @test all(iszero, h_low[f .> 50.0, :])
+        h_high = hphc(
+            f,
+            p,
+            LALWaveformGenerator("TaylorF2"; fmax = 400.0, cutoff = :default),
+        )
+        @test h_high == h_bbh
+
+        # A band completely above the intrinsic cutoff gives zeros.
+        @test all(iszero, hphc(300.0:1.0:400.0, p, g_isco))
+        # When ISCO lies below fmin, LAL rejects the input domain.
+        heavy = merge(p, (mass_1 = 180.0, mass_2 = 120.0))
+        @test_throws LALError hphc(f, heavy, g_isco)
     end
 end

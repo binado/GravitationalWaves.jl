@@ -84,9 +84,10 @@ chirp_time(20.0, params, g)
 ```
 
 Before writing any sample, evaluation throws `ArgumentError` when the end of the grid, the
-configured `fmax` or the model cutoff does not exceed the starting frequency. The
-cutoff falls with the total mass; `TaylorF2` has none. A valid grid that lies above the cutoff
-or `fmax` gives zeros.
+configured `fmax` or the active model cutoff does not exceed the starting frequency. The
+cutoff falls with the total mass (`TaylorF2` uses the Schwarzschild ISCO by default; pass
+`cutoff = nothing` to disable it). A valid grid that lies above the cutoff or `fmax` gives
+zeros.
 
 All six support ForwardDiff:
 

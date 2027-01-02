@@ -60,7 +60,7 @@ for total masses above about 1e5 solar masses are negative well below the peak.
 
 Every call checks the source, the grid and the destination, and throws before writing samples. `chirp_time` has no grid or destination; it checks the source, the starting frequency and `reference`. Keys of `params` that do not describe the source, such as sky position, are ignored.
 
-The intrinsic cutoff of every frequency-domain model except `TaylorF2` falls with the total mass. Evaluation throws `ArgumentError` when the cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
+The intrinsic cutoff of every frequency-domain model falls with the total mass (`TaylorF2` stops at the Schwarzschild ISCO by default; pass `cutoff = nothing` to disable it). Evaluation throws `ArgumentError` when the active cutoff, the end of the grid or `fmax` does not exceed the starting frequency. A valid grid that lies above the cutoff or `fmax` gives zeros.
 
 ### Precessing binaries
 

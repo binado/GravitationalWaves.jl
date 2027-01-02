@@ -3,6 +3,7 @@ module PhenomReactantExt
 import PhenomWaveforms as F
 using Reactant: @allowscalar, TracedRArray, TracedRNumber
 
+include("taylorf2.jl")
 include("phenomd.jl")
 include("phenomxas.jl")
 include("nrtidalv3.jl")

@@ -162,11 +162,20 @@ struct TaylorF2Kernel{P, A, T}
     shft::Float64
     phase::T
     ref_phasing::T
+    cutoff::T
 end
 
 (k::TaylorF2Kernel)(f, i) = k(f[i])
+(k::TaylorF2Kernel)(frequency) = taylorf2_amplitude_phase(frequency, k)
 
-function (k::TaylorF2Kernel)(frequency)
+# Scalar evaluation at a positive frequency in Hz, using coefficients prepared once per
+# waveform; the caller handles the lower bounds and explicit `fmax`.
+function taylorf2_amplitude_phase(frequency, k::TaylorF2Kernel)
+    frequency <= k.cutoff || return (zero(k.amp0), zero(k.amp0))
+    return taylorf2_sample(frequency, k)
+end
+
+function taylorf2_sample(frequency, k::TaylorF2Kernel)
     v = cbrt(k.pi_m * frequency)
     phasing = taylorf2_phase(v, k.pn)
     amp = k.amp0 * taylorf2_amplitude_factor(k.correction, v) * v
@@ -174,7 +183,12 @@ function (k::TaylorF2Kernel)(frequency)
     return canonical_amplitude_phase(amp, -x)
 end
 
-# Grid-independent coefficients of TaylorF2 (`XLALSimInspiralTaylorF2`).
+# Schwarzschild ISCO frequency `1 / (6^(3/2) π M)`, matching LAL's `XLALSimInspiralTaylorF2`
+# default (`fEnd = 0`).
+taylorf2_isco(pi_m) = inv(6.0 * sqrt(6.0) * pi_m)
+
+# Grid-independent coefficients of TaylorF2 (`XLALSimInspiralTaylorF2`), with its inclusive
+# Schwarzschild ISCO cutoff when `g.cutoff === :isco` (`Inf` when `g.cutoff === nothing`).
 function prepare_model(p, g::TaylorF2)
     m1 = p.mass_1
     m2 = p.mass_2
@@ -196,13 +210,23 @@ function prepare_model(p, g::TaylorF2)
     else
         zero(amp0)
     end
-    return (; pi_m, pn, correction, amp0, ref_phasing)
+    f_cut = g.cutoff === :isco ? taylorf2_isco(pi_m) : oftype(pi_m, Inf)
+    return (; pi_m, pn, correction, amp0, ref_phasing, f_cut)
 end
 
 # Grids may start above zero; the kernel never evaluates the model at `f = 0`. The coalescence
 # time shift is the only part that depends on the grid.
 function build_kernel(f::AbstractRange{<:Real}, p, ::TaylorF2, f_max)
-    (; pi_m, pn, correction, amp0, ref_phasing) = p.model
+    (; pi_m, pn, correction, amp0, ref_phasing, f_cut) = p.model
     shft = gps_time_shift(step(f))
-    return TaylorF2Kernel(pi_m, pn, correction, amp0, shft, p.values.phase, ref_phasing)
+    return TaylorF2Kernel(
+        pi_m,
+        pn,
+        correction,
+        amp0,
+        shft,
+        p.values.phase,
+        ref_phasing,
+        f_cut,
+    )
 end

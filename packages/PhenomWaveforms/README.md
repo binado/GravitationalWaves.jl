@@ -183,6 +183,15 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 - **`TaylorF2` orders**: the default phase includes the nonspinning 4PN and 4.5PN terms, which LAL does not have. Pass `pn_phase_order = 7` for LAL's 3.5PN phase. `IMRPhenomD` and NRTidalv3 keep the 3.5PN phasing they were calibrated on.
 - **Fidelity**: `TaylorF2(; pn_phase_order = 7)` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
 
+## Generated coefficients
+
+The coefficients of `TaylorT3`, and of the 4PN and 4.5PN terms of `TaylorF2`, are derived from the post-Newtonian energy and flux by [`gen/generate.jl`](gen/generate.jl). It uses Symbolics in its own environment, checks the result exactly against the published series, and writes `src/pn_coefficients.jl`. From this directory:
+
+```sh
+just generate-pn         # rewrite the file
+just generate-pn-check   # check that it is up to date (CI runs this)
+```
+
 ## Tests
 
 Run from the repository root:

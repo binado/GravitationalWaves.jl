@@ -210,7 +210,8 @@ of Blanchet, Faye, Henry, Larrouturou & Trestini, PRL 131, 121402 (2023), arXiv:
 `3 / (128 η)` and zero above `phase_order`. A term `v^8` alone is a time shift, absorbed in the
 coalescence time.
 
-They are kept apart because the models calibrated on `TaylorF2Phasing` must not include them.
+The coefficients are generated in `pn_coefficients.jl`. They are kept apart because the models
+calibrated on `TaylorF2Phasing` must not include them.
 """
 struct TaylorF2HigherPhasing{T}
     vlogv8::T
@@ -223,54 +224,11 @@ function TaylorF2HigherPhasing(m1, m2, phase_order::Integer)
     mtot = m1 + m2
     eta = m1 * m2 / mtot / mtot
     po = phase_order == -1 ? 9 : phase_order
-    pfa_8 = (po >= 8) * 3 / (128 * eta)
-    pfa_9 = (po >= 9) * 3 / (128 * eta)
+    kept = (po >= 8, po >= 8, po >= 9, po >= 9)
     return TaylorF2HigherPhasing(
-        taylorf2_phasing_8pn_log(eta) * pfa_8,
-        taylorf2_phasing_8pn_log2(eta) * pfa_8,
-        taylorf2_phasing_9pn(eta) * pfa_9,
-        taylorf2_phasing_9pn_log(eta) * pfa_9,
+        (taylorf2_higher_terms(eta) .* kept .* (3 / (128 * eta)))...,
     )
 end
-
-function taylorf2_phasing_8pn_log(eta)
-    pi2 = Float64(π) * Float64(π)
-    return evalpoly(
-        eta,
-        (
-            -2550713843998885153 / 276808510218240 +
-                90490 / 189 * pi2 +
-                36812 / 63 * GAMMA +
-                1011020 / 1323 * log(2.0) +
-                78975 / 196 * log(3.0),
-            680712846248317 / 42247941120 -
-                109295 / 224 * pi2 +
-                3911888 / 1323 * GAMMA +
-                9964112 / 1323 * log(2.0) -
-                78975 / 49 * log(3.0),
-            -7510073635 / 3048192 + 11275 / 144 * pi2,
-            -1292395 / 12096,
-            5975 / 96,
-        ),
-    )
-end
-taylorf2_phasing_8pn_log2(eta) = 18406 / 63 + 1955944 / 1323 * eta
-function taylorf2_phasing_9pn(eta)
-    pi2 = Float64(π) * Float64(π)
-    return Float64(π) *
-        evalpoly(
-            eta,
-            (
-                105344279473163 / 18776862720 -
-                    640 / 3 * pi2 -
-                    13696 / 21 * (GAMMA + log(4.0)),
-                -1492917260735 / 134120448 + 2255 / 6 * pi2,
-                45293335 / 127008,
-                10323755 / 199584,
-            ),
-        )
-end
-taylorf2_phasing_9pn_log(eta) = -13696 / 21 * Float64(π)
 
 # Their contribution to the SPA phase, which is relative to v⁻⁵.
 function taylorf2_phasing(pn::TaylorF2HigherPhasing, v)

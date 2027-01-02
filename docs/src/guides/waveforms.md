@@ -138,8 +138,8 @@ above the peak frequency of the binary.
 Use `polarizations(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.raw_polarizations(t, params, g)` for irregular times.
 
-`TaylorT3` is a post-Newtonian inspiral with the phase orders of `TaylorF2` and a leading-order
-amplitude, for low-frequency bands of light binaries. Its `fmax` keyword stops at the upper band edge. Times are
+`TaylorT3` is a post-Newtonian inspiral with the phase orders of `TaylorF2` and the
+amplitude of the (2, ±2) modes to 4PN order (3.5PN for the spin terms), for low-frequency bands of light binaries. Its `fmax` keyword stops at the upper band edge. Times are
 relative to the formal coalescence, and neither they nor the phase at `fref` depend on the band.
 It ends at the ISCO frequency or where its frequency stops rising, at about `1700 / M` Hz for equal
 masses without spins and a total mass of `M` solar masses.

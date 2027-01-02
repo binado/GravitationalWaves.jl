@@ -145,7 +145,8 @@ p = (mass_1 = 2.8, mass_2 = 2.8, luminosity_distance = 2200.0, theta_jn = 0.7, p
 - As in LALSimulation, the waveform ends at the Schwarzschild ISCO frequency or where the frequency stops rising, whichever comes first. LAL tests consecutive samples and can return one more.
 - At 4.5PN order the frequency stops rising at about `1700 / M` Hz for equal masses without spins and total mass `M` in solar masses, 0.40 times the ISCO frequency, and lower for unequal masses. At 3.5PN order it reaches 0.51 times. Minimum and reference frequencies above the limit throw `ArgumentError`, so the model does not suit heavy binaries.
 - Spins must be aligned. Anti-aligned spins lower the limit and aligned ones raise it: for equal masses, to 0.31 and 0.62 times the ISCO frequency at spins of -0.5 and 0.5.
-- Without spins, `pn_phase_order = 7` gives LALSimulation's 3.5PN model. LAL has no higher orders, and no spins in `TaylorT3`.
+- The amplitude of the (2, ±2) modes has the terms without spins to 4PN order ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)) and those with spins to 3.5PN order ([Henry, Marsat & Khalil 2022](https://arxiv.org/abs/2209.00374)). `pn_amplitude_order` selects a lower order, and `0` the leading one. There are no other modes.
+- Without spins, `pn_phase_order = 7` and `pn_amplitude_order = 0` give LALSimulation's 3.5PN model with its default amplitude. LAL has no higher orders of the phase, and no spins in `TaylorT3`.
 - Tides and eccentricity must be zero.
 
 ## Automatic differentiation

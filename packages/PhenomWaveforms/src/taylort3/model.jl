@@ -133,7 +133,11 @@ function waveform_parameters(g::TaylorT3, source::CBCParameters)
     mass = m1 + m2
     seconds = mass * MTSUN_SI
     variables = pn_variables(m1, m2, spins.chi_1, spins.chi_2)
-    s = taylort3_series(variables, pn_orders(g)...)
+    phase_order, spin_order = pn_orders(g)
+    s = taylort3_series(variables, phase_order, spin_order)
+    amplitude_order = g.pn_amplitude_order == -1 ?
+        MAX_TAYLORT3_AMPLITUDE_ORDER :
+        g.pn_amplitude_order
     ν = s.ν
     limit = taylort3_limit(s)
     # Orbital angular frequency in units of the total mass, per Hz of the (2,2) mode.
@@ -152,6 +156,11 @@ function waveform_parameters(g::TaylorT3, source::CBCParameters)
     distance = source.luminosity_distance * 1.0e6 * PC_SI
     return (;
         series = s,
+        relative_amplitude = taylort3_amplitude_series(
+            variables,
+            amplitude_order,
+            spin_order,
+        ),
         seconds,
         amplitude = 2ν * sqrt(16 * Float64(π) / 5) * mass * MRSUN_SI / distance,
         start = taylort3_time(start, ν) * seconds,
@@ -188,6 +197,9 @@ function taylort3_mode(time, p)
     p.start <= time <= p.stop || return complex(z)
     s = p.series
     θ = taylort3_theta(time / p.seconds, s.ν)
-    x = θ^2 / 4 * cbrt(taylort3_relative_frequency(θ, s))^2
-    return p.amplitude * x * cis(-2 * (taylort3_phase(θ, s) - p.offset))
+    v = θ / 2 * cbrt(taylort3_relative_frequency(θ, s))
+    return p.amplitude *
+        v^2 *
+        taylort3_relative_amplitude(v, p.relative_amplitude) *
+        cis(-2 * (taylort3_phase(θ, s) - p.offset))
 end

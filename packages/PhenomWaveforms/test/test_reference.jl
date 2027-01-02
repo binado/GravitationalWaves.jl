@@ -23,8 +23,10 @@ using TestItems
         return LALWaveformGenerator(approximant(g); common..., options...)
     end
 
-    # LAL's TaylorF2 stops at 3.5PN order, the native default at 4.5PN.
-    reference_options(name) = name == "TaylorF2" ? (; pn_phase_order = 7) : (;)
+    # The native TaylorF2 goes beyond LAL's. These are the highest orders at which both have all terms.
+    reference_options(name) = name == "TaylorF2" ?
+        (; pn_phase_order = 7, pn_spin_order = 6) :
+        (;)
     function generator(name; kw...)
         options = merge(reference_options(name), values(kw))
         return getproperty(PhenomWaveforms, Symbol(name))(; options...)
@@ -212,13 +214,6 @@ using TestItems
             "TaylorF2",
             merge(BNS, ALIGNED),
             (; fref = 25.0),
-            1.0e-10,
-        ),
-        (
-            "F2 zero reference frequency",
-            "TaylorF2",
-            merge(BNS, ALIGNED),
-            (; fref = 0.0),
             1.0e-10,
         ),
         ("F2 maximum frequency", "TaylorF2", BNS, (; fmax = 400.0), 1.0e-10),

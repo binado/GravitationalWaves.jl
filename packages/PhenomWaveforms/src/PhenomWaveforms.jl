@@ -4,8 +4,8 @@
 Pure-Julia phenomenological compact-binary waveforms, and the post-Newtonian `TaylorF2` and
 `TaylorT3`, with the AbstractWaveforms interface. All models provide plus and cross
 polarizations through `polarizations` and `polarizations!`, for bilby-style named tuples and typed `CBCParameters`.
-They are ports of LALSimulation, except that `TaylorF2` and `TaylorT3` extend LAL's phases to 4.5PN
-order from the published expressions. `domain` tells the domain of a generator, and `FourierTransformed`
+They are ports of LALSimulation, except for the phases of `TaylorF2` and `TaylorT3`, which use the
+highest published post-Newtonian orders. `domain` tells the domain of a generator, and `FourierTransformed`
 evaluates it in the other one.
 
 Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenomD`, `IMRPhenomXAS`,
@@ -14,9 +14,9 @@ Frequency domain, on a uniform frequency range or vector: `TaylorF2`, `IMRPhenom
 `AbstractWaveforms.raw_polarizations!` natively. All support ForwardDiff. The four aligned generators
 also support Mooncake and Enzyme, and compile on CPU through the optional Reactant extension.
 
-Time domain, at times relative to the amplitude peak: `IMRPhenomT` and `IMRPhenomTHM` (aligned
-spins), which also provide `spherical_modes`, and `TaylorT3` (no spins), at times relative to the
-coalescence. They support ForwardDiff and Mooncake.
+Time domain, for aligned spins: `IMRPhenomT` and `IMRPhenomTHM`, at times relative to the amplitude
+peak, and `TaylorT3`, at times relative to the coalescence. They also provide `spherical_modes` and
+support ForwardDiff and Mooncake.
 """
 module PhenomWaveforms
 
@@ -99,7 +99,9 @@ include("phenomd/generator.jl")
 include("phenomxas/generator.jl")
 include("phenomxp/generator.jl")
 include("parameters.jl")
+include("lal_phasing.jl")
 include("pn_coefficients.jl")
+include("pn_series.jl")
 include("taylorf2/model.jl")
 include("phenomd/model.jl")
 include("phenomxas/fits.jl")

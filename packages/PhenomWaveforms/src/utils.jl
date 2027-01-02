@@ -42,7 +42,7 @@ function frequency_slice(f::AbstractRange{<:Real}, f_start, f_min, f_max)
     return (searchsortedfirst(f, max(f_start, f_min)), searchsortedlast(f, f_max))
 end
 function check_pn_orders(; pn_spin_order = 0, pn_phase_order = 0, pn_amplitude_order = 0)
-    -1 <= pn_spin_order <= 7 || throw(ArgumentError("invalid pn_spin_order $pn_spin_order"))
+    -1 <= pn_spin_order <= 8 || throw(ArgumentError("invalid pn_spin_order $pn_spin_order"))
     -1 <= pn_phase_order <= 9 ||
         throw(ArgumentError("invalid pn_phase_order $pn_phase_order"))
     # LAL has no 1PN-relative amplitude correction.

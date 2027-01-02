@@ -1,11 +1,11 @@
 # PhenomWaveforms
 
-Pure-Julia, differentiable phenomenological compact-binary waveforms implementing [AbstractWaveforms](../AbstractWaveforms) with [bilby](https://bilby-dev.github.io/bilby/)'s parameter names, units, and conventions. No LAL installation is required. `TaylorF2` is included because `IMRPhenomD` and NRTidalv3 build on its phasing, and `TaylorT3` as a fast low-frequency inspiral.
+Pure-Julia, differentiable phenomenological compact-binary waveforms implementing [AbstractWaveforms](../AbstractWaveforms) with [bilby](https://bilby-dev.github.io/bilby/)'s parameter names, units, and conventions. No LAL installation is required. The post-Newtonian inspirals `TaylorF2` and `TaylorT3` use the highest published orders instead of following LAL.
 
 | Generator | Model |
 |---|---|
 | **Frequency domain** | |
-| `TaylorF2()` | Post-Newtonian stationary-phase inspiral with 4.5PN phase ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)), aligned spins to 3.5PN, optional SPA amplitude corrections |
+| `TaylorF2()` | Post-Newtonian stationary-phase inspiral for black holes: phase to 4.5PN without spins ([Blanchet et al. 2023](https://arxiv.org/abs/2304.11185)) and to 4PN with aligned spins ([Cho, Porto & Yang 2022](https://arxiv.org/abs/2201.05138)), optional SPA amplitude corrections |
 | `IMRPhenomD()` | Aligned-spin inspiral-merger-ringdown (Husa et al. 2016, Khan et al. 2016) |
 | `IMRPhenomXAS()` | Default aligned-spin quadrupole IMR (Pratten et al. 2020) |
 | `IMRPhenomXP()` | Precessing binary black hole with co-precessing (2,2) mode |
@@ -143,9 +143,10 @@ p = (mass_1 = 2.8, mass_2 = 2.8, luminosity_distance = 2200.0, theta_jn = 0.7, p
 
 - Times are relative to the formal coalescence, not to an amplitude peak. This origin and the phase at `fref` do not depend on the band, so waveforms of one binary in several bands line up when they share `fref`, which may lie outside them.
 - As in LALSimulation, the waveform ends at the Schwarzschild ISCO frequency or where the frequency stops rising, whichever comes first. LAL tests consecutive samples and can return one more.
-- At 4.5PN order the frequency stops rising at about `1700 / M` Hz for equal masses and total mass `M` in solar masses, 0.40 times the ISCO frequency, and lower for unequal masses. At 3.5PN order it reaches 0.51 times. Minimum and reference frequencies above the limit throw `ArgumentError`, so the model does not suit heavy binaries.
-- `pn_phase_order = 7` gives LALSimulation's 3.5PN model. LAL has no higher orders.
-- Spins, tides and eccentricity must be zero.
+- At 4.5PN order the frequency stops rising at about `1700 / M` Hz for equal masses without spins and total mass `M` in solar masses, 0.40 times the ISCO frequency, and lower for unequal masses. At 3.5PN order it reaches 0.51 times. Minimum and reference frequencies above the limit throw `ArgumentError`, so the model does not suit heavy binaries.
+- Spins must be aligned. Anti-aligned spins lower the limit and aligned ones raise it: for equal masses, to 0.31 and 0.62 times the ISCO frequency at spins of -0.5 and 0.5.
+- Without spins, `pn_phase_order = 7` gives LALSimulation's 3.5PN model. LAL has no higher orders, and no spins in `TaylorT3`.
+- Tides and eccentricity must be zero.
 
 ## Automatic differentiation
 
@@ -180,12 +181,13 @@ Compiled Reactant functions bake in the grid, generator, and untracked constants
 - **Domain**: uniform `AbstractRange` grids (nonzero starts allowed), detector-frame masses, quasi-circular orbits. `fmax` must be positive. Hard frequency cutoffs are discontinuous; gradients reflect active support only.
 - **Aligned models**: `amplitude_phase` returns nonnegative amplitude and unwrapped phase with zero outside support (TaylorF2 absorbs its sign into a π phase shift). `IMRPhenomXAS_NRTidalv3` adds NRTidalv3 phase, NRTidalv2 amplitude, and spin-tidal terms following Ripple (including its grid-dependent alignment).
 - **Precessing models**: default MSA angles (version 223) and precession-averaged remnant spin. Alternative prescriptions, PN fallback on MSA failure, and multibanding are not implemented.
-- **`TaylorF2` orders**: the default phase includes the nonspinning 4PN and 4.5PN terms, which LAL does not have. Pass `pn_phase_order = 7` for LAL's 3.5PN phase. `IMRPhenomD` and NRTidalv3 keep the 3.5PN phasing they were calibrated on.
-- **Fidelity**: `TaylorF2(; pn_phase_order = 7)` and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
+- **Post-Newtonian phase**: `TaylorF2` and `TaylorT3` share one energy and flux. Without spins they are complete to 4.5PN order. For aligned spins they have all terms to 4PN order, including those cubic and quartic in the spins, for black holes. The energy absorbed by the black holes is not included, and the spin terms at 4.5PN are not known.
+- **Difference from LAL**: LAL's `TaylorF2` stops at 3.5PN and lacks the quadratic and cubic spin terms of that order. `TaylorF2(; pn_phase_order = 7, pn_spin_order = 6)` selects terms that both have. `IMRPhenomD` and NRTidalv3 keep LAL's phasing, which they were calibrated with.
+- **Fidelity**: `TaylorF2` at the orders above and `IMRPhenomD` match LALSimulation 7.26 to ~1e-13–7e-12 peak-relative; `IMRPhenomXAS` matches to `< 8e-12` (`< 2e-13` for ordinary BBHs); `IMRPhenomXAS_NRTidalv3` matches `ripplegw` 0.5.1 to ~2e-11. Where LAL and a paper or Ripple disagree, LAL wins.
 
 ## Generated coefficients
 
-The coefficients of `TaylorT3`, and of the 4PN and 4.5PN terms of `TaylorF2`, are derived from the post-Newtonian energy and flux by [`gen/generate.jl`](gen/generate.jl). It uses Symbolics in its own environment, checks the result exactly against the published series, and writes `src/pn_coefficients.jl`. From this directory:
+The phase coefficients of `TaylorF2` and `TaylorT3` are derived from the post-Newtonian energy and flux by [`gen/generate.jl`](gen/generate.jl). It uses Symbolics in its own environment, checks the result exactly against published series and the flux from a particle around a Kerr black hole, and writes `src/pn_coefficients.jl`. From this directory:
 
 ```sh
 just generate-pn         # rewrite the file
@@ -211,6 +213,6 @@ See [Tests](../../README.md#tests) for LAL fixture setup.
 
 ## License
 
-GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation, except `TaylorT3`, which follows the published expressions.
+GPL-2.0-or-later; see [LICENSE](LICENSE). The models are ports of LALSimulation, except for the phases of `TaylorF2` and `TaylorT3`, which follow the published expressions.
 
 The XP and XPHM ports are adapted from Ripple, which is GPL-2.0-or-later because it adapts LALSuite code. The MIT notice for code originating in Ripple is kept in [`src/phenomxp/LICENSE.ripple`](src/phenomxp/LICENSE.ripple), and upstream LALSuite copyright holders are listed in [`src/phenomxp/NOTICE.lalsuite`](src/phenomxp/NOTICE.lalsuite) (Geraint Pratten, Marta Colleoni, Cecilio García Quirós, and Katerina Chatziioannou / Sebastian Khan). See [Ripple's source notices](https://github.com/GW-JAX-Team/ripple/blob/3a61e76e56edaaf974eda2bb7751b898ad7cbb8b/NOTICE.md).

@@ -1,0 +1,18 @@
+# Override with JULIA='julia +1.12' to choose a Julia version.
+julia := env_var_or_default("JULIA", "julia")
+
+default:
+    @just --list
+
+# Derive the post-Newtonian coefficients from the energy and flux.
+generate-pn: instantiate-gen
+    {{ julia }} --startup-file=no --project=gen gen/generate.jl
+    fatou format src/pn_coefficients.jl
+
+# Fail if the generated post-Newtonian coefficients are out of date (CI runs the same commands).
+generate-pn-check: instantiate-gen
+    {{ julia }} --startup-file=no --project=gen gen/generate.jl --check
+
+[private]
+instantiate-gen:
+    {{ julia }} --startup-file=no --project=gen -e 'using Pkg; Pkg.instantiate()'

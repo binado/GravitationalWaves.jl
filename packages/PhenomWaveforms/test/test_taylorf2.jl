@@ -51,12 +51,7 @@ end
                 ),
             ),
         )
-        coefficients = (
-            PhenomWaveforms.taylorf2_phasing_8pn_log(ν),
-            PhenomWaveforms.taylorf2_phasing_8pn_log2(ν),
-            PhenomWaveforms.taylorf2_phasing_9pn(ν),
-            PhenomWaveforms.taylorf2_phasing_9pn_log(ν),
-        )
+        coefficients = PhenomWaveforms.taylorf2_higher_terms(ν)
         @test all(isapprox.(coefficients, expected; rtol = 1.0e-11))
     end
 end

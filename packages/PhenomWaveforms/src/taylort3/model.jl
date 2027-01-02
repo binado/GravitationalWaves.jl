@@ -10,98 +10,21 @@
 #
 #     M dψ/dt = θ³/8 G(θ),    dψ/dθ = (5/ν) θ⁻⁶ G(θ),    G = Σₖ (aₖ + bₖ log θ + cₖ log²θ) θᵏ,
 #
-# with G the expansion of (4x/θ²)^(3/2) to θ⁹. The coefficients below are that expansion, and the
-# phase integrates it term by term. Frequency and phase are therefore exactly consistent at
+# with G the expansion of (4x/θ²)^(3/2) to θ⁹. Its coefficients are generated in pn_coefficients.jl,
+# and the phase integrates it term by term. Frequency and phase are therefore exactly consistent at
 # every order. The origin t₀ is the paper's, which has no term θ⁸ without a logarithm in x(τ).
 
 const TAYLORT3_MAX_ORDER = 9
 const TAYLORT3_ORDERS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 
-# Coefficients `a`, `b` and the only nonzero `c`, at θ⁸.
+# Coefficients `a`, `b` and the only nonzero `c`, at θ⁸, up to `order`.
 function taylort3_frequency_coefficients(ν, order)
-    π1 = Float64(π)
-    π2 = π1 * π1
-    log2 = log(2.0)
-    log3 = log(3.0)
-    a = (
-        one(ν),
-        zero(ν),
-        743 / 2688 + 11 / 32 * ν,
-        oftype(ν, -3 / 10 * π1),
-        evalpoly(ν, (1855099 / 14450688, 56975 / 258048, 371 / 2048)),
-        π1 * (-7729 / 21504 + 13 / 256 * ν),
-        evalpoly(
-            ν,
-            (
-                -720817631400877 / 288412611379200 +
-                    53 / 200 * π2 +
-                    107 / 280 * (GAMMA + log2),
-                25302017977 / 4161798144 - 451 / 2048 * π2,
-                -30913 / 1835008,
-                235925 / 1769472,
-            ),
-        ),
-        π1 * evalpoly(ν, (-188516689 / 433520640, -97765 / 258048, 141769 / 1290240)),
-        evalpoly(
-            ν,
-            (
-                -711549438395715373 / 3101012397549158400 +
-                    176861 / 3225600 * π2 +
-                    79501 / 2257920 * (GAMMA + log2),
-                230998469465891 / 839018505830400 -
-                    775661 / 412876800 * π2 +
-                    1177 / 26880 * (GAMMA + log2),
-                557359090235 / 799065243648 - 4961 / 196608 * π2,
-                173792153 / 14269022208,
-                11274803 / 679477248,
-            ),
-        ),
-        π1 *
-            evalpoly(
-                ν,
-                (
-                    -573742575758641 / 240343842816000 +
-                        33 / 1000 * π2 +
-                        321 / 1400 * (GAMMA + log2),
-                    109064149517 / 28612362240 - 1353 / 10240 * π2,
-                    -1505596763 / 5202247680,
-                    304721 / 45416448,
-                ),
-            ),
-    )
-    z = zero(ν)
-    b = (
-        z,
-        z,
-        z,
-        z,
-        z,
-        z,
-        oftype(ν, 107 / 280),
-        z,
-        evalpoly(
-            ν,
-            (
-                2530066816481608993 / 314946571626086400 -
-                    9049 / 21504 * π2 -
-                    9203 / 17920 * GAMMA -
-                    14873 / 94080 * log2 -
-                    142155 / 401408 * log3,
-                -716038469134717 / 48068768563200 +
-                    196731 / 458752 * π2 -
-                    244493 / 94080 * GAMMA -
-                    15761 / 3920 * log2 +
-                    142155 / 100352 * log3,
-                1502014727 / 693633024 - 2255 / 32768 * π2,
-                258479 / 2752512,
-                -3585 / 65536,
-            ),
-        ),
-        oftype(ν, 321 / 1400 * π1),
-    )
-    c = -9203 / 35840 - 244493 / 188160 * ν
     kept = TAYLORT3_ORDERS .<= order
-    return (a = a .* kept, b = b .* kept, c = c * (order >= 8))
+    return (;
+        a = taylort3_frequency_terms(ν) .* kept,
+        b = taylort3_frequency_log_terms(ν) .* kept,
+        c = taylort3_frequency_log2_term(ν) * (order >= 8),
+    )
 end
 
 # ψ = 5/ν (Σₖ (Aₖ + Bₖ log θ) θᵏ⁻⁵ + C θ³ log²θ), by parts from the coefficients above. The term of

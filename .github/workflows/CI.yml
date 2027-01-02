@@ -104,6 +104,11 @@ jobs:
         with:
           cache-name: julia-cache;workflow=CI;julia=${{ matrix.julia }};package=${{ matrix.job.package }};suite=${{ matrix.job.suite }}
           include-matrix: 'false'
+      - name: Check generated post-Newtonian coefficients
+        if: matrix.job.suite != 'integration' && matrix.job.package == 'PhenomWaveforms'
+        run: |
+          julia --startup-file=no --project=packages/PhenomWaveforms/gen -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --project=packages/PhenomWaveforms/gen packages/PhenomWaveforms/gen/generate.jl --check
       - uses: julia-actions/julia-buildpkg@v1
         with:
           project: packages/${{ matrix.job.package }}

@@ -137,6 +137,12 @@ above the peak frequency of the binary.
 Use `polarizations(params, g; dt)` for `(; t, h)` over the model's native span, `spherical_modes(t, params, g)` for
 individual modes, or `AbstractWaveforms.raw_polarizations(t, params, g)` for irregular times.
 
+`TaylorT3` is a nonspinning post-Newtonian inspiral with a 4.5PN phase and leading-order amplitude,
+for low-frequency bands of light binaries. Its `fmax` keyword stops at the upper band edge. Times are
+relative to the formal coalescence, and neither they nor the phase at `fref` depend on the band.
+It ends at the ISCO frequency or where its frequency stops rising, at about `1700 / M` Hz for equal
+masses and a total mass of `M` solar masses.
+
 ## EOBWaveforms
 
 Native Julia port of the effective-one-body waveform `SEOBNRv5HM` from `pyseobnr`, for aligned-spin
